@@ -1,0 +1,378 @@
+{
+  "modulo": "rds",
+  "examen": "DVA",
+  "orden": 9,
+  "titulo": "RDS y Aurora para el desarrollador: conexiones, autenticación y lecturas",
+  "imagen": "Archivero con secretaria",
+  "dominios": ["DVA-1", "DVA-2", "DVA-4"],
+  "objetivo": "Conectar tu código a una base relacional sin agotar conexiones ni dejar contraseñas en el código, y mandar cada consulta al endpoint correcto.",
+  "tareas_guia": [
+    "Task 1.3 Almacenes de datos: elegir el almacén según el patrón de acceso; conexiones desde Lambda",
+    "Task 2.1 Autenticación y autorización: autenticación IAM a la base de datos y gestión de credenciales",
+    "Task 2.2 Cifrado y gestión de secretos",
+    "Task 4.3 Optimizar: connection pooling y cuellos de botella"
+  ],
+  "calentamiento": [
+    {
+      "id": "rds-c1",
+      "pregunta": "Necesitas relacionar fichas de clientes con fichas de pedidos usando SQL y transacciones. ¿Qué eliges?",
+      "opciones": {
+        "A": "El archivero con secretaria (RDS o Aurora)",
+        "B": "Una pared de casilleros numerados",
+        "C": "Una libreta de post-its"
+      },
+      "correctas": ["A"],
+      "explicacion": "Las fichas relacionadas con SQL son el trabajo del archivero. La pared de casilleros busca por número exacto."
+    },
+    {
+      "id": "rds-c2",
+      "pregunta": "Cientos de taxis llegan a la vez y cada uno pide hablar con la secretaria. ¿Quién ordena la fila?",
+      "opciones": {
+        "A": "El recepcionista (RDS Proxy)",
+        "B": "La fotocopiadora",
+        "C": "El vigilante del patio"
+      },
+      "correctas": ["A"],
+      "explicacion": "RDS Proxy mantiene un grupo de conexiones con la secretaria y ordena la fila de visitas."
+    },
+    {
+      "id": "rds-c3",
+      "pregunta": "Una secretaria suplente espera en otro barrio solo para tomar el puesto si la titular falla. ¿Qué es?",
+      "opciones": {
+        "A": "Multi-AZ",
+        "B": "Read replica",
+        "C": "Snapshot"
+      },
+      "correctas": ["A"],
+      "explicacion": "Multi-AZ es la suplente para disponibilidad; no atiende consultas en el caso de una sola suplente."
+    },
+    {
+      "id": "rds-c4",
+      "pregunta": "Muchas visitas solo quieren consultar fichas, y la secretaria titular está saturada. ¿Qué ayuda?",
+      "opciones": {
+        "A": "Fotocopias del archivero solo para consultar (read replicas)",
+        "B": "Una segunda llave del archivero",
+        "C": "Más sillas en la recepción"
+      },
+      "correctas": ["A"],
+      "explicacion": "Las read replicas son las fotocopias para consultas: descargan lecturas de la titular."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "rds-t1",
+      "titulo": "Relacional o no: depende de cómo se accede",
+      "analogia": "El archivero relaciona fichas entre sí; la pared de casilleros va directo al número exacto.",
+      "concepto": "Amazon RDS es un servicio de bases de datos relacionales administrado: AWS hace parches y respaldos, y tú escribes SQL. Si tu patrón de acceso necesita unir tablas, transacciones con varias entidades o consultas flexibles, el archivero encaja; si el patrón es buscar por una clave exacta con latencia baja y escala masiva, la pared de casilleros (DynamoDB) encaja mejor. En el examen el patrón de acceso del enunciado decide.",
+      "clave_examen": "'Complex queries with joins and transactions across tables' -> RDS/Aurora. 'Single-digit millisecond key-value lookups at any scale' -> DynamoDB.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html"
+    },
+    {
+      "id": "rds-t2",
+      "titulo": "Lambda y conexiones: el problema de las sillas",
+      "analogia": "El archivero tiene pocas sillas de visita; si cada taxi pide su propia silla en cada viaje, pronto no caben.",
+      "concepto": "Las funciones Lambda hacen conexiones cortas y frecuentes a la base de datos. Una instancia que muestra errores 'too many connections' (a menudo con un valor alto de la métrica ConnectionAttempts de CloudWatch) es candidata a usar RDS Proxy: la aplicación abre muchas conexiones cliente y el proxy administra un número menor de conexiones duraderas con la base. Además, AWS recomienda inicializar conexiones fuera del handler de la función para reutilizarlas entre invocaciones del mismo entorno.",
+      "clave_examen": "'Lambda spikes cause too many connections on the database' -> RDS Proxy (pool de conexiones) y conexión creada fuera del handler.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-planning.html"
+    },
+    {
+      "id": "rds-t3",
+      "titulo": "RDS Proxy: el recepcionista",
+      "analogia": "El recepcionista ordena la fila: mantiene pocas visitas dentro y hace esperar o rechaza el exceso.",
+      "concepto": "RDS Proxy establece un grupo de conexiones con la base y las reutiliza, evitando el costo de abrir una conexión nueva cada vez. Para proteger la base de la sobresuscripción, encola o limita las conexiones de la aplicación que no puede atender de inmediato (la latencia puede subir, pero la aplicación no falla de golpe) y rechaza las que superan los límites configurados. Para la mayoría de las aplicaciones se puede habilitar sin cambios de código. Con funciones Lambda puedes aprovechar la autenticación IAM que ya usas en lugar de manejar credenciales de base de datos en el código.",
+      "clave_examen": "Reducir conexiones sin reescribir la app -> RDS Proxy: se cambia el endpoint de la base por el del proxy.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html"
+    },
+    {
+      "id": "rds-t4",
+      "titulo": "Conexión fuera del handler",
+      "analogia": "La visita que se queda en la silla para atender varias consultas en lugar de levantarse y volver a hacer fila cada vez.",
+      "concepto": "AWS recomienda inicializar los clientes del SDK y las conexiones a bases de datos fuera del handler de Lambda: las invocaciones siguientes atendidas por la misma instancia de la función los reutilizan, lo que ahorra tiempo y costo.\n```python\nimport pymysql\nconn = pymysql.connect(host=HOST, user=USER, password=PWD, db=DB)  # una vez por entorno\n\ndef lambda_handler(event, context):\n    with conn.cursor() as cur:\n        cur.execute('SELECT 1')\n```\nSin RDS Proxy cada entorno de ejecución concurrente mantiene su propia conexión; con muchos entornos, el total puede superar el límite de la base.",
+      "clave_examen": "Abrir una conexión nueva dentro del handler en cada invocación = lento y gasta conexiones.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html"
+    },
+    {
+      "id": "rds-t5",
+      "titulo": "Autenticación IAM a la base: un pase de 15 minutos",
+      "analogia": "En lugar de decirle una contraseña a la secretaria, presentas un pase que te dio la recepción del edificio (IAM) y que vence rápido.",
+      "concepto": "Con autenticación de base de datos de IAM (MariaDB, MySQL y PostgreSQL) no usas contraseña: usas un token de autenticación que RDS genera a petición, firmado con Signature Version 4 y con vigencia de 15 minutos. Una conexión con un token vencido se rechaza. El tráfico se cifra con SSL/TLS. La CLI y los SDK (por ejemplo Boto3) firman el token automáticamente (generate-db-auth-token). No puedes usar un registro de Route 53 personalizado en lugar del endpoint de la instancia para generar el token; CloudWatch y CloudTrail no registran estas llamadas; y la autenticación IAM exige memoria adicional en la base (entre 300 y 1000 MiB).",
+      "clave_examen": "'New connections fail after the app has been running 15+ minutes' -> el token se generó una vez; hay que generar uno nuevo para cada conexión nueva.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html"
+    },
+    {
+      "id": "rds-t6",
+      "titulo": "Contraseña de la base en Secrets Manager",
+      "analogia": "Un sobre sellado con la clave del archivero que la secretaria puede cambiar sola, y que el código abre solo cuando lo necesita.",
+      "concepto": "Amazon RDS se integra con AWS Secrets Manager para administrar las contraseñas del usuario maestro de las instancias y de los clústeres Multi-AZ, con rotación de secretos. La aplicación lee el secreto en tiempo de ejecución en lugar de llevar la contraseña en el código, en variables de entorno en texto plano o en el repositorio. Para quien conecta, el secreto aporta credenciales actuales aunque se hayan rotado.",
+      "clave_examen": "'Avoid hard-coded database passwords and rotate them' -> Secrets Manager (con rotación); alternativa sin contraseña: autenticación IAM.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html"
+    },
+    {
+      "id": "rds-t7",
+      "titulo": "Read replicas: lecturas fuera de la titular",
+      "analogia": "Fotocopias del archivero solo para consultar: llegan con un pequeño atraso respecto del original.",
+      "concepto": "Una read replica es una copia de solo lectura de una instancia: reduce la carga de la instancia primaria al enviar consultas de lectura a la réplica. Las actualizaciones de la primaria se copian de forma asíncrona, por lo que una lectura en la réplica puede ir ligeramente atrasada. La réplica acepta solo conexiones de lectura, se conecta como cualquier instancia (con su propio endpoint) y se factura como una instancia estándar. Tu código debe separar las conexiones de escritura (primaria) de las de lectura (réplica).",
+      "clave_examen": "'Read-heavy workload slows the primary' -> read replicas y enviar las lecturas allí. Si el enunciado exige leer lo último escrito, la réplica puede estar atrasada.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+    },
+    {
+      "id": "rds-t8",
+      "titulo": "Multi-AZ: disponibilidad, no rendimiento",
+      "analogia": "La suplente espera en otro barrio para tomar el puesto si la titular falla; solo con dos suplentes se les puede consultar.",
+      "concepto": "Un despliegue Multi-AZ DB instance tiene una instancia en espera que da soporte de failover pero no atiende lecturas. Un despliegue Multi-AZ DB cluster tiene dos instancias en espera que dan failover y además pueden atender lecturas. Por eso Multi-AZ resuelve disponibilidad; para escalar lecturas se usan read replicas (o las réplicas legibles de un cluster).",
+      "clave_examen": "Disponibilidad ante la caída de una AZ -> Multi-AZ. Más capacidad de lectura -> read replicas.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html"
+    },
+    {
+      "id": "rds-t9",
+      "titulo": "Endpoints de Aurora: dónde escribe y dónde lee el código",
+      "analogia": "Ventanillas del archivero de lujo: una para escribir, una que reparte las consultas entre las fotocopias y otras a la medida.",
+      "concepto": "Aurora ofrece varios endpoints. El cluster endpoint conecta a la instancia primaria y sirve para escrituras (INSERT, DDL, DML, ETL). El reader endpoint sirve para consultas: Aurora balancea las conexiones entre todas las réplicas de Aurora. Los custom endpoints agrupan un subconjunto de instancias y los endpoints de instancia permiten diagnosticar o ajustar una en particular. El código debe enviar escrituras al cluster endpoint y lecturas al reader endpoint, sin fijar el nombre de una instancia concreta.",
+      "clave_examen": "Todas las consultas llegan a la primaria de Aurora y esta se satura -> mandar las lecturas al reader endpoint.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html"
+    },
+    {
+      "id": "rds-t10",
+      "titulo": "Cifrado en reposo: se decide al crear",
+      "analogia": "El candado de las fichas se pone al abrir el archivero; para cambiarlo hay que copiar y abrir otro.",
+      "concepto": "Cuando creas una instancia cifrada eliges una clave administrada por el cliente o la clave administrada de AWS para RDS (si no indicas una, se usa esta). Una vez creada, no puedes cambiar la clave de KMS de esa instancia: si debes cambiarla, creas un snapshot manual y habilitas el cifrado al copiarlo, y restauras. Las claves de KMS son específicas de la región: una réplica en otra región requiere una clave de la región destino. El cifrado en tránsito usa SSL/TLS.",
+      "clave_examen": "'Change the KMS key of an existing encrypted RDS instance' -> snapshot manual, copiar el snapshot con la clave nueva y restaurar.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "rds-p1",
+      "despues_de": "rds-t3",
+      "pregunta_libre": "Una función Lambda abre una conexión por invocación y en los picos la base responde 'too many connections'. ¿Qué dos medidas aplicas?",
+      "respuesta": "Poner un RDS Proxy delante de la base (pool de conexiones) y crear la conexión fuera del handler para reutilizarla entre invocaciones.",
+      "nucleo": "RDS Proxy y conexión fuera del handler"
+    },
+    {
+      "id": "rds-p2",
+      "despues_de": "rds-t5",
+      "pregunta_libre": "Con autenticación IAM, ¿cuánto vive el token y qué pasa si lo reutilizas después?",
+      "respuesta": "15 minutos. Una conexión nueva con un token vencido se rechaza; hay que generar un token nuevo (el SDK lo firma con SigV4).",
+      "nucleo": "15 minutos; generar uno nuevo"
+    },
+    {
+      "id": "rds-p3",
+      "despues_de": "rds-t9",
+      "pregunta_libre": "En Aurora, ¿a qué endpoint envías las escrituras y a cuál las consultas de solo lectura?",
+      "respuesta": "Escrituras al cluster endpoint (instancia primaria); lecturas al reader endpoint, que balancea entre las réplicas.",
+      "nucleo": "Cluster endpoint para escribir; reader endpoint para leer"
+    },
+    {
+      "id": "rds-p4",
+      "despues_de": "rds-t8",
+      "pregunta_libre": "¿Sirve la instancia en espera de un Multi-AZ DB instance para repartir lecturas?",
+      "respuesta": "No: solo da soporte de failover y no atiende tráfico de lectura. Para lecturas se usan read replicas; un Multi-AZ DB cluster sí puede atender lecturas en sus instancias en espera.",
+      "nucleo": "No; read replicas"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Multi-AZ",
+      "b": "Read replica",
+      "a_es": "Suplente en otro barrio que toma el puesto si la titular falla",
+      "b_es": "Fotocopias para consultar y descargar a la titular",
+      "como_distinguir": "¿Disponibilidad? Multi-AZ. ¿Rendimiento de lectura? Read replica."
+    },
+    {
+      "a": "Cluster endpoint de Aurora",
+      "b": "Reader endpoint de Aurora",
+      "a_es": "Ventanilla de la titular: aquí se escribe",
+      "b_es": "Ventanilla que reparte las consultas entre las fotocopias",
+      "como_distinguir": "¿INSERT, UPDATE o DDL? Cluster endpoint. ¿SELECT de solo lectura? Reader endpoint."
+    },
+    {
+      "a": "Autenticación IAM a la base",
+      "b": "Contraseña en Secrets Manager",
+      "a_es": "Pase de 15 minutos de la recepción, sin contraseña",
+      "b_es": "Sobre sellado con la clave, que se cambia solo",
+      "como_distinguir": "¿Sin contraseña, con tokens de IAM? Autenticación IAM. ¿Contraseña administrada y rotada? Secrets Manager."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "rds-m1",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "An AWS Lambda function queries an Amazon RDS for MySQL instance. During traffic spikes, the database logs \"Too many connections\" errors because every concurrent invocation opens its own connection. The developer wants to fix this with minimal code changes. What should the developer do?",
+      "enunciado_es": "Una función AWS Lambda consulta una instancia de Amazon RDS for MySQL. Durante los picos de tráfico la base registra errores \"Too many connections\" porque cada invocación concurrente abre su propia conexión. El desarrollador quiere corregirlo con cambios mínimos de código. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Create an RDS Proxy for the instance and connect the function to the proxy endpoint",
+        "B": "Increase the timeout of the function",
+        "C": "Convert the instance to a Multi-AZ DB instance deployment",
+        "D": "Create a read replica and send writes to it"
+      },
+      "opciones_es": {
+        "A": "Crear un RDS Proxy para la instancia y conectar la función al endpoint del proxy",
+        "B": "Aumentar el timeout de la función",
+        "C": "Convertir la instancia a un despliegue Multi-AZ DB instance",
+        "D": "Crear una read replica y enviarle las escrituras"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "too many connections, minimal code changes",
+      "explicacion": "El recepcionista mantiene pocas sillas ocupadas y ordena la fila: la función solo cambia a qué puerta toca.",
+      "distractores": {
+        "B": "Más timeout no reduce el número de conexiones.",
+        "C": "Multi-AZ da disponibilidad; no aumenta ni administra conexiones.",
+        "D": "Las read replicas solo aceptan lecturas."
+      },
+      "regla": "Lambda que agota conexiones -> RDS Proxy (pool de conexiones) con cambios mínimos de código.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-planning.html"
+    },
+    {
+      "id": "rds-m2",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "An application connects to an RDS for PostgreSQL database with IAM database authentication. The application generates the authentication token once at startup and caches it. About 20 minutes later new connections to the database start failing with authentication errors. What should the developer do?",
+      "enunciado_es": "Una aplicación se conecta a una base RDS for PostgreSQL con autenticación de base de datos de IAM. La aplicación genera el token de autenticación una vez al iniciar y lo guarda en caché. Unos 20 minutos después, las conexiones nuevas a la base empiezan a fallar con errores de autenticación. ¿Qué debe hacer el desarrollador?",
+      "opciones": {
+        "A": "Generate a new authentication token for each new connection instead of caching one",
+        "B": "Increase the token lifetime to 24 hours in the IAM console",
+        "C": "Switch to a Route 53 CNAME record to generate the token",
+        "D": "Disable SSL on the connection"
+      },
+      "opciones_es": {
+        "A": "Generar un token de autenticación nuevo para cada conexión nueva en lugar de guardar uno en caché",
+        "B": "Aumentar la vigencia del token a 24 horas en la consola de IAM",
+        "C": "Cambiar a un registro CNAME de Route 53 para generar el token",
+        "D": "Deshabilitar SSL en la conexión"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "token generated once, fails after 20 minutes",
+      "explicacion": "El pase de la recepción vence a los 15 minutos; para entrar de nuevo se pide un pase nuevo.",
+      "distractores": {
+        "B": "La vigencia del token es de 15 minutos y no se configura.",
+        "C": "No se puede usar un registro personalizado de Route 53 en lugar del endpoint para generar el token.",
+        "D": "El tráfico con autenticación IAM va cifrado con SSL/TLS; no se desactiva y no resolvería el vencimiento."
+      },
+      "regla": "Autenticación IAM a la base: token de 15 minutos; generar uno nuevo para cada conexión nueva.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.Connecting.html"
+    },
+    {
+      "id": "rds-m3",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "A reporting feature sends heavy read-only queries to the cluster endpoint of an Amazon Aurora cluster that has three Aurora Replicas. The writer instance becomes saturated. What should the developer change?",
+      "enunciado_es": "Una función de reportes envía consultas pesadas de solo lectura al cluster endpoint de un clúster de Amazon Aurora que tiene tres réplicas de Aurora. La instancia escritora se satura. ¿Qué debe cambiar el desarrollador?",
+      "opciones": {
+        "A": "Send the read-only queries to the reader endpoint",
+        "B": "Send all queries to the instance endpoint of one replica",
+        "C": "Create a custom endpoint that contains only the writer instance",
+        "D": "Move the read-only queries to the cluster endpoint of another cluster"
+      },
+      "opciones_es": {
+        "A": "Enviar las consultas de solo lectura al reader endpoint",
+        "B": "Enviar todas las consultas al endpoint de instancia de una réplica",
+        "C": "Crear un custom endpoint que contenga solo la instancia escritora",
+        "D": "Mover las consultas de solo lectura al cluster endpoint de otro clúster"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "read-only queries on the cluster (writer) endpoint",
+      "explicacion": "La ventanilla de lectura reparte las consultas entre las fotocopias y deja libre a la titular.",
+      "distractores": {
+        "B": "Una réplica no acepta escrituras, y fijar una sola instancia no balancea ni sobrevive a fallas.",
+        "C": "Un endpoint solo con la escritora mantiene las lecturas en la instancia saturada.",
+        "D": "No hay otro clúster con los mismos datos."
+      },
+      "regla": "Aurora: escrituras al cluster endpoint; lecturas al reader endpoint (balancea entre réplicas).",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html"
+    },
+    {
+      "id": "rds-m4",
+      "dominio": "DVA-2",
+      "seleccion": 2,
+      "enunciado": "A Lambda function connects to an RDS database using a password that is hard-coded in the function code. The security team requires that the code contain no database passwords. Which TWO approaches meet the requirement? (Select TWO.)",
+      "enunciado_es": "Una función Lambda se conecta a una base RDS con una contraseña escrita en el código de la función. El equipo de seguridad exige que el código no contenga contraseñas de base de datos. ¿Qué DOS enfoques cumplen el requisito? (Elige DOS.)",
+      "opciones": {
+        "A": "Store the credentials in AWS Secrets Manager and retrieve the secret at runtime",
+        "B": "Use IAM database authentication and generate a token with the SDK",
+        "C": "Move the password to a plain-text environment variable",
+        "D": "Commit the password in a base64-encoded file in the repository",
+        "E": "Put the password in a Lambda layer"
+      },
+      "opciones_es": {
+        "A": "Guardar las credenciales en AWS Secrets Manager y obtener el secreto en tiempo de ejecución",
+        "B": "Usar autenticación de base de datos de IAM y generar un token con el SDK",
+        "C": "Mover la contraseña a una variable de entorno en texto plano",
+        "D": "Subir la contraseña codificada en base64 en un archivo del repositorio",
+        "E": "Poner la contraseña en una Lambda layer"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "code contains no database passwords",
+      "explicacion": "O el sobre sellado que se abre al momento (Secrets Manager), o el pase de la recepción (IAM) en lugar de una contraseña.",
+      "distractores": {
+        "C": "Una variable en texto plano sigue siendo una contraseña expuesta en la configuración.",
+        "D": "Base64 no es cifrado y el repositorio la expone.",
+        "E": "Una layer sigue siendo un paquete con la contraseña escrita."
+      },
+      "regla": "Sin contraseñas en el código -> Secrets Manager (rotación) o autenticación IAM con tokens.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html"
+    },
+    {
+      "id": "rds-m5",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "A company must change the AWS KMS key used to encrypt an existing encrypted Amazon RDS DB instance. How can the developer do this?",
+      "enunciado_es": "Una empresa debe cambiar la clave de AWS KMS que cifra una instancia de base de datos de Amazon RDS cifrada existente. ¿Cómo puede hacerlo el desarrollador?",
+      "opciones": {
+        "A": "Create a manual snapshot, copy it enabling encryption with the new KMS key, and restore from the copy",
+        "B": "Modify the DB instance and select a different KMS key",
+        "C": "Enable IAM database authentication",
+        "D": "Create a read replica in the same Region with a different key"
+      },
+      "opciones_es": {
+        "A": "Crear un snapshot manual, copiarlo habilitando el cifrado con la nueva clave de KMS y restaurar desde la copia",
+        "B": "Modificar la instancia y seleccionar otra clave de KMS",
+        "C": "Habilitar la autenticación de base de datos de IAM",
+        "D": "Crear una read replica en la misma región con otra clave"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "change the KMS key of an existing encrypted instance",
+      "explicacion": "El candado se fijó al abrir el archivero: para cambiarlo se copia y se abre otro con el candado nuevo.",
+      "distractores": {
+        "B": "Una vez creada la instancia cifrada, no se puede cambiar su clave de KMS.",
+        "C": "La autenticación IAM no tiene relación con la clave de cifrado.",
+        "D": "Una réplica en la misma región no cambia la clave de la instancia original."
+      },
+      "regla": "Cambiar la clave KMS de una instancia RDS cifrada -> snapshot manual, copia con la clave nueva y restaurar.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "dynamodb",
+    "pregunta": "Si en lugar de relacionar fichas necesitas ir directo a un casillero por su número exacto en milisegundos, ¿qué pared eliges, y qué pasa cuando muchos taxis piden el mismo pasillo a la vez?"
+  },
+  "reglas": [
+    "Patrón de acceso: joins y transacciones entre tablas -> RDS/Aurora; clave exacta a escala masiva -> DynamoDB.",
+    "Lambda que agota conexiones -> RDS Proxy (pool) y conexiones creadas fuera del handler.",
+    "Autenticación IAM a la base: token firmado con SigV4 que vive 15 minutos; generar uno nuevo por conexión; sin contraseña (MariaDB, MySQL, PostgreSQL).",
+    "Sin contraseñas en el código -> Secrets Manager con rotación (o autenticación IAM).",
+    "Multi-AZ = disponibilidad (el standby de una instancia no atiende lecturas); read replicas = rendimiento de lectura, replicación asíncrona.",
+    "Aurora: escrituras al cluster endpoint, lecturas al reader endpoint.",
+    "Cifrado en reposo se decide al crear; cambiar la clave KMS -> snapshot manual, copia cifrada con la clave nueva y restaurar."
+  ],
+  "elementos_nuevos": {
+    "Autenticación IAM a la base": "Pase de 15 minutos que da la recepción del edificio (IAM) y se presenta a la secretaria en lugar de una contraseña",
+    "Too many connections": "El archivero tiene pocas sillas de visita; si cada taxi pide la suya en cada viaje, pronto no caben",
+    "Contraseña administrada en Secrets Manager": "Sobre sellado con la clave del archivero que la secretaria cambia sola y que el código abre al momento",
+    "Conexión fuera del handler": "La visita que se queda en su silla para atender varias consultas en lugar de levantarse cada vez"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-planning.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.Connecting.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.Endpoints.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html"
+  ]
+}

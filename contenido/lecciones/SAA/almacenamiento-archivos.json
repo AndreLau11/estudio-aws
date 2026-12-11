@@ -1,0 +1,387 @@
+{
+  "modulo": "almacenamiento-archivos",
+  "examen": "SAA",
+  "orden": 10,
+  "titulo": "Almacenamiento de archivos e hibrido: EFS, FSx, Storage Gateway, AWS Backup",
+  "imagen": "Biblioteca",
+  "dominios": ["SAA-2", "SAA-3", "SAA-4", "SAA-1"],
+  "objetivo": "Elegir el almacenamiento de archivos y de bloques correcto, conectar la oficina local con AWS y disenar respaldos y recuperacion segun rendimiento, disponibilidad y costo.",
+  "tareas_guia": [
+    "3.1 Determinar soluciones de almacenamiento de alto rendimiento y escalables: soluciones de almacenamiento hibrido, casos de uso de S3, EFS y EBS, tipos de almacenamiento (objeto, archivo, bloque)",
+    "3.5 Servicios de transferencia de datos con casos de uso (por ejemplo AWS DataSync, AWS Storage Gateway)",
+    "4.1 Disenar almacenamiento optimizado en costo: backup, tipos de volumen de bloques (HDD y SSD), opciones hibridas (DataSync, Transfer Family, Storage Gateway), seleccionar la solucion de respaldo o archivo",
+    "1.3 Implementar respaldos y replicaciones de datos; 2.2 Implementar estrategias para asegurar la durabilidad y disponibilidad de los datos (por ejemplo respaldos)",
+    "Lista in-scope (Storage): AWS Backup, Amazon EBS, Amazon EFS, Amazon FSx (todos los tipos), AWS Storage Gateway; (Migracion y transferencia): AWS DataSync, AWS Transfer Family, AWS Snow Family"
+  ],
+  "calentamiento": [
+    {
+      "id": "almacenamiento-archivos-c1",
+      "pregunta": "Varios lectores de distintos barrios necesitan abrir la misma carpeta a la vez en una biblioteca de Linux. ¿Que eliges?",
+      "opciones": {"A": "EFS", "B": "Un maletero (EBS) por carro", "C": "FSx for Windows"},
+      "correctas": ["A"],
+      "explicacion": "EFS es la biblioteca publica compartida: muchos lectores a la vez, de varios barrios, con el sistema de prestamo NFS de Linux."
+    },
+    {
+      "id": "almacenamiento-archivos-c2",
+      "pregunta": "Una oficina de Windows necesita su sistema de prestamo de siempre, con carnets de empleado de la empresa (Active Directory). ¿Que biblioteca?",
+      "opciones": {"A": "EFS", "B": "FSx for Windows File Server", "C": "S3"},
+      "correctas": ["B"],
+      "explicacion": "La biblioteca con el sistema de prestamo de Windows (SMB y Active Directory) es FSx for Windows File Server."
+    },
+    {
+      "id": "almacenamiento-archivos-c3",
+      "pregunta": "Quieres un calendario de fotocopiado que copie periodicamente libros, maleteros y archiveros desde un solo lugar. ¿Que servicio?",
+      "opciones": {"A": "AWS Backup", "B": "Storage Gateway", "C": "Elastic Disaster Recovery"},
+      "correctas": ["A"],
+      "explicacion": "AWS Backup es el servicio de fotocopiado programado de todo el acervo: defines el calendario y la retencion una vez."
+    },
+    {
+      "id": "almacenamiento-archivos-c4",
+      "pregunta": "Tu oficina entrega archivos como siempre, pero quieres que se guarden en la biblioteca de AWS y los recientes queden a mano. ¿Que pones en tu oficina?",
+      "opciones": {"A": "Un buzon de devolucion (Storage Gateway)", "B": "Una sala de lectura ultra rapida (Lustre)", "C": "Un maletero (EBS)"},
+      "correctas": ["A"],
+      "explicacion": "El buzon de devolucion en tu oficina (Storage Gateway) recibe los archivos, guarda los recientes en cache y manda los libros a AWS."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "almacenamiento-archivos-t1",
+      "titulo": "Repaso: bloque, archivo u objeto y que se comparte",
+      "analogia": "El maletero (EBS) es de un solo carro y de un solo barrio. La biblioteca (EFS o FSx) la comparten muchos lectores a la vez. La bodega de casilleros (S3) guarda cajas sueltas con etiqueta. Primero se decide cual de los tres, y despues cual biblioteca.",
+      "concepto": "EBS es almacenamiento en bloques dentro de una AZ. Multi-Attach permite conectar un volumen io1, io2 (e io2a) a hasta 16 instancias Nitro de la misma AZ, y no es compatible con gp3 ni con los HDD. EFS y FSx son almacenamiento de archivos compartido por muchos clientes; S3 es almacenamiento de objetos. Un volumen EBS no es un sistema de archivos compartido entre AZ.",
+      "clave_examen": "'Varias instancias en varias AZ leen y escriben los mismos archivos' = EFS (o FSx). 'Un volumen de baja latencia para una sola instancia' = EBS. 'Multi-Attach' = misma AZ.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t2",
+      "titulo": "Tipos de volumen EBS: SSD y HDD",
+      "analogia": "El maletero viene en varios modelos: el de uso general (gp3) da un rendimiento base fijo y se amplia por separado, el de alto desempeno (io2) es para quien necesita muchas operaciones por segundo garantizadas, y los de disco duro (st1 y sc1) son de gran capacidad y bajo precio pero no sirven para arrancar el carro.",
+      "concepto": "gp3 tiene un valor base de 3,000 IOPS y puede llegar a 80,000. Provisioned IOPS (io1 hasta 64,000 e io2 hasta 256,000 IOPS segun la referencia de la API) es para bases de datos con requisitos altos de IOPS. Throughput Optimized HDD (st1) y Cold HDD (sc1) no se pueden usar como volumen de arranque; encajan en lecturas secuenciales de grandes volumenes o datos fríos con bajo costo. Los snapshots se guardan en S3 y permiten recrear volumenes en otra AZ.",
+      "clave_examen": "'Base de datos con IOPS sostenidas muy altas' = io2. 'Equilibrio costo-rendimiento, uso general' = gp3. 'Throughput secuencial barato' = st1; 'datos fríos al menor costo' = sc1.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t3",
+      "titulo": "EFS: modos de rendimiento y de caudal",
+      "analogia": "En la biblioteca compartida, el ritmo de entrega de libros puede crecer solo segun la fila (Elastic), fijarse por contrato aunque la biblioteca sea chica (Provisioned) o depender de cuantos libros hay en el estante principal (Bursting). El modo de atencion se escoge al abrir la biblioteca y despues no cambia.",
+      "concepto": "EFS tiene tres modos de caudal (throughput): Elastic (escala automaticamente), Provisioned (lo especificas independientemente del tamano) y Bursting (escala con la cantidad de datos en Standard). El modo de rendimiento recomendado para todos los sistemas es General Purpose con Elastic para la mayoria de las cargas. Max I/O es un modo de generacion anterior para cargas altamente paralelas que toleran mas latencia; no se admite en One Zone ni con Elastic, y el modo de rendimiento no se puede cambiar cuando el sistema ya esta disponible. Un sistema Regional guarda en varias AZ; solo se permite un mount target por AZ, y One Zone tiene un unico mount target en su AZ.",
+      "clave_examen": "'Rendimiento impredecible, sin planificar' = Elastic. 'Caudal conocido, estable y mayor que el tamano del sistema' = Provisioned. 'Acceso desde varias AZ' = EFS Regional con un mount target por AZ.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/performance.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t4",
+      "titulo": "EFS: clases de almacenamiento y costo",
+      "analogia": "En la biblioteca, los libros que casi nadie pide pasan al deposito del sotano y los que casi nunca se piden al archivo del fondo: guardar sale mas barato, pero sacarlos cuesta. La regla que los muda se escribe una vez para toda la biblioteca.",
+      "concepto": "EFS Standard es el almacenamiento activo respaldado por SSD; con lifecycle management los datos pasan a EFS Infrequent Access (acceso unas pocas veces por trimestre) y EFS Archive (unas pocas veces al ano o menos). La politica por defecto de la consola mueve a IA a los 30 dias sin acceso y a Archive a los 90, sin regresar a Standard. IA tiene 128 KiB minimos facturables por archivo y Archive 90 dias minimos de almacenamiento. Archive requiere caudal Elastic. Cada sistema tiene una unica configuracion de ciclo de vida para todos sus archivos, y con la CLI o la API se define despues de crear el sistema.",
+      "clave_examen": "'Reducir el costo de un sistema de archivos con datos que rara vez se leen' = lifecycle hacia IA o Archive. EFS casi siempre cuesta mas por GB que S3: si el dato no necesita semantica de archivos, S3.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/features.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t5",
+      "titulo": "FSx for Windows: SMB, Active Directory y alta disponibilidad",
+      "analogia": "La biblioteca con el prestamo de Windows entra en operacion con dos bibliotecarios en dos barrios (Multi-AZ): si uno falla, el otro continua. La version de un solo barrio sirve para pruebas y tarda en recuperarse. Los lectores entran con sus carnets de la empresa (Active Directory).",
+      "concepto": "FSx for Windows File Server ofrece SMB completo para aplicaciones Windows y se integra con Active Directory. Los sistemas Multi-AZ usan un cluster de servidores en dos AZ (preferida y en espera) con Windows Server Failover Clustering; AWS los recomienda para la mayoria de las cargas de produccion. Single-AZ esta pensado para pruebas y desarrollo, con alrededor de 30 minutos de inactividad en una falla. DFS Namespaces funciona en ambos tipos; DFS Replication no se admite en Multi-AZ ni en Single-AZ 2. Las shadow copies no vienen habilitadas y no sustituyen los respaldos.",
+      "clave_examen": "'Migrar servidor de archivos de Windows con AD y HA entre AZ' = FSx for Windows Multi-AZ. 'Linux/NFS' = no es FSx for Windows ni se usa EFS con Windows.",
+      "fuente": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/high-availability-multiAZ.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t6",
+      "titulo": "Lustre, ONTAP y OpenZFS: las otras bibliotecas",
+      "analogia": "La sala de lectura ultra rapida (Lustre) es para investigacion pesada y se sincroniza con la bodega de casilleros (S3). Las otras bibliotecas especializadas atienden a quien ya tiene su propio reglamento: ONTAP presta con varios reglamentos a la vez (NFS, SMB, iSCSI) y OpenZFS recibe a quien viene de un servidor ZFS o Linux.",
+      "concepto": "FSx for Lustre esta optimizado para velocidad: machine learning, HPC, procesamiento de video y modelado financiero. Se puede vincular a un bucket de S3 mediante data repository associations (hasta 8 por sistema; no en Scratch 1). Los sistemas scratch estan pensados para almacenamiento temporal y no admiten respaldos; los persistentes admiten respaldos solo si no estan vinculados a S3. FSx for NetApp ONTAP admite NFS y SMB, incluso acceso multiprotocolo simultaneo, y iSCSI. FSx for OpenZFS se conecta por NFS (v3 a v4.2) y facilita mover datos desde servidores ZFS o Linux.",
+      "clave_examen": "'Cargas HPC / ML con datos en S3 y latencia muy baja' = FSx for Lustre. 'Mismos datos por NFS y SMB' o 'iSCSI en AWS' = ONTAP. 'Servidor ZFS/Linux de origen' = OpenZFS.",
+      "fuente": "https://docs.aws.amazon.com/fsx/latest/LustreGuide/create-fs-linked-data-repo.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t7",
+      "titulo": "Storage Gateway: tres buzones para tu oficina",
+      "analogia": "El buzon de devolucion en tu oficina puede ser de tres formas: uno que recibe archivos y los pasa como cajas a la bodega (File Gateway), uno que presta un estante de discos por iSCSI y manda copias a AWS (Volume Gateway) y uno que simula una cinteca para el software de respaldo (Tape Gateway). Todos guardan en cache lo que se usa mas.",
+      "concepto": "S3 File Gateway expone NFS o SMB y convierte las operaciones en objetos de S3, con cache local de los datos usados recientemente. Volume Gateway expone volumenes iSCSI: en modo cached el dato primario vive en S3 con cache local; en modo stored el dato primario esta local y se respalda en snapshots asincronos en S3. Tape Gateway presenta cintas virtuales (iSCSI-VTL) al software de respaldo y guarda en S3. Amazon FSx File Gateway ya no esta disponible para clientes nuevos, y el Storage Gateway Hardware Appliance dejo de ofrecerse el 12 de mayo de 2025.",
+      "clave_examen": "'Aplicacion local con NFS/SMB y los datos terminan en S3, con cache' = S3 File Gateway. 'Reemplazar cintas fisicas sin cambiar el software de respaldo' = Tape Gateway. 'Iscsi con datos locales y snapshots en la nube' = Volume Gateway stored.",
+      "fuente": "https://docs.aws.amazon.com/storagegateway/latest/vgw/WhatIsStorageGateway.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t8",
+      "titulo": "Mover datos: DataSync, Transfer Family y Snow",
+      "analogia": "El camion de la carretera (DataSync) lleva y acomoda los archivos de forma programada por la ruta de red; el mostrador de recepcion para socios (Transfer Family) los recibe por SFTP, FTPS o FTP; y el contenedor fisico que mandaban a casa (Snow) ya no se vende a clientes nuevos.",
+      "concepto": "DataSync mueve datos entre NFS, SMB, HDFS o almacenamiento de objetos locales y S3, EFS o FSx mediante un agente; no permite transferir entre Regiones con ubicaciones NFS, SMB, HDFS u objeto, y NFS usa el puerto TCP 2049. Transfer Family ofrece SFTP, FTPS, FTP y AS2 hacia S3 o EFS (AS2 solo con S3). Snowball Edge es 'end of sale' desde el 7 de noviembre de 2025 y AWS dejara de dar soporte a los dispositivos Snowball en las Regiones comerciales el 31 de diciembre de 2026; para clientes nuevos AWS recomienda DataSync para transferencias en linea y AWS Data Transfer Terminal para transferencias fisicas.",
+      "clave_examen": "'Migracion y sincronizacion programada desde NAS NFS/SMB' = DataSync. 'Socios envian archivos por SFTP a S3' = Transfer Family. Opciones con Snowball Edge para clientes nuevos = ya no son viables.",
+      "fuente": "https://docs.aws.amazon.com/datasync/latest/userguide/working-with-locations.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t9",
+      "titulo": "AWS Backup: copias entre Regiones y boveda a prueba de borrado",
+      "analogia": "El fotocopiado programado puede guardar sus copias en una boveda con candado: en modo gobernanza lo abre quien tenga permiso; en modo compliance, una vez vencido el periodo de gracia, nadie la abre antes de tiempo. Hay ademas una boveda aislada que siempre viene con candado compliance y se puede compartir con otra cuenta para restaurar.",
+      "concepto": "AWS Backup Vault Lock tiene modo governance (quien tenga permisos suficientes puede quitarlo) y modo compliance (no se puede eliminar la boveda con puntos de recuperacion una vez termina el periodo de gracia, que debe ser de al menos 3 dias). Una logically air-gapped vault siempre trae Vault Lock en modo compliance, cifra por defecto con una llave propiedad de AWS (o una llave administrada por el cliente) y se puede compartir con AWS RAM o aprobacion multiparte para restaurar desde otra cuenta; las bovedas estandar no admiten RAM. Para DR en una segunda Region se recomienda copiar los puntos de recuperacion entre Regiones a una boveda con lock.",
+      "clave_examen": "'Respaldos inmutables ante ransomware o administrador malicioso' = Vault Lock compliance o logically air-gapped vault. 'Politica de retencion centralizada de varios servicios' = AWS Backup con backup plans.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t10",
+      "titulo": "Elastic Disaster Recovery: la sala de respaldo siempre al dia",
+      "analogia": "En vez de sacar fotocopias cada tanto, la sala de respaldo recibe una copia continua de los libros en su sala trasera (staging area). Si la biblioteca principal falla, se abre la sala de respaldo en minutos, y la puerta de entrada (DNS) se redirige aparte.",
+      "concepto": "AWS Elastic Disaster Recovery replica de forma continua a nivel de bloque hacia un area de preparacion de bajo costo, en una subred que se crea antes de la configuracion (se recomienda una subred dedicada) donde los servidores de replicacion son instancias EC2 con volumenes EBS. La documentacion cita RPO de segundos (tipicamente menos de un segundo) y RTO tipico de 5 a 20 minutos. Al recuperar lanza instancias con el estado mas reciente; el reenrutamiento del trafico queda fuera del servicio y se hace por ejemplo con Route 53. AWS Backup, en cambio, toma copias puntuales programadas.",
+      "clave_examen": "'RPO de segundos y RTO de minutos para servidores existentes con costo bajo en espera' = Elastic Disaster Recovery. 'Retener copias por meses o anos' = AWS Backup.",
+      "fuente": "https://docs.aws.amazon.com/drs/latest/userguide/CloudEndure-Concepts.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "almacenamiento-archivos-p1",
+      "despues_de": "almacenamiento-archivos-t1",
+      "pregunta_libre": "Un cluster de instancias Linux en tres AZ necesita leer y escribir los mismos archivos. ¿Sirve Multi-Attach de EBS?",
+      "respuesta": "No: Multi-Attach conecta un volumen io1/io2 a hasta 16 instancias Nitro pero solo dentro de la misma AZ. Para varias AZ se usa EFS.",
+      "nucleo": "Multi-Attach = misma AZ; varias AZ = EFS"
+    },
+    {
+      "id": "almacenamiento-archivos-p2",
+      "despues_de": "almacenamiento-archivos-t4",
+      "pregunta_libre": "Un sistema de EFS crece y el 90 % de los archivos no se leen desde hace meses. ¿Como reduces el costo sin borrar nada?",
+      "respuesta": "Configurar lifecycle management para pasar los archivos sin acceso a EFS Infrequent Access y despues a Archive (esta ultima requiere caudal Elastic).",
+      "nucleo": "Lifecycle hacia IA o Archive"
+    },
+    {
+      "id": "almacenamiento-archivos-p3",
+      "despues_de": "almacenamiento-archivos-t6",
+      "pregunta_libre": "Un cluster de entrenamiento de ML lee datasets de S3 con latencia de sub-milisegundos y necesita un sistema de archivos paralelo. ¿Que usas?",
+      "respuesta": "FSx for Lustre vinculado al bucket de S3 (data repository association): sistema de archivos de alto rendimiento para ML y HPC que se sincroniza con S3.",
+      "nucleo": "FSx for Lustre vinculado a S3"
+    },
+    {
+      "id": "almacenamiento-archivos-p4",
+      "despues_de": "almacenamiento-archivos-t9",
+      "pregunta_libre": "Debes garantizar que ni un administrador pueda borrar los respaldos antes de 1 ano. ¿Que configuras en AWS Backup?",
+      "respuesta": "Una boveda con Vault Lock en modo compliance (con periodo de gracia de al menos 3 dias) o una logically air-gapped vault, que siempre trae compliance.",
+      "nucleo": "Vault Lock compliance"
+    }
+  ],
+  "pares": [
+    {
+      "a": "EFS",
+      "b": "FSx for Windows File Server",
+      "a_es": "Biblioteca publica compartida para Linux (NFS), crece y se encoge sola",
+      "b_es": "Biblioteca con el prestamo de Windows (SMB y Active Directory)",
+      "como_distinguir": "¿Clientes Linux/NFS? EFS. ¿Windows, SMB y AD? FSx for Windows."
+    },
+    {
+      "a": "FSx for Lustre",
+      "b": "EFS",
+      "a_es": "Sala de lectura ultra rapida para HPC y ML, ligada a S3",
+      "b_es": "Biblioteca compartida de uso general para Linux",
+      "como_distinguir": "¿HPC con latencia minima y datos en S3? Lustre. ¿Carpeta compartida de uso general? EFS."
+    },
+    {
+      "a": "AWS Backup",
+      "b": "Elastic Disaster Recovery",
+      "a_es": "Fotocopiado programado con retencion larga",
+      "b_es": "Sala de respaldo con copia continua para reabrir en minutos",
+      "como_distinguir": "¿Retener y restaurar versiones? Backup. ¿RPO de segundos y RTO de minutos? Elastic DR."
+    },
+    {
+      "a": "S3 File Gateway",
+      "b": "Volume Gateway",
+      "a_es": "Buzon que recibe archivos (NFS/SMB) y los guarda como cajas en S3",
+      "b_es": "Buzon que presta estantes de discos por iSCSI con copias en AWS",
+      "como_distinguir": "¿Archivos que terminan como objetos en S3? File Gateway. ¿Discos de bloque por iSCSI? Volume Gateway."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "almacenamiento-archivos-m1",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A company runs a content management application on Linux EC2 instances in an Auto Scaling group across three Availability Zones. All instances must read and write the same shared directory of files. Throughput requirements change unpredictably during the day, and the company wants the LEAST operational overhead. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa ejecuta una aplicación de gestión de contenido en instancias EC2 Linux de un Auto Scaling group en tres Availability Zones. Todas las instancias deben leer y escribir el mismo directorio compartido de archivos. Los requisitos de caudal cambian de forma impredecible durante el día y la empresa quiere el MENOR esfuerzo operativo. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "A Regional Amazon EFS file system with one mount target per Availability Zone and Elastic throughput.",
+        "B": "An EBS io2 volume with Multi-Attach enabled and attached to all instances.",
+        "C": "An Amazon FSx for Windows File Server Single-AZ file system.",
+        "D": "An S3 bucket mounted by each instance with a custom script."
+      },
+      "opciones_es": {
+        "A": "Un sistema de archivos Regional de Amazon EFS con un mount target por Availability Zone y caudal Elastic.",
+        "B": "Un volumen EBS io2 con Multi-Attach habilitado conectado a todas las instancias.",
+        "C": "Un sistema de archivos Amazon FSx for Windows File Server de una sola AZ (Single-AZ).",
+        "D": "Un bucket de S3 montado en cada instancia con un script personalizado."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "shared directory across three AZs + unpredictable throughput + least overhead",
+      "explicacion": "La biblioteca publica compartida (EFS Regional) tiene una puerta de acceso por barrio y entrega el ritmo de libros que pida la fila (Elastic), sin que nadie planee capacidad. El maletero (EBS) solo sirve a carros del mismo barrio.",
+      "distractores": {
+        "B": "Multi-Attach solo conecta instancias Nitro de la misma AZ, no tres AZ, y un volumen de bloques no es un sistema de archivos compartido.",
+        "C": "Es la biblioteca de Windows (SMB) en un solo barrio: para Linux/NFS no corresponde y Single-AZ no cumple con tres AZ.",
+        "D": "Montar la bodega de casilleros con un script agrega trabajo propio y no ofrece semantica de archivos completa."
+      },
+      "regla": "Archivos compartidos para Linux entre varias AZ y caudal variable -> EFS Regional con Elastic; Multi-Attach = misma AZ.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/performance.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m2",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A company is migrating an on-premises Windows file server to AWS. The shares use SMB, ACLs tied to the company's Microsoft Active Directory, and the file system must remain available if an Availability Zone fails. Which solution should a solutions architect recommend?",
+      "enunciado_es": "Una empresa migra a AWS un servidor de archivos Windows local. Los recursos compartidos usan SMB, ACL ligadas al Microsoft Active Directory de la empresa, y el sistema de archivos debe seguir disponible si falla una Availability Zone. ¿Qué solución debería recomendar un arquitecto de soluciones?",
+      "opciones": {
+        "A": "Amazon EFS Regional file system",
+        "B": "Amazon FSx for Windows File Server with a Multi-AZ deployment joined to the company's Active Directory",
+        "C": "Amazon FSx for Windows File Server with a Single-AZ deployment and daily backups",
+        "D": "AWS Storage Gateway Tape Gateway"
+      },
+      "opciones_es": {
+        "A": "Un sistema de archivos Regional de Amazon EFS",
+        "B": "Amazon FSx for Windows File Server con despliegue Multi-AZ unido al Active Directory de la empresa",
+        "C": "Amazon FSx for Windows File Server con despliegue Single-AZ y respaldos diarios",
+        "D": "AWS Storage Gateway Tape Gateway"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "SMB + Active Directory + survive AZ failure",
+      "explicacion": "La biblioteca con el prestamo de Windows (SMB y AD) en su version con dos bibliotecarios en dos barrios (Multi-AZ) sigue atendiendo si un barrio se apaga.",
+      "distractores": {
+        "A": "EFS usa NFS y no soporta instancias Windows; no es la biblioteca de prestamo SMB.",
+        "C": "Single-AZ esta pensado para pruebas, con unos 30 minutos de inactividad en una falla; los respaldos no dan disponibilidad.",
+        "D": "Tape Gateway simula cintas para software de respaldo, no es un servidor de archivos."
+      },
+      "regla": "Windows + SMB + AD + alta disponibilidad entre AZ -> FSx for Windows Multi-AZ; NFS/Linux -> EFS.",
+      "fuente": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/high-availability-multiAZ.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m3",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A research team trains machine learning models on a 40 TB dataset stored in Amazon S3. Hundreds of compute nodes must read the dataset in parallel with very high throughput and low latency through a POSIX-style file system, and results must be written back to S3. Which solution meets these requirements?",
+      "enunciado_es": "Un equipo de investigación entrena modelos de machine learning con un dataset de 40 TB almacenado en Amazon S3. Cientos de nodos de cómputo deben leer el dataset en paralelo con muy alto rendimiento y baja latencia a través de un sistema de archivos tipo POSIX, y los resultados deben escribirse de vuelta en S3. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Amazon FSx for Lustre linked to the S3 bucket through a data repository association",
+        "B": "Amazon EFS with Max I/O performance mode",
+        "C": "Amazon FSx for Windows File Server",
+        "D": "An EBS gp3 volume per node loaded from S3"
+      },
+      "opciones_es": {
+        "A": "Amazon FSx for Lustre vinculado al bucket de S3 mediante una data repository association",
+        "B": "Amazon EFS con el modo de rendimiento Max I/O",
+        "C": "Amazon FSx for Windows File Server",
+        "D": "Un volumen EBS gp3 por nodo cargado desde S3"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "ML + parallel + very high throughput + data in S3",
+      "explicacion": "La sala de lectura ultra rapida para investigacion (Lustre) esta pensada para ML y HPC y se sincroniza con la bodega de casilleros (S3) mediante una asociacion de repositorio.",
+      "distractores": {
+        "B": "Max I/O es un modo de generacion anterior, mayor latencia y no se recomienda; no es una sala de lectura pensada para HPC ni se vincula a S3.",
+        "C": "Es la biblioteca de Windows (SMB): no esta pensada para cargas HPC con Linux.",
+        "D": "Un maletero por nodo no es un sistema de archivos compartido y obliga a copiar el dataset 40 TB por nodo."
+      },
+      "regla": "HPC o ML con datos en S3 y latencia muy baja -> FSx for Lustre con data repository association; scratch es temporal y sin respaldos.",
+      "fuente": "https://docs.aws.amazon.com/fsx/latest/LustreGuide/create-fs-linked-data-repo.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m4",
+      "dominio": "SAA-1",
+      "seleccion": 2,
+      "enunciado": "A company must protect its AWS Backup recovery points against ransomware and against deletion by a compromised administrator account. The backups must be immutable for their retention period, and the company wants a recoverable copy available from a separate account. Which TWO actions meet these requirements? (Select TWO)",
+      "enunciado_es": "Una empresa debe proteger sus puntos de recuperación de AWS Backup contra ransomware y contra el borrado por parte de una cuenta de administrador comprometida. Los respaldos deben ser inmutables durante su periodo de retención, y la empresa quiere una copia recuperable disponible desde una cuenta separada. ¿Cuáles DOS acciones cumplen estos requisitos? (Elige DOS)",
+      "opciones": {
+        "A": "Apply AWS Backup Vault Lock in compliance mode on the backup vault, after the grace period.",
+        "B": "Copy recovery points to a logically air-gapped vault and share it with the recovery account.",
+        "C": "Apply Vault Lock in governance mode and rely on IAM permissions to keep administrators out.",
+        "D": "Keep the recovery points in the standard vault and add an IAM deny to the administrator role.",
+        "E": "Replicate the source volume snapshots to the same account with manual copies."
+      },
+      "opciones_es": {
+        "A": "Aplicar AWS Backup Vault Lock en modo compliance a la bóveda de respaldos, una vez pasado el periodo de gracia.",
+        "B": "Copiar los puntos de recuperación a una logically air-gapped vault y compartirla con la cuenta de recuperación.",
+        "C": "Aplicar Vault Lock en modo governance y confiar en los permisos de IAM para mantener fuera a los administradores.",
+        "D": "Mantener los puntos de recuperación en la bóveda estándar y agregar un deny de IAM al rol del administrador.",
+        "E": "Replicar los snapshots de los volúmenes de origen en la misma cuenta con copias manuales."
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "immutable + compromised administrator + copy from a separate account",
+      "explicacion": "El candado compliance en la boveda de fotocopias impide borrarlas antes de tiempo, incluso a un administrador; y la boveda aislada, que siempre trae ese candado, se comparte con otra cuenta para poder restaurar.",
+      "distractores": {
+        "C": "En modo governance quien tenga permisos suficientes puede quitar el candado: un administrador comprometido podria hacerlo.",
+        "D": "Un deny de IAM depende de la misma cuenta que se supone comprometida; no es inmutabilidad real.",
+        "E": "Copias manuales en la misma cuenta no se protegen del mismo administrador ni dan una copia en cuenta separada."
+      },
+      "regla": "Respaldos inmutables ante admin comprometido -> Vault Lock compliance o logically air-gapped vault (siempre compliance, compartible por RAM).",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m5",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A company has a 150 TB on-premises NAS that exposes NFS shares. The company has a 10 Gbps AWS Direct Connect connection and wants to copy the data to Amazon S3 and then keep S3 synchronized with changes on a schedule until cutover. The company is a new AWS customer. Which solution is the MOST appropriate?",
+      "enunciado_es": "Una empresa tiene un NAS local de 150 TB que expone recursos compartidos NFS. La empresa tiene una conexión de AWS Direct Connect de 10 Gbps y quiere copiar los datos a Amazon S3 y luego mantener S3 sincronizado con los cambios de forma programada hasta el corte final. La empresa es cliente nuevo de AWS. ¿Qué solución es la MÁS apropiada?",
+      "opciones": {
+        "A": "Order an AWS Snowball Edge device and ship the data.",
+        "B": "Deploy an AWS DataSync agent on premises and create a scheduled task from the NFS location to the S3 bucket.",
+        "C": "Use AWS Transfer Family with an SFTP endpoint and upload the files manually.",
+        "D": "Create an S3 File Gateway and copy the data by hand."
+      },
+      "opciones_es": {
+        "A": "Pedir un dispositivo AWS Snowball Edge y enviar los datos.",
+        "B": "Desplegar un agente de AWS DataSync en el sitio y crear una tarea programada desde la ubicación NFS hacia el bucket de S3.",
+        "C": "Usar AWS Transfer Family con un endpoint SFTP y subir los archivos manualmente.",
+        "D": "Crear un S3 File Gateway y copiar los datos a mano."
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "NFS NAS + Direct Connect + scheduled sync + new customer",
+      "explicacion": "El camion que viaja por la carretera privada (DataSync) lleva y acomoda los archivos desde el NAS NFS y repite la sincronizacion programada. El contenedor fisico (Snowball Edge) ya no se vende a clientes nuevos y la red de 10 Gbps alcanza.",
+      "distractores": {
+        "A": "Snowball Edge es 'end of sale' desde el 7 de noviembre de 2025: no se ofrece a clientes nuevos.",
+        "C": "Transfer Family es la ventanilla de recepcion para socios por SFTP; copiar a mano no sincroniza.",
+        "D": "File Gateway sirve para acceso continuo desde aplicaciones locales con cache; copiar a mano no automatiza la sincronizacion."
+      },
+      "regla": "Migracion y sincronizacion programada de NFS/SMB a S3, EFS o FSx -> DataSync; Snowball Edge ya no es opcion para clientes nuevos.",
+      "fuente": "https://docs.aws.amazon.com/snowball/latest/developer-guide/snowball-edge-availability-change.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "rds",
+    "pregunta": "En la biblioteca los libros estan sueltos o en estantes compartidos. ¿Y si lo que guardas son fichas de clientes relacionadas entre si, con una secretaria que se encarga del mantenimiento, de la suplente en otro barrio y de las fotocopias para consulta?"
+  },
+  "reglas": [
+    "Archivos compartidos entre AZ para Linux/NFS -> EFS Regional (General Purpose + Elastic); Windows/SMB/AD -> FSx for Windows Multi-AZ; HPC o ML ligado a S3 -> FSx for Lustre.",
+    "Multi-Attach (io1/io2, hasta 16 instancias Nitro) funciona solo en la misma AZ; un volumen EBS no es un sistema de archivos compartido.",
+    "Costo de EFS: lifecycle management hacia IA o Archive (Archive requiere caudal Elastic); si no hace falta semantica de archivos, S3.",
+    "gp3 = uso general con base de 3,000 IOPS; io2 = muchas IOPS garantizadas; st1 y sc1 (HDD) no sirven como volumen de arranque.",
+    "Oficina local con NFS/SMB hacia S3 con cache -> S3 File Gateway; iSCSI -> Volume Gateway; reemplazar cintas -> Tape Gateway.",
+    "Migrar o sincronizar NFS/SMB en linea -> DataSync; socios por SFTP a S3 o EFS -> Transfer Family; Snowball Edge ya no es opcion para clientes nuevos (sin soporte desde 2026-12-31).",
+    "Respaldos centralizados y retencion -> AWS Backup; inmutables -> Vault Lock compliance o boveda aislada; RPO de segundos y RTO de minutos para servidores -> Elastic Disaster Recovery."
+  ],
+  "elementos_nuevos": {
+    "Tipos de volumen EBS (gp3, io2, st1, sc1)": "Modelos de maletero: de uso general, de alto desempeno con muchas operaciones por segundo, y de disco duro de gran capacidad y bajo precio (st1 para lectura secuencial, sc1 para datos fríos); los de disco duro no sirven para arrancar el carro",
+    "EBS Multi-Attach": "Un mismo maletero conectado a varios carros, pero solo dentro del mismo barrio",
+    "Modos de caudal de EFS (Elastic, Provisioned, Bursting)": "Ritmo de entrega de libros de la biblioteca: crece solo segun la fila / se fija por contrato / depende de cuantos libros hay en el estante principal",
+    "Mount target de EFS": "La puerta de acceso de la biblioteca en cada barrio (una por AZ)",
+    "EFS IA y Archive (lifecycle)": "El deposito del sotano y el archivo del fondo de la biblioteca: guardar sale mas barato, pero sacar un libro cuesta",
+    "FSx for Windows Multi-AZ vs Single-AZ": "Dos bibliotecarios en dos barrios (si uno falla, el otro continua) vs un solo bibliotecario",
+    "Data repository association (Lustre)": "El cordon que une una carpeta de la sala de lectura rapida con una bodega de casilleros (S3)",
+    "Scratch vs persistente (Lustre)": "Sala de lectura temporal que se desmonta al terminar (sin respaldos) vs sala que se queda y se puede respaldar",
+    "S3 File Gateway / Volume Gateway / Tape Gateway": "El buzon de devolucion de tu oficina en sus tres versiones: recibe archivos y los pasa a la bodega / presta estantes de discos por iSCSI / simula una cinteca para el software de respaldo",
+    "AWS Transfer Family": "Ventanilla de recepcion de la biblioteca para socios que entregan archivos por SFTP, FTPS o FTP",
+    "Logically air-gapped vault": "Boveda de fotocopias aislada que siempre trae el candado compliance y se puede compartir con otra empresa del grupo para restaurar",
+    "Vault Lock governance vs compliance (AWS Backup)": "Candado que abre quien tiene permiso especial / candado que ni el dueno abre despues del periodo de gracia"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain3.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain4.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-in-scope-services.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html",
+    "https://docs.aws.amazon.com/efs/latest/ug/performance.html",
+    "https://docs.aws.amazon.com/efs/latest/ug/features.html",
+    "https://docs.aws.amazon.com/efs/latest/ug/accessing-fs.html",
+    "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/high-availability-multiAZ.html",
+    "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/dfs-r.html",
+    "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/shadow-copies-fsxW.html",
+    "https://docs.aws.amazon.com/fsx/latest/LustreGuide/create-fs-linked-data-repo.html",
+    "https://docs.aws.amazon.com/fsx/latest/LustreGuide/using-backups-fsx.html",
+    "https://docs.aws.amazon.com/storagegateway/latest/vgw/WhatIsStorageGateway.html",
+    "https://docs.aws.amazon.com/filegateway/latest/filefsxw/what-is-file-fsxw.html",
+    "https://docs.aws.amazon.com/datasync/latest/userguide/working-with-locations.html",
+    "https://docs.aws.amazon.com/transfer/latest/userguide/what-is-aws-transfer-family.html",
+    "https://docs.aws.amazon.com/snowball/latest/developer-guide/snowball-edge-availability-change.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html",
+    "https://docs.aws.amazon.com/drs/latest/userguide/CloudEndure-Concepts.html"
+  ]
+}

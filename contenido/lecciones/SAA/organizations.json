@@ -1,0 +1,368 @@
+{
+  "modulo": "organizations",
+  "examen": "SAA",
+  "orden": 3,
+  "titulo": "Organizations y gobierno multi-cuenta",
+  "imagen": "Grupo corporativo con varias empresas",
+  "dominios": ["SAA-1", "SAA-4"],
+  "objetivo": "Disenar una estrategia multi-cuenta: saber que limita una SCP o una RCP y que no, como se evalua la herencia por OU, cuando usar Control Tower o RAM y como la facturacion consolidada reparte descuentos.",
+  "tareas_guia": [
+    "1.1 Acceso entre varias cuentas y estrategia de seguridad multi-cuenta (AWS Control Tower, SCP)",
+    "1.1 Politicas basadas en recursos y guardrails de permisos",
+    "4.1 / 4.2 / 4.3 / 4.4 Caracteristicas de gestion de costos: etiquetas de asignacion y facturacion multi-cuenta"
+  ],
+  "calentamiento": [
+    {
+      "id": "organizations-c1",
+      "pregunta": "En el holding, ¿que empresa paga las facturas de todo el grupo?",
+      "opciones": {"A": "Cada empresa paga la suya", "B": "La oficina matriz (cuenta de administracion)", "C": "La division con mas empresas"},
+      "correctas": ["B"],
+      "explicacion": "La cuenta de administracion (management account) es la oficina matriz: paga todas las facturas del grupo."
+    },
+    {
+      "id": "organizations-c2",
+      "pregunta": "La politica corporativa del holding dice 'ninguna empresa puede abrir negocios en ciertas ciudades'. ¿Esa politica da permiso a alguien para abrir negocios en las demas ciudades?",
+      "opciones": {"A": "Si, a todos los empleados", "B": "No, solo pone el limite maximo", "C": "Si, pero solo a los gerentes"},
+      "correctas": ["B"],
+      "explicacion": "La SCP es la politica corporativa que limita; no da permisos por si sola. Los permisos los siguen dando las credenciales (IAM)."
+    },
+    {
+      "id": "organizations-c3",
+      "pregunta": "Las empresas del holding compran muchos servicios. ¿Como se logra una sola factura y mejor descuento por volumen?",
+      "opciones": {"A": "Con la facturacion consolidada del holding", "B": "Pidiendo descuento a cada proveedor por separado", "C": "Comprando todo desde una sola empresa"},
+      "correctas": ["A"],
+      "explicacion": "La facturacion consolidada junta el uso de todas las empresas en una sola factura del holding y aprovecha el volumen combinado."
+    },
+    {
+      "id": "organizations-c4",
+      "pregunta": "El holding quiere abrir una empresa nueva ya con las reglas del grupo puestas. ¿Que ventanilla usa?",
+      "opciones": {"A": "Account Factory de Control Tower", "B": "Una hoja en blanco", "C": "La oficina de otra empresa"},
+      "correctas": ["A"],
+      "explicacion": "Control Tower es el manual para abrir una empresa nueva con las reglas puestas; Account Factory es la ventanilla que la abre con la plantilla aprobada."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "organizations-t1",
+      "titulo": "Repaso: el holding, sus divisiones y los dos modos",
+      "analogia": "El holding agrupa empresas (cuentas) en divisiones (OU). La oficina matriz (cuenta de administracion) paga la factura. El holding puede funcionar 'completo' (con reglas corporativas) o solo como junta de facturas.",
+      "concepto": "Organizations tiene dos conjuntos de funciones. Todas las funciones (el valor por defecto al crear la organizacion) incluyen la facturacion consolidada, la integracion con servicios y las politicas de la organizacion (SCP, RCP, etc.). Solo facturacion consolidada genera una factura unica y nada mas. Se puede pasar de solo facturacion a todas las funciones, pero no al reves; las cuentas invitadas deben aprobar el cambio.",
+      "clave_examen": "'Apply SCPs' o 'organization policies' requiere todas las funciones (all features). Con solo facturacion consolidada no hay SCP.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html"
+    },
+    {
+      "id": "organizations-t2",
+      "titulo": "SCP: limita, no concede, y a quien no alcanza",
+      "analogia": "La politica corporativa fija el techo de todas las empresas del grupo, hasta para la llave maestra de cada empresa. Pero no manda sobre la oficina matriz y no da ninguna puerta nueva por si sola.",
+      "concepto": "Una SCP fija los permisos maximos disponibles para usuarios y roles IAM de las cuentas miembro; no concede permisos, esos siguen viniendo de politicas de identidad o de recursos. Afecta al usuario root de las cuentas miembro. NO afecta a los usuarios y roles de la cuenta de administracion, ni a los roles vinculados a servicios (service-linked roles). Solo afecta a principales de cuentas de la organizacion: una bucket policy que concede acceso a una cuenta externa no queda limitada por la SCP de la cuenta duena del bucket.",
+      "clave_examen": "'Restrict the root user of member accounts' = SCP. 'Restrict management account users' = una SCP no sirve.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+    },
+    {
+      "id": "organizations-t3",
+      "titulo": "Como se evalua una SCP por la jerarquia",
+      "analogia": "Para que una empresa pueda hacer algo, cada nivel hacia arriba (holding, division, la propia empresa) debe tenerlo permitido. Para que no pueda, basta que UN nivel lo prohiba.",
+      "concepto": "Para permitir una accion hay que tener un Allow explicito en cada nivel: raiz, cada OU en la ruta y la cuenta. Por eso Organizations adjunta la SCP administrada FullAWSAccess a todos los niveles (estrategia de lista de denegacion). Si se quita FullAWSAccess sin reemplazarla, todas las acciones fallan. Para una lista de permitidos se reemplaza FullAWSAccess por una SCP con solo los servicios deseados. Un Deny en cualquier nivel afecta a todo lo que esta debajo. Varias SCP en el mismo nivel permiten la union de sus Allow; entre niveles, la interseccion.",
+      "clave_examen": "'Allow only these services in OU X' = quitar FullAWSAccess de la OU y adjuntar la lista. Dejar FullAWSAccess y agregar otro Allow no restringe nada.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html"
+    },
+    {
+      "id": "organizations-t4",
+      "titulo": "RCP: la politica corporativa sobre los bienes",
+      "analogia": "Una RCP no manda sobre los empleados sino sobre los bienes del grupo (bodegas, colas, llaves): fija que se puede hacer con ellos, venga quien venga, incluso gente de fuera del grupo.",
+      "concepto": "Las resource control policies (RCP) fijan el maximo de permisos sobre los recursos de las cuentas miembro, sin conceder nada. Se usan cuando se necesita restringir a principales externos a la organizacion que acceden a recursos de la organizacion (la SCP solo cubre a los principales de las cuentas de la organizacion). Afectan a todo principal que acceda al recurso, incluido el usuario root, pero no a los roles vinculados a servicios, ni a los recursos de la cuenta de administracion. Solo aplican a un subconjunto de servicios (por ejemplo S3, SQS, KMS, Secrets Manager, STS, DynamoDB).",
+      "clave_examen": "'Prevent principals outside the organization from accessing our buckets, regardless of bucket policy' = RCP. 'Limit what our own roles can do' = SCP.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html"
+    },
+    {
+      "id": "organizations-t5",
+      "titulo": "Capas que se suman: SCP, boundary y politica de identidad",
+      "analogia": "Una puerta se abre solo si pasa por todas las rejas: la politica corporativa, el techo del puesto y el reglamento de la credencial. Una sola reja cerrada basta para que no pase.",
+      "concepto": "Si hay un permissions boundary y una SCP, ambos y la politica de identidad deben permitir la accion: los permisos efectivos son la interseccion. Un usuario sin politicas IAM no tiene acceso aunque la SCP permita todo. AWS recomienda no adjuntar SCP a la raiz sin probarlas: crear una OU de prueba y mover cuentas de a poco, y usar los datos de ultimo acceso del servicio (service last accessed) para ver que se usa.",
+      "clave_examen": "AdministratorAccess en un usuario no supera una SCP que niega: SCP y Deny ganan.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+    },
+    {
+      "id": "organizations-t6",
+      "titulo": "Facturacion consolidada: una factura y descuentos compartidos",
+      "analogia": "El holding trata a todas sus empresas como una sola a la hora de pagar: una factura, y los contratos de largo plazo comprados por una empresa pueden beneficiar a las otras.",
+      "concepto": "Con facturacion consolidada, Organizations trata a todas las cuentas como una sola para facturar: una factura, cargos rastreables por cuenta y uso combinado para descuentos por volumen. Los descuentos por hora de las Reserved Instances (y de los Savings Plans) comprados por una cuenta pueden aplicarse al uso de las demas cuentas de la organizacion. Puedes desactivar ese reparto en las preferencias de Billing. Con billing transfer, RI y Savings Plans solo aplican a la organizacion donde se compraron.",
+      "clave_examen": "'Share unused Reserved Instance discount between accounts' = facturacion consolidada (por defecto compartido); se puede desactivar el reparto.",
+      "fuente": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/ri-behavior.html"
+    },
+    {
+      "id": "organizations-t7",
+      "titulo": "Control Tower: landing zone, controles y Account Factory",
+      "analogia": "Control Tower entrega el terreno ya urbanizado (landing zone) con reglas vigiladas (controles) y una ventanilla (Account Factory) que abre empresas nuevas con la plantilla aprobada. Por debajo usa al holding (Organizations).",
+      "concepto": "AWS Control Tower orquesta Organizations, Service Catalog e IAM Identity Center para crear una landing zone. Los controles (guardrails) tienen comportamiento preventivo (se implementan con SCP, RCP y declarative policies), detectivo (reglas de AWS Config) o proactivo (hooks de CloudFormation que bloquean recursos no conformes antes de aprovisionarlos). Account Factory es una plantilla configurable para crear cuentas con configuraciones aprobadas. Un panel muestra cuentas, controles y recursos no conformes; detecta deriva (drift).",
+      "clave_examen": "'Set up a multi-account environment following best practices with the least effort + self-service account creation' = Control Tower. 'Detective control' = Config; 'preventive' = SCP/RCP.",
+      "fuente": "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html"
+    },
+    {
+      "id": "organizations-t8",
+      "titulo": "RAM: compartir un bien en lugar de duplicarlo",
+      "analogia": "Una empresa compra una bodega o maquinaria y las demas la usan como si fuera suya, sin comprar copias. La duena sigue siendo la empresa que la compro.",
+      "concepto": "AWS RAM comparte recursos entre cuentas, con una organizacion o con OU especificas (tambien con cuentas por ID, y algunos tipos con roles y usuarios). El recurso se crea una vez; los consumidores lo ven como si fuera nativo (una subred compartida aparece en la consola de VPC). Despues de habilitar el uso compartido dentro de la organizacion no se necesitan invitaciones; con cuentas ajenas si. El duenio conserva la propiedad y el permiso asociado al share fija el maximo; los administradores de la otra cuenta aun deben conceder acceso con politicas IAM. RAM no tiene costo adicional.",
+      "clave_examen": "'Share subnets / Transit Gateway across accounts without duplicating' = RAM. Frente a una resource policy, RAM permite compartir con una OU sin listar cada ID de cuenta.",
+      "fuente": "https://docs.aws.amazon.com/ram/latest/userguide/what-is.html"
+    },
+    {
+      "id": "organizations-t9",
+      "titulo": "Registro central: el trail de la organizacion",
+      "analogia": "El libro de actas del holding anota todo lo que hacen todas las empresas; las empresas pueden verlo, pero no pueden borrar ni cambiar sus paginas.",
+      "concepto": "Un trail de organizacion de CloudTrail registra los eventos de todas las cuentas miembro. Lo crea la cuenta de administracion o un administrador delegado. Las cuentas miembro lo ven pero no pueden modificarlo ni eliminarlo, asi el registro centralizado queda bajo control administrativo. Complementa a los guardrails: las SCP previenen, el trail deja evidencia.",
+      "clave_examen": "'Member accounts must not be able to disable logging' = trail de la organizacion (+ SCP que niegue detener CloudTrail).",
+      "fuente": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-trail-organization.html"
+    },
+    {
+      "id": "organizations-t10",
+      "titulo": "Patrones tipicos de SCP en un diseno multi-cuenta",
+      "analogia": "Las reglas corporativas mas comunes: ninguna empresa puede salirse del holding, ninguna puede abrir negocios en ciudades no autorizadas, y la division de pruebas solo puede usar unos pocos servicios.",
+      "concepto": "Ejemplos de uso: negar organizations:LeaveOrganization para que las cuentas no abandonen la organizacion; limitar Regiones con una condicion sobre aws:RequestedRegion; reemplazar FullAWSAccess en una OU de pruebas por una lista de servicios permitidos. Estas SCP se aplican a miembros, no a la cuenta de administracion, por lo que conviene no desplegar cargas en ella.",
+      "clave_examen": "Guardrails que ninguna cuenta puede quitar -> SCP con Deny a nivel de raiz u OU; recuerda que no cubren la cuenta de administracion.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "organizations-p1",
+      "despues_de": "organizations-t2",
+      "pregunta_libre": "Se adjunta una SCP en la raiz que niega s3:DeleteBucket. Un administrador de la cuenta de administracion intenta borrar un bucket. ¿Puede? ¿Y el usuario root de una cuenta miembro?",
+      "respuesta": "El administrador de la cuenta de administracion si puede (la SCP no la afecta). El usuario root de la cuenta miembro no puede (las SCP afectan al root de las miembro).",
+      "nucleo": "Administracion si; root de miembro no"
+    },
+    {
+      "id": "organizations-p2",
+      "despues_de": "organizations-t3",
+      "pregunta_libre": "La raiz tiene FullAWSAccess y la OU Dev solo tiene una SCP que permite ec2:*. Un usuario de una cuenta de Dev tiene AdministratorAccess. ¿Puede usar S3?",
+      "respuesta": "No. Debe haber un Allow en cada nivel; la OU Dev solo permite ec2:*, asi que S3 queda negado aunque el usuario sea administrador.",
+      "nucleo": "No; falta Allow de S3 en la OU"
+    },
+    {
+      "id": "organizations-p3",
+      "despues_de": "organizations-t4",
+      "pregunta_libre": "¿SCP o RCP para impedir que principales de cuentas ajenas a la organizacion lean tus buckets de S3, aunque una bucket policy se configure mal?",
+      "respuesta": "RCP: restringe el acceso a los recursos de las cuentas miembro, incluso de principales externos. Una SCP solo limita a los principales de la propia organizacion.",
+      "nucleo": "RCP"
+    },
+    {
+      "id": "organizations-p4",
+      "despues_de": "organizations-t6",
+      "pregunta_libre": "La cuenta de desarrollo compro Reserved Instances que no usa por completo y la de produccion corre instancias que coinciden. ¿Se beneficia produccion y como se evitaria?",
+      "respuesta": "Si, con facturacion consolidada el descuento de las RI puede aplicarse al uso de otras cuentas de la organizacion. Se evita desactivando el reparto en las preferencias de Billing.",
+      "nucleo": "Si se comparte; se desactiva en preferencias de Billing"
+    }
+  ],
+  "pares": [
+    {
+      "a": "SCP",
+      "b": "RCP",
+      "a_es": "Politica corporativa sobre los EMPLEADOS (usuarios y roles de las cuentas miembro)",
+      "b_es": "Politica corporativa sobre los BIENES del grupo (recursos), tambien frente a gente de fuera",
+      "como_distinguir": "¿Limito lo que pueden hacer mis identidades (SCP) o quien puede tocar mis recursos, incluidos externos (RCP)? Ninguna concede."
+    },
+    {
+      "a": "SCP",
+      "b": "Politica IAM",
+      "a_es": "Pone el limite maximo; no da permisos por si sola",
+      "b_es": "Reglamento de la credencial que concede las puertas",
+      "como_distinguir": "SCP limita, IAM otorga: la accion necesita las dos."
+    },
+    {
+      "a": "AWS RAM",
+      "b": "Resource-based policy",
+      "a_es": "Bien del grupo que se comparte con una division o con todo el holding, y se ve como propio",
+      "b_es": "Letrero en la puerta del recurso con la lista de quienes pueden pasar",
+      "como_distinguir": "¿Compartir con una OU/organizacion y que se vea nativo en la consola? RAM. ¿Dar permiso a principales concretos sobre un recurso? Resource policy."
+    },
+    {
+      "a": "Todas las funciones",
+      "b": "Solo facturacion consolidada",
+      "a_es": "Holding completo con reglas corporativas",
+      "b_es": "Holding que solo junta las facturas",
+      "como_distinguir": "¿Necesito SCP, RCP o integracion con servicios? Todas las funciones. Solo una factura? Basta consolidada (y el cambio a todas las funciones es de un solo sentido)."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "organizations-m1",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company wants developer sandbox accounts in the Sandbox OU to use only Amazon EC2, Amazon S3 and Amazon CloudWatch. Today the root and all OUs have only the default FullAWSAccess SCP. A solutions architect attaches a new SCP that allows only those three services to the Sandbox OU, but developers with AdministratorAccess can still create Amazon RDS databases in sandbox accounts. What should the architect do to meet the requirement?",
+      "enunciado_es": "Una empresa quiere que las cuentas sandbox de desarrolladores en la OU Sandbox usen solo Amazon EC2, Amazon S3 y Amazon CloudWatch. Hoy la raíz y todas las OU tienen únicamente la SCP predeterminada FullAWSAccess. Un arquitecto de soluciones adjunta a la OU Sandbox una nueva SCP que permite solo esos tres servicios, pero los desarrolladores con AdministratorAccess aún pueden crear bases de datos Amazon RDS en las cuentas sandbox. ¿Qué debería hacer el arquitecto para cumplir el requisito?",
+      "opciones": {
+        "A": "Detach the FullAWSAccess SCP from the Sandbox OU so that only the allow-list SCP applies to it",
+        "B": "Attach the new SCP to the management account as well",
+        "C": "Remove AdministratorAccess from each developer and add a permissions boundary to the OU",
+        "D": "Enable AWS Config in each sandbox account"
+      },
+      "opciones_es": {
+        "A": "Desvincular la SCP FullAWSAccess de la OU Sandbox para que solo se aplique la SCP con la lista de servicios permitidos",
+        "B": "Adjuntar también la nueva SCP a la cuenta de administración",
+        "C": "Quitar AdministratorAccess a cada desarrollador y agregar un permissions boundary a la OU",
+        "D": "Habilitar AWS Config en cada cuenta sandbox"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "FullAWSAccess still attached to the OU",
+      "explicacion": "En un mismo nivel, las politicas corporativas permiten la union de sus Allow: mientras FullAWSAccess siga en la OU, todo sigue permitido. Para que la lista de permitidos sea el techo hay que quitar FullAWSAccess de esa OU.",
+      "distractores": {
+        "B": "Las SCP no afectan a la cuenta de administracion y no cambian lo que ocurre en las cuentas sandbox.",
+        "C": "Los permissions boundaries se aplican a usuarios y roles, no a OU; quitar permisos uno a uno no escala y no es una guardrail centralizada.",
+        "D": "Config detecta y evalua configuraciones; no impide crear RDS."
+      },
+      "regla": "Lista de servicios permitidos en una OU -> quitar FullAWSAccess de esa OU y adjuntar la SCP de lista; un Allow adicional junto a FullAWSAccess no restringe.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html"
+    },
+    {
+      "id": "organizations-m2",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A security team attaches an SCP to the organization root that denies all actions in any Region except us-east-1 and eu-west-1. After the change, an administrator signed in to the organization's management account is still able to launch Amazon EC2 instances in ap-southeast-1. Which statement explains the behavior and gives the BEST recommendation?",
+      "enunciado_es": "Un equipo de seguridad adjunta a la raíz de la organización una SCP que niega todas las acciones en cualquier Región excepto us-east-1 y eu-west-1. Tras el cambio, un administrador autenticado en la cuenta de administración de la organización todavía puede lanzar instancias de Amazon EC2 en ap-southeast-1. ¿Qué afirmación explica el comportamiento y da la MEJOR recomendación?",
+      "opciones": {
+        "A": "SCPs do not affect principals in the management account; avoid running workloads in the management account and use member accounts instead",
+        "B": "The SCP takes up to 24 hours to propagate; wait and test again",
+        "C": "SCPs apply only to the root user, so create IAM policies for administrators",
+        "D": "An SCP cannot restrict Regions; use AWS Config rules to delete the instances"
+      },
+      "opciones_es": {
+        "A": "Las SCP no afectan a los principales de la cuenta de administración; evitar ejecutar cargas en la cuenta de administración y usar cuentas miembro",
+        "B": "La SCP tarda hasta 24 horas en propagarse; esperar y volver a probar",
+        "C": "Las SCP solo se aplican al usuario root, así que crear políticas IAM para los administradores",
+        "D": "Una SCP no puede restringir Regiones; usar reglas de AWS Config para eliminar las instancias"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "management account",
+      "explicacion": "La politica corporativa no manda sobre la oficina matriz: solo afecta a las empresas miembro. Por eso las cargas de trabajo no deben vivir en la oficina matriz, y ahi se protege con IAM y buenas practicas de la cuenta de administracion.",
+      "distractores": {
+        "B": "No hay una espera de 24 horas; el motivo es el alcance de las SCP.",
+        "C": "Las SCP afectan a usuarios y roles IAM y al root de las cuentas miembro, no solo al root.",
+        "D": "Las SCP si pueden limitar Regiones (por ejemplo con aws:RequestedRegion); Config detecta, no es la forma preventiva."
+      },
+      "regla": "SCP y RCP no alcanzan la cuenta de administracion -> mantenerla sin cargas de trabajo y con acceso minimo.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
+    },
+    {
+      "id": "organizations-m3",
+      "dominio": "SAA-1",
+      "seleccion": 2,
+      "enunciado": "A company's organization includes accounts that store sensitive data in Amazon S3. The security team must (1) prevent principals from outside the organization from accessing the buckets even if a bucket policy is misconfigured to allow them, and (2) prevent member accounts from leaving the organization. Which TWO actions should the team take? (Select TWO)",
+      "enunciado_es": "La organización de una empresa incluye cuentas que almacenan datos sensibles en Amazon S3. El equipo de seguridad debe (1) impedir que principales externos a la organización accedan a los buckets aunque una bucket policy esté mal configurada para permitirlo, y (2) impedir que las cuentas miembro abandonen la organización. ¿Qué DOS acciones debería tomar el equipo? (Elige DOS)",
+      "opciones": {
+        "A": "Attach a resource control policy (RCP) that denies S3 access to principals that do not belong to the organization",
+        "B": "Attach an SCP that denies organizations:LeaveOrganization",
+        "C": "Attach an SCP that denies s3:GetObject to principals outside the organization",
+        "D": "Enable IAM Access Analyzer and review the findings weekly",
+        "E": "Add a permissions boundary to every IAM role in the organization"
+      },
+      "opciones_es": {
+        "A": "Adjuntar una resource control policy (RCP) que niegue el acceso a S3 a los principales que no pertenezcan a la organización",
+        "B": "Adjuntar una SCP que niegue organizations:LeaveOrganization",
+        "C": "Adjuntar una SCP que niegue s3:GetObject a los principales externos a la organización",
+        "D": "Habilitar IAM Access Analyzer y revisar los hallazgos cada semana",
+        "E": "Agregar un permissions boundary a cada rol IAM de la organización"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "principals from outside the organization",
+      "explicacion": "Para cuidar los bienes frente a gente de fuera se usa la politica corporativa sobre los bienes (RCP); para impedir que una empresa se salga del holding, una SCP con Deny a LeaveOrganization.",
+      "distractores": {
+        "C": "Las SCP solo limitan a principales de cuentas de la organizacion; no alcanzan a los externos.",
+        "D": "Access Analyzer detecta accesos externos pero no los impide.",
+        "E": "Un boundary limita a roles propios y no restringe a principales de fuera ni evita salir de la organizacion."
+      },
+      "regla": "Restringir a externos sobre recursos -> RCP; guardrail sobre las propias identidades o sobre acciones de Organizations -> SCP.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html"
+    },
+    {
+      "id": "organizations-m4",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company expects business teams to request roughly ten new AWS accounts per quarter. The security team needs every new account to start with a consistent baseline, centralized logging, and preventive and detective guardrails, while teams should be able to request accounts themselves. The company wants the LEAST custom automation. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa espera que los equipos de negocio soliciten unas diez cuentas de AWS nuevas por trimestre. El equipo de seguridad necesita que cada cuenta nueva inicie con una línea base consistente, registro centralizado y guardrails preventivos y detectivos, y que los equipos puedan solicitar cuentas por sí mismos. La empresa quiere la MENOR automatización personalizada. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Set up an AWS Control Tower landing zone and let teams request accounts through Account Factory",
+        "B": "Create accounts with the Organizations API and run a custom script that applies SCPs, CloudTrail and AWS Config to each account",
+        "C": "Use IAM Identity Center permission sets to create new accounts",
+        "D": "Create one account per team manually and share resources with AWS RAM"
+      },
+      "opciones_es": {
+        "A": "Configurar una landing zone de AWS Control Tower y que los equipos soliciten cuentas mediante Account Factory",
+        "B": "Crear las cuentas con la API de Organizations y ejecutar un script personalizado que aplique SCP, CloudTrail y AWS Config a cada cuenta",
+        "C": "Usar permission sets de IAM Identity Center para crear cuentas nuevas",
+        "D": "Crear una cuenta por equipo manualmente y compartir recursos con AWS RAM"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "consistent baseline + guardrails + self-service + least custom automation",
+      "explicacion": "Control Tower es el manual para abrir empresas ya con las reglas puestas: la landing zone da la linea base y los controles, y Account Factory es la ventanilla de autoservicio con la plantilla aprobada.",
+      "distractores": {
+        "B": "Funciona, pero implica mantener codigo propio; justo lo que se quiere evitar.",
+        "C": "Los permission sets asignan acceso, no crean cuentas ni aplican una linea base.",
+        "D": "Manual y sin guardrails; RAM comparte recursos, no establece una linea base de seguridad."
+      },
+      "regla": "Entorno multi-cuenta con buenas practicas y autoservicio de cuentas con el menor esfuerzo -> Control Tower (landing zone + Account Factory).",
+      "fuente": "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html"
+    },
+    {
+      "id": "organizations-m5",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A central networking account owns the VPC subnets that 30 application accounts in the same organization must use to launch their Amazon EC2 instances. The company wants to avoid creating and peering a separate VPC in every account and wants new accounts in the application OU to get access automatically, without invitations. Which solution meets these requirements with the LEAST operational effort?",
+      "enunciado_es": "Una cuenta central de redes es dueña de las subredes de VPC que 30 cuentas de aplicaciones de la misma organización deben usar para lanzar sus instancias de Amazon EC2. La empresa quiere evitar crear y conectar por peering una VPC distinta en cada cuenta y quiere que las cuentas nuevas de la OU de aplicaciones obtengan acceso automáticamente, sin invitaciones. ¿Qué solución cumple estos requisitos con el MENOR esfuerzo operativo?",
+      "opciones": {
+        "A": "Create a VPC in each account and use VPC peering to connect them to the central VPC",
+        "B": "Enable resource sharing with AWS Organizations in AWS RAM and share the subnets with the application OU",
+        "C": "Create cross-account IAM roles in the networking account for each application account",
+        "D": "Attach a resource-based policy to each subnet naming all 30 account IDs"
+      },
+      "opciones_es": {
+        "A": "Crear una VPC en cada cuenta y usar VPC peering para conectarlas a la VPC central",
+        "B": "Habilitar el uso compartido de recursos con AWS Organizations en AWS RAM y compartir las subredes con la OU de aplicaciones",
+        "C": "Crear roles IAM entre cuentas en la cuenta de redes para cada cuenta de aplicaciones",
+        "D": "Adjuntar a cada subred una política basada en recursos que nombre los 30 IDs de cuenta"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "share subnets + OU + no invitations",
+      "explicacion": "RAM es el bien del grupo que una empresa compra y las demas usan como suyo. Se comparte con la division (OU), las cuentas nuevas la reciben solas y no hay invitaciones dentro de la organizacion.",
+      "distractores": {
+        "A": "Es lo que se quiere evitar: muchas VPC y conexiones que mantener.",
+        "C": "Los roles entre cuentas no hacen que las subredes aparezcan como propias para lanzar instancias y exigen configurar cada cuenta.",
+        "D": "Las subredes no se comparten con una politica basada en recursos; ademas habria que listar cada ID en lugar de usar una OU."
+      },
+      "regla": "Compartir subredes, Transit Gateway y similares entre cuentas sin duplicar -> RAM con la organizacion u OU como destino.",
+      "fuente": "https://docs.aws.amazon.com/ram/latest/userguide/what-is.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "vpc",
+    "pregunta": "En el condominio cerrado, ¿que garita revisa la ida y la vuelta por separado y que portero de cada casa se acuerda de quien salio y lo deja volver?"
+  },
+  "reglas": [
+    "SCP limita y IAM otorga: la accion necesita Allow en IAM Y que ninguna SCP/RCP/boundary la bloquee; SCP y Deny ganan a AdministratorAccess.",
+    "SCP: afecta al root y a los roles/usuarios de cuentas miembro; NO a la cuenta de administracion ni a los roles vinculados a servicios.",
+    "Lista de permitidos por OU -> quitar FullAWSAccess de esa OU y adjuntar la SCP de lista; hace falta un Allow en cada nivel y basta un Deny en cualquiera.",
+    "Limitar a principales externos sobre recursos de la organizacion -> RCP; limitar a las propias identidades -> SCP.",
+    "Facturacion consolidada: una factura, volumen combinado y reparto de descuentos de RI/Savings Plans (desactivable); pasar a todas las funciones es de un solo sentido.",
+    "Control Tower = landing zone + controles (preventivo SCP/RCP, detectivo Config, proactivo CloudFormation hooks) + Account Factory.",
+    "Compartir subredes u otros recursos entre cuentas sin duplicar -> AWS RAM (sin invitaciones dentro de la organizacion si se habilita).",
+    "Evidencia centralizada que las cuentas miembro no pueden quitar -> trail de la organizacion de CloudTrail."
+  ],
+  "elementos_nuevos": {
+    "Estrategia lista de denegacion vs lista de permitidos (SCP)": "Reglamento que deja todo permitido y prohibe cosas puntuales / reglamento que solo permite lo que esta escrito",
+    "FullAWSAccess": "El permiso general que trae cada division y cada empresa al abrirse: si se quita sin reemplazo, no se puede hacer nada",
+    "Service last accessed data": "Libro que anota cuando fue la ultima vez que cada empresa uso cada servicio, para saber que puertas se pueden cerrar",
+    "Trail de la organizacion": "Libro de actas del holding que anota lo que hacen todas las empresas y que ellas no pueden borrar",
+    "Administrador delegado": "Una empresa del grupo a la que la oficina matriz deja operar un servicio del holding en su nombre"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_org_support-all-features.html",
+    "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+    "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html",
+    "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+    "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/ri-behavior.html",
+    "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html",
+    "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html",
+    "https://docs.aws.amazon.com/ram/latest/userguide/what-is.html",
+    "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-trail-organization.html"
+  ]
+}

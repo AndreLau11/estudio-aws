@@ -1,0 +1,384 @@
+{
+  "modulo": "escalado-balanceo",
+  "examen": "SCS",
+  "orden": 14,
+  "titulo": "Balanceadores de carga: asegurar la entrada (ELB)",
+  "imagen": "Restaurante en hora pico",
+  "dominios": ["SCS-3", "SCS-5", "SCS-4", "SCS-1"],
+  "objetivo": "Decidir como proteger un balanceador de carga: que politica TLS exigir, como forzar HTTPS, que security groups poner, donde si y donde no va AWS WAF, como autenticar usuarios en el balanceador y por que a veces faltan sus logs.",
+  "tareas_guia": [
+    "Task 3.1 Servicios de borde: AWS WAF y estrategia de proteccion segun la amenaza (el balanceador de aplicacion es un punto de asociacion)",
+    "Task 5.1 Datos en transito: exigir cifrado con politicas de seguridad de ELB y TLS",
+    "Task 3.3 Redes: security groups del balanceador y de los destinos",
+    "Task 1.3 Troubleshooting de logs: por que no llegan los logs de acceso del balanceador"
+  ],
+  "calentamiento": [
+    {
+      "id": "escalado-balanceo-c1",
+      "pregunta": "En el restaurante, la puerta principal tiene cerradura (HTTPS) pero la puerta lateral esta abierta y sin cerradura (HTTP). ¿Que haria el anfitrion para que nadie coma sin cerradura?",
+      "opciones": {
+        "A": "Cerrar el restaurante",
+        "B": "Mandar a quien llegue por la puerta lateral hacia la principal, la que tiene cerradura",
+        "C": "Dejar que cada mesero decida"
+      },
+      "correctas": ["B"],
+      "explicacion": "Es la redireccion de HTTP a HTTPS: el anfitrion de la puerta lateral no atiende pedidos, solo te lleva a la puerta con cerradura."
+    },
+    {
+      "id": "escalado-balanceo-c2",
+      "pregunta": "Las secciones del restaurante (los destinos) solo deberian atender clientes que traiga el anfitrion. ¿Que regla pondrias en cada seccion?",
+      "opciones": {
+        "A": "Aceptar solo a quien venga con el anfitrion del restaurante (el security group del balanceador)",
+        "B": "Aceptar a cualquiera que sepa la direccion",
+        "C": "Quitar la lista de invitados"
+      },
+      "correctas": ["A"],
+      "explicacion": "Cada seccion recibe clientes solo desde el security group del anfitrion; asi nadie entra directo saltandose la puerta."
+    },
+    {
+      "id": "escalado-balanceo-c3",
+      "pregunta": "Quieres una libreta con cada cliente que paso por la puerta y que se archive en una bodega aparte. ¿Que activas en el anfitrion?",
+      "opciones": {
+        "A": "Los logs de acceso, que se entregan a un bucket de S3",
+        "B": "Una segunda caja registradora",
+        "C": "Mas meseros"
+      },
+      "correctas": ["A"],
+      "explicacion": "Los logs de acceso son la libreta del anfitrion; vienen apagados por defecto y se entregan a una bodega de casilleros (S3)."
+    },
+    {
+      "id": "escalado-balanceo-c4",
+      "pregunta": "El servicio de seguridad de la ciudad revisa en la puerta lo que trae cada visitante (SQL injection, XSS). ¿A cual de estos anfitriones se le puede pegar directo esa revision?",
+      "opciones": {
+        "A": "Solo el que lee el pedido (ALB)",
+        "B": "Solo la puerta giratoria que no lee nada (NLB)",
+        "C": "Ninguno"
+      },
+      "correctas": ["A"],
+      "explicacion": "AWS WAF se asocia al ALB, que lee el pedido. La puerta giratoria (NLB) solo reparte conexiones y no figura entre los recursos a los que se asocia WAF."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "escalado-balanceo-t1",
+      "titulo": "Capas de seguridad de un balanceador",
+      "analogia": "El anfitrion es la unica puerta del restaurante. Protegerlo es decidir en que idioma se habla en la puerta, quien puede entrar a cada seccion, que revisan antes de dejar pasar y que se anota en la libreta.",
+      "concepto": "Un balanceador se asegura por capas: la politica TLS del listener (que versiones y cifrados acepta), el security group del balanceador y el de los destinos, AWS WAF en un ALB, la autenticacion de usuarios en el listener y los logs (acceso y conexion). En la guia SCS-C03 esto aparece entre las tareas de borde (3.1), datos en transito (5.1) y troubleshooting de logs (1.3).",
+      "clave_examen": "Un enunciado con 'security policy' o 'minimum TLS version' apunta al listener; 'only reachable through the load balancer' apunta al security group del destino.",
+      "fuente": "https://docs.aws.amazon.com/aws-certification/latest/security-specialty-03/security-specialty-03-domain3.html"
+    },
+    {
+      "id": "escalado-balanceo-t2",
+      "titulo": "Politica de seguridad TLS: quien manda es la que tu eliges",
+      "analogia": "El reglamento de la puerta del restaurante dice con que idiomas de conversacion segura se acepta hablar. Si nadie lo escribe, la puerta usa el reglamento que le toque segun como se abrio el restaurante.",
+      "concepto": "Un listener HTTPS usa una politica de seguridad que define versiones de TLS y cifrados. Si no la especificas, el valor por defecto depende de como creaste el listener: por consola es ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09, pero por AWS CLI, CloudFormation o CDK es ELBSecurityPolicy-2016-08. Esa politica antigua acepta TLS 1.0, 1.1 y 1.2 y no TLS 1.3. Para exigir TLS 1.2 como minimo se elige una politica como ELBSecurityPolicy-TLS13-1-2-2021-06 (TLS 1.3 y 1.2); ELBSecurityPolicy-TLS13-1-3-2021-06 acepta solo TLS 1.3. El cambio se hace en el listener.",
+      "clave_examen": "'Listener created with the AWS CLI/CloudFormation still accepts TLS 1.0 or 1.1' -> cambiar la politica de seguridad del listener a una de TLS 1.2 o superior.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html"
+    },
+    {
+      "id": "escalado-balanceo-t3",
+      "titulo": "Redirigir HTTP a HTTPS",
+      "analogia": "La puerta lateral sin cerradura no atiende pedidos: el anfitrion toma al cliente del brazo y lo lleva a la puerta principal. Nadie come sin cerradura.",
+      "concepto": "En un ALB se agrega un listener en el puerto 80 con una accion de tipo redirect hacia HTTPS en el puerto 443. La documentacion permite redirigir de HTTP a HTTP, de HTTP a HTTPS y de HTTPS a HTTPS, pero no de HTTPS a HTTP. Se hace con una regla del listener; no hace falta tocar la aplicacion ni los destinos.",
+      "clave_examen": "'Force all clients to use HTTPS without changing the application' -> listener HTTP:80 con accion redirect a HTTPS:443.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/rule-action-types.html"
+    },
+    {
+      "id": "escalado-balanceo-t4",
+      "titulo": "Certificados del listener: ACM, predeterminado y SNI",
+      "analogia": "El notario de la ciudad (ACM) emite y renueva el sello de autenticidad que cuelga en la puerta del restaurante. Si el restaurante atiende varias marcas, cada una tiene su sello en la lista y la puerta muestra el que corresponde.",
+      "concepto": "Un listener seguro necesita al menos un certificado: el certificado predeterminado. Puedes agregar mas a la lista de certificados y el balanceador usa SNI (Server Name Indication) para elegir el que coincide con el nombre que pide el cliente; el predeterminado se usa solo si el cliente no envia SNI o ningun certificado de la lista coincide. Los certificados pueden venir de AWS Certificate Manager, que se integra con Elastic Load Balancing para renovarlos.",
+      "clave_examen": "'Several domains on one listener' -> varios certificados en la lista del listener (SNI), no un balanceador por dominio.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/https-listener-certificates.html"
+    },
+    {
+      "id": "escalado-balanceo-t5",
+      "titulo": "Security group del balanceador y de los destinos",
+      "analogia": "La puerta tiene su lista de invitados y cada seccion tiene la suya. La lista de la seccion dice: 'solo paso a quien me trae el anfitrion'. Quien conozca la direccion de la seccion no entra solo.",
+      "concepto": "El security group del ALB permite el trafico entrante en los puertos de los listeners y la salida hacia los destinos. En los destinos conviene permitir la entrada solo desde el security group del balanceador (referencia de security group, no rangos de IP), tanto en el puerto del listener de la instancia como en el del health check. Asi los clientes no pueden saltarse el balanceador ni su WAF. Un NLB tambien acepta security groups; la documentacion indica que se asocian al crearlo y que, si se crea sin ninguno, no se pueden asociar despues.",
+      "clave_examen": "'Targets must only accept traffic that comes through the load balancer' -> regla de entrada en el security group del destino con origen el security group del balanceador.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html"
+    },
+    {
+      "id": "escalado-balanceo-t6",
+      "titulo": "AWS WAF: va en el ALB, no en el NLB",
+      "analogia": "El servicio de seguridad de la ciudad revisa en la puerta lo que trae cada visitante. Eso solo se puede hacer en el anfitrion que lee el pedido (ALB); la puerta giratoria (NLB) solo reparte conexiones sin mirar el contenido.",
+      "concepto": "AWS WAF inspecciona solicitudes HTTP(S) y se asocia con un web ACL a recursos como un Application Load Balancer, una distribucion de CloudFront o una API REST de API Gateway; un Network Load Balancer no figura entre los recursos regionales de la lista. Si hace falta WAF delante de una aplicacion que hoy esta detras de un NLB, la opcion es poner un ALB (o CloudFront) y asociarle el web ACL.",
+      "clave_examen": "'Block SQL injection / rate limit by IP at the load balancer' -> ALB con web ACL de AWS WAF; un NLB no admite la asociacion.",
+      "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html"
+    },
+    {
+      "id": "escalado-balanceo-t7",
+      "titulo": "Logs de acceso y logs de conexion",
+      "analogia": "La libreta del anfitrion apunta cada cliente que paso. Se archiva en la bodega de casilleros, pero la bodega tiene que dejar que el anfitrion escriba y solo acepta el sello de cifrado mas sencillo.",
+      "concepto": "Los logs de acceso del ALB estan deshabilitados por defecto; al activarlos se entregan a un bucket de S3 que debe tener una bucket policy que de permiso al servicio de Elastic Load Balancing para escribir. La unica cifra del lado del servidor que se admite en ese bucket es SSE-S3 (claves administradas por Amazon S3); un bucket con cifrado por defecto con KMS impide la entrega. Los logs de conexion son otro registro: muestran IP y puerto del cliente, el cifrado y protocolo TLS usados, la latencia del handshake y los detalles del certificado de cliente, y sirven para ver quien aun usa TLS antiguo.",
+      "clave_examen": "'Access logging is enabled but no objects appear in the bucket' -> revisar la bucket policy para ELB y que el cifrado por defecto sea SSE-S3, no SSE-KMS.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-access-logging.html"
+    },
+    {
+      "id": "escalado-balanceo-t8",
+      "titulo": "Autenticar usuarios en el propio balanceador",
+      "analogia": "El anfitrion pide el carnet del club antes de dejar pasar a nadie a ninguna mesa. El club de socios (Cognito) o un club aliado (un proveedor OIDC) comprueba quien eres; las meseras reciben el nombre ya verificado.",
+      "concepto": "Una regla de listener puede tener una accion authenticate-cognito (user pool de Amazon Cognito, incluidos IdP sociales o corporativos) o authenticate-oidc (cualquier IdP compatible con OpenID Connect). Ambas solo se admiten en listeners HTTPS. El ALB pasa a los destinos los datos del usuario en encabezados x-amzn-oidc-*; el destino debe verificar la firma de x-amzn-oidc-data y comprobar que el campo signer del encabezado JWT coincide con el ARN del balanceador.",
+      "clave_examen": "'Authenticate employees against a corporate OIDC provider without changing the application code' -> accion authenticate-oidc en un listener HTTPS.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html"
+    },
+    {
+      "id": "escalado-balanceo-t9",
+      "titulo": "TLS mutuo: verificar o dejar pasar el certificado del cliente",
+      "analogia": "Ademas de mostrar el sello del restaurante, el cliente muestra el suyo. El anfitrion puede revisarlo el mismo (verify) o simplemente copiarlo y entregarselo a la seccion para que lo revise ella (passthrough).",
+      "concepto": "Con TLS mutuo en un ALB, el cliente tambien presenta un certificado X.509. En modo verify el balanceador autentica el certificado del cliente al negociar la conexion; en modo passthrough envia la cadena completa de certificados al destino sin verificarla y el destino la verifica. Es la opcion para APIs entre sistemas donde cada cliente debe identificarse con certificado.",
+      "clave_examen": "'Only clients that hold a certificate issued by our CA may connect' -> TLS mutuo en el listener del ALB (modo verify) en lugar de validar en cada aplicacion.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/mutual-authentication.html"
+    },
+    {
+      "id": "escalado-balanceo-t10",
+      "titulo": "Pedidos mal escritos: desync y encabezados invalidos",
+      "analogia": "Un pedido escrito de forma ambigua puede colarse a la mesa equivocada. El anfitrion puede rechazar los pedidos dudosos y tachar los encabezados que no cumplen el formato.",
+      "concepto": "El ALB tiene el atributo de modo de mitigacion de desincronizacion HTTP (monitor, defensive o strictest; por defecto defensive) para reducir el riesgo de request smuggling. Tambien existe routing.http.drop_invalid_header_fields.enabled: si es true el balanceador elimina los encabezados con nombres no validos en lugar de enviarlos a los destinos; por defecto es false. Son atributos del balanceador, no reglas de WAF.",
+      "clave_examen": "'HTTP request smuggling or malformed headers reaching the targets' -> atributos del ALB (modo de mitigacion y descartar encabezados invalidos), ademas de WAF.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "escalado-balanceo-p1",
+      "despues_de": "escalado-balanceo-t2",
+      "pregunta_libre": "Un ALB creado con la AWS CLI sin indicar politica sigue aceptando TLS 1.0. ¿Que hallazgo es y como se corrige?",
+      "respuesta": "Es el valor por defecto de la politica de seguridad cuando el listener se crea por CLI, CloudFormation o CDK (ELBSecurityPolicy-2016-08, que acepta TLS 1.0, 1.1 y 1.2). Se corrige modificando el listener para usar una politica que exija TLS 1.2 o superior, por ejemplo ELBSecurityPolicy-TLS13-1-2-2021-06.",
+      "nucleo": "Politica por defecto antigua en CLI; cambiar la politica del listener a TLS 1.2 o superior"
+    },
+    {
+      "id": "escalado-balanceo-p2",
+      "despues_de": "escalado-balanceo-t5",
+      "pregunta_libre": "Las instancias detras del ALB tienen una regla de entrada abierta a 0.0.0.0/0 en el puerto 8080. ¿Que cambiarias para que solo se llegue por el balanceador?",
+      "respuesta": "Cambiar la regla de entrada de los destinos para que el origen sea el security group del balanceador en lugar de 0.0.0.0/0, tanto para el puerto del listener de la instancia como para el del health check.",
+      "nucleo": "Origen = security group del balanceador, no un rango de IP"
+    },
+    {
+      "id": "escalado-balanceo-p3",
+      "despues_de": "escalado-balanceo-t7",
+      "pregunta_libre": "Activaste los logs de acceso del ALB hacia un bucket y no llega ningun archivo. ¿Que dos cosas revisas?",
+      "respuesta": "Que la bucket policy permita al servicio de Elastic Load Balancing escribir en el prefijo del bucket, y que el cifrado por defecto del bucket sea SSE-S3, porque SSE-KMS no es una opcion admitida para estos logs.",
+      "nucleo": "Bucket policy para ELB y cifrado SSE-S3 (no KMS)"
+    },
+    {
+      "id": "escalado-balanceo-p4",
+      "despues_de": "escalado-balanceo-t6",
+      "pregunta_libre": "Una aplicacion esta detras de un NLB y piden bloquear SQL injection con el menor esfuerzo. ¿Que propones?",
+      "respuesta": "Poner un ALB (o CloudFront) delante y asociarle un web ACL de AWS WAF con reglas administradas, porque WAF no se asocia a un NLB.",
+      "nucleo": "ALB (o CloudFront) con web ACL; WAF no va en NLB"
+    }
+  ],
+  "pares": [
+    {
+      "a": "ALB",
+      "b": "NLB",
+      "a_es": "Anfitrion que lee el pedido: admite WAF, autenticacion en el listener, TLS mutuo y reglas por ruta o host",
+      "b_es": "Puerta giratoria que no lee nada: reparte conexiones TCP/UDP/TLS; no admite WAF",
+      "como_distinguir": "¿Necesito inspeccionar HTTP (WAF, autenticar usuarios)? ALB. ¿Solo cifrar y repartir conexiones muy rapido? NLB."
+    },
+    {
+      "a": "Logs de acceso",
+      "b": "Logs de conexion",
+      "a_es": "Libreta de cada pedido que paso por la puerta (hacia S3, deshabilitada por defecto)",
+      "b_es": "Libreta de cada apreton de manos TLS: cifrado, protocolo, latencia y certificado de cliente",
+      "como_distinguir": "¿Quiero ver que pidieron? Logs de acceso. ¿Quiero ver con que TLS se conectaron? Logs de conexion."
+    },
+    {
+      "a": "TLS mutuo en modo verify",
+      "b": "TLS mutuo en modo passthrough",
+      "a_es": "El anfitrion revisa el certificado del cliente antes de dejarlo pasar",
+      "b_es": "El anfitrion entrega el certificado tal cual a la seccion para que lo revise ella",
+      "como_distinguir": "¿Quiero que el balanceador rechace los certificados invalidos? verify. ¿Quiero que el destino decida? passthrough."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "escalado-balanceo-m1",
+      "dominio": "SCS-5",
+      "seleccion": 1,
+      "enunciado": "A security engineer reviews an Application Load Balancer that was deployed with AWS CloudFormation. The HTTPS listener was created without specifying a security policy. A compliance scan reports that clients can still negotiate TLS 1.0 and TLS 1.1 with the listener. The company requires TLS 1.2 or later for all client connections. What should the engineer do?",
+      "enunciado_es": "Un ingeniero de seguridad revisa un Application Load Balancer desplegado con AWS CloudFormation. El listener HTTPS se creó sin especificar una política de seguridad. Un escaneo de cumplimiento informa que los clientes todavía pueden negociar TLS 1.0 y TLS 1.1 con el listener. La empresa exige TLS 1.2 o superior en todas las conexiones de clientes. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Update the HTTPS listener to use a TLS security policy such as ELBSecurityPolicy-TLS13-1-2-2021-06",
+        "B": "Associate an AWS WAF web ACL that blocks requests that use TLS 1.0 and TLS 1.1",
+        "C": "Add a network ACL rule that denies the port used by TLS 1.0 and TLS 1.1",
+        "D": "Replace the ACM certificate with a certificate that has a 4096-bit key"
+      },
+      "opciones_es": {
+        "A": "Actualizar el listener HTTPS para usar una política de seguridad TLS como ELBSecurityPolicy-TLS13-1-2-2021-06",
+        "B": "Asociar un web ACL de AWS WAF que bloquee las solicitudes que usen TLS 1.0 y TLS 1.1",
+        "C": "Agregar una regla de network ACL que deniegue el puerto que usan TLS 1.0 y TLS 1.1",
+        "D": "Reemplazar el certificado de ACM por uno con una clave de 4096 bits"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "created without specifying a security policy + TLS 1.2 or later",
+      "explicacion": "En el restaurante, el reglamento de la puerta lo escribe el listener. Cuando el listener se crea por CloudFormation sin elegir reglamento, queda el antiguo ELBSecurityPolicy-2016-08, que acepta TLS 1.0, 1.1 y 1.2. Se corrige cambiando el reglamento del listener a uno de TLS 1.2 o superior.",
+      "distractores": {
+        "B": "WAF inspecciona el contenido HTTP, no negocia ni bloquea versiones de TLS; eso lo define la politica del listener.",
+        "C": "TLS 1.0 y 1.2 usan el mismo puerto; una NACL no distingue la version del protocolo.",
+        "D": "El tamano de la clave del certificado no cambia las versiones de TLS que acepta el listener."
+      },
+      "regla": "Version minima de TLS en un balanceador -> politica de seguridad del listener; WAF y NACL no negocian TLS.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html"
+    },
+    {
+      "id": "escalado-balanceo-m2",
+      "dominio": "SCS-3",
+      "seleccion": 2,
+      "enunciado": "A company runs a customer portal on Amazon EC2 instances behind an internet-facing Application Load Balancer. The ALB has only an HTTPS:443 listener. The security team finds that some customers use http:// links that time out, and that the instances accept connections on port 8080 from any IP address, which lets attackers bypass the AWS WAF web ACL attached to the ALB. Which TWO actions should a security engineer take? (Select TWO.)",
+      "enunciado_es": "Una empresa ejecuta un portal de clientes en instancias de Amazon EC2 detrás de un Application Load Balancer con acceso a internet. El ALB solo tiene un listener HTTPS:443. El equipo de seguridad descubre que algunos clientes usan enlaces http:// que agotan el tiempo de espera y que las instancias aceptan conexiones en el puerto 8080 desde cualquier IP, lo que permite a los atacantes saltarse el web ACL de AWS WAF asociado al ALB. ¿Qué DOS acciones debe realizar un ingeniero de seguridad? (Elige DOS.)",
+      "opciones": {
+        "A": "Add an HTTP:80 listener to the ALB with a redirect action to HTTPS:443",
+        "B": "Change the instance security group so that port 8080 accepts traffic only from the security group of the ALB",
+        "C": "Replace the Application Load Balancer with a Network Load Balancer so that AWS WAF can inspect TLS traffic",
+        "D": "Assign Elastic IP addresses to the instances and allow only the ALB IP addresses in the instance security group",
+        "E": "Disable the health checks so the instances stop accepting direct traffic"
+      },
+      "opciones_es": {
+        "A": "Agregar un listener HTTP:80 al ALB con una acción de redirección a HTTPS:443",
+        "B": "Cambiar el security group de las instancias para que el puerto 8080 acepte tráfico solo desde el security group del ALB",
+        "C": "Reemplazar el Application Load Balancer por un Network Load Balancer para que AWS WAF pueda inspeccionar el tráfico TLS",
+        "D": "Asignar direcciones Elastic IP a las instancias y permitir solo las IP del ALB en el security group de las instancias",
+        "E": "Deshabilitar los health checks para que las instancias dejen de aceptar tráfico directo"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "http:// links time out + bypass the AWS WAF web ACL",
+      "explicacion": "La puerta lateral (HTTP:80) no existe, por eso los enlaces http:// se quedan esperando: se abre y se usa solo para llevar al cliente a la puerta con cerradura. Y cada seccion debe aceptar solo a quien traiga el anfitrion (referencia al security group del ALB); asi nadie se salta la revision de la puerta.",
+      "distractores": {
+        "C": "AWS WAF no se asocia a un Network Load Balancer; cambiarlo quitaria la proteccion en lugar de ponerla.",
+        "D": "Las IP elasticas publicas en las instancias amplian su exposicion en lugar de reducirla; la forma correcta es referenciar el security group del balanceador.",
+        "E": "Los health checks no controlan quien se conecta al puerto; el control es el security group."
+      },
+      "regla": "Forzar HTTPS -> redirect en el listener 80; evitar el bypass del balanceador -> el destino solo acepta el security group del balanceador.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html"
+    },
+    {
+      "id": "escalado-balanceo-m3",
+      "dominio": "SCS-4",
+      "seleccion": 1,
+      "enunciado": "A company hosts an internal web application on Amazon EC2 instances behind an Application Load Balancer with an HTTPS listener. Employees authenticate with the company's corporate identity provider, which supports OpenID Connect. The security team wants unauthenticated requests to be stopped before they reach the instances, and the developers cannot change the application code. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa aloja una aplicación web interna en instancias de Amazon EC2 detrás de un Application Load Balancer con un listener HTTPS. Los empleados se autentican con el proveedor de identidad corporativo, que admite OpenID Connect. El equipo de seguridad quiere que las solicitudes no autenticadas se detengan antes de llegar a las instancias, y los desarrolladores no pueden cambiar el código de la aplicación. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Configure an authenticate-oidc action in the listener rule of the HTTPS listener, followed by a forward action",
+        "B": "Configure the application to validate the OIDC tokens on every request",
+        "C": "Add an AWS WAF rate-based rule that blocks requests without an Authorization header",
+        "D": "Replace the ALB with a Network Load Balancer and use a TLS listener with the identity provider certificate"
+      },
+      "opciones_es": {
+        "A": "Configurar una acción authenticate-oidc en la regla del listener HTTPS, seguida de una acción forward",
+        "B": "Configurar la aplicación para que valide los tokens OIDC en cada solicitud",
+        "C": "Agregar una regla basada en tasa de AWS WAF que bloquee las solicitudes sin encabezado Authorization",
+        "D": "Reemplazar el ALB por un Network Load Balancer y usar un listener TLS con el certificado del proveedor de identidad"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "stopped before they reach the instances + cannot change the application code",
+      "explicacion": "El anfitrion pide el carnet del club antes de dejar pasar a nadie. La accion authenticate-oidc del listener HTTPS comprueba la identidad en el balanceador y solo reenvia a las mesas a quien ya esta verificado, sin tocar el codigo.",
+      "distractores": {
+        "B": "Exigiria cambiar el codigo y dejaria que las solicitudes no autenticadas lleguen hasta las instancias.",
+        "C": "Una regla basada en tasa cuenta solicitudes; no autentica a nadie y un encabezado presente no prueba identidad.",
+        "D": "Un NLB no lee HTTP ni tiene acciones de autenticacion; solo reparte conexiones."
+      },
+      "regla": "Autenticar en el balanceador sin cambiar la app -> authenticate-oidc o authenticate-cognito en un listener HTTPS de un ALB.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html"
+    },
+    {
+      "id": "escalado-balanceo-m4",
+      "dominio": "SCS-1",
+      "seleccion": 2,
+      "enunciado": "After a suspected intrusion, a security engineer wants to analyze the access logs of an Application Load Balancer. Access logging was enabled a week ago and points to an Amazon S3 bucket in the same account and Region, but the bucket has no log objects. The bucket was created by a team that applies a default encryption configuration with an AWS KMS key and a bucket policy that only allows access to the security team. What are the TWO most likely causes? (Select TWO.)",
+      "enunciado_es": "Tras una sospecha de intrusión, un ingeniero de seguridad quiere analizar los logs de acceso de un Application Load Balancer. Los logs de acceso se habilitaron hace una semana y apuntan a un bucket de Amazon S3 de la misma cuenta y Región, pero el bucket no tiene objetos de log. El bucket fue creado por un equipo que aplica una configuración de cifrado por defecto con una clave de AWS KMS y una bucket policy que solo permite el acceso al equipo de seguridad. ¿Cuáles son las DOS causas más probables? (Elige DOS.)",
+      "opciones": {
+        "A": "The bucket policy does not grant Elastic Load Balancing permission to write objects to the bucket",
+        "B": "The bucket default encryption uses AWS KMS, and the only server-side encryption supported for ALB access logs is SSE-S3",
+        "C": "The ALB needs an IAM role with s3:PutObject attached to the load balancer",
+        "D": "Access logs are only available for Network Load Balancers",
+        "E": "The ALB security group blocks outbound traffic to Amazon S3"
+      },
+      "opciones_es": {
+        "A": "La bucket policy no concede a Elastic Load Balancing permiso para escribir objetos en el bucket",
+        "B": "El cifrado por defecto del bucket usa AWS KMS, y el único cifrado del lado del servidor admitido para los logs de acceso del ALB es SSE-S3",
+        "C": "El ALB necesita un rol de IAM con s3:PutObject asociado al balanceador",
+        "D": "Los logs de acceso solo están disponibles para los Network Load Balancers",
+        "E": "El security group del ALB bloquea el tráfico saliente hacia Amazon S3"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "bucket policy only allows the security team + default encryption with AWS KMS",
+      "explicacion": "La libreta del anfitrion llega a la bodega solo si la bodega le deja escribir (bucket policy para el servicio de ELB) y si acepta el sello mas sencillo, SSE-S3. Una bodega que solo deja entrar al equipo de seguridad y exige un sello KMS rechaza las hojas.",
+      "distractores": {
+        "C": "Un ALB no usa un rol de IAM para entregar logs; el permiso se concede en la bucket policy del bucket.",
+        "D": "Los logs de acceso existen para el ALB; el enunciado ya dice que se habilitaron.",
+        "E": "La entrega la hace el servicio de Elastic Load Balancing, no el trafico de salida del balanceador a traves de su security group."
+      },
+      "regla": "Logs de acceso del ALB que no llegan -> bucket policy que permita escribir a ELB y cifrado del bucket en SSE-S3.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-access-logging.html"
+    },
+    {
+      "id": "escalado-balanceo-m5",
+      "dominio": "SCS-3",
+      "seleccion": 1,
+      "enunciado": "A company exposes a TCP web application through a Network Load Balancer. A penetration test shows that attackers can send SQL injection payloads in HTTP requests. The security team wants to block these payloads using AWS managed rule groups with the least operational effort and without moving the application. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa expone una aplicación web TCP mediante un Network Load Balancer. Una prueba de penetración muestra que los atacantes pueden enviar cargas de SQL injection en solicitudes HTTP. El equipo de seguridad quiere bloquear estas cargas con grupos de reglas administradas de AWS con el menor esfuerzo operativo y sin mover la aplicación. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Put an Application Load Balancer in front of the application and associate an AWS WAF web ACL with the AWS managed SQL database rule group",
+        "B": "Associate an AWS WAF web ACL directly with the Network Load Balancer",
+        "C": "Enable access logs on the Network Load Balancer and review them every day",
+        "D": "Add a network ACL rule that denies the SQL injection signature"
+      },
+      "opciones_es": {
+        "A": "Colocar un Application Load Balancer delante de la aplicación y asociar un web ACL de AWS WAF con el grupo de reglas administrado por AWS para bases de datos SQL",
+        "B": "Asociar un web ACL de AWS WAF directamente con el Network Load Balancer",
+        "C": "Habilitar los logs de acceso del Network Load Balancer y revisarlos todos los días",
+        "D": "Agregar una regla de network ACL que deniegue la firma de SQL injection"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "SQL injection + managed rule groups + Network Load Balancer",
+      "explicacion": "La revision de lo que trae cada visitante la hace el servicio de seguridad de la ciudad (WAF) y solo se pega al anfitrion que lee el pedido. La puerta giratoria (NLB) no figura entre los recursos a los que se asocia WAF; se coloca un ALB y se le asocia el web ACL con las reglas administradas.",
+      "distractores": {
+        "B": "AWS WAF no se asocia a un Network Load Balancer; la asociacion no esta disponible.",
+        "C": "Revisar logs es deteccion posterior; no bloquea las cargas.",
+        "D": "Una NACL trabaja con IP, puertos y protocolo; no lee el contenido de las solicitudes HTTP."
+      },
+      "regla": "Reglas de WAF (SQLi, XSS, tasa) -> ALB, CloudFront o API Gateway; un NLB no admite web ACL.",
+      "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "ec2",
+    "pregunta": "Detras del restaurante hay carros alquilados que llevan una credencial pegada al tablero. ¿Que pasa si alguien logra leer ese tablero desde dentro del carro, y como se evita en la agencia de alquiler?"
+  },
+  "reglas": [
+    "Version minima de TLS -> politica de seguridad del listener; por CLI, CloudFormation o CDK el valor por defecto es ELBSecurityPolicy-2016-08 (acepta TLS 1.0 y 1.1): elegir una politica de TLS 1.2 o superior.",
+    "Forzar HTTPS -> listener HTTP:80 con accion redirect a HTTPS:443; no se puede redirigir de HTTPS a HTTP.",
+    "Que nadie salte el balanceador -> el security group del destino acepta solo el security group del balanceador, no 0.0.0.0/0.",
+    "AWS WAF va en ALB, CloudFront o API Gateway; un NLB no admite web ACL: poner un ALB delante.",
+    "Autenticar sin tocar la aplicacion -> authenticate-cognito o authenticate-oidc en un listener HTTPS de un ALB; el destino verifica la firma de x-amzn-oidc-data.",
+    "Logs de acceso del ALB que no llegan -> bucket policy para ELB y cifrado del bucket SSE-S3 (no KMS); estan deshabilitados por defecto.",
+    "Cliente con certificado propio -> TLS mutuo: verify (el balanceador valida) o passthrough (el destino valida).",
+    "Request smuggling o encabezados mal formados -> modo de mitigacion de desincronizacion y descartar encabezados invalidos son atributos del ALB, no de WAF."
+  ],
+  "elementos_nuevos": {
+    "Politica de seguridad TLS": "Reglamento de la puerta del restaurante: con que idiomas de conversacion segura se acepta hablar (versiones de TLS y cifrados)",
+    "Redireccion de HTTP a HTTPS": "La puerta lateral sin cerradura no atiende pedidos: el anfitrion lleva al cliente a la puerta principal",
+    "Lista de invitados de la seccion (security group del destino)": "Cada seccion del restaurante solo acepta a los clientes que traiga el anfitrion",
+    "Autenticacion en el balanceador": "El anfitrion pide el carnet del club (Cognito u OIDC) antes de dejar pasar a nadie a las mesas",
+    "TLS mutuo": "El cliente tambien muestra su sello de identidad y el anfitrion (verify) o la seccion (passthrough) lo revisa",
+    "Logs de acceso y de conexion del balanceador": "Libreta del anfitrion con cada pedido que paso y con cada apreton de manos TLS, archivada en la bodega de casilleros",
+    "Mitigacion de desincronizacion HTTP": "El anfitrion rechaza los pedidos escritos de forma ambigua que podrian colarse a otra mesa"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/security-specialty-03/security-specialty-03-domain3.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/rule-action-types.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/https-listener-certificates.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html",
+    "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-access-logging.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/mutual-authentication.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-connection-logs.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-security-groups.html"
+  ]
+}

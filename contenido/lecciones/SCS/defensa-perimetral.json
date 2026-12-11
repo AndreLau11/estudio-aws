@@ -1,0 +1,366 @@
+{
+  "modulo": "defensa-perimetral",
+  "examen": "SCS",
+  "orden": 11,
+  "titulo": "Defensa perimetral: WAF, Shield, Network Firewall, DNS Firewall, acceso remoto e hibrido",
+  "imagen": "Castillo con foso, murallas y puertas vigiladas",
+  "dominios": ["SCS-3", "SCS-5"],
+  "objetivo": "Elegir la defensa correcta segun la amenaza (DDoS, ataques web, bots, exfiltracion por DNS, trafico de salida) y asegurar el acceso remoto y la conectividad hibrida con cifrado y sin abrir de mas.",
+  "tareas_guia": [
+    "3.1 Skill 3.1.1: definir estrategias de borde segun amenazas anticipadas",
+    "3.1 Skill 3.1.2 y 3.1.3: proteccion de borde (WAF, OWASP Top 10, Shield Advanced, IoT) con reglas por geografia, limite de tasa y huellas de cliente",
+    "3.1 Skill 3.1.4: integraciones con servicios de terceros (reglas de terceros, formato OCSF)",
+    "3.3 Skill 3.3.1 a 3.3.3: controles de red, conectividad hibrida (Site-to-Site VPN, Direct Connect, MACsec) y Verified Access",
+    "5.1 Skill 5.1.2: acceso privado y cifrado en transito (Client VPN, Verified Access)"
+  ],
+  "calentamiento": [
+    {
+      "id": "defensa-perimetral-c1",
+      "pregunta": "Una avalancha de visitantes quiere tumbar el castillo por puro volumen. ¿Que capa la frena primero?",
+      "opciones": {"A": "El foso (proteccion contra DDoS)", "B": "El guardia de la puerta que lee el pedido", "C": "El pasadizo secreto"},
+      "correctas": ["A"],
+      "explicacion": "El foso es la capa contra el volumen (DDoS). El guardia de la puerta (WAF) lee lo que trae cada visitante."
+    },
+    {
+      "id": "defensa-perimetral-c2",
+      "pregunta": "El mensajero del castillo pregunta por una direccion peligrosa para sacar secretos disfrazados de pregunta. ¿Que lo frena?",
+      "opciones": {"A": "La lista de nombres vetados del mensajero (DNS Firewall)", "B": "Mas soldados en la puerta", "C": "Un puente levadizo nuevo"},
+      "correctas": ["A"],
+      "explicacion": "El DNS Firewall es la lista de nombres que el mensajero del castillo no puede preguntar, y frena la exfiltracion por DNS."
+    },
+    {
+      "id": "defensa-perimetral-c3",
+      "pregunta": "Un empleado remoto debe entrar a una sala del castillo solo si muestra su credencial y esta en regla, sin recibir un tunel hacia todo el castillo. ¿Que usas?",
+      "opciones": {"A": "El puente levadizo con credencial (Verified Access)", "B": "Quitar todas las puertas", "C": "Una llave maestra compartida"},
+      "correctas": ["A"],
+      "explicacion": "Verified Access baja el puente solo para quien cumple los requisitos, sin necesidad de VPN."
+    },
+    {
+      "id": "defensa-perimetral-c4",
+      "pregunta": "Un camino subterraneo propio hasta el castillo es privado pero, ¿esta cifrado por defecto?",
+      "opciones": {"A": "No: hay que agregar sellos de cera (cifrado)", "B": "Si, siempre", "C": "Solo los fines de semana"},
+      "correctas": ["A"],
+      "explicacion": "Direct Connect no cifra el trafico en transito por defecto; se agrega cifrado (por ejemplo MACsec o una VPN IPsec)."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "defensa-perimetral-t1",
+      "titulo": "Defensa por capas: cada amenaza en su capa",
+      "analogia": "El foso frena la avalancha de volumen, la puerta vigilada lee lo que trae cada visitante, la muralla con detectores revisa lo que cruza el perimetro y el mensajero tiene su lista de nombres vetados. Las murallas internas frenan el avance entre patios.",
+      "concepto": "Shield Standard y Advanced protegen contra DDoS en capas 3 y 4 (red y transporte) y 7 (aplicacion). AWS WAF inspecciona solicitudes HTTP(S) hacia recursos como CloudFront, API Gateway, Application Load Balancer, AppSync, Cognito y Verified Access. Network Firewall filtra el trafico en el perimetro de la VPC. DNS Firewall filtra consultas DNS salientes. Elegir la herramienta es mapear la amenaza a su capa.",
+      "clave_examen": "'Inundacion de solicitudes web' -> WAF con regla basada en tasa / Anti-DDoS; 'ataque volumetrico a una IP' -> Shield; 'exfiltracion por DNS' -> DNS Firewall; 'filtrar salida por dominio' -> Network Firewall.",
+      "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-overview.html"
+    },
+    {
+      "id": "defensa-perimetral-t2",
+      "titulo": "AWS WAF: reglas, acciones y reglas administradas",
+      "analogia": "El guardia de la puerta lee el pedido de cada visitante con una lista de reglas. Cada regla dice que mirar y si deja pasar, rechaza, solo cuenta o pone un acertijo.",
+      "concepto": "AWS WAF evalua las solicitudes con reglas agrupadas en una web ACL (la documentacion actual la llama 'protection pack (web ACL)'). Las acciones son Allow, Block (devuelve 403 por defecto), Count (no terminal: cuenta y sigue evaluando, util para probar) y CAPTCHA/Challenge. Los grupos de reglas administradas los mantienen AWS y vendedores de AWS Marketplace, y cubren amenazas conocidas y vulnerabilidades web comunes, incluidas algunas del OWASP Top 10; los de Bot Control, ATP y ACFP tienen cargos adicionales. El log de la web ACL se envia a CloudWatch Logs, S3 o Amazon Data Firehose.",
+      "clave_examen": "'Probar una regla sin afectar usuarios' -> accion Count; 'reglas de un tercero' -> grupo de reglas de AWS Marketplace; 'ver que se bloqueo' -> logging de la web ACL.",
+      "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups.html"
+    },
+    {
+      "id": "defensa-perimetral-t3",
+      "titulo": "Limite de tasa, geografia y huellas de cliente en WAF",
+      "analogia": "El guardia cuenta cuantas veces golpea la puerta el mismo visitante, mira de que reino viene y lo reconoce por como golpea aunque cambie de disfraz.",
+      "concepto": "Una regla basada en tasa cuenta solicitudes agrupadas segun tus criterios y limita los grupos que superan el limite en su ventana de evaluacion; admite una declaracion de alcance (scope-down) para acotar lo que cuenta. La declaracion de coincidencia geografica filtra por pais. La huella JA3 (hash de 32 caracteres) y la huella JA4 (36 caracteres) se derivan del Client Hello de TLS y identifican la configuracion TLS del cliente; solo se pueden inspeccionar en CloudFront, Application Load Balancer y ELB para Envoy, y se obtienen de los logs de la web ACL. AWS WAF permite usarlas tambien como clave de agregacion en reglas basadas en tasa.",
+      "clave_examen": "'IPs rotativas pero mismo cliente' -> huella JA3/JA4 (como coincidencia o clave de agregacion); un NACL por IP no alcanza.",
+      "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-fields-list.html"
+    },
+    {
+      "id": "defensa-perimetral-t4",
+      "titulo": "Shield Standard vs Shield Advanced",
+      "analogia": "La barrera basica viene gratis en todas las entradas; la barrera reforzada se contrata, trae una cuadrilla de expertos en asedios y cubre el recibo extra si la avalancha obliga a ampliar servicios.",
+      "concepto": "Shield Standard se aplica automaticamente y sin cargo adicional. Shield Advanced es por suscripcion y protege CloudFront, zonas alojadas de Route 53, aceleradores estandar de Global Accelerator, Elastic IP (y las instancias EC2 asociadas) y balanceadores Application y Classic, y NLB mediante Elastic IP. Ofrece deteccion basada en salud con health checks de Route 53, metricas y reportes de visibilidad, protection groups, la Shield Response Team (SRT) con Business o Enterprise Support, participacion proactiva (solo con deteccion basada en salud) y proteccion de costos como creditos de servicio. La suscripcion cubre los costos estandar de WAF de los recursos protegidos.",
+      "clave_examen": "'Ayuda de expertos durante un ataque DDoS' -> Shield Advanced + Business/Enterprise Support (SRT); 'proteccion gratuita automatica' -> Shield Standard.",
+      "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-advanced-summary-capabilities.html"
+    },
+    {
+      "id": "defensa-perimetral-t5",
+      "titulo": "Anti-DDoS Managed Rule Group: inundaciones HTTP",
+      "analogia": "Un guardia especial anti-asedio reconoce la avalancha de peticiones en segundos y cierra la puerta a quien la forma.",
+      "concepto": "Desde el 26 de marzo de 2026, el Anti-DDoS Managed Rule Group de AWS WAF es la solucion predeterminada contra ataques de inundacion de solicitudes HTTP y reemplaza a la funcion anterior de mitigacion automatica de capa 7 (L7AM); AWS indica que detecta y mitiga en segundos en vez de minutos. Los clientes de Shield Advanced pueden seguir usando la solucion anterior. La suscripcion de Shield Advanced incluye acceso al grupo de reglas Layer 7 Anti-DDoS Amazon Managed Rule group.",
+      "clave_examen": "'Inundacion HTTP, mitigacion automatica en WAF' -> Anti-DDoS managed rule group; no una regla de tasa fija escrita a mano.",
+      "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-automatic-app-layer-response.html"
+    },
+    {
+      "id": "defensa-perimetral-t6",
+      "titulo": "Network Firewall: la muralla con detectores",
+      "analogia": "La muralla revisa lo que entra y sale del perimetro por puertas dedicadas (subredes de firewall) y lee el contenido, no solo el sobre.",
+      "concepto": "AWS Network Firewall es un firewall de red administrado, con estado, y servicio de deteccion y prevencion de intrusiones, que filtra el trafico en el perimetro de la VPC (internet gateway, NAT gateway, transit gateway, VPN o Direct Connect). Usa Suricata para inspeccion con estado y admite reglas compatibles con Suricata: permitir solo destinos de confianza, denegar listas de destinos maliciosos, inspeccionar el contenido completo de los paquetes y detectar protocolos como HTTPS independientemente del puerto. Los firewall endpoints van en subredes dedicadas porque un endpoint no puede proteger aplicaciones de su misma subred; se ajustan las route tables para dirigir el trafico hacia ellos. Hay politicas clasicas y Next Generation.",
+      "clave_examen": "'Filtrar la salida por dominio con inspeccion' -> Network Firewall con reglas con estado; security groups y NACL no filtran por dominio.",
+      "fuente": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html"
+    },
+    {
+      "id": "defensa-perimetral-t7",
+      "titulo": "Route 53 Resolver DNS Firewall: frenar la exfiltracion por DNS",
+      "analogia": "El mensajero del castillo solo puede preguntar por direcciones que no esten en la lista de nombres vetados, o solo por las de una lista de confianza.",
+      "concepto": "DNS Firewall filtra las consultas DNS salientes de una VPC que pasan por el resolver de la VPC. Se crean grupos de reglas reutilizables, se asocian a la VPC y se monitorean con logs y metricas. Cada regla usa una lista de dominios (propia o administrada por AWS) o una proteccion DNS Firewall Advanced contra tunelizacion DNS y algoritmos de generacion de dominios (DGA), y una accion permitir, bloquear o alertar. Su uso principal es ayudar a impedir la exfiltracion de datos por DNS. Filtra por nombre de dominio, no por el contenido. Firewall Manager puede administrarlo de forma central.",
+      "clave_examen": "'Una instancia comprometida envia datos con consultas DNS' -> DNS Firewall; el security group no filtra el trafico hacia el resolver de la VPC.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall-overview.html"
+    },
+    {
+      "id": "defensa-perimetral-t8",
+      "titulo": "Verified Access y Client VPN: acceso remoto",
+      "analogia": "El puente levadizo baja solo para quien muestra credencial y cumple las reglas, y el tunel blindado individual deja a un residente entrar a las redes que su grupo permite.",
+      "concepto": "AWS Verified Access da acceso seguro a aplicaciones sin requerir VPN: evalua cada solicitud y solo permite el acceso cuando el usuario cumple los requisitos; ademas registra todos los intentos de acceso. AWS Client VPN usa conexiones TLS con un cliente basado en OpenVPN y autenticacion por Active Directory, federada o por certificados; las reglas de autorizacion restringen quien accede a cada red por grupo del directorio o del IdP, y por defecto no existen reglas de autorizacion.",
+      "clave_examen": "'Acceso a una aplicacion web interna sin VPN y por solicitud' -> Verified Access; 'acceso de red de un usuario remoto con AD' -> Client VPN con reglas de autorizacion.",
+      "fuente": "https://docs.aws.amazon.com/verified-access/latest/ug/what-is-verified-access.html"
+    },
+    {
+      "id": "defensa-perimetral-t9",
+      "titulo": "Conectividad hibrida cifrada: Site-to-Site VPN, Direct Connect y MACsec",
+      "analogia": "El tunel blindado por la carretera publica ya va sellado; el camino subterraneo propio es privado pero sin sello, a menos que le pongas sellos de cera en cada tramo.",
+      "concepto": "Site-to-Site VPN usa conexiones IPsec cifradas. Direct Connect no cifra el trafico en transito por defecto; combinarlo con Site-to-Site VPN ofrece una conexion privada cifrada con IPsec. MACsec (IEEE 802.1AE) da confidencialidad, integridad y autenticidad de origen en capa 2 punto a punto entre tu router y el punto de Direct Connect, pero no ofrece cifrado de extremo a extremo a traves de varios segmentos de red.",
+      "clave_examen": "'Cifrar el enlace entre el router del cliente y Direct Connect en capa 2' -> MACsec; 'cifrado IPsec sobre Direct Connect' -> Site-to-Site VPN; 'Direct Connect cifra por defecto' es falso.",
+      "fuente": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/encryption-in-transit.html"
+    },
+    {
+      "id": "defensa-perimetral-t10",
+      "titulo": "Terceros e IoT: reglas externas, OCSF y politicas de IoT Core",
+      "analogia": "Guardias contratados traen su propio reglamento para la puerta y entregan informes en un formato comun; cada mensajero-sensor tiene escrito con que temas puede hablar.",
+      "concepto": "Los grupos de reglas de WAF de AWS Marketplace son mantenidos por el vendedor y se contratan por suscripcion; Security Hub recibe y genera hallazgos en OCSF, formato comun para integrar fuentes de terceros. Las politicas de AWS IoT Core son documentos JSON con Effect, Action y Resource que controlan el acceso al plano de datos (conectarse al broker de mensajes, enviar y recibir mensajes MQTT, shadows); se adjuntan a certificados X.509, identidades de Cognito y grupos de cosas, y los cambios pueden tardar entre 6 y 8 minutos en aplicarse.",
+      "clave_examen": "'Dispositivo solo puede publicar en sus propios temas' -> politica de IoT Core con Resource limitado; 'regla de WAF de un proveedor externo' -> grupo de reglas de Marketplace.",
+      "fuente": "https://docs.aws.amazon.com/iot/latest/developerguide/iot-policies.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "defensa-perimetral-p1",
+      "despues_de": "defensa-perimetral-t3",
+      "pregunta_libre": "Un atacante cambia de IP a cada minuto pero usa siempre el mismo cliente TLS contra tu pagina de login detras de un ALB. ¿Que regla de WAF usas?",
+      "respuesta": "Una regla que use la huella JA3 o JA4 del cliente, ya sea como coincidencia o como clave de agregacion de una regla basada en tasa, porque identifica la configuracion TLS aunque cambie la IP.",
+      "nucleo": "Huella JA3/JA4 (coincidencia o agregacion en regla de tasa)"
+    },
+    {
+      "id": "defensa-perimetral-p2",
+      "despues_de": "defensa-perimetral-t4",
+      "pregunta_libre": "Quieres que la Shield Response Team te ayude durante un ataque DDoS. ¿Que necesitas contratar?",
+      "respuesta": "Una suscripcion a Shield Advanced y ademas el plan de soporte Business o Enterprise; para la participacion proactiva hace falta deteccion basada en salud con health checks de Route 53.",
+      "nucleo": "Shield Advanced + Business o Enterprise Support"
+    },
+    {
+      "id": "defensa-perimetral-p3",
+      "despues_de": "defensa-perimetral-t6",
+      "pregunta_libre": "¿Por que no puedes poner los firewall endpoints de Network Firewall en la misma subred que tus aplicaciones?",
+      "respuesta": "Porque un firewall endpoint no puede proteger aplicaciones que corren en su misma subred; se reservan subredes dedicadas y se ajustan las route tables para pasar el trafico por ellas.",
+      "nucleo": "Subredes dedicadas al firewall y rutas dirigidas a ellas"
+    },
+    {
+      "id": "defensa-perimetral-p4",
+      "despues_de": "defensa-perimetral-t9",
+      "pregunta_libre": "¿Que cifra MACsec en Direct Connect y que no cifra?",
+      "respuesta": "Cifra en capa 2 punto a punto entre tu router y el punto de Direct Connect, pero no ofrece cifrado de extremo a extremo; para IPsec extremo a extremo se combina con Site-to-Site VPN.",
+      "nucleo": "Capa 2 punto a punto, no extremo a extremo"
+    }
+  ],
+  "pares": [
+    {
+      "a": "AWS WAF",
+      "b": "Network Firewall",
+      "a_es": "Guardia de la puerta que lee solicitudes HTTP(S) hacia recursos protegidos",
+      "b_es": "Muralla con detectores que filtra el trafico que cruza el perimetro de la VPC, con reglas con estado",
+      "como_distinguir": "¿Solicitudes web y OWASP, bots, tasa? WAF. ¿Trafico de red de entrada y salida, dominios, IPS? Network Firewall."
+    },
+    {
+      "a": "Verified Access",
+      "b": "Client VPN",
+      "a_es": "Puente levadizo que baja por solicitud a una aplicacion segun credencial y estado",
+      "b_es": "Tunel blindado individual a redes autorizadas por grupo",
+      "como_distinguir": "¿Aplicaciones, sin VPN, evaluando cada solicitud? Verified Access. ¿Acceso de red con cliente VPN? Client VPN."
+    },
+    {
+      "a": "MACsec",
+      "b": "Site-to-Site VPN sobre Direct Connect",
+      "a_es": "Sellos de cera en el tramo del camino subterraneo hasta Direct Connect (capa 2)",
+      "b_es": "Tunel blindado IPsec que viaja por el camino privado",
+      "como_distinguir": "¿Cifrar el enlace fisico en capa 2? MACsec. ¿Cifrado IPsec sobre la conexion privada? Site-to-Site VPN."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "defensa-perimetral-m1",
+      "dominio": "SCS-3",
+      "seleccion": 1,
+      "enunciado": "A login page behind an Application Load Balancer is under a credential-stuffing attack. The attacker rotates source IP addresses every minute, but every request comes from the same TLS client configuration. A rate-based rule keyed only on IP address does not stop the attack. The web ACL logging is enabled. Which solution blocks the attack with the LEAST impact on legitimate users?",
+      "enunciado_es": "Una página de inicio de sesión detrás de un Application Load Balancer sufre un ataque de credential stuffing. El atacante rota las direcciones IP de origen cada minuto, pero todas las solicitudes vienen de la misma configuración de cliente TLS. Una regla basada en tasa que solo usa la dirección IP no detiene el ataque. El logging de la web ACL está habilitado. ¿Qué solución bloquea el ataque con el MENOR impacto en usuarios legítimos?",
+      "opciones": {
+        "A": "Create an AWS WAF rate-based rule that aggregates requests by the JA3 or JA4 fingerprint, using the fingerprint value from the web ACL logs",
+        "B": "Add a network ACL deny rule for each source IP address that appears in the logs",
+        "C": "Subscribe to AWS Shield Advanced so that Shield Standard no longer needs to be used",
+        "D": "Create a geographic match rule that blocks all countries except the home country"
+      },
+      "opciones_es": {
+        "A": "Crear una regla basada en tasa de AWS WAF que agregue las solicitudes por la huella JA3 o JA4, usando el valor de la huella de los logs de la web ACL",
+        "B": "Agregar una regla Deny de network ACL por cada dirección IP de origen que aparezca en los logs",
+        "C": "Suscribirse a AWS Shield Advanced para que ya no haga falta usar Shield Standard",
+        "D": "Crear una regla de coincidencia geográfica que bloquee todos los países excepto el país de origen"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "rotates source IP ... same TLS client configuration",
+      "explicacion": "El guardia reconoce al visitante por como golpea la puerta aunque cambie de direccion: la huella JA3/JA4 identifica la configuracion TLS del cliente y se usa como clave para contar y frenar.",
+      "distractores": {
+        "B": "Con IP rotativa siempre llegara una IP nueva; ademas obliga a mantener reglas por cada direccion.",
+        "C": "Shield Advanced no reemplaza reglas de aplicacion especificas del login; no resuelve credential stuffing por si solo.",
+        "D": "Bloquea a usuarios legitimos de otros paises y no resuelve un atacante que pueda usar IPs del pais permitido."
+      },
+      "regla": "IPs rotativas con el mismo cliente -> regla de WAF con huella JA3/JA4 (coincidencia o agregacion en regla de tasa); requiere logging y CloudFront o ALB.",
+      "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-fields-list.html"
+    },
+    {
+      "id": "defensa-perimetral-m2",
+      "dominio": "SCS-3",
+      "seleccion": 1,
+      "enunciado": "GuardDuty flags an EC2 instance in a VPC that is sending large volumes of encoded data inside DNS queries to a domain controlled by an attacker. The security team wants to block queries to known malicious domains from all instances in the VPC and be alerted on suspicious DNS patterns, with the least operational effort. Which solution should the team implement?",
+      "enunciado_es": "GuardDuty marca una instancia EC2 en una VPC que envía grandes volúmenes de datos codificados dentro de consultas DNS hacia un dominio controlado por un atacante. El equipo de seguridad quiere bloquear las consultas a dominios maliciosos conocidos desde todas las instancias de la VPC y recibir alertas por patrones DNS sospechosos, con el menor esfuerzo operativo. ¿Qué solución debe implementar el equipo?",
+      "opciones": {
+        "A": "Associate a Route 53 Resolver DNS Firewall rule group to the VPC with AWS managed domain lists to block and DNS Firewall Advanced rules to alert",
+        "B": "Add outbound deny rules for the attacker's domain name to the instances' security group",
+        "C": "Add a network ACL rule that denies outbound UDP port 53 to the attacker's domain",
+        "D": "Create an AWS WAF web ACL on the instance and add a rule that blocks the domain"
+      },
+      "opciones_es": {
+        "A": "Asociar a la VPC un grupo de reglas de Route 53 Resolver DNS Firewall con listas de dominios administradas por AWS para bloquear y reglas de DNS Firewall Advanced para alertar",
+        "B": "Agregar reglas de salida que denieguen el nombre de dominio del atacante en el security group de las instancias",
+        "C": "Agregar una regla de network ACL que deniegue el puerto UDP 53 de salida hacia el dominio del atacante",
+        "D": "Crear una web ACL de AWS WAF en la instancia y agregar una regla que bloquee el dominio"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "block queries to malicious domains ... alert on suspicious DNS patterns",
+      "explicacion": "El mensajero del castillo tiene una lista de nombres vetados y un vigilante de preguntas raras: la lista de dominios bloquea lo conocido y las reglas Advanced alertan de tunelizacion o generadores de dominios.",
+      "distractores": {
+        "B": "Los security groups no tienen reglas de denegacion ni filtran por nombre de dominio, y no filtran el trafico hacia el resolver de la VPC.",
+        "C": "Las NACL filtran por direccion y puerto, no por nombre de dominio.",
+        "D": "WAF protege solicitudes HTTP(S) hacia recursos como CloudFront o ALB; no filtra consultas DNS salientes."
+      },
+      "regla": "Exfiltracion o malware por DNS -> Route 53 Resolver DNS Firewall (listas de dominios + Advanced para tunelizacion y DGA); SG, NACL y WAF no filtran por dominio DNS.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall-overview.html"
+    },
+    {
+      "id": "defensa-perimetral-m3",
+      "dominio": "SCS-3",
+      "seleccion": 2,
+      "enunciado": "A company runs a business-critical public application behind an Application Load Balancer. After a recent DDoS event, management requires that AWS DDoS experts can engage directly during an attack and that the company has protection against cost spikes caused by an attack. Which TWO actions meet these requirements? (Select TWO)",
+      "enunciado_es": "Una empresa ejecuta una aplicación pública crítica para el negocio detrás de un Application Load Balancer. Tras un evento DDoS reciente, la dirección exige que expertos en DDoS de AWS puedan intervenir directamente durante un ataque y que la empresa tenga protección contra picos de costo causados por un ataque. ¿Qué DOS acciones cumplen estos requisitos? (Elige DOS)",
+      "opciones": {
+        "A": "Subscribe to AWS Shield Advanced and add the Application Load Balancer as a protected resource",
+        "B": "Subscribe to the AWS Business Support or Enterprise Support plan so the Shield Response Team can be engaged",
+        "C": "Rely on AWS Shield Standard, which includes direct access to the Shield Response Team",
+        "D": "Enable AWS WAF with managed rule groups only, because WAF includes cost protection for DDoS attacks",
+        "E": "Deploy AWS Network Firewall in front of the load balancer to obtain Shield Response Team support"
+      },
+      "opciones_es": {
+        "A": "Suscribirse a AWS Shield Advanced y agregar el Application Load Balancer como recurso protegido",
+        "B": "Suscribirse al plan de soporte AWS Business Support o Enterprise Support para poder contactar a la Shield Response Team",
+        "C": "Confiar en AWS Shield Standard, que incluye acceso directo a la Shield Response Team",
+        "D": "Habilitar AWS WAF solo con grupos de reglas administradas, porque WAF incluye protección de costos ante ataques DDoS",
+        "E": "Desplegar AWS Network Firewall delante del balanceador para obtener soporte de la Shield Response Team"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "DDoS experts ... cost spikes",
+      "explicacion": "La barrera reforzada (Shield Advanced) trae la cuadrilla de expertos en asedios (SRT) y los creditos por recibo extra, pero la cuadrilla solo atiende si el castillo tambien tiene un plan de soporte Business o Enterprise.",
+      "distractores": {
+        "C": "Shield Standard es automatico y gratuito, sin SRT ni proteccion de costos.",
+        "D": "La proteccion de costos es parte de Shield Advanced, no de WAF por si solo.",
+        "E": "Network Firewall no da acceso a la SRT; la SRT es parte de Shield Advanced."
+      },
+      "regla": "Expertos en DDoS y proteccion de costos -> Shield Advanced (recurso protegido) + Business o Enterprise Support para la SRT.",
+      "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-advanced-summary-capabilities.html"
+    },
+    {
+      "id": "defensa-perimetral-m4",
+      "dominio": "SCS-3",
+      "seleccion": 2,
+      "enunciado": "Workloads in private subnets must be able to make outbound HTTPS requests only to a list of approved domain names. The security team also wants intrusion detection on this outbound traffic. Security groups and network ACLs cannot meet this requirement. Which TWO actions should the team take? (Select TWO)",
+      "enunciado_es": "Las cargas en subredes privadas deben poder hacer solicitudes HTTPS de salida solo hacia una lista de nombres de dominio aprobados. El equipo de seguridad también quiere detección de intrusiones sobre ese tráfico de salida. Los security groups y las network ACL no pueden cumplir este requisito. ¿Qué DOS acciones debe realizar el equipo? (Elige DOS)",
+      "opciones": {
+        "A": "Create an AWS Network Firewall policy with a stateful rule group that allows only the approved domains and enables intrusion detection, and deploy firewall endpoints in dedicated subnets",
+        "B": "Update the route tables so outbound traffic from the workload subnets goes through the firewall endpoints before reaching the NAT gateway",
+        "C": "Add the approved domain names as outbound rules in the workload security groups",
+        "D": "Attach an AWS WAF web ACL to the NAT gateway with a domain allow list",
+        "E": "Enable AWS Shield Advanced on the NAT gateway to restrict destination domains"
+      },
+      "opciones_es": {
+        "A": "Crear una política de AWS Network Firewall con un grupo de reglas con estado que permita solo los dominios aprobados y habilite la detección de intrusiones, y desplegar los firewall endpoints en subredes dedicadas",
+        "B": "Actualizar las route tables para que el tráfico de salida de las subredes de las cargas pase por los firewall endpoints antes de llegar al NAT gateway",
+        "C": "Agregar los nombres de dominio aprobados como reglas de salida en los security groups de las cargas",
+        "D": "Asociar una web ACL de AWS WAF al NAT gateway con una lista de dominios permitidos",
+        "E": "Habilitar AWS Shield Advanced en el NAT gateway para restringir los dominios de destino"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "approved domain names ... intrusion detection",
+      "explicacion": "La muralla con detectores lee el destino y el contenido, pero solo sirve si las calles internas desvian el trafico hacia sus puertas dedicadas; sin las rutas, el trafico sale por otro lado.",
+      "distractores": {
+        "C": "Los security groups filtran por direccion, puerto y otros grupos, no por nombre de dominio.",
+        "D": "WAF no se asocia a un NAT gateway; protege recursos como CloudFront, ALB y API Gateway.",
+        "E": "Shield protege contra DDoS y no filtra dominios de destino."
+      },
+      "regla": "Filtrar salida por dominio con IPS -> Network Firewall (reglas con estado) en subredes dedicadas + route tables que desvien el trafico por el endpoint.",
+      "fuente": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-high-level-steps.html"
+    },
+    {
+      "id": "defensa-perimetral-m5",
+      "dominio": "SCS-3",
+      "seleccion": 1,
+      "enunciado": "A company connects its data center to AWS over an AWS Direct Connect connection. A new compliance requirement states that traffic between the data center and the VPC must be encrypted with IPsec. The company wants to keep using the existing private connection. Which solution meets this requirement?",
+      "enunciado_es": "Una empresa conecta su centro de datos con AWS mediante una conexión de AWS Direct Connect. Un nuevo requisito de cumplimiento establece que el tráfico entre el centro de datos y la VPC debe cifrarse con IPsec. La empresa quiere seguir usando la conexión privada existente. ¿Qué solución cumple este requisito?",
+      "opciones": {
+        "A": "Create an AWS Site-to-Site VPN that runs over the Direct Connect connection",
+        "B": "Do nothing, because Direct Connect encrypts traffic in transit by default",
+        "C": "Deploy AWS Client VPN endpoints and connect each server as a remote user",
+        "D": "Enable AWS WAF on the virtual private gateway to encrypt the traffic"
+      },
+      "opciones_es": {
+        "A": "Crear una AWS Site-to-Site VPN que se ejecute sobre la conexión de Direct Connect",
+        "B": "No hacer nada, porque Direct Connect cifra el tráfico en tránsito por defecto",
+        "C": "Desplegar endpoints de AWS Client VPN y conectar cada servidor como un usuario remoto",
+        "D": "Habilitar AWS WAF en el virtual private gateway para cifrar el tráfico"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "encrypted with IPsec ... existing private connection",
+      "explicacion": "El camino subterraneo propio es privado pero sin sello; el tunel blindado (Site-to-Site VPN) viaja por ese camino y agrega el cifrado IPsec.",
+      "distractores": {
+        "B": "Direct Connect no cifra el trafico en transito por defecto.",
+        "C": "Client VPN es para usuarios remotos individuales, no para enlazar un centro de datos.",
+        "D": "WAF inspecciona solicitudes web y no cifra trafico de red."
+      },
+      "regla": "Direct Connect no cifra por defecto: IPsec -> Site-to-Site VPN sobre Direct Connect; capa 2 en el enlace -> MACsec.",
+      "fuente": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/encryption-in-transit.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "entrega-contenido",
+    "pregunta": "Si las franquicias de la cadena guardan el producto cerca del cliente, ¿como se evita que alguien pida directo a la fabrica central y como se asegura que solo quien tiene brazalete vea el producto exclusivo?"
+  },
+  "reglas": [
+    "Elige la defensa por capa: volumen (DDoS) -> Shield; solicitudes web, bots, tasa, geografia, huella -> WAF; trafico de salida por dominio con IPS -> Network Firewall; DNS -> DNS Firewall.",
+    "Probar una regla de WAF sin impacto -> accion Count; luego Block. Ver que paso -> logging de la web ACL.",
+    "IPs rotativas con el mismo cliente -> huella JA3/JA4 como coincidencia o clave de agregacion en regla basada en tasa (solo CloudFront, ALB, ELB para Envoy).",
+    "Expertos en DDoS y proteccion de costos -> Shield Advanced con Business o Enterprise Support; Shield Standard es automatico y gratuito.",
+    "Exfiltracion o malware por DNS -> Route 53 Resolver DNS Firewall (listas de dominios, Advanced para tunelizacion y DGA); SG y NACL no filtran por dominio.",
+    "Aplicaciones internas sin VPN y evaluadas por solicitud -> Verified Access; acceso de red de un usuario remoto -> Client VPN con reglas de autorizacion.",
+    "Direct Connect no cifra por defecto: IPsec -> Site-to-Site VPN sobre Direct Connect; capa 2 punto a punto -> MACsec."
+  ],
+  "elementos_nuevos": {
+    "Shield Response Team (SRT)": "La cuadrilla de ingenieros del castillo experta en asedios, que se llama en pleno ataque y solo atiende si el castillo tiene el plan de soporte adecuado",
+    "Anti-DDoS Managed Rule Group": "El guardia especial anti-asedio que reconoce la avalancha de peticiones en segundos",
+    "Firewall endpoint (Network Firewall)": "La puerta de la muralla, en una torre aparte, por la que se desvia el trafico para ser revisado",
+    "Proteccion de costos (Shield Advanced)": "El respaldo del foso reforzado que reembolsa como credito el recibo extra de un asedio",
+    "Regla de autorizacion (Client VPN)": "La lista que dice a que redes del castillo puede entrar cada grupo de residentes con tunel individual"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/security-specialty-03/security-specialty-03-domain3.html",
+    "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-overview.html",
+    "https://docs.aws.amazon.com/waf/latest/developerguide/waf-managed-rule-groups.html",
+    "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-fields-list.html",
+    "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-advanced-summary-capabilities.html",
+    "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-automatic-app-layer-response.html",
+    "https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html",
+    "https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-high-level-steps.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall-overview.html",
+    "https://docs.aws.amazon.com/verified-access/latest/ug/what-is-verified-access.html",
+    "https://docs.aws.amazon.com/directconnect/latest/UserGuide/encryption-in-transit.html",
+    "https://docs.aws.amazon.com/iot/latest/developerguide/iot-policies.html"
+  ]
+}

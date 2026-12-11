@@ -1,0 +1,355 @@
+{
+  "modulo": "api-gateway",
+  "examen": "SCS",
+  "orden": 13,
+  "titulo": "Seguridad de APIs: autorizadores, politicas de recurso, mTLS y logs",
+  "imagen": "Ventanilla de atencion al publico",
+  "dominios": ["SCS-3", "SCS-1"],
+  "objetivo": "Asegurar una API de API Gateway: decidir quien puede llamarla (IAM, Lambda, Cognito, JWT, politica de recurso), exigir mTLS, filtrarla con WAF y limitar su uso, y diagnosticar por que faltan sus logs.",
+  "tareas_guia": [
+    "3.1 Skill 3.1.2 y 3.1.3: proteccion de borde para APIs (WAF, limite de tasa, controles segun requisitos)",
+    "3.1 Skill 3.1.1: estrategia de borde segun amenazas anticipadas",
+    "1.3 Skill 1.3.1: troubleshooting de logs de API Gateway (permisos y configuracion de recursos)",
+    "4.1 Skill 4.1.1: autenticacion y autorizacion (Cognito, IAM) aplicadas a APIs"
+  ],
+  "calentamiento": [
+    {
+      "id": "api-gateway-c1",
+      "pregunta": "En la ventanilla, ¿como se decide quien puede atenderse si la ventanilla debe revisar identificacion antes de pasar la solicitud?",
+      "opciones": {"A": "Con un autorizador (revisar identificacion)", "B": "Con un cartel de bienvenida", "C": "Con mas turnos por minuto"},
+      "correctas": ["A"],
+      "explicacion": "El autorizador es la revision de identificacion antes de atender: IAM, Lambda, Cognito o JWT."
+    },
+    {
+      "id": "api-gateway-c2",
+      "pregunta": "Quieres que una ventanilla interna solo atienda a empleados que lleguen desde dentro del condominio. ¿Que tipo de ventanilla usas?",
+      "opciones": {"A": "Privada, accesible por un endpoint de VPC", "B": "La ventanilla de la calle principal", "C": "Una ventanilla movil sin direccion"},
+      "correctas": ["A"],
+      "explicacion": "La ventanilla interna (API privada) solo se alcanza desde dentro de una VPC mediante un endpoint de interfaz."
+    },
+    {
+      "id": "api-gateway-c3",
+      "pregunta": "Un cliente se acerca a la ventanilla demasiadas veces por minuto. ¿Que ve cuando se acaban sus turnos?",
+      "opciones": {"A": "Un aviso 429 de que se acabaron los turnos", "B": "Un premio", "C": "Una ventanilla nueva"},
+      "correctas": ["A"],
+      "explicacion": "Cuando se supera el limite, la ventanilla responde 429 Too Many Requests."
+    },
+    {
+      "id": "api-gateway-c4",
+      "pregunta": "¿Que dos registros deja la ventanilla: el de lo que ocurrio al procesar el tramite y el de quien se acerco y como?",
+      "opciones": {"A": "Registro de ejecucion y registro de acceso", "B": "Registro de sueno y de comida", "C": "Ninguno por defecto ni configurable"},
+      "correctas": ["A"],
+      "explicacion": "API Gateway ofrece registro de ejecucion y registro de acceso, que se habilitan de forma independiente."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "api-gateway-t1",
+      "titulo": "Elegir el mecanismo de acceso a una API",
+      "analogia": "La ventanilla puede revisar la identificacion con distintos metodos: carnet de empleado (IAM), carnet con firma digital (JWT), una persona que valida casos raros (Lambda) o el club de socios (Cognito). Y puede tener una lista pegada de quien puede acercarse.",
+      "concepto": "Los mecanismos de acceso son: politicas de recurso (permitir o negar por IP de origen o VPC endpoints), roles y politicas de IAM (quien crea, administra e invoca la API), politicas de endpoint de VPC para APIs privadas, autorizadores JWT (validan tokens de un proveedor OIDC en el gateway, sin funcion), autorizadores Lambda (funcion que devuelve una politica de IAM a partir de un token o de parametros de la solicitud) y grupos de usuarios de Amazon Cognito. Hay que elegir el mas simple que cumpla: sin codigo si basta un JWT o Cognito.",
+      "clave_examen": "'Validar tokens de un IdP OIDC sin escribir codigo' -> autorizador JWT; 'logica de autorizacion propia' -> autorizador Lambda; 'usuarios del mismo grupo de Cognito' -> autorizador de Cognito.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-control-access-to-api.html"
+    },
+    {
+      "id": "api-gateway-t2",
+      "titulo": "Autorizadores Lambda: devuelven una politica de IAM",
+      "analogia": "El especialista de la oficina de atras revisa el caso y entrega a la ventanilla una nota con exactamente que puertas puede abrir esa persona.",
+      "concepto": "Un autorizador Lambda (antes llamado autorizador personalizado) recibe la identidad del llamador como entrada y devuelve una politica de IAM como salida. Sirve para un esquema de autorizacion propio, ya sea con parametros de la solicitud (headers, ruta, query strings, variables de stage o de contexto) o con autenticacion por token portador (OAuth o SAML). Para validar JSON Web Tokens sin escribir una funcion se usa un autorizador JWT.",
+      "clave_examen": "'La funcion devuelve una politica de IAM' -> autorizador Lambda; 'solo validar JWT' -> autorizador JWT, sin funcion.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-use-lambda-authorizer.html"
+    },
+    {
+      "id": "api-gateway-t3",
+      "titulo": "Politicas de recurso: cuentas, IPs y VPC",
+      "analogia": "Una lista pegada en la ventanilla dice que empresas, rangos de calles o entradas internas pueden acercarse.",
+      "concepto": "Las resource policies de API Gateway son documentos JSON que se adjuntan a una API para controlar si un principal puede invocarla. Permiten invocar la API de forma segura a usuarios de una cuenta concreta, rangos de IP de origen o bloques CIDR, y VPCs o VPC endpoints (de cualquier cuenta). Se pueden adjuntar a cualquier tipo de endpoint de API Gateway (REST) y se usan junto con las politicas de IAM; para APIs privadas se combinan con politicas de endpoint de VPC.",
+      "clave_examen": "'Solo desde un rango de IP o una cuenta concreta, sin autenticar usuarios' -> resource policy; HTTP APIs no soportan resource policies.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-resource-policies.html"
+    },
+    {
+      "id": "api-gateway-t4",
+      "titulo": "APIs privadas: solo desde dentro de la VPC",
+      "analogia": "Una ventanilla interna solo para empleados: se llega por un tunel privado del condominio, y se le agrega una lista de que tuneles pueden usarla.",
+      "concepto": "Una API privada es una REST API que solo se puede llamar desde dentro de una Amazon VPC mediante un endpoint de interfaz (AWS PrivateLink); el trafico no sale de la red de Amazon. Solo se soportan REST APIs y solo TLS 1.2. Las buenas practicas incluyen restringir el acceso a VPCs o endpoints concretos con aws:SourceVpc o aws:SourceVpce en la resource policy de la API y, para el perimetro de datos mas seguro, una politica de endpoint de VPC.",
+      "clave_examen": "'Solo accesible desde mi VPC' -> API privada REST + resource policy con aws:SourceVpce o aws:SourceVpc.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html"
+    },
+    {
+      "id": "api-gateway-t5",
+      "titulo": "mTLS: la ventanilla tambien pide credencial al cliente",
+      "analogia": "Los dos lados se piden carnet: el cliente verifica a la ventanilla y la ventanilla verifica al cliente con un carnet emitido por una entidad que ella reconoce.",
+      "concepto": "La autenticacion TLS mutua exige que los clientes presenten certificados X.509 para verificar su identidad. Requisitos para una REST API: un nombre de dominio personalizado regional, al menos un certificado en AWS Certificate Manager para ese dominio, y un truststore subido a Amazon S3. API Gateway reenvia los certificados de los clientes a los autorizadores Lambda y a las integraciones de backend. Para que los clientes solo puedan acceder por el dominio con mTLS, se deshabilita el endpoint execute-api predeterminado.",
+      "clave_examen": "'B2B o IoT con certificados de cliente' -> mTLS con truststore en S3; y deshabilitar el endpoint execute-api por defecto para no saltarse el requisito.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-mutual-tls.html"
+    },
+    {
+      "id": "api-gateway-t6",
+      "titulo": "WAF delante de la API y su precedencia",
+      "analogia": "El guardia de la puerta (WAF) revisa lo que trae cada visitante antes de que la ventanilla mire su identificacion o la lista pegada.",
+      "concepto": "AWS WAF protege una REST API de exploits web como inyeccion SQL y XSS mediante una web ACL asociada a un stage de la API, con reglas por rangos de IP, CIDR y limite de solicitudes por IP en un periodo continuo de 5 minutos. Cuando WAF esta habilitado, sus reglas se evaluan antes que las resource policies, las politicas de IAM y los autorizadores Lambda y de Cognito: si WAF bloquea un CIDR que la resource policy permite, prevalece WAF. Las HTTP APIs no soportan integracion con WAF.",
+      "clave_examen": "'WAF bloquea y la resource policy permite' -> se bloquea; 'proteger una HTTP API con WAF' -> no soportado, cambia a REST o pon CloudFront con WAF delante.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-control-access-aws-waf.html"
+    },
+    {
+      "id": "api-gateway-t7",
+      "titulo": "Throttling, planes de uso y por que las API keys no autentican",
+      "analogia": "El cubo de fichas de turnos limita cuantas veces se puede acercar cada cliente. La ficha de cliente da cupo, pero no prueba quien eres.",
+      "concepto": "API Gateway limita la tasa de solicitudes con el algoritmo de token bucket (tasa de estado estable y rafaga) por cuenta y Region, por stage o metodo y, con planes de uso, por cliente identificado con su API key. Los limites de AWS no se pueden cambiar; el limite por cuenta se puede aumentar a peticion. Al excederlos el cliente recibe 429 Too Many Requests. Las API keys y los planes de uso no sirven para autenticar ni autorizar: quien tenga una API key valida de un plan puede acceder a todas las APIs de ese plan; para controlar el acceso se usa un rol de IAM, un autorizador Lambda o un grupo de Cognito.",
+      "clave_examen": "'Proteger la API con una API key' es la trampa: no es autenticacion; las API keys sirven para medir y limitar uso por cliente.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html"
+    },
+    {
+      "id": "api-gateway-t8",
+      "titulo": "Logs de ejecucion y de acceso: por que faltan",
+      "analogia": "La ventanilla lleva dos libros: lo que hizo para procesar cada tramite y quien se acerco. Para escribir en el archivo central necesita un permiso que se da una vez por ciudad.",
+      "concepto": "Hay dos tipos de logging en CloudWatch: ejecucion (acciones al procesar solicitudes, errores y trazas) y acceso (quien accedio a tu API y como, con tu propio grupo de logs y formato con variables $context); se habilitan de forma independiente. Para escribir en CloudWatch Logs debes dar permiso a API Gateway para tu cuenta: un rol de IAM con apigateway.amazonaws.com como entidad de confianza y la politica administrada AmazonAPIGatewayPushToCloudWatchLogs, cuyo ARN se configura en la propiedad cloudWatchRoleArn de la cuenta, por separado en cada Region. API Gateway llama a STS para asumir el rol: STS debe estar habilitado en la Region. En metodos con autorizador JWT, los logs de ejecucion incluyen el motivo del rechazo de un token.",
+      "clave_examen": "'Habilite el logging pero no aparecen logs' -> falta el rol de CloudWatch a nivel de cuenta en esa Region (cloudWatchRoleArn), la confianza para apigateway.amazonaws.com o STS deshabilitado.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-logging.html"
+    },
+    {
+      "id": "api-gateway-t9",
+      "titulo": "REST API vs HTTP API desde la seguridad",
+      "analogia": "La ventanilla completa trae todo el equipo de seguridad; la ventanilla express economica trae lo basico y le faltan piezas.",
+      "concepto": "Ambas soportan mTLS, IAM, autorizadores Lambda, JWT y Cognito (con un autorizador JWT en HTTP APIs). Solo las REST APIs soportan AWS WAF, resource policies, endpoints privados y certificados de cliente para autenticar con el backend; las HTTP APIs no. La guia de API Gateway recomienda REST APIs si necesitas API keys, limite por cliente, integracion con WAF o endpoints privados.",
+      "clave_examen": "'Necesito WAF, resource policy o API privada' -> REST API; una HTTP API no las soporta.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "api-gateway-p1",
+      "despues_de": "api-gateway-t3",
+      "pregunta_libre": "Quieres que una REST API solo se invoque desde dos rangos de IP corporativos, sin pedir autenticacion de usuarios. ¿Que usas?",
+      "respuesta": "Una resource policy de API Gateway que permita (o niegue fuera de) esos rangos de IP o CIDR de origen.",
+      "nucleo": "Resource policy por IP"
+    },
+    {
+      "id": "api-gateway-p2",
+      "despues_de": "api-gateway-t5",
+      "pregunta_libre": "Habilitaste mTLS en un dominio personalizado pero los clientes aun pueden llamar sin certificado por la URL execute-api. ¿Que falta?",
+      "respuesta": "Deshabilitar el endpoint execute-api predeterminado de la API, para que solo se pueda llegar por el dominio personalizado que exige mTLS.",
+      "nucleo": "Deshabilitar el endpoint execute-api"
+    },
+    {
+      "id": "api-gateway-p3",
+      "despues_de": "api-gateway-t7",
+      "pregunta_libre": "Un equipo protege su API entregando una API key por cliente. ¿Por que no es suficiente?",
+      "respuesta": "Porque las API keys no sirven para autenticar ni autorizar: con una key valida se accede a todas las APIs del plan de uso. Hay que usar IAM, un autorizador Lambda, JWT o Cognito.",
+      "nucleo": "API keys no autentican; usar IAM, Lambda, JWT o Cognito"
+    },
+    {
+      "id": "api-gateway-p4",
+      "despues_de": "api-gateway-t8",
+      "pregunta_libre": "Activas execution logging en una Region nueva y no aparece ningun grupo de logs. ¿Que verificas primero a nivel de cuenta?",
+      "respuesta": "Que la cuenta tenga configurado en esa Region el rol de CloudWatch (cloudWatchRoleArn) con confianza en apigateway.amazonaws.com y la politica AmazonAPIGatewayPushToCloudWatchLogs, y que STS este habilitado.",
+      "nucleo": "cloudWatchRoleArn por Region y rol correcto"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Autorizador JWT",
+      "b": "Autorizador Lambda",
+      "a_es": "Revisar un carnet con firma digital sin llamar a nadie mas",
+      "b_es": "Un especialista que revisa el caso y entrega la nota de permisos",
+      "como_distinguir": "¿Solo validar tokens de un IdP OIDC? JWT, sin codigo. ¿Logica propia que devuelve una politica? Lambda."
+    },
+    {
+      "a": "Resource policy",
+      "b": "Politica de IAM",
+      "a_es": "Lista pegada en la ventanilla de quien puede acercarse (IP, cuenta, VPC)",
+      "b_es": "Reglamento que lleva cada credencial sobre que ventanillas puede usar",
+      "como_distinguir": "¿Filtrar por IP, cuenta o VPC en la propia API? Resource policy. ¿Dar permisos a una identidad? Politica de IAM."
+    },
+    {
+      "a": "API key",
+      "b": "Autorizador",
+      "a_es": "Ficha de cliente con cupo de turnos: mide y limita",
+      "b_es": "Revision de identificacion antes de atender: autentica y autoriza",
+      "como_distinguir": "¿Medir uso y limitar por cliente? API key con plan de uso. ¿Decidir quien puede llamar? Autorizador o IAM."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "api-gateway-m1",
+      "dominio": "SCS-3",
+      "seleccion": 1,
+      "enunciado": "A company has an internal REST API in Amazon API Gateway that must be callable only from workloads in one specific VPC through an interface VPC endpoint. Requests from any other network, including the internet, must be denied. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa tiene una REST API interna en Amazon API Gateway que solo debe poder llamarse desde cargas de una VPC específica a través de un endpoint de VPC de interfaz. Las solicitudes desde cualquier otra red, incluida internet, deben ser denegadas. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Create a private REST API and add a resource policy that denies access when aws:SourceVpce is not the ID of the VPC endpoint",
+        "B": "Create an HTTP API with a private endpoint type and attach a security group to it",
+        "C": "Create a Regional REST API and attach an AWS WAF web ACL that allows the VPC CIDR range",
+        "D": "Create an edge-optimized REST API and use API keys given only to the workloads in the VPC"
+      },
+      "opciones_es": {
+        "A": "Crear una REST API privada y agregar una resource policy que niegue el acceso cuando aws:SourceVpce no sea el ID del endpoint de VPC",
+        "B": "Crear una HTTP API con tipo de endpoint privado y asociarle un security group",
+        "C": "Crear una REST API regional y asociarle una web ACL de AWS WAF que permita el rango CIDR de la VPC",
+        "D": "Crear una REST API optimizada para el borde y usar API keys entregadas solo a las cargas de la VPC"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "only from workloads in one VPC through an interface VPC endpoint",
+      "explicacion": "La ventanilla interna solo se alcanza por el tunel privado del condominio, y la lista pegada (resource policy) dice que solo vale el tunel concreto; lo demas se niega.",
+      "distractores": {
+        "B": "Las HTTP APIs no soportan endpoints privados.",
+        "C": "Una API regional sigue siendo publica; WAF no la hace accesible solo desde una VPC.",
+        "D": "Las API keys no son un control de acceso y la API seguiria siendo publica."
+      },
+      "regla": "API solo desde mi VPC -> API privada (REST) + resource policy con aws:SourceVpce o aws:SourceVpc; HTTP API no tiene endpoint privado.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html"
+    },
+    {
+      "id": "api-gateway-m2",
+      "dominio": "SCS-3",
+      "seleccion": 1,
+      "enunciado": "A REST API has an AWS WAF web ACL that blocks the 198.51.100.0/24 CIDR block. The API's resource policy explicitly allows the same CIDR block. A client in that CIDR block calls the API. What happens to the request?",
+      "enunciado_es": "Una REST API tiene una web ACL de AWS WAF que bloquea el bloque CIDR 198.51.100.0/24. La resource policy de la API permite explícitamente el mismo bloque CIDR. Un cliente de ese bloque CIDR llama a la API. ¿Qué ocurre con la solicitud?",
+      "opciones": {
+        "A": "The request is blocked because AWS WAF rules are evaluated before the resource policy",
+        "B": "The request is allowed because the resource policy has an explicit Allow",
+        "C": "The request is allowed because resource policies override AWS WAF",
+        "D": "The request is blocked only if the caller also lacks an IAM policy"
+      },
+      "opciones_es": {
+        "A": "La solicitud se bloquea porque las reglas de AWS WAF se evalúan antes que la resource policy",
+        "B": "La solicitud se permite porque la resource policy tiene un Allow explícito",
+        "C": "La solicitud se permite porque las resource policies prevalecen sobre AWS WAF",
+        "D": "La solicitud se bloquea solo si el llamador tampoco tiene una política de IAM"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "WAF blocks ... resource policy allows",
+      "explicacion": "El guardia de la puerta (WAF) revisa primero lo que trae cada visitante; si lo rechaza, la lista pegada en la ventanilla ni se consulta.",
+      "distractores": {
+        "B": "El Allow de la resource policy no se evalua si WAF ya bloqueo la solicitud.",
+        "C": "Al reves: WAF tiene precedencia sobre resource policies, IAM y autorizadores.",
+        "D": "Las politicas de IAM se evaluan despues de WAF; no cambian su bloqueo."
+      },
+      "regla": "Con WAF habilitado, sus reglas se evaluan antes que resource policies, IAM y autorizadores; un bloqueo de WAF prevalece sobre un Allow posterior.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-control-access-aws-waf.html"
+    },
+    {
+      "id": "api-gateway-m3",
+      "dominio": "SCS-1",
+      "seleccion": 2,
+      "enunciado": "A team enabled execution logging and access logging for a stage of a REST API in a Region where they had never used API Gateway logging. No log groups or log events appear in CloudWatch Logs. Which TWO items should the team check? (Select TWO)",
+      "enunciado_es": "Un equipo habilitó el logging de ejecución y de acceso en un stage de una REST API en una Región donde nunca habían usado el logging de API Gateway. No aparecen grupos de logs ni eventos de log en CloudWatch Logs. ¿Qué DOS elementos debe revisar el equipo? (Elige DOS)",
+      "opciones": {
+        "A": "That the cloudWatchRoleArn property of the API Gateway account settings is set in that Region",
+        "B": "That the IAM role trusts apigateway.amazonaws.com and has the AmazonAPIGatewayPushToCloudWatchLogs permissions",
+        "C": "That every client sends a valid API key in the x-api-key header",
+        "D": "That a usage plan is attached to the stage",
+        "E": "That the AWS WAF web ACL has logging enabled to Amazon S3"
+      },
+      "opciones_es": {
+        "A": "Que la propiedad cloudWatchRoleArn de la configuración de cuenta de API Gateway esté definida en esa Región",
+        "B": "Que el rol de IAM confíe en apigateway.amazonaws.com y tenga los permisos de AmazonAPIGatewayPushToCloudWatchLogs",
+        "C": "Que cada cliente envíe una API key válida en el header x-api-key",
+        "D": "Que un plan de uso esté asociado al stage",
+        "E": "Que la web ACL de AWS WAF tenga logging habilitado hacia Amazon S3"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "Region where they had never used logging ... no log groups",
+      "explicacion": "La ventanilla necesita un permiso por ciudad para escribir en el archivo central: el rol configurado en la cuenta (por Region) y que ese rol confie en el servicio y tenga los permisos de escritura de logs.",
+      "distractores": {
+        "C": "Las API keys controlan identificacion de clientes para planes de uso, no la escritura de logs.",
+        "D": "Los planes de uso limitan trafico; no afectan el logging.",
+        "E": "El logging de WAF es independiente del de API Gateway."
+      },
+      "regla": "Logs de API Gateway ausentes -> cloudWatchRoleArn de la cuenta en esa Region, rol con confianza en apigateway.amazonaws.com y permisos de logs, y STS habilitado.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-logging.html"
+    },
+    {
+      "id": "api-gateway-m4",
+      "dominio": "SCS-3",
+      "seleccion": 2,
+      "enunciado": "Business partners must call a REST API using X.509 client certificates issued by the company's private CA. Security requires that no request without a valid client certificate reaches the API, including requests sent directly to the default execute-api URL. Which TWO actions meet these requirements? (Select TWO)",
+      "enunciado_es": "Los socios comerciales deben llamar a una REST API usando certificados de cliente X.509 emitidos por la CA privada de la empresa. Seguridad exige que ninguna solicitud sin un certificado de cliente válido llegue a la API, incluidas las enviadas directamente a la URL predeterminada execute-api. ¿Qué DOS acciones cumplen estos requisitos? (Elige DOS)",
+      "opciones": {
+        "A": "Configure a Regional custom domain name with an ACM certificate, enable mutual TLS, and upload a truststore with the CA certificates to Amazon S3",
+        "B": "Disable the default execute-api endpoint of the API",
+        "C": "Give each partner an API key and a usage plan",
+        "D": "Attach a resource policy that allows the partners' public IP addresses only",
+        "E": "Create an Amazon Cognito user pool for the partners"
+      },
+      "opciones_es": {
+        "A": "Configurar un nombre de dominio personalizado regional con un certificado de ACM, habilitar TLS mutua y subir a Amazon S3 un truststore con los certificados de la CA",
+        "B": "Deshabilitar el endpoint execute-api predeterminado de la API",
+        "C": "Entregar a cada socio una API key y un plan de uso",
+        "D": "Asociar una resource policy que permita solo las direcciones IP públicas de los socios",
+        "E": "Crear un grupo de usuarios de Amazon Cognito para los socios"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "no request without a valid client certificate ... default execute-api URL",
+      "explicacion": "Los dos lados se piden carnet por el dominio personalizado con su lista de emisores aceptados, y se cierra la puerta lateral (execute-api) para que nadie se salte la revision.",
+      "distractores": {
+        "C": "Las API keys no autentican ni prueban certificados.",
+        "D": "Filtra por IP, no por certificado de cliente.",
+        "E": "Cognito autentica usuarios con tokens, no valida certificados de cliente en la conexion."
+      },
+      "regla": "Certificados de cliente en API Gateway -> mTLS en un dominio personalizado regional con truststore en S3 + deshabilitar el endpoint execute-api predeterminado.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-mutual-tls.html"
+    },
+    {
+      "id": "api-gateway-m5",
+      "dominio": "SCS-3",
+      "seleccion": 1,
+      "enunciado": "Users of a mobile application sign in with an Amazon Cognito user pool. A REST API must accept only requests that carry a valid token from this user pool. The team wants the solution with the LEAST operational effort and no custom code. Which solution meets these requirements?",
+      "enunciado_es": "Los usuarios de una aplicación móvil inician sesión con un grupo de usuarios de Amazon Cognito. Una REST API debe aceptar solo solicitudes que lleven un token válido de este grupo de usuarios. El equipo quiere la solución con el MENOR esfuerzo operativo y sin código personalizado. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Configure an Amazon Cognito user pool authorizer on the API methods",
+        "B": "Write a Lambda authorizer that validates the token and returns an IAM policy",
+        "C": "Issue an API key to each mobile user and require it on the methods",
+        "D": "Allow the mobile app's public IP addresses in the API resource policy"
+      },
+      "opciones_es": {
+        "A": "Configurar un autorizador de grupo de usuarios de Amazon Cognito en los métodos de la API",
+        "B": "Escribir un autorizador Lambda que valide el token y devuelva una política de IAM",
+        "C": "Emitir una API key a cada usuario móvil y exigirla en los métodos",
+        "D": "Permitir las direcciones IP públicas de la app móvil en la resource policy de la API"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "LEAST operational effort and no custom code",
+      "explicacion": "La ventanilla revisa el carnet del club de socios (Cognito) por si misma, sin que nadie escriba una funcion especial.",
+      "distractores": {
+        "B": "Funciona, pero exige escribir y mantener codigo; Cognito ya valida el token.",
+        "C": "Las API keys no autentican usuarios.",
+        "D": "Las apps moviles usan IPs variables y la IP no identifica al usuario ni valida el token."
+      },
+      "regla": "Tokens de un grupo de Cognito sin codigo -> autorizador de Cognito (o JWT); Lambda solo para logica propia; API keys no autentican.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-control-access-to-api.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "escalado-balanceo",
+    "pregunta": "En un restaurante en hora pico, ¿como se asegura el anfitrion de la entrada de que la gente solo pase por la puerta con candado, y como se revisa lo que pide cada mesa antes de llevarlo a cocina?"
+  },
+  "reglas": [
+    "Validar tokens de un IdP OIDC sin codigo -> autorizador JWT; tokens de un grupo de Cognito -> autorizador de Cognito; logica propia -> autorizador Lambda (devuelve politica de IAM).",
+    "Filtrar por IP, cuenta o VPC en la propia API -> resource policy; solo desde mi VPC -> API privada (REST) + aws:SourceVpce o aws:SourceVpc.",
+    "Certificados de cliente -> mTLS en un dominio personalizado regional con truststore en S3, y deshabilitar el endpoint execute-api por defecto.",
+    "WAF se evalua antes que resource policies, IAM y autorizadores; solo REST APIs lo soportan (las HTTP APIs no).",
+    "Las API keys y los planes de uso miden y limitan; no autentican ni autorizan. 429 = limite de tasa superado.",
+    "Logs ausentes -> cloudWatchRoleArn de la cuenta en la Region, rol con confianza en apigateway.amazonaws.com y STS habilitado.",
+    "Necesitas WAF, resource policies o endpoints privados -> REST API, no HTTP API."
+  ],
+  "elementos_nuevos": {
+    "mTLS (TLS mutua)": "Carnet de ambos lados: la ventanilla verifica al cliente y el cliente a la ventanilla",
+    "Truststore": "La lista de emisores de carnets que la ventanilla acepta",
+    "Registro de ejecucion vs de acceso": "El libro de lo que hizo la ventanilla para procesar cada tramite vs el libro de quien se acerco y como",
+    "Rol de CloudWatch de la cuenta (cloudWatchRoleArn)": "El permiso, dado una vez por ciudad, para que la ventanilla escriba en el archivo central de registros",
+    "Endpoint execute-api predeterminado": "La puerta lateral de la ventanilla que sigue abierta aunque pongas un dominio propio, hasta que la cierres"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/security-specialty-03/security-specialty-03-domain3.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-control-access-to-api.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-use-lambda-authorizer.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-resource-policies.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-mutual-tls.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-control-access-aws-waf.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-logging.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html"
+  ]
+}

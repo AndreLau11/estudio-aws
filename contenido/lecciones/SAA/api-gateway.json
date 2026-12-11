@@ -1,0 +1,361 @@
+{
+  "modulo": "api-gateway",
+  "examen": "SAA",
+  "orden": 16,
+  "titulo": "APIs: Amazon API Gateway",
+  "imagen": "Ventanilla de atencion al publico",
+  "dominios": ["SAA-1", "SAA-2", "SAA-3"],
+  "objetivo": "Elegir el tipo de API, el tipo de endpoint, el mecanismo de autorizacion, el control de turnos (throttling) y el cache correctos de API Gateway segun las funciones que pide el escenario.",
+  "tareas_guia": [
+    "1.1 Disenar acceso seguro a los recursos de AWS (autorizacion de APIs, politicas de recursos)",
+    "2.1 Disenar arquitecturas escalables y con acoplamiento flexible (APIs, microservicios, servicios sin servidor)",
+    "3.1 / 3.2 Disenar soluciones de alto rendimiento (cache, limitacion de solicitudes, endpoints cercanos al cliente)"
+  ],
+  "calentamiento": [
+    {
+      "id": "api-gateway-c1",
+      "pregunta": "Una ventanilla recibe solicitudes de afuera y las pasa a la oficina correcta. ¿Que servicio es esa ventanilla?",
+      "opciones": {"A": "Amazon API Gateway", "B": "Amazon SQS", "C": "AWS Step Functions"},
+      "correctas": ["A"],
+      "explicacion": "API Gateway es la ventanilla de atencion al publico: recibe la solicitud, revisa quien es y la manda a la oficina (Lambda, un servicio o un backend HTTP)."
+    },
+    {
+      "id": "api-gateway-c2",
+      "pregunta": "La ventanilla anuncia 'se acabaron los turnos, vuelva a intentar'. ¿Que codigo HTTP recibe el cliente?",
+      "opciones": {"A": "429 Too Many Requests", "B": "404 Not Found", "C": "301 Moved Permanently"},
+      "correctas": ["A"],
+      "explicacion": "Cuando se pasa el limite de turnos (throttling), el cliente recibe 429 y debe reintentar con calma."
+    },
+    {
+      "id": "api-gateway-c3",
+      "pregunta": "La ventanilla guarda a mano las respuestas que mas se piden para no ir a la oficina cada vez. ¿Como se llama eso?",
+      "opciones": {"A": "Cache", "B": "Stage", "C": "CORS"},
+      "correctas": ["A"],
+      "explicacion": "El cache de la ventanilla responde sin molestar a la oficina: menos carga y respuesta mas rapida."
+    },
+    {
+      "id": "api-gateway-c4",
+      "pregunta": "Una ventanilla interna solo debe atender a empleados que ya estan dentro del condominio. ¿Que tipo de endpoint es?",
+      "opciones": {"A": "Edge-optimized", "B": "Private", "C": "Regional"},
+      "correctas": ["B"],
+      "explicacion": "La ventanilla interna solo para empleados es el endpoint privado: se llega solo desde la VPC."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "api-gateway-t1",
+      "titulo": "Repaso: la ventanilla y sus tres modelos",
+      "analogia": "API Gateway es la ventanilla que recibe las solicitudes y las pasa a la oficina correcta. Hay tres modelos: la ventanilla completa (REST API), la ventanilla express economica (HTTP API) y la linea abierta donde la conversacion no se corta (WebSocket API).",
+      "concepto": "API Gateway crea, publica y protege APIs. REST y HTTP son productos RESTful: REST ofrece mas funciones; HTTP esta pensado con funciones minimas para costar menos. WebSocket permite comunicacion bidireccional entre cliente y backend. Detras de la ventanilla pueden estar funciones Lambda, servicios de AWS o endpoints HTTP.",
+      "clave_examen": "'Serverless REST front door with auth, throttling and caching' = API Gateway. 'Two-way real-time chat' = WebSocket API.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html"
+    },
+    {
+      "id": "api-gateway-t2",
+      "titulo": "REST API vs HTTP API: que funciones decide la eleccion",
+      "analogia": "La ventanilla completa tiene todo: fichas de cliente con cupo, cache a mano, revision de formularios, guardia de la puerta (WAF) y ventanilla interna. La ventanilla express economica es mas barata porque trae lo basico: no atiende esos extras.",
+      "concepto": "Segun la guia de API Gateway, elige REST API si necesitas claves de API, limitacion por cliente, validacion de solicitudes, integracion con AWS WAF o endpoints privados; REST tambien tiene cache, politicas de recursos, canary releases, transformacion del cuerpo de la solicitud, endpoints edge-optimized y trazado con X-Ray. HTTP API: no tiene claves de API, cache, WAF, politicas de recursos, endpoint privado ni edge-optimized, pero soporta IAM, Cognito, JWT, autorizadores Lambda, CORS, mTLS y despliegue automatico, a menor precio.",
+      "clave_examen": "'API keys / usage plans / WAF / caching / private endpoint / request validation' = REST API. 'Lowest cost, simple proxy to Lambda with JWT' = HTTP API.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html"
+    },
+    {
+      "id": "api-gateway-t3",
+      "titulo": "Tipos de endpoint: edge, regional y privado",
+      "analogia": "La ventanilla puede atenderse desde una sucursal cercana al cliente (edge-optimized, por la red de franquicias CloudFront), desde la sucursal de la misma ciudad (regional) o como ventanilla interna solo para empleados del condominio (privada).",
+      "concepto": "Edge-optimized: enruta al punto de presencia de CloudFront mas cercano; es el tipo por defecto de las REST APIs y sirve con clientes dispersos geograficamente. Regional: para clientes de la misma Region (por ejemplo, EC2 en la misma Region); permite poner tu propia distribucion de CloudFront delante. Privado: solo accesible desde tu VPC mediante un interface VPC endpoint; se combina con politicas de recursos. Las HTTP APIs solo ofrecen endpoint regional.",
+      "clave_examen": "'Clients worldwide' = edge-optimized (REST). 'Clients in same Region / own CloudFront' = Regional. 'Only from inside the VPC' = Private + interface VPC endpoint.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-endpoint-types.html"
+    },
+    {
+      "id": "api-gateway-t4",
+      "titulo": "Quien puede entrar: IAM, Cognito, Lambda authorizer y politica de recursos",
+      "analogia": "Antes de atender, la ventanilla revisa identificacion. Puede aceptar credenciales de AWS (IAM), el carnet del club de socios (Cognito o un JWT), o llamar a un revisor propio (Lambda authorizer) que decide con la regla que tu escribas. Ademas, una lista pegada en la ventanilla (politica de recursos) dice quien puede acercarse por IP, VPC o cuenta.",
+      "concepto": "Autorizacion con IAM (identidades de AWS firmando solicitudes), Amazon Cognito (user pool), JWT authorizer (valida tokens sin escribir una funcion) o Lambda authorizer (devuelve una politica IAM y un identificador del llamador; tipos TOKEN, con un token portador, y REQUEST, con encabezados, parametros y variables; el resultado puede cachearse). Las politicas de recursos de REST permiten o niegan por cuenta, rango de IP/CIDR o VPC/VPC endpoint. Las claves de API NO sirven para autenticar ni autorizar: usa IAM, Lambda authorizer o Cognito.",
+      "clave_examen": "'Validate tokens from a third-party IdP (OAuth/SAML) with custom logic' = Lambda authorizer. 'Users from our user pool' = Cognito authorizer / JWT. 'Allow only these CIDR blocks or another account' = resource policy.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-use-lambda-authorizer.html"
+    },
+    {
+      "id": "api-gateway-t5",
+      "titulo": "Throttling: el limite de turnos y el 429",
+      "analogia": "La ventanilla reparte turnos con un cubo de fichas: se rellena a ritmo constante y permite una rafaga hasta el tamano del cubo. Si todos llegan de golpe y se acaban las fichas, el cliente recibe 429 y vuelve a intentar mas tarde.",
+      "concepto": "API Gateway usa el algoritmo token bucket. El limite por cuenta y Region por defecto es de 10,000 solicitudes por segundo con una capacidad de cubo (burst) maxima de 5,000, y se puede subir por Service Quotas (en algunas Regiones los valores por defecto son 2,500 y 1,250). El orden de aplicacion: limites por cliente o por metodo en un usage plan, luego por metodo en el stage, luego el de la cuenta, y por ultimo el regional de AWS. Los limites son 'best effort': objetivos, no techos garantizados.",
+      "clave_examen": "'429 errors during spikes' = throttling; solucion: subir limite de cuenta / limite por stage / cache / reintentos con backoff en el cliente.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html"
+    },
+    {
+      "id": "api-gateway-t6",
+      "titulo": "Usage plans y claves de API: la ficha de cliente",
+      "analogia": "La ficha de cliente trae un cupo de turnos por segundo y un cupo mensual de atenciones. Sirve para dar planes distintos a clientes distintos (basico, premium). Pero la ficha no es una identificacion: quien la tiene puede pedir, y los cupos no son una pared infranqueable.",
+      "concepto": "Un usage plan define quien accede a una o mas etapas y metodos y, opcionalmente, un limite de tasa (throttle) y una cuota por clave de API; identifica clientes con claves de API. Es una funcion de REST API. Los limites y cuotas son 'best effort': la documentacion advierte que no debes confiar en ellos para controlar costos ni para bloquear acceso; sugiere AWS Budgets para costos y AWS WAF para gestionar solicitudes.",
+      "clave_examen": "'Different tiers/quotas per customer' = usage plans + API keys (REST). 'Block abusive traffic' = AWS WAF, no usage plan.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html"
+    },
+    {
+      "id": "api-gateway-t7",
+      "titulo": "Caching: respuestas a mano en la ventanilla",
+      "analogia": "La ventanilla guarda a mano las respuestas frecuentes durante un tiempo; mientras duran, no molesta a la oficina. Instalar ese estante lleva unos minutos, se paga por hora segun su tamano y no entra en la capa gratuita.",
+      "concepto": "El cache es de REST APIs y se activa por stage. TTL por defecto: 300 segundos; maximo 3,600; TTL 0 lo deshabilita. Por defecto solo se cachean los metodos GET. El tamano maximo cacheable por respuesta es 1 MB (comprimida). Crear o borrar el cache tarda unos 4 minutos; cambiar su capacidad lo recrea y borra lo cacheado. Se cobra por hora segun el tamano y no es elegible para la capa gratuita. Puedes vaciar el cache del stage (flush) o un cliente autorizado puede invalidar una entrada con el encabezado Cache-Control: max-age=0. Se monitorea con CacheHitCount y CacheMissCount.",
+      "clave_examen": "'Reduce backend calls and latency for repeated GET responses' = stage cache (REST). Datos que cambian cada hora -> TTL <= 3600.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-caching.html"
+    },
+    {
+      "id": "api-gateway-t8",
+      "titulo": "WebSocket: la linea que no se corta",
+      "analogia": "La linea abierta de la ventanilla permite que la conversacion siga en ambos sentidos: el cliente habla y la oficina tambien puede llamarle sin que el cliente pregunte. Hay rutas especiales: al abrir la linea, al colgar y una por defecto.",
+      "concepto": "Las WebSocket APIs permiten comunicacion bidireccional; el backend puede enviar mensajes a los clientes conectados con la API @connections. Rutas predefinidas: $connect (al iniciar la conexion), $disconnect y $default (si no hay ruta que coincida); la route selection expression (por ejemplo ${request.body.action}) elige la ruta personalizada. API Gateway cierra la conexion tras 10 minutos de inactividad o 2 horas de duracion maxima.",
+      "clave_examen": "'Real-time chat / push updates to connected clients' = WebSocket API; el backend usa @connections para enviar datos al cliente.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-overview.html"
+    },
+    {
+      "id": "api-gateway-t9",
+      "titulo": "Integraciones: proxy, no proxy y backends privados",
+      "analogia": "En la integracion proxy la ventanilla pasa el formulario tal cual a la oficina. Sin proxy lo reescribe antes (mapping templates) y puede hasta atender directamente en la libreta de oficinas de la ciudad, sin taxi de por medio. Para oficinas dentro del condominio usa un tunel privado.",
+      "concepto": "Integracion proxy (por ejemplo Lambda proxy): API Gateway pasa la solicitud sin transformarla. Integracion no proxy: permite transformar parametros y cuerpo; la transformacion del cuerpo es de REST API. API Gateway puede integrarse con Lambda, endpoints HTTP, otros servicios de AWS y backends privados (NLB o ALB mediante VPC link; AWS Cloud Map solo en HTTP API). Las REST APIs tambien tienen integracion mock y validacion de solicitudes.",
+      "clave_examen": "'Transform request/response format without code' = integracion no proxy con mapping templates (REST). 'Backend inside private subnets' = VPC link a NLB/ALB.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "api-gateway-p1",
+      "despues_de": "api-gateway-t2",
+      "pregunta_libre": "Necesitas claves de API con cuota mensual por cliente y proteccion con AWS WAF. ¿REST API o HTTP API y por que?",
+      "respuesta": "REST API: las claves de API, la limitacion por cliente y la integracion con AWS WAF son funciones de REST; HTTP API no las ofrece.",
+      "nucleo": "REST; HTTP no trae claves, usage plans ni WAF"
+    },
+    {
+      "id": "api-gateway-p2",
+      "despues_de": "api-gateway-t4",
+      "pregunta_libre": "Un tercero te envia un token OAuth propio y quieres decidir el acceso con tu propia logica. ¿Que mecanismo de autorizacion usas y que devuelve?",
+      "respuesta": "Un Lambda authorizer (tipo TOKEN o REQUEST), que devuelve una politica IAM y un identificador del llamador; API Gateway evalua la politica y puede cachearla.",
+      "nucleo": "Lambda authorizer que devuelve una politica IAM"
+    },
+    {
+      "id": "api-gateway-p3",
+      "despues_de": "api-gateway-t5",
+      "pregunta_libre": "Tus clientes reciben 429 en las rafagas. ¿Cual es el limite por defecto de la cuenta por Region y como lo subes?",
+      "respuesta": "10,000 solicitudes por segundo con una rafaga maxima de 5,000 (2,500 y 1,250 en algunas Regiones); se solicita un aumento por Service Quotas, y el cliente debe reintentar con espera.",
+      "nucleo": "10,000 RPS / burst 5,000; aumento por Service Quotas"
+    },
+    {
+      "id": "api-gateway-p4",
+      "despues_de": "api-gateway-t7",
+      "pregunta_libre": "Activas el cache de un stage de una REST API. ¿Que TTL tiene por defecto, cual es el maximo y que metodos se cachean?",
+      "respuesta": "300 segundos por defecto, maximo 3,600; TTL 0 lo desactiva; por defecto solo se cachean los metodos GET.",
+      "nucleo": "300 s por defecto, 3,600 s maximo, solo GET"
+    }
+  ],
+  "pares": [
+    {
+      "a": "REST API",
+      "b": "HTTP API",
+      "a_es": "Ventanilla completa: claves de API, cache, WAF, validacion, endpoint privado y edge-optimized",
+      "b_es": "Ventanilla express economica: IAM, Cognito, JWT, Lambda authorizer y CORS, sin los extras de REST",
+      "como_distinguir": "¿Necesitas claves de API, cache, WAF, validacion o endpoint privado? REST. ¿Solo un proxy barato a Lambda con JWT? HTTP."
+    },
+    {
+      "a": "Lambda authorizer",
+      "b": "Cognito user pool / JWT authorizer",
+      "a_es": "Revisor propio que tu escribes y que devuelve una politica IAM",
+      "b_es": "Revision del carnet del club de socios, sin escribir codigo",
+      "como_distinguir": "¿Logica personalizada o token de un proveedor externo? Lambda authorizer. ¿Usuarios de tu user pool o un JWT estandar? Cognito/JWT."
+    },
+    {
+      "a": "Usage plan (claves de API)",
+      "b": "AWS WAF",
+      "a_es": "Ficha de cliente con cupo: tiers y cuotas, pero 'best effort' y no es identificacion",
+      "b_es": "Guardia de la puerta que filtra el trafico por reglas (IP, tasa, patrones)",
+      "como_distinguir": "¿Dar planes por cliente? Usage plan. ¿Bloquear trafico abusivo? WAF."
+    },
+    {
+      "a": "Endpoint edge-optimized",
+      "b": "Endpoint regional",
+      "a_es": "Ventanilla atendida desde la sucursal cercana al cliente, via CloudFront",
+      "b_es": "Ventanilla de la misma ciudad, para clientes en la misma Region o con tu propia distribucion CloudFront",
+      "como_distinguir": "¿Clientes dispersos por el mundo sin CloudFront propio? Edge-optimized. ¿Clientes en la misma Region? Regional."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "api-gateway-m1",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A company is building a public API for partner companies. Each partner must receive a different request rate limit and a monthly request quota. The API must also be protected by AWS WAF. The team wants the lowest operational overhead. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa construye una API pública para empresas socias. Cada socio debe recibir un límite de tasa de solicitudes distinto y una cuota mensual. La API también debe estar protegida con AWS WAF. El equipo quiere la menor carga operativa. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "An Amazon API Gateway HTTP API with API keys and usage plans, and a web ACL associated with the API",
+        "B": "An Amazon API Gateway REST API with a usage plan and one API key per partner, and an AWS WAF web ACL associated with the stage",
+        "C": "An Application Load Balancer with a Lambda target and a rate-based rule per partner",
+        "D": "An Amazon API Gateway WebSocket API with a Lambda authorizer that counts requests per partner"
+      },
+      "opciones_es": {
+        "A": "Una HTTP API de Amazon API Gateway con claves de API y usage plans, y una web ACL asociada a la API",
+        "B": "Una REST API de Amazon API Gateway con un usage plan y una clave de API por socio, y una web ACL de AWS WAF asociada al stage",
+        "C": "Un Application Load Balancer con un destino Lambda y una regla basada en tasa por socio",
+        "D": "Una WebSocket API de Amazon API Gateway con un Lambda authorizer que cuente las solicitudes por socio"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "per-partner rate limit and quota + AWS WAF",
+      "explicacion": "La ventanilla completa (REST) es la que entrega fichas de cliente con cupo por segundo y mensual (usage plan y claves de API) y la que admite al guardia de la puerta (WAF).",
+      "distractores": {
+        "A": "La ventanilla express (HTTP API) no ofrece claves de API, limitacion por cliente ni integracion con WAF.",
+        "C": "Un ALB con regla basada en tasa no entrega cuotas mensuales por socio ni los planes de cliente de API Gateway; habria que construirlo a mano.",
+        "D": "Una linea abierta (WebSocket) no es para una API de solicitud-respuesta y contar solicitudes en un autorizador es trabajo propio, no una funcion administrada."
+      },
+      "regla": "Claves de API + cuotas por cliente + WAF -> REST API; HTTP API no los trae.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html"
+    },
+    {
+      "id": "api-gateway-m2",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company runs microservices in private subnets. An internal API must be callable only by workloads inside the company's VPC and must never be reachable from the internet. The company prefers a fully managed API front end. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa ejecuta microservicios en subredes privadas. Una API interna solo debe poder ser invocada por cargas de trabajo dentro de la VPC de la empresa y nunca debe ser alcanzable desde internet. La empresa prefiere un front end de API totalmente administrado. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "An API Gateway HTTP API with a Regional endpoint and a security group attached to the API",
+        "B": "An API Gateway REST API with an edge-optimized endpoint and an IP-based resource policy",
+        "C": "An API Gateway REST API with a private endpoint accessed through an interface VPC endpoint, with a resource policy that allows that VPC endpoint",
+        "D": "An API Gateway WebSocket API with a $connect route that rejects public IP addresses"
+      },
+      "opciones_es": {
+        "A": "Una HTTP API de API Gateway con endpoint regional y un security group asociado a la API",
+        "B": "Una REST API de API Gateway con endpoint edge-optimized y una política de recursos basada en IP",
+        "C": "Una REST API de API Gateway con endpoint privado, accedida mediante un interface VPC endpoint, con una política de recursos que permita ese VPC endpoint",
+        "D": "Una WebSocket API de API Gateway con una ruta $connect que rechace direcciones IP públicas"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "only from inside the VPC, never from the internet",
+      "explicacion": "La ventanilla interna solo para empleados es el endpoint privado: solo se llega desde la VPC por el tunel privado (interface VPC endpoint), y la lista pegada en la ventanilla (politica de recursos) restringe a ese tunel.",
+      "distractores": {
+        "A": "HTTP API solo ofrece endpoint regional (publico) y las APIs no se protegen con security groups.",
+        "B": "Edge-optimized pasa por CloudFront y es publico; una lista de IP no lo vuelve privado.",
+        "D": "Una ruta que rechaza IP no equivale a un endpoint privado; la ventanilla seguiria expuesta."
+      },
+      "regla": "Solo desde la VPC -> REST API con endpoint privado + interface VPC endpoint (+ politica de recursos).",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-endpoint-types.html"
+    },
+    {
+      "id": "api-gateway-m3",
+      "dominio": "SAA-3",
+      "seleccion": 2,
+      "enunciado": "A company exposes a read-heavy product catalog through an Amazon API Gateway REST API backed by AWS Lambda and Amazon DynamoDB. The catalog changes about once per hour. Latency and Lambda costs are rising during traffic spikes, and some clients receive 429 errors. Which TWO actions will reduce latency and backend load with the LEAST change to the application? (Select TWO)",
+      "enunciado_es": "Una empresa expone un catálogo de productos con muchas lecturas mediante una REST API de Amazon API Gateway respaldada por AWS Lambda y Amazon DynamoDB. El catálogo cambia aproximadamente una vez por hora. La latencia y los costos de Lambda suben durante los picos de tráfico y algunos clientes reciben errores 429. ¿Qué DOS acciones reducirán la latencia y la carga del backend con el MENOR cambio en la aplicación? (Elige DOS)",
+      "opciones": {
+        "A": "Provision an API cache on the stage and enable caching for the GET methods with a TTL of 3,600 seconds",
+        "B": "Migrate the API to an HTTP API and enable its built-in cache",
+        "C": "Include the relevant query string parameters in the cache key so that each distinct query is cached separately",
+        "D": "Set the cache TTL to 0 to guarantee fresh responses",
+        "E": "Use API keys on every method so that the Lambda function is invoked less often"
+      },
+      "opciones_es": {
+        "A": "Aprovisionar un cache de API en el stage y habilitar el caching para los métodos GET con un TTL de 3,600 segundos",
+        "B": "Migrar la API a una HTTP API y habilitar su cache integrado",
+        "C": "Incluir en la clave de cache los parámetros de query string relevantes para que cada consulta distinta se cachee por separado",
+        "D": "Establecer el TTL del cache en 0 para garantizar respuestas frescas",
+        "E": "Usar claves de API en cada método para que la función Lambda se invoque menos"
+      },
+      "correctas": ["A", "C"],
+      "palabra_decisiva": "read-heavy + changes hourly + least change",
+      "explicacion": "La ventanilla guarda a mano las respuestas frecuentes: con un TTL de una hora (el maximo) las consultas repetidas no molestan a la oficina, y poniendo los parametros relevantes en la clave de cache cada consulta distinta guarda su propia respuesta.",
+      "distractores": {
+        "B": "La ventanilla express (HTTP API) no tiene cache, y migrar es un cambio mayor.",
+        "D": "TTL 0 desactiva el cache: se pierde justo el beneficio buscado.",
+        "E": "Las claves de API no reducen invocaciones; sirven para identificar clientes y planes, no para cachear."
+      },
+      "regla": "Muchas lecturas repetidas en REST API -> cache de stage con TTL acorde (max 3,600 s) y parametros en la clave de cache.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-caching.html"
+    },
+    {
+      "id": "api-gateway-m4",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A mobile app authenticates users with a third-party identity provider that issues custom OAuth bearer tokens. The company must validate those tokens using its own business rules before allowing calls to an Amazon API Gateway REST API. The solution must avoid calling the validation logic on every request when the same token is reused. Which solution meets these requirements?",
+      "enunciado_es": "Una aplicación móvil autentica a los usuarios con un proveedor de identidad de terceros que emite tokens portadores OAuth personalizados. La empresa debe validar esos tokens con sus propias reglas de negocio antes de permitir llamadas a una REST API de Amazon API Gateway. La solución debe evitar ejecutar la lógica de validación en cada solicitud cuando se reutiliza el mismo token. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "A Lambda authorizer of type TOKEN with authorization caching enabled",
+        "B": "An API key per user stored in a usage plan",
+        "C": "An Amazon Cognito user pool authorizer pointing at the third-party provider",
+        "D": "An IAM resource policy with the third-party provider's token as a condition key"
+      },
+      "opciones_es": {
+        "A": "Un Lambda authorizer de tipo TOKEN con el caching de autorización habilitado",
+        "B": "Una clave de API por usuario guardada en un usage plan",
+        "C": "Un autorizador de user pool de Amazon Cognito que apunte al proveedor de terceros",
+        "D": "Una política de recursos de IAM con el token del proveedor de terceros como clave de condición"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "custom OAuth bearer tokens + own business rules + avoid revalidating",
+      "explicacion": "El revisor propio de la ventanilla (Lambda authorizer TOKEN) recibe el token, aplica tu regla y devuelve una politica IAM; con el cache de autorizacion activado, un token repetido no vuelve a llamar al revisor.",
+      "distractores": {
+        "B": "Las claves de API no son un mecanismo de autenticacion ni validan tokens OAuth.",
+        "C": "El autorizador de user pool valida tokens de un user pool de Cognito, no reglas propias sobre tokens de un tercero.",
+        "D": "Una politica de recursos filtra por cuenta, IP o VPC; no valida tokens portadores."
+      },
+      "regla": "Token de tercero + logica propia -> Lambda authorizer (TOKEN o REQUEST) con cache de autorizacion; claves de API nunca son autenticacion.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-use-lambda-authorizer.html"
+    },
+    {
+      "id": "api-gateway-m5",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A company is building a live-auction web application. When a bid is placed, all connected bidders must see the new price within a second, without polling. The company wants a serverless backend with Lambda. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa construye una aplicación web de subastas en vivo. Cuando se hace una oferta, todos los postores conectados deben ver el nuevo precio en menos de un segundo, sin sondeo. La empresa quiere un backend sin servidores con Lambda. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "An API Gateway REST API with caching enabled; clients call GET every second",
+        "B": "An API Gateway WebSocket API; Lambda functions handle the routes and push updates to connected clients with the @connections API",
+        "C": "An API Gateway HTTP API with a JWT authorizer; clients use long polling",
+        "D": "An Application Load Balancer with a Lambda target that returns the latest price"
+      },
+      "opciones_es": {
+        "A": "Una REST API de API Gateway con caching habilitado; los clientes llaman a GET cada segundo",
+        "B": "Una WebSocket API de API Gateway; las funciones Lambda manejan las rutas y envían actualizaciones a los clientes conectados con la API @connections",
+        "C": "Una HTTP API de API Gateway con un autorizador JWT; los clientes usan long polling",
+        "D": "Un Application Load Balancer con un destino Lambda que devuelve el último precio"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "all connected bidders see the new price, without polling",
+      "explicacion": "La linea abierta (WebSocket API) mantiene la conversacion en los dos sentidos: la oficina puede llamar a todos los conectados sin que ellos pregunten, usando @connections.",
+      "distractores": {
+        "A": "Preguntar cada segundo es sondeo, justo lo que se quiere evitar, y el cache podria mostrar precios viejos.",
+        "C": "Long polling sigue siendo sondeo y HTTP API no ofrece conexion bidireccional.",
+        "D": "Un destino Lambda detras de un ALB responde a solicitudes; no empuja mensajes a clientes conectados."
+      },
+      "regla": "Empujar datos a clientes conectados en tiempo real -> WebSocket API con @connections; solicitud-respuesta -> REST o HTTP.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-overview.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "entrega-contenido",
+    "pregunta": "Si tus clientes estan en todo el mundo y quieres que reciban el producto desde una franquicia cercana, ¿quien lleva el producto a los estantes y quien traduce el nombre de la marca a la direccion correcta?"
+  },
+  "reglas": [
+    "Claves de API, usage plans, cache, WAF, validacion de solicitudes o endpoint privado -> REST API; barato y simple con JWT/Lambda -> HTTP API.",
+    "Clientes dispersos por el mundo -> edge-optimized; misma Region -> regional; solo desde la VPC -> privado con interface VPC endpoint.",
+    "Logica propia o token de un tercero -> Lambda authorizer (devuelve politica IAM; cacheable); usuarios de un user pool -> Cognito/JWT; las claves de API no autentican.",
+    "429 = throttling; por defecto 10,000 RPS y burst 5,000 por cuenta y Region (subible); los limites son best effort.",
+    "Cache de REST API por stage: TTL 300 s por defecto, maximo 3,600 s, solo GET por defecto, se cobra por hora y no entra en la capa gratuita.",
+    "Bloquear trafico abusivo -> AWS WAF; dar planes y cuotas por cliente -> usage plans (no confiar en ellos para costos o bloqueo).",
+    "Push en tiempo real a clientes conectados -> WebSocket API ($connect, $disconnect, $default y @connections)."
+  ],
+  "elementos_nuevos": {
+    "Token bucket": "El cubo de fichas de turnos de la ventanilla: se rellena a ritmo fijo y permite una rafaga hasta su capacidad",
+    "VPC link / integracion privada": "Tunel privado de la ventanilla hacia una oficina que esta dentro del condominio, sin pasar por la calle",
+    "Canary release": "Atender con la ventanilla nueva solo a un pequeno porcentaje de clientes antes de pasar a todos",
+    "Clave de cache (cache key)": "El dato del formulario (por ejemplo el parametro de la consulta) que decide cual respuesta guardada a mano corresponde a cual cliente",
+    "@connections": "El telefono de la ventanilla con el que la oficina llama a un cliente que dejo la linea abierta",
+    "Validacion de solicitudes": "La ventanilla revisa que el formulario venga completo antes de pasarlo a la oficina"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-in-scope-services.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-endpoint-types.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-caching.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-use-lambda-authorizer.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-resource-policies.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api-overview.html"
+  ]
+}

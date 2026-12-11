@@ -1,0 +1,340 @@
+{
+  "modulo": "cache",
+  "examen": "CLF",
+  "orden": 14,
+  "titulo": "Cache: ElastiCache",
+  "imagen": "Post-its en el escritorio",
+  "dominios": ["CLF-3"],
+  "objetivo": "Saber cuando poner una cache delante de una base de datos, que estrategia elegir (lazy loading o write-through) y como distinguir Redis/Valkey de Memcached.",
+  "tareas_guia": [
+    "3.4 Identificar bases de datos basadas en memoria (por ejemplo, Amazon ElastiCache)",
+    "In-scope AWS services (Database): Amazon ElastiCache"
+  ],
+  "calentamiento": [
+    {
+      "id": "cache-c1",
+      "pregunta": "Te hacen la misma pregunta cincuenta veces al dia y cada vez caminas hasta el archivero. ¿Que haces para ahorrar viajes?",
+      "opciones": {"A": "Compro un archivero mas grande", "B": "Pego la respuesta en un post-it en el escritorio", "C": "Pido que dejen de preguntar"},
+      "correctas": ["B"],
+      "explicacion": "Los post-its guardan las respuestas que mas se piden, a la mano, para no ir al archivero cada vez. Eso es una cache."
+    },
+    {
+      "id": "cache-c2",
+      "pregunta": "Un post-it se despega solo despues de un rato para que no quede una respuesta vieja pegada para siempre. ¿Como se llama esa idea?",
+      "opciones": {"A": "TTL", "B": "Snapshot", "C": "Multi-AZ"},
+      "correctas": ["A"],
+      "explicacion": "TTL (time to live) es el tiempo que dura un post-it antes de despegarse. Evita que los datos queden demasiado viejos."
+    },
+    {
+      "id": "cache-c3",
+      "pregunta": "Solo escribes el post-it cuando alguien pregunta por primera vez y no lo encuentra en el escritorio. ¿Que estrategia es?",
+      "opciones": {"A": "Write-through", "B": "Lazy loading", "C": "Sticky sessions"},
+      "correctas": ["B"],
+      "explicacion": "Lazy loading es escribir el post-it solo cuando alguien pregunta. Mientras tanto el archivero puede haber cambiado, asi que el post-it puede estar viejo."
+    },
+    {
+      "id": "cache-c4",
+      "pregunta": "Cada vez que cambias una ficha del archivero, tambien cambias el post-it correspondiente. ¿Que ventaja tiene?",
+      "opciones": {"A": "El post-it nunca queda viejo", "B": "Escribes menos veces", "C": "Ya no necesitas el archivero"},
+      "correctas": ["A"],
+      "explicacion": "Write-through actualiza el post-it en cada cambio: siempre esta al dia, pero escribes de mas (dos veces por cada cambio)."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cache-t1",
+      "titulo": "Que es ElastiCache: los post-its del escritorio",
+      "analogia": "ElastiCache son los post-its con las respuestas que mas se piden, pegados en tu escritorio para no tener que ir al archivero cada vez. Contestar desde el post-it es mucho mas rapido que caminar hasta el archivero.",
+      "concepto": "Amazon ElastiCache es un servicio web para configurar, administrar y escalar un almacen de datos o cache distribuido en memoria en la nube. Funciona con los motores Valkey, Memcached y Redis OSS. Un almacen clave-valor en memoria da acceso ultrarapido (latencia de menos de un milisegundo) a copias de los datos. Se coloca entre la aplicacion y su base de datos.",
+      "clave_examen": "'In-memory / cache / sub-millisecond / reduce load on the database' = ElastiCache.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html"
+    },
+    {
+      "id": "cache-t2",
+      "titulo": "Que merece un post-it",
+      "analogia": "No todo merece un post-it. Si la respuesta cambia cada minuto o casi nadie la pide, no vale la pena pegarla. Un post-it vale cuando la respuesta se pide mucho y cuesta trabajo ir a buscarla al archivero.",
+      "concepto": "Conviene cachear datos que son lentos o caros de obtener en comparacion con la cache, que los usuarios piden con frecuencia y que se mantienen relativamente iguales (o cuya desactualizacion no es grave). Por definicion, lo que esta en cache debe tratarse como datos que podrian estar viejos. Consultas con joins entre varias tablas son buenas candidatas.",
+      "clave_examen": "'Frequently read, rarely changed, expensive query' = buen candidato a cache.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html"
+    },
+    {
+      "id": "cache-t3",
+      "titulo": "Lazy loading: el post-it se escribe al preguntar",
+      "analogia": "Preguntan algo, buscas el post-it y no esta. Vas al archivero, traes la respuesta y entonces escribes el post-it. La siguiente vez ya esta pegado. Pero si alguien cambia la ficha del archivero, tu post-it queda viejo.",
+      "concepto": "Lazy loading carga datos en la cache solo cuando hace falta. Si el dato esta (cache hit) y no ha expirado, se devuelve; si no esta (cache miss), la aplicacion lo pide a la base de datos y lo escribe en la cache. Ventajas: solo se guarda lo que se pide y un nodo que falla no es fatal. Desventajas: cada fallo cuesta tres viajes (cache, base de datos, escribir en cache) y los datos pueden quedar desactualizados.",
+      "clave_examen": "'Load data into the cache only when requested; may return stale data' = lazy loading.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cache-t4",
+      "titulo": "Write-through: el post-it se escribe al cambiar",
+      "analogia": "Cada vez que cambias una ficha del archivero, tambien reescribes su post-it. Asi el post-it siempre esta al dia, pero haces doble trabajo en cada cambio y puedes llenar el escritorio de post-its que nadie lee.",
+      "concepto": "Write-through agrega o actualiza datos en la cache cada vez que se escriben en la base de datos. Ventaja: los datos de la cache nunca estan desactualizados. Desventajas: cada escritura cuesta dos viajes (cache y base de datos), un nodo nuevo empieza con datos faltantes y se guardan datos que quiza nunca se lean. Se puede combinar con lazy loading y con TTL.",
+      "clave_examen": "'Cache must always be up to date with the database' = write-through; costo = escrituras extra.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cache-t5",
+      "titulo": "TTL: el post-it que se despega solo",
+      "analogia": "Al pegar el post-it le pones una duracion: pasado ese tiempo se despega solo. Si alguien pregunta despues, toca ir al archivero otra vez y pegar uno nuevo. Asi el escritorio no se llena de post-its viejos.",
+      "concepto": "Time to live (TTL) es un valor, en segundos, que indica cuanto tiempo vive una clave en la cache. Al leer una clave expirada se trata como si no existiera: se consulta la base de datos y se actualiza la cache. No garantiza que el dato no este viejo, pero evita que lo este demasiado. Agregar TTL a lazy loading o a write-through combina sus ventajas y evita llenar la cache de datos sobrantes.",
+      "clave_examen": "'Keep cached data from getting too stale / avoid cluttering the cache' = agregar TTL.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cache-t6",
+      "titulo": "Redis/Valkey vs Memcached: dos tipos de post-it",
+      "analogia": "Hay post-its simples y desechables, y post-its con respaldo y orden. Los simples sirven para guardar cosas sueltas muy rapido; los otros guardan listas ordenadas, tienen copia de respaldo y se pueden recuperar.",
+      "concepto": "Memcached: el modelo mas simple, nodos grandes con varios nucleos, se agregan y quitan nodos segun la demanda, sirve para cachear objetos; sin replicacion ni alta disponibilidad. Valkey y Redis OSS: tipos de datos complejos (listas, conjuntos ordenados, hashes), replicacion con alta disponibilidad y conmutacion automatica por error, respaldo y restauracion, pub/sub. Cuando se necesitan estas capacidades se elige Valkey o Redis OSS.",
+      "clave_examen": "'Simplest, multithreaded, cache objects' = Memcached. 'Replication, HA, sorted sets, backup, complex data types' = Redis/Valkey.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html"
+    },
+    {
+      "id": "cache-t7",
+      "titulo": "Mas que cache: leaderboards y datos de sesion",
+      "analogia": "Algunos post-its no son solo respuestas guardadas: uno puede ser una lista de posiciones que se reordena sola cada vez que cambia un puntaje. Para eso se usa el post-it con orden (Valkey o Redis OSS).",
+      "concepto": "Ademas de ser cache para consultas costosas, ElastiCache se usa como almacen de datos en memoria. Con los conjuntos ordenados de Valkey o Redis OSS se arman tablas de posiciones (leaderboards) de videojuegos que se reordenan en tiempo real. Tambien admite mensajeria pub/sub y datos de recomendacion.",
+      "clave_examen": "'Gaming leaderboard / real-time ranking' = ElastiCache (Redis/Valkey sorted sets).",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html"
+    },
+    {
+      "id": "cache-t8",
+      "titulo": "Serverless o por nodos, y quien cuida que",
+      "analogia": "Puedes pedir un escritorio que agrega o quita espacio para post-its solo (serverless), o elegir tu cuantos escritorios y de que tamano tendras (por nodos). En ambos casos quien te lo presta se encarga de que el mueble funcione y este parchado.",
+      "concepto": "ElastiCache se puede operar de dos formas. Serverless: crea una cache en menos de un minuto, sin elegir nodos ni planear capacidad; se cobra por datos almacenados (GB-hora) y por solicitudes (ElastiCache Processing Units). Por nodos: eliges tipo y numero de nodos y su ubicacion en AZ; se cobra por hora de nodo, y se pueden comprar nodos reservados a 1 o 3 anos (no disponibles para Serverless). En ambos AWS administra el hardware, el monitoreo, el reemplazo de nodos y los parches de software.",
+      "clave_examen": "'No capacity planning for a cache' = ElastiCache Serverless; 'control over node type and count' = node-based cluster.",
+      "fuente": "https://aws.amazon.com/elasticache/pricing/"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cache-p1",
+      "despues_de": "cache-t2",
+      "pregunta_libre": "Menciona dos condiciones que hacen que un dato sea buen candidato para cache.",
+      "respuesta": "Que se pida con frecuencia y que sea lento o caro de obtener de la base de datos; ademas, que cambie poco o que un dato viejo no sea grave.",
+      "nucleo": "Se lee mucho y cuesta obtenerlo (y cambia poco)"
+    },
+    {
+      "id": "cache-p2",
+      "despues_de": "cache-t4",
+      "pregunta_libre": "¿Cual estrategia puede devolver un dato viejo y cual lo evita, y que cuesta evitarlo?",
+      "respuesta": "Lazy loading puede devolver datos viejos. Write-through los evita, pero cada escritura va dos veces (cache y base) y puede guardar datos que nadie lee.",
+      "nucleo": "Lazy loading = puede estar viejo; write-through = al dia pero escribe de mas"
+    },
+    {
+      "id": "cache-p3",
+      "despues_de": "cache-t5",
+      "pregunta_libre": "¿Para que sirve agregar TTL a cada post-it?",
+      "respuesta": "Para que la clave expire y se vuelva a pedir a la base de datos: evita que los datos queden demasiado viejos y que la cache se llene de datos sobrantes.",
+      "nucleo": "Evita datos demasiado viejos y exceso de datos en cache"
+    },
+    {
+      "id": "cache-p4",
+      "despues_de": "cache-t6",
+      "pregunta_libre": "Necesitas replicacion con alta disponibilidad y conjuntos ordenados. ¿Memcached o Valkey/Redis OSS?",
+      "respuesta": "Valkey o Redis OSS: Memcached no ofrece replicacion ni conjuntos ordenados.",
+      "nucleo": "Valkey/Redis OSS"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Lazy loading",
+      "b": "Write-through",
+      "a_es": "Escribes el post-it solo cuando alguien pregunta (puede estar viejo)",
+      "b_es": "Reescribes el post-it cada vez que cambias la ficha (siempre al dia, escribes de mas)",
+      "como_distinguir": "¿Acepto datos algo viejos a cambio de guardar solo lo que se pide (lazy) o necesito que siempre este al dia (write-through)?"
+    },
+    {
+      "a": "Valkey / Redis OSS",
+      "b": "Memcached",
+      "a_es": "Post-its con respaldo y orden: replicacion, tipos de datos complejos",
+      "b_es": "Post-its simples y desechables: lo mas sencillo, multinucleo, sin replicacion",
+      "como_distinguir": "¿Necesito alta disponibilidad, respaldo o estructuras como conjuntos ordenados? Entonces Valkey/Redis OSS."
+    },
+    {
+      "a": "ElastiCache",
+      "b": "DAX",
+      "a_es": "Post-its generales en tu escritorio, para cualquier fuente de datos",
+      "b_es": "Mostrador de respuestas rapidas delante de la pared de casilleros (solo para DynamoDB)",
+      "como_distinguir": "¿La cache va delante de DynamoDB con cambios minimos (DAX) o es una cache general para otra base de datos (ElastiCache)?"
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cache-m1",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "A company's relational database is overloaded by thousands of identical read queries for a product catalog that rarely changes. Which AWS service can reduce the database load and return results with sub-millisecond latency?",
+      "enunciado_es": "La base de datos relacional de una empresa está sobrecargada por miles de consultas de lectura idénticas a un catálogo de productos que rara vez cambia. ¿Qué servicio de AWS puede reducir la carga de la base de datos y devolver resultados con latencia de submilisegundos?",
+      "opciones": {
+        "A": "Amazon ElastiCache",
+        "B": "Amazon S3 Glacier",
+        "C": "Amazon Redshift",
+        "D": "AWS Database Migration Service (AWS DMS)"
+      },
+      "opciones_es": {
+        "A": "Amazon ElastiCache",
+        "B": "Amazon S3 Glacier",
+        "C": "Amazon Redshift",
+        "D": "AWS Database Migration Service (AWS DMS)"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "identical read queries / sub-millisecond",
+      "explicacion": "Es el caso del post-it: la misma respuesta se pide miles de veces y casi no cambia. En vez de ir al archivero cada vez, se pega en el escritorio (ElastiCache).",
+      "distractores": {
+        "B": "Glacier es una boveda lenta para archivar, justo lo contrario de respuestas inmediatas.",
+        "C": "Redshift es un almacen para analizar historicos, no una cache de respuestas.",
+        "D": "DMS es la mudanza del archivero (de la empresa de mudanzas): mueve bases de datos, no acelera consultas."
+      },
+      "regla": "Lecturas repetidas, pocos cambios y baja latencia -> ElastiCache; archivo frio -> Glacier; analitica historica -> Redshift.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html"
+    },
+    {
+      "id": "cache-m2",
+      "dominio": "CLF-3",
+      "seleccion": 2,
+      "enunciado": "Which TWO of the following are common use cases for Amazon ElastiCache? (Select TWO)",
+      "enunciado_es": "¿Cuáles DOS de los siguientes son casos de uso comunes de Amazon ElastiCache? (Elige DOS)",
+      "opciones": {
+        "A": "Caching the results of expensive, frequently repeated database queries",
+        "B": "Building real-time gaming leaderboards",
+        "C": "Long-term archival of compliance records",
+        "D": "Running petabyte-scale ETL jobs",
+        "E": "Hosting a static website"
+      },
+      "opciones_es": {
+        "A": "Almacenar en caché los resultados de consultas a la base de datos costosas y repetidas con frecuencia",
+        "B": "Construir tablas de clasificación (leaderboards) de videojuegos en tiempo real",
+        "C": "Archivado a largo plazo de registros de cumplimiento",
+        "D": "Ejecutar trabajos ETL a escala de petabytes",
+        "E": "Alojar un sitio web estático"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "common use cases",
+      "explicacion": "Los post-its sirven para guardar respuestas repetidas y para listas en memoria que se reordenan solas, como una tabla de posiciones de un juego.",
+      "distractores": {
+        "C": "Archivar por anos pertenece a las bovedas de la bodega (S3 Glacier), no a la memoria.",
+        "D": "Los trabajos de transformacion a gran escala no son tarea de una cache en memoria.",
+        "E": "Un sitio estatico se sirve desde la bodega S3, no desde post-its."
+      },
+      "regla": "Cache de consultas repetidas y leaderboards en memoria -> ElastiCache; archivo y sitios estaticos -> S3.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html"
+    },
+    {
+      "id": "cache-m3",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "An application caches customer records in Amazon ElastiCache. The team requires that the cache never serves outdated data, and it accepts the extra latency on writes. Which caching strategy should the team use?",
+      "enunciado_es": "Una aplicación guarda en caché registros de clientes en Amazon ElastiCache. El equipo exige que la caché nunca entregue datos desactualizados, y acepta la latencia adicional en las escrituras. ¿Qué estrategia de caché debería usar el equipo?",
+      "opciones": {
+        "A": "Lazy loading only",
+        "B": "Write-through",
+        "C": "No caching at all",
+        "D": "Increasing the TTL to several days"
+      },
+      "opciones_es": {
+        "A": "Solo lazy loading",
+        "B": "Write-through",
+        "C": "Ningún tipo de caché",
+        "D": "Aumentar el TTL a varios días"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "never serves outdated data",
+      "explicacion": "Write-through reescribe el post-it cada vez que cambia la ficha, asi que nunca queda viejo. El costo es escribir dos veces en cada cambio.",
+      "distractores": {
+        "A": "Lazy loading solo escribe el post-it cuando alguien pregunta y no se entera de cambios en el archivero; puede quedar viejo.",
+        "C": "Sin cache no hay post-its, pero tampoco ahorras viajes al archivero.",
+        "D": "Un TTL mas largo hace que el post-it viva mas tiempo, es decir, que pueda quedar viejo mas tiempo."
+      },
+      "regla": "Siempre al dia -> write-through (escribe de mas); aceptar algo viejo y guardar solo lo pedido -> lazy loading.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cache-m4",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "A company needs an in-memory data store that supports replication for high availability, automatic failover, and sorted sets for leaderboards. Which ElastiCache engine should it choose?",
+      "enunciado_es": "Una empresa necesita un almacén de datos en memoria que soporte replicación para alta disponibilidad, failover automático y sorted sets para tablas de clasificación (leaderboards). ¿Qué motor de ElastiCache debería elegir?",
+      "opciones": {
+        "A": "Memcached",
+        "B": "Redis OSS",
+        "C": "Amazon S3",
+        "D": "AWS Glue"
+      },
+      "opciones_es": {
+        "A": "Memcached",
+        "B": "Redis OSS",
+        "C": "Amazon S3",
+        "D": "AWS Glue"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "replication / failover / sorted sets",
+      "explicacion": "Son los post-its con respaldo y orden: Redis (y su equivalente Valkey) guardan listas ordenadas y replican. Los post-its simples no.",
+      "distractores": {
+        "A": "Memcached es el post-it simple y desechable: sin replicacion ni conjuntos ordenados.",
+        "C": "S3 es la bodega de casilleros del modulo de objetos, no un almacen en memoria.",
+        "D": "Glue es el etiquetador de la planta procesadora (analitica), no un motor de cache."
+      },
+      "regla": "Replicacion, alta disponibilidad, tipos de datos complejos -> Redis OSS/Valkey; lo mas simple y multinucleo -> Memcached.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html"
+    },
+    {
+      "id": "cache-m5",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "A team uses lazy loading with Amazon ElastiCache and wants cached values to expire periodically so the cache does not return data that is too old, without writing to the cache on every database change. What should the team add?",
+      "enunciado_es": "Un equipo usa lazy loading con Amazon ElastiCache y quiere que los valores en caché expiren periódicamente para que la caché no devuelva datos demasiado antiguos, sin escribir en la caché en cada cambio de la base de datos. ¿Qué debería agregar el equipo?",
+      "opciones": {
+        "A": "A time to live (TTL) value on each cached key",
+        "B": "A second database in another Region",
+        "C": "A larger node type",
+        "D": "An S3 lifecycle rule"
+      },
+      "opciones_es": {
+        "A": "Un valor de time to live (TTL) en cada clave en caché",
+        "B": "Una segunda base de datos en otra Región",
+        "C": "Un tipo de nodo más grande",
+        "D": "Una regla de lifecycle de S3"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "expire periodically",
+      "explicacion": "Al ponerle duracion al post-it, se despega solo y la siguiente pregunta obliga a ir al archivero a traer la respuesta fresca.",
+      "distractores": {
+        "B": "Una segunda base de datos en otra Region (otra ciudad) copia el archivero, no refresca los post-its.",
+        "C": "Un nodo mas grande da mas espacio para post-its, no los hace expirar.",
+        "D": "Lifecycle es la mudanza programada de cajas entre bodegas de S3; no aplica a la cache."
+      },
+      "regla": "Evitar datos demasiado viejos sin reescribir en cada cambio -> TTL; siempre al dia -> write-through.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "mensajeria",
+    "pregunta": "Si una aplicacion le manda cartas a otra y la receptora esta ocupada, ¿donde esperan esas cartas, y como se avisa a muchos suscritos a la vez?"
+  },
+  "reglas": [
+    "Cache en memoria delante de la base de datos, sub-milisegundo -> ElastiCache; contraste: cache solo para DynamoDB con cambios minimos -> DAX.",
+    "Datos que se leen mucho, cambian poco y cuestan obtener -> candidatos a cache; todo dato en cache puede estar viejo.",
+    "Lazy loading = solo se escribe al preguntar, puede estar viejo; write-through = siempre al dia, escribe de mas.",
+    "Evitar datos demasiado viejos o cache llena de sobrantes -> agregar TTL a cualquiera de las dos estrategias.",
+    "Replicacion, alta disponibilidad y estructuras como conjuntos ordenados -> Valkey/Redis OSS; lo mas simple y multinucleo -> Memcached.",
+    "Cache sin planear capacidad -> ElastiCache Serverless; control del tipo y numero de nodos -> cluster por nodos."
+  ],
+  "elementos_nuevos": {
+    "Cache hit / cache miss": "Encuentras el post-it con la respuesta / no esta pegado y toca ir al archivero",
+    "Valkey": "Post-it con respaldo y orden, del mismo grupo que Redis OSS",
+    "Conjuntos ordenados (leaderboard)": "Un post-it con una lista de posiciones que se reordena sola cuando cambia un puntaje",
+    "ElastiCache Serverless": "Escritorio que agrega y quita espacio para post-its solo, sin que elijas cuantos",
+    "Cluster por nodos": "Tu eliges cuantos escritorios tendras, de que tamano y en que barrios",
+    "Nodos reservados": "Compromiso de 1 o 3 anos por los escritorios a cambio de una tarifa menor"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain3.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-use-cases.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html",
+    "https://aws.amazon.com/elasticache/pricing/"
+  ]
+}

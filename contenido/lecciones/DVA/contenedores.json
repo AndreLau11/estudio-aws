@@ -1,0 +1,386 @@
+{
+  "modulo": "contenedores",
+  "examen": "DVA",
+  "orden": 7,
+  "titulo": "Contenedores para el desarrollador: ECR, task definitions, roles y despliegues",
+  "imagen": "Puerto de carga",
+  "dominios": ["DVA-3"],
+  "objetivo": "Llevar una imagen desde tu máquina hasta ECS: construirla, etiquetarla y subirla a ECR, darle a la tarea el rol correcto, pasarle secretos y desplegar con actualizaciones graduales que se revierten solas si fallan.",
+  "tareas_guia": [
+    "Task 3.1 Preparar artefactos para el despliegue: imágenes de contenedor (ECR, Dockerfile, tags, lifecycle) y configuración por ambiente (secretos)",
+    "Task 3.3 Desplegar código: ECS, EKS y Fargate, rolling updates y rollback"
+  ],
+  "calentamiento": [
+    {
+      "id": "con-c1",
+      "pregunta": "¿Dónde se guardan los contenedores ya preparados, listos para copiar y cargar en los barcos?",
+      "opciones": {
+        "A": "En el patio del puerto (ECR)",
+        "B": "En el manifiesto de carga",
+        "C": "En el barco de la naviera"
+      },
+      "correctas": ["A"],
+      "explicacion": "Amazon ECR es el patio donde se guardan las imágenes de contenedor."
+    },
+    {
+      "id": "con-c2",
+      "pregunta": "¿Qué documento dice qué contenedor se carga, cuánta CPU y memoria usa y con qué configuración?",
+      "opciones": {
+        "A": "El manifiesto de carga (task definition)",
+        "B": "El reglamento internacional",
+        "C": "La grúa del muelle"
+      },
+      "correctas": ["A"],
+      "explicacion": "La task definition es el manifiesto de carga: describe los contenedores y sus parámetros."
+    },
+    {
+      "id": "con-c3",
+      "pregunta": "Quieres traer solo tu contenedor y que alguien más ponga el barco. ¿Qué eliges?",
+      "opciones": {
+        "A": "Fargate",
+        "B": "Traer y mantener tus propios barcos (EC2)",
+        "C": "Construir un puerto nuevo"
+      },
+      "correctas": ["A"],
+      "explicacion": "Fargate es la naviera que pone el barco por ti."
+    },
+    {
+      "id": "con-c4",
+      "pregunta": "El personal del puerto necesita sacar tu contenedor del patio y anotar el diario. ¿Qué gafete usa?",
+      "opciones": {
+        "A": "El rol de ejecución de la tarea",
+        "B": "El gafete que lleva la carga para llamar a otros servicios",
+        "C": "Ninguno: entra libremente"
+      },
+      "correctas": ["A"],
+      "explicacion": "El rol de ejecución es el gafete del personal del puerto; el rol de la tarea es el que lleva la carga misma."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "con-t1",
+      "titulo": "De tu máquina al patio: autenticar, etiquetar y subir",
+      "analogia": "Antes de dejar un contenedor en el patio, el personal te da un pase temporal; luego le pegas el rótulo con la dirección del patio y lo entregas.",
+      "concepto": "Para subir una imagen a ECR, Docker debe autenticarse con el registro. El token de autorización es válido 12 horas.\n```bash\naws ecr get-login-password --region us-east-1 | \\\n  docker login --username AWS --password-stdin 123456789012.dkr.ecr.us-east-1.amazonaws.com\ndocker tag app:1.4 123456789012.dkr.ecr.us-east-1.amazonaws.com/app:1.4\ndocker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/app:1.4\n```\nEl usuario es AWS y hay que repetir el login para cada registro. Si no se especifica etiqueta, se usa latest.",
+      "clave_examen": "'docker push is denied / no basic auth credentials' -> falta el login: aws ecr get-login-password | docker login. El token dura 12 horas.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/docker-push-ecr-image.html"
+    },
+    {
+      "id": "con-t2",
+      "titulo": "Etiquetas: mutables, inmutables y el peligro de latest",
+      "analogia": "Un rótulo que se puede despegar y pegar en otro contenedor engaña a quien lo busca; con rótulos inmutables, el mismo rótulo nunca cambia de contenedor.",
+      "concepto": "Con la mutabilidad de etiquetas en mutable, una etiqueta puede reasignarse a otra imagen al volver a subirla. Con tags inmutables (immutable), ECR devuelve ImageTagAlreadyExistsException si subes una imagen con una etiqueta que ya existe en el repositorio; la inmutabilidad afecta a todas las etiquetas (con excepciones configurables). Una etiqueta como latest apunta a lo último subido: si un despliegue depende de ella, no puedes saber qué versión corre ni volver a una anterior de forma fiable. Usa etiquetas únicas (versión o commit) en las task definitions.",
+      "clave_examen": "'Rollback needs the exact previous image' -> etiquetas únicas e inmutables, no latest. ImageTagAlreadyExistsException = ya existe esa etiqueta en un repositorio inmutable.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html"
+    },
+    {
+      "id": "con-t3",
+      "titulo": "Lifecycle policy: limpiar el patio",
+      "analogia": "Una regla del patio que retira contenedores viejos para no pagar espacio inútil.",
+      "concepto": "Una lifecycle policy de ECR es un conjunto de reglas; cada regla define una acción según criterios de expiración, y las imágenes pueden archivarse o expirar. Sirve para controlar el costo de almacenamiento de un repositorio privado cuando cada compilación sube una imagen nueva.",
+      "clave_examen": "'Repository grows with every build and costs increase' -> lifecycle policy que expire las imágenes antiguas o sin etiqueta.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/LifecyclePolicies.html"
+    },
+    {
+      "id": "con-t4",
+      "titulo": "Escaneo de imágenes: inspección del patio",
+      "analogia": "Inspección de los contenedores del patio en busca de vulnerabilidades, al subirlos o cuando la pidas.",
+      "concepto": "El escaneo de imágenes de ECR ayuda a identificar vulnerabilidades de software en las imágenes; hay escaneo básico y mejorado (enhanced). Con el escaneo básico puedes definir filtros que indican qué repositorios se escanean al subir (scan on push); los demás quedan en escaneo manual y debes iniciarlo tú. Una imagen puede escanearse una vez cada 24 horas, contando el escaneo inicial al subir y los manuales.",
+      "clave_examen": "'Detect vulnerabilities in images when they are pushed' -> scan on push en ECR, no revisar manualmente cada imagen.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-basic.html"
+    },
+    {
+      "id": "con-t5",
+      "titulo": "Task definition: el manifiesto de carga",
+      "analogia": "El manifiesto dice qué contenedor se carga, cuánta CPU y memoria usa y con qué instrucciones llega.",
+      "concepto": "Una task definition es un plano de tu aplicación: un archivo de texto en formato JSON que describe los parámetros y uno o más contenedores. Entre otros parámetros define la capacidad (qué infraestructura aloja las tareas), la imagen de Docker de cada contenedor y la CPU y memoria. Los cambios se publican como nuevas revisiones; el servicio de ECS apunta a una revisión.",
+      "clave_examen": "Cambiar la imagen o las variables de un servicio de ECS = registrar una nueva revisión de la task definition y actualizar el servicio.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definitions.html"
+    },
+    {
+      "id": "con-t6",
+      "titulo": "Rol de la tarea vs rol de ejecución",
+      "analogia": "Gafete que lleva la carga para llamar a otros servicios vs gafete del personal del puerto para sacar el contenedor del patio y anotar el diario.",
+      "concepto": "El rol de la tarea (task role) entrega credenciales a los contenedores y permite al código de tu aplicación usar otros servicios de AWS, como S3; con un rol de tarea, el SDK dentro del contenedor usa exclusivamente esas credenciales. El rol de ejecución (task execution role) da permiso a los agentes de ECS y de Fargate para llamar a la API de AWS por ti: por ejemplo descargar imágenes de ECR, escribir logs en CloudWatch y leer secretos de Secrets Manager o Parameter Store. La política administrada AmazonECSTaskExecutionRolePolicy cubre los casos comunes.",
+      "clave_examen": "El código de la app falla con AccessDenied -> rol de la tarea. La tarea no arranca (no baja la imagen, no obtiene el secreto) -> rol de ejecución.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html"
+    },
+    {
+      "id": "con-t7",
+      "titulo": "Secretos en la task definition",
+      "analogia": "En el manifiesto va anotado un sobre sellado; el personal del puerto lo abre con su gafete y entrega la clave al contenedor al arrancar.",
+      "concepto": "Puedes inyectar secretos desde AWS Secrets Manager o Systems Manager Parameter Store en el contenedor en tiempo de ejecución, referenciados como variables de entorno mediante el parámetro de definición de contenedor secrets, con el ARN en valueFrom:\n```json\n\"secrets\": [{\n  \"name\": \"DB_PASSWORD\",\n  \"valueFrom\": \"arn:aws:secretsmanager:us-east-1:123456789012:secret:db-pass-AbCdEf\"\n}]\n```\nLa task definition debe usar un rol de ejecución con permisos para Secrets Manager (o Parameter Store). El secreto no queda escrito en la imagen ni en el texto de la task definition.",
+      "clave_examen": "'Pass a database password to the container without storing it in the image or task definition' -> secrets con valueFrom + permisos en el rol de ejecución.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html"
+    },
+    {
+      "id": "con-t8",
+      "titulo": "Dónde corre: Fargate, EC2 y red por tarea",
+      "analogia": "Fargate: la naviera pone el barco. EC2: tú traes y mantienes tus barcos. En modo awsvpc cada viaje recibe su propia puerta de entrada.",
+      "concepto": "ECS ofrece tres tipos de infraestructura: ECS Managed Instances (AWS administra las instancias EC2), serverless con Fargate (pagas por los recursos de tus tareas sin administrar infraestructura) e instancias EC2 propias (tú las administras; útil para hardware especializado como GPU). Con el modo de red awsvpc, cada tarea recibe su propia interfaz de red; en awsVpcConfiguration se pueden indicar hasta 16 subredes y 5 security groups, y no se pueden modificar a mano las interfaces que crea Fargate.",
+      "clave_examen": "'Run containers without managing servers' -> Fargate. 'Need GPU or specialized hardware' -> instancias EC2.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-configuration.html"
+    },
+    {
+      "id": "con-t9",
+      "titulo": "Rolling update: reemplazar tareas poco a poco",
+      "analogia": "El jefe de muelle cambia los viajes de carga viejos por nuevos sin dejar el muelle vacío.",
+      "concepto": "En un despliegue con actualización gradual (rolling update) el planificador de ECS reemplaza las tareas en ejecución por tareas nuevas. Los parámetros minimumHealthyPercent (límite inferior de tareas sanas en ejecución, redondeado hacia arriba) y maximumPercent (límite superior de tareas en ejecución, redondeado hacia abajo) controlan cuántas tareas se agregan o quitan durante el despliegue. Por ejemplo, con minimumHealthyPercent de 75 % y 2 tareas deseadas, el planificador no puede detener ninguna.",
+      "clave_examen": "'Deploy without downtime' con ECS rolling update -> minimumHealthyPercent alto y maximumPercent con holgura para arrancar tareas nuevas antes de detener las viejas.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-ecs.html"
+    },
+    {
+      "id": "con-t10",
+      "titulo": "Circuit breaker: rollback automático del despliegue",
+      "analogia": "El jefe de muelle que, si los viajes nuevos no logran arrancar, regresa al manifiesto anterior sin esperar a nadie.",
+      "concepto": "El circuit breaker de despliegue es el mecanismo de la actualización gradual que determina si las tareas llegan a un estado estable; puede revertir automáticamente un despliegue fallido al despliegue que está en estado COMPLETED. En la primera etapa cuentan como fallas las tareas consecutivas que no pasan a RUNNING; en la segunda se revisan los health checks de Elastic Load Balancing, AWS Cloud Map y del contenedor. Cuando cambia el estado del despliegue, ECS envía un evento a EventBridge.",
+      "clave_examen": "'Bad image makes new tasks fail and the service keeps trying' -> activar el deployment circuit breaker con rollback.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html"
+    },
+    {
+      "id": "con-t11",
+      "titulo": "EKS: el puerto con reglamento internacional",
+      "analogia": "En el puerto que funciona con el reglamento internacional (Kubernetes), la carga se describe con las reglas de ese reglamento y no con el manifiesto del puerto de AWS.",
+      "concepto": "Amazon EKS es un servicio de Kubernetes administrado. Las aplicaciones se describen con objetos de Kubernetes, por ejemplo un Deployment que define el número de réplicas (Pods) y la imagen del contenedor, y un Service para exponerlos; se aplican con kubectl. Es el equivalente funcional de la task definition y el servicio de ECS, pero con los conceptos de Kubernetes.",
+      "clave_examen": "Si el enunciado habla de manifests YAML, Pods, Deployments y kubectl, es EKS; si habla de task definition y service de ECS, es ECS.",
+      "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/sample-deployment.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "con-p1",
+      "despues_de": "con-t1",
+      "pregunta_libre": "docker push a ECR devuelve un error de autenticación. ¿Qué comando falta y cuánto dura su efecto?",
+      "respuesta": "aws ecr get-login-password --region <región> | docker login --username AWS --password-stdin <id-cuenta>.dkr.ecr.<región>.amazonaws.com. El token es válido 12 horas.",
+      "nucleo": "get-login-password | docker login; 12 horas"
+    },
+    {
+      "id": "con-p2",
+      "despues_de": "con-t2",
+      "pregunta_libre": "En un repositorio con etiquetas inmutables subes app:1.4 por segunda vez y falla. ¿Qué error es y qué haces?",
+      "respuesta": "ImageTagAlreadyExistsException. Se sube con una etiqueta nueva (por ejemplo 1.5) y se actualiza la task definition.",
+      "nucleo": "ImageTagAlreadyExistsException; etiqueta nueva"
+    },
+    {
+      "id": "con-p3",
+      "despues_de": "con-t6",
+      "pregunta_libre": "El código dentro de un contenedor de ECS recibe AccessDenied al llamar a DynamoDB. ¿Qué rol revisas?",
+      "respuesta": "El rol de la tarea (task role) de la task definition. El rol de ejecución es para los agentes de ECS (bajar la imagen, logs, secretos), no para el código de la aplicación.",
+      "nucleo": "Rol de la tarea"
+    },
+    {
+      "id": "con-p4",
+      "despues_de": "con-t10",
+      "pregunta_libre": "Un despliegue con una imagen defectuosa deja a las tareas nuevas sin llegar a RUNNING y el servicio sigue reintentando. ¿Qué activas?",
+      "respuesta": "El deployment circuit breaker con rollback, que revierte al despliegue COMPLETED anterior cuando las tareas no alcanzan un estado estable.",
+      "nucleo": "Circuit breaker con rollback"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Rol de la tarea",
+      "b": "Rol de ejecución",
+      "a_es": "Gafete que lleva la carga para llamar a otros servicios",
+      "b_es": "Gafete del personal del puerto para sacar el contenedor del patio y anotar el diario",
+      "como_distinguir": "¿Lo usa el código de la app (S3, DynamoDB)? Rol de la tarea. ¿Lo usa ECS para arrancar la tarea (imagen, logs, secretos)? Rol de ejecución."
+    },
+    {
+      "a": "Fargate",
+      "b": "Instancias EC2 propias",
+      "a_es": "La naviera pone el barco y tú traes el contenedor",
+      "b_es": "Tú traes y mantienes tus propios barcos",
+      "como_distinguir": "¿Sin servidores que administrar? Fargate. ¿Hardware especial o control de las instancias? EC2."
+    },
+    {
+      "a": "Etiqueta mutable (latest)",
+      "b": "Etiqueta inmutable y única",
+      "a_es": "Rótulo que se puede despegar y pegar en otro contenedor",
+      "b_es": "Rótulo que nunca cambia de contenedor",
+      "como_distinguir": "¿Necesitas reproducir o revertir a una versión exacta? Etiquetas únicas e inmutables."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "con-m1",
+      "dominio": "DVA-3",
+      "seleccion": 1,
+      "enunciado": "An application in an Amazon ECS task on AWS Fargate calls Amazon S3 with the AWS SDK and receives AccessDenied. The task definition has only an executionRoleArn with the AmazonECSTaskExecutionRolePolicy managed policy. What should the developer do?",
+      "enunciado_es": "Una aplicación en una tarea de Amazon ECS en AWS Fargate llama a Amazon S3 con el AWS SDK y recibe AccessDenied. La task definition solo tiene un executionRoleArn con la política administrada AmazonECSTaskExecutionRolePolicy. ¿Qué debe hacer el desarrollador?",
+      "opciones": {
+        "A": "Create an IAM role with the required S3 permissions and set it as the taskRoleArn in the task definition",
+        "B": "Add the S3 permissions to the task execution role",
+        "C": "Store the access keys of an IAM user in environment variables of the container",
+        "D": "Increase the CPU and memory of the task"
+      },
+      "opciones_es": {
+        "A": "Crear un rol IAM con los permisos necesarios de S3 y asignarlo como taskRoleArn en la task definition",
+        "B": "Agregar los permisos de S3 al rol de ejecución de la tarea",
+        "C": "Guardar las access keys de un usuario IAM en variables de entorno del contenedor",
+        "D": "Aumentar la CPU y la memoria de la tarea"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "application calls S3, only an execution role",
+      "explicacion": "El código es la carga; necesita su propio gafete (rol de la tarea). El gafete del personal del puerto (rol de ejecución) no lo usa el código.",
+      "distractores": {
+        "B": "El rol de ejecución es para los agentes de ECS y Fargate; el código de la aplicación no usa esas credenciales.",
+        "C": "Son credenciales de largo plazo y mala práctica; el rol de la tarea las evita.",
+        "D": "Los recursos de cómputo no cambian los permisos."
+      },
+      "regla": "AccessDenied desde el código de la app en ECS -> rol de la tarea (taskRoleArn); el rol de ejecución es para arrancar la tarea.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html"
+    },
+    {
+      "id": "con-m2",
+      "dominio": "DVA-3",
+      "seleccion": 1,
+      "enunciado": "A task definition passes a database password to the container using the secrets parameter with the ARN of an AWS Secrets Manager secret in valueFrom. The task fails to start with an error retrieving the secret. Which role needs the secretsmanager:GetSecretValue permission?",
+      "enunciado_es": "Una task definition pasa una contraseña de base de datos al contenedor con el parámetro secrets y el ARN de un secreto de AWS Secrets Manager en valueFrom. La tarea no arranca por un error al obtener el secreto. ¿A qué rol hay que dar el permiso secretsmanager:GetSecretValue?",
+      "opciones": {
+        "A": "The task execution role",
+        "B": "The task role",
+        "C": "The IAM role of the CI/CD pipeline",
+        "D": "The service-linked role of Elastic Load Balancing"
+      },
+      "opciones_es": {
+        "A": "El rol de ejecución de la tarea",
+        "B": "El rol de la tarea",
+        "C": "El rol IAM del pipeline de CI/CD",
+        "D": "El rol vinculado al servicio de Elastic Load Balancing"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "secrets parameter, task fails to start",
+      "explicacion": "El sobre sellado lo abre el personal del puerto antes de que el viaje arranque: su gafete (rol de ejecución) debe poder abrirlo.",
+      "distractores": {
+        "B": "El rol de la tarea lo usa el código ya en ejecución; la inyección del secreto ocurre al iniciar la tarea.",
+        "C": "El pipeline despliega; no obtiene los secretos de la tarea.",
+        "D": "Elastic Load Balancing no interviene en la inyección de secretos."
+      },
+      "regla": "secrets/valueFrom en la task definition -> permisos en el rol de ejecución (Secrets Manager o Parameter Store).",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html"
+    },
+    {
+      "id": "con-m3",
+      "dominio": "DVA-3",
+      "seleccion": 1,
+      "enunciado": "A repository in Amazon ECR is configured with tag immutability. A CI job builds a new image and pushes it with the tag 1.4, which already exists. The push fails with ImageTagAlreadyExistsException. How should the developer deploy the new version while keeping immutability?",
+      "enunciado_es": "Un repositorio de Amazon ECR está configurado con inmutabilidad de etiquetas. Un job de CI construye una imagen nueva y la sube con la etiqueta 1.4, que ya existe. La subida falla con ImageTagAlreadyExistsException. ¿Cómo debe desplegar el desarrollador la nueva versión conservando la inmutabilidad?",
+      "opciones": {
+        "A": "Push the image with a new unique tag, such as 1.5, and reference it in a new task definition revision",
+        "B": "Switch the repository to mutable tags and overwrite 1.4",
+        "C": "Delete the repository and create it again",
+        "D": "Add a lifecycle policy that expires the image tagged 1.4"
+      },
+      "opciones_es": {
+        "A": "Subir la imagen con una etiqueta única nueva, como 1.5, y referenciarla en una nueva revisión de la task definition",
+        "B": "Cambiar el repositorio a etiquetas mutables y sobrescribir 1.4",
+        "C": "Eliminar el repositorio y crearlo de nuevo",
+        "D": "Agregar una lifecycle policy que expire la imagen con la etiqueta 1.4"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "keeping immutability",
+      "explicacion": "Con rótulos inmutables, el rótulo 1.4 ya pertenece a un contenedor. El nuevo lleva otro rótulo y el manifiesto lo señala.",
+      "distractores": {
+        "B": "Abandona la inmutabilidad, que es justo lo que se quiere conservar.",
+        "C": "Borra todas las imágenes del repositorio sin necesidad.",
+        "D": "Una lifecycle policy actúa de forma diferida y no es un método de despliegue."
+      },
+      "regla": "ImageTagAlreadyExistsException -> subir con una etiqueta única nueva y actualizar la task definition.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html"
+    },
+    {
+      "id": "con-m4",
+      "dominio": "DVA-3",
+      "seleccion": 2,
+      "enunciado": "An Amazon ECR repository accumulates thousands of old images because every build pushes a new one, and storage cost grows. The team also wants every pushed image to be checked for known software vulnerabilities. Which TWO actions meet the requirements? (Select TWO.)",
+      "enunciado_es": "Un repositorio de Amazon ECR acumula miles de imágenes antiguas porque cada compilación sube una nueva, y el costo de almacenamiento crece. El equipo también quiere que cada imagen subida se revise en busca de vulnerabilidades conocidas. ¿Qué DOS acciones cumplen los requisitos? (Elige DOS.)",
+      "opciones": {
+        "A": "Create a lifecycle policy that expires old images",
+        "B": "Enable image scanning on push for the repository",
+        "C": "Enable tag immutability on the repository",
+        "D": "Increase the task execution role permissions",
+        "E": "Set minimumHealthyPercent to 100 on the ECS service"
+      },
+      "opciones_es": {
+        "A": "Crear una lifecycle policy que expire las imágenes antiguas",
+        "B": "Habilitar el escaneo de imágenes al subir (scan on push) en el repositorio",
+        "C": "Habilitar la inmutabilidad de etiquetas en el repositorio",
+        "D": "Aumentar los permisos del rol de ejecución de la tarea",
+        "E": "Fijar minimumHealthyPercent en 100 en el servicio de ECS"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "old images cost + vulnerabilities on push",
+      "explicacion": "El patio retira contenedores viejos con una regla (lifecycle) y los inspecciona al llegar (scan on push).",
+      "distractores": {
+        "C": "La inmutabilidad evita sobrescribir etiquetas; no reduce costos ni escanea.",
+        "D": "Los permisos del rol de ejecución no afectan el almacenamiento ni el escaneo.",
+        "E": "minimumHealthyPercent controla despliegues de ECS, no el repositorio."
+      },
+      "regla": "Costo creciente por imágenes viejas -> lifecycle policy. Vulnerabilidades al subir -> scan on push.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/LifecyclePolicies.html"
+    },
+    {
+      "id": "con-m5",
+      "dominio": "DVA-3",
+      "seleccion": 1,
+      "enunciado": "An Amazon ECS service uses the rolling update deployment type. A new image has a bug that prevents the new tasks from reaching the RUNNING state, and the service keeps trying to start them. The developer wants the deployment to roll back automatically. What should the developer enable?",
+      "enunciado_es": "Un servicio de Amazon ECS usa el tipo de despliegue rolling update. Una imagen nueva tiene un error que impide que las tareas nuevas lleguen al estado RUNNING y el servicio sigue intentando iniciarlas. El desarrollador quiere que el despliegue se revierta automáticamente. ¿Qué debe habilitar?",
+      "opciones": {
+        "A": "The deployment circuit breaker with rollback",
+        "B": "A lifecycle policy on the ECR repository",
+        "C": "Tag immutability on the ECR repository",
+        "D": "A dead-letter queue on the ECS service"
+      },
+      "opciones_es": {
+        "A": "El deployment circuit breaker con rollback",
+        "B": "Una lifecycle policy en el repositorio de ECR",
+        "C": "La inmutabilidad de etiquetas en el repositorio de ECR",
+        "D": "Una dead-letter queue en el servicio de ECS"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "new tasks never reach RUNNING, roll back automatically",
+      "explicacion": "El jefe de muelle detecta que los viajes nuevos no arrancan y regresa al manifiesto del último despliegue completado.",
+      "distractores": {
+        "B": "La lifecycle policy limpia imágenes; no detecta fallas de despliegue.",
+        "C": "La inmutabilidad protege etiquetas; no revierte despliegues.",
+        "D": "Los servicios de ECS no tienen DLQ; es un concepto de colas y de Lambda."
+      },
+      "regla": "Despliegue rolling de ECS que falla -> circuit breaker con rollback (vuelve al despliegue COMPLETED anterior).",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "s3",
+    "pregunta": "Tu contenedor recibe archivos de usuarios y debe dejar que alguien externo descargue uno solo de la bodega de casilleros, durante unos minutos, sin abrir la bodega al público. ¿Cómo le das ese acceso temporal y con las credenciales de quién se firma?"
+  },
+  "reglas": [
+    "Subir a ECR: aws ecr get-login-password | docker login (usuario AWS, token de 12 horas), docker tag con el URI del repositorio, docker push.",
+    "Despliegues reproducibles -> etiquetas únicas e inmutables (ImageTagAlreadyExistsException si se repite); latest es mutable y no sirve para revertir.",
+    "Lifecycle policy para controlar el costo de imágenes viejas; scan on push para vulnerabilidades al subir.",
+    "AccessDenied del código de la app -> rol de la tarea (taskRoleArn). La tarea no arranca (imagen, logs, secretos) -> rol de ejecución.",
+    "Secretos en ECS -> secrets con valueFrom (ARN de Secrets Manager o Parameter Store) y permisos en el rol de ejecución; nunca en la imagen.",
+    "Fargate = sin servidores; EC2 = hardware especial y control; awsvpc = una interfaz de red por tarea.",
+    "Rolling update: minimumHealthyPercent y maximumPercent controlan el reemplazo; circuit breaker con rollback revierte al despliegue COMPLETED anterior.",
+    "EKS = Kubernetes administrado: Deployments y Pods con kubectl; ECS = task definition y servicio."
+  ],
+  "elementos_nuevos": {
+    "Etiqueta (tag) de la imagen": "Rótulo pegado al contenedor vacío (por ejemplo 1.4); con rótulos inmutables, el mismo rótulo nunca pasa a otro contenedor",
+    "Escaneo de imágenes (scan on push)": "Inspección de los contenedores del patio en busca de vulnerabilidades, al llegar o cuando la pidas",
+    "Secreto en la task definition (valueFrom)": "Sobre sellado anotado en el manifiesto: el personal del puerto lo abre con su gafete y entrega la clave al contenedor al arrancar",
+    "Circuit breaker de despliegue": "Jefe de muelle que, si los viajes nuevos no logran arrancar, regresa al manifiesto del último despliegue completado",
+    "Rolling update": "Cambiar los viajes de carga viejos por los nuevos de a poco, sin dejar el muelle vacío"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain3.html",
+    "https://docs.aws.amazon.com/AmazonECR/latest/userguide/docker-push-ecr-image.html",
+    "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html",
+    "https://docs.aws.amazon.com/AmazonECR/latest/userguide/LifecyclePolicies.html",
+    "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning-basic.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definitions.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-configuration.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-ecs.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html",
+    "https://docs.aws.amazon.com/eks/latest/userguide/sample-deployment.html"
+  ]
+}

@@ -1,0 +1,358 @@
+{
+  "modulo": "cognito",
+  "examen": "SAA",
+  "orden": 18,
+  "titulo": "Identidad de usuarios finales: Amazon Cognito",
+  "imagen": "Club de socios",
+  "dominios": ["SAA-1"],
+  "objetivo": "Decidir cuando usar un user pool, un identity pool o ambos, como federar proveedores externos, como proteger APIs y balanceadores con Cognito y que plan de funciones elegir.",
+  "tareas_guia": [
+    "1.1 Disenar acceso seguro a los recursos de AWS (identidad de usuarios de aplicaciones, federacion, credenciales temporales)",
+    "1.1 Disenar mecanismos de autenticacion y autorizacion para aplicaciones web y moviles (user pools, identity pools, ALB, API Gateway)"
+  ],
+  "calentamiento": [
+    {
+      "id": "cognito-c1",
+      "pregunta": "En el club de socios, ¿quien lleva el registro de socios y verifica quien eres cuando entras?",
+      "opciones": {"A": "El user pool", "B": "El identity pool", "C": "La bodega de casilleros"},
+      "correctas": ["A"],
+      "explicacion": "El user pool es el registro de socios: guarda a los usuarios, verifica su identidad y entrega el carnet (tokens)."
+    },
+    {
+      "id": "cognito-c2",
+      "pregunta": "Un socio quiere dejar una foto directamente en la bodega de casilleros (S3). ¿Quien le cambia su carnet por una credencial temporal de AWS?",
+      "opciones": {"A": "El user pool", "B": "El identity pool", "C": "La recepcion (hosted UI)"},
+      "correctas": ["B"],
+      "explicacion": "El identity pool es el mostrador que cambia el carnet de socio por credenciales temporales de AWS."
+    },
+    {
+      "id": "cognito-c3",
+      "pregunta": "Alguien llega al club con el carnet de otro club aliado (Google). ¿Que concepto describe entrar asi?",
+      "opciones": {"A": "Federacion", "B": "Cuota mensual", "C": "Pase de visita"},
+      "correctas": ["A"],
+      "explicacion": "Federacion: entrar con el carnet de otro club de confianza; el club traduce ese carnet al suyo."
+    },
+    {
+      "id": "cognito-c4",
+      "pregunta": "Una persona entra de visita sin ser socia y solo puede mirar la vitrina. ¿Que pase recibe?",
+      "opciones": {"A": "Carnet completo de socio", "B": "Pase de visita (identidad no autenticada), muy limitado", "C": "Llave maestra"},
+      "correctas": ["B"],
+      "explicacion": "El acceso de invitado es el pase de visita: credenciales de AWS muy limitadas para quien no ha iniciado sesion."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cognito-t1",
+      "titulo": "Repaso: las dos preguntas del club",
+      "analogia": "El club de socios responde dos preguntas distintas. Primera: ¿quien eres? Eso lo contesta el registro de socios (user pool). Segunda: ¿a que bodegas de AWS puedes entrar? Eso lo contesta el mostrador que cambia el carnet por credenciales temporales (identity pool).",
+      "concepto": "Segun la documentacion, un user pool es un directorio de usuarios que autentica y emite tokens JWT (autenticacion). Un identity pool intercambia un token confiable (de un user pool, un proveedor social o uno SAML u OIDC) por credenciales temporales de AWS de privilegios limitados, y tambien puede dar credenciales a invitados sin token (autorizacion hacia recursos de AWS). Ninguno requiere al otro: un user pool puede emitir tokens a tu propio backend sin identity pool, y un identity pool puede trabajar con un proveedor que ya tienes sin user pool.",
+      "clave_examen": "'Sign-up/sign-in, JWT, social/SAML login' = user pool. 'Temporary AWS credentials to call S3/DynamoDB directly from the app' = identity pool.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+    },
+    {
+      "id": "cognito-t2",
+      "titulo": "User pool: el registro de socios y la federacion",
+      "analogia": "El registro de socios puede inscribir socios propios o aceptar el carnet de otros clubes (Google, Apple, Facebook, o el club de una empresa por SAML u OIDC) y traducirlos todos a un mismo carnet del club. Asi tu app solo conoce un tipo de carnet.",
+      "concepto": "Un user pool es un directorio con auto-registro o creacion por administrador; es un proveedor OIDC independiente y a la vez actua como proveedor de servicio ante IdP de terceros (SAML 2.0, OIDC, social: Amazon, Google, Apple, Facebook). Reune los atributos en un JWT que emite a tu app. Ofrece MFA (TOTP y mensajes SMS; los usuarios federados no lo usan en el user pool), grupos, tokens personalizables con un Lambda trigger, atributos personalizados y proteccion con AWS WAF en su interfaz de autenticacion.",
+      "clave_examen": "'Corporate SAML IdP + social login, one token format for the app' = user pool con federacion. Los usuarios federados no reciben las funciones de MFA ni de seguridad del user pool.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+    },
+    {
+      "id": "cognito-t3",
+      "titulo": "Los tres carnets: ID, access y refresh",
+      "analogia": "El registro entrega tres carnets: uno que dice quien eres (ID token), uno que dice a que servicios del club puedes entrar (access token con alcances) y uno especial para renovar los otros sin volver a identificarte (refresh token). Con el carnet de renovacion el club entrega carnets nuevos; si lo revocas, se acaba la sesion.",
+      "concepto": "El ID token contiene claims de identidad (usuario, correo). El access token contiene claims como scope para autorizar llamadas a APIs, a las operaciones de autoservicio de Cognito y al endpoint userInfo. Ambos incluyen el claim cognito:groups. El refresh token se usa para obtener nuevos ID y access tokens o para revocar; por defecto vence 30 dias despues de iniciar sesion y se puede fijar entre 60 minutos y 10 anos. Con refresh token rotation cada renovacion devuelve tambien un refresh token nuevo. Un Lambda trigger de pre token generation puede agregar, modificar o suprimir claims.",
+      "clave_examen": "'Authorize API calls by scope' = access token. 'Profile data about the user' = ID token. 'Stay signed in without re-entering credentials' = refresh token.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html"
+    },
+    {
+      "id": "cognito-t4",
+      "titulo": "Identity pool: el mostrador de credenciales temporales",
+      "analogia": "El mostrador recibe un carnet de confianza (del registro de socios, de Google, de una empresa aliada) y, a cambio, entrega una credencial temporal para entrar a las bodegas de AWS. Si la persona aun no es socia, puede darle un pase de visita con acceso muy limitado.",
+      "concepto": "Un identity pool es una coleccion de identidades que se pueden intercambiar por credenciales temporales de AWS obtenidas de AWS STS. Soporta proveedores publicos (Amazon, Facebook, Google, Apple), user pools de Cognito, OIDC, SAML e identidades autenticadas por el desarrollador. Se integra con IAM de dos formas: control de acceso por roles (elige un rol por defecto, por reglas sobre los claims o por pertenencia a grupo de un user pool) y control por atributos (convierte claims en etiquetas de principal para usarlas en politicas con aws:PrincipalTag). Puede emitir credenciales a invitados no autenticados con un rol de alcance estrecho.",
+      "clave_examen": "'Mobile app uploads directly to S3 with temporary credentials' = identity pool + rol IAM. 'Guest users with limited access' = identidades no autenticadas.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-identity.html"
+    },
+    {
+      "id": "cognito-t5",
+      "titulo": "Los dos juntos: el flujo completo",
+      "analogia": "Primero el socio se identifica en el registro (user pool) y recibe su carnet. Luego lo lleva al mostrador (identity pool), que lo cambia por una credencial temporal para abrir la bodega (S3 o DynamoDB). Cada paso lo hace el elemento que le corresponde; nunca el mismo hace los dos.",
+      "concepto": "Flujo documentado: (1) el usuario inicia sesion en un user pool y recibe tokens OAuth 2.0; (2) la app intercambia un token del user pool con un identity pool por credenciales temporales de AWS; (3) la app asigna la sesion de credenciales y obtiene acceso autorizado a servicios como S3 y DynamoDB. El rol IAM que recibe el usuario define el alcance; los grupos del user pool pueden elegir el rol.",
+      "clave_examen": "'Sign in AND access AWS resources directly' = user pool + identity pool. 'Only call my own backend' = basta el user pool.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+    },
+    {
+      "id": "cognito-t6",
+      "titulo": "Proteger una API: Cognito con API Gateway y M2M",
+      "analogia": "La ventanilla (API Gateway) puede aceptar directamente el carnet del club (token del user pool) sin llamar a nadie mas. Y cuando el que pide no es una persona sino otra maquina, el club le da un carnet de aplicacion con alcances propios (client credentials).",
+      "concepto": "Puedes usar el access token de un user pool para autorizar solicitudes a tus recursos o dejar que API Gateway valide el token y controle el acceso a una funcion Lambda o a tu API. Para autorizar una aplicacion o dispositivo sin usuario humano existe la autorizacion maquina a maquina (M2M) con el grant client_credentials, junto con servidores de recursos que definen alcances personalizados. En API Gateway esto se hace con un autorizador de Cognito o un JWT authorizer (ver modulo api-gateway).",
+      "clave_examen": "'Validate user pool tokens at the API without custom code' = autorizador Cognito/JWT en API Gateway. 'No human user, service to service' = client_credentials.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+    },
+    {
+      "id": "cognito-t7",
+      "titulo": "Autenticar en el load balancer: ALB con Cognito u OIDC",
+      "analogia": "En la entrada del restaurante (ALB) se puede revisar el carnet del club antes de dejar pasar a nadie: el anfitrion manda al cliente al registro de socios, y solo si vuelve con carnet valido lo deja entrar y le pasa a los meseros un resumen firmado de quien es.",
+      "concepto": "Un Application Load Balancer puede autenticar usuarios mediante una accion authenticate-cognito (user pools, incluida la federacion social y corporativa) o authenticate-oidc (IdP compatible con OIDC), sin que tu app lo programe. Estas acciones solo funcionan en listeners HTTPS. El balanceador mantiene una cookie de sesion (SessionTimeout por defecto 7 dias, configurable hasta 1 segundo) y envia a los destinos los claims firmados en el encabezado x-amzn-oidc-data, cuya firma y el campo signer deben verificarse. OnUnauthenticatedRequest puede ser authenticate, allow o deny.",
+      "clave_examen": "'Add login to an existing web app behind an ALB with no code changes' = authenticate-cognito / authenticate-oidc en un listener HTTPS.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html"
+    },
+    {
+      "id": "cognito-t8",
+      "titulo": "Planes de funciones del user pool y costo",
+      "analogia": "El club tiene tres membresias de servicio: la basica (Lite), la completa (Essentials) y la premium con vigilancia reforzada (Plus). La cuota se mide por socios activos del mes, y la recepcion moderna (managed login) no viene en la basica.",
+      "concepto": "Los user pools tienen planes de funciones Lite, Essentials y Plus, cada uno con un costo mensual por usuario activo; el plan por defecto de los nuevos user pools es Essentials. Lite incluye el inicio de sesion basico y la hosted UI clasica. Essentials agrega funciones como managed login, passkeys, MFA por correo, sign-in sin contrasena, rotacion de refresh tokens y personalizacion de access tokens. Plus agrega proteccion contra contrasenas inseguras y contra inicios de sesion maliciosos (por ejemplo, desde una ubicacion inesperada) y registros de actividad y riesgo. El cobro depende de los usuarios activos mensuales (MAU), las funciones y las solicitudes por segundo.",
+      "clave_examen": "'Detect compromised credentials / risky sign-ins' = plan Plus. 'Lowest cost, basic sign-in' = Lite. Default = Essentials.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-sign-in-feature-plans.html"
+    },
+    {
+      "id": "cognito-t9",
+      "titulo": "Clientes de la app vs empleados de la empresa",
+      "analogia": "El club de socios (Cognito) esta pensado para los socios del publico que usan tu aplicacion. Para los empleados de la empresa que entran a sus cuentas de AWS el acceso es el torniquete unico de otro modulo (IAM Identity Center), no el registro de socios.",
+      "concepto": "Cognito esta orientado a la gestion de identidad de clientes (CIAM) de aplicaciones web y moviles: autentica y autoriza a usuarios del directorio propio, de directorios empresariales y de proveedores de consumo como Google y Facebook. El acceso de la fuerza laboral a cuentas de AWS se resuelve con IAM Identity Center (ver modulo iam). Con Cognito, las credenciales de AWS que recibe la app son temporales y se obtienen por STS, nunca llaves de acceso fijas incrustadas en la app.",
+      "clave_examen": "'Customers of my mobile/web app' = Cognito. 'Employees accessing AWS accounts' = IAM Identity Center. 'No long-term access keys in the app' = identity pool.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cognito-p1",
+      "despues_de": "cognito-t1",
+      "pregunta_libre": "Una app movil debe permitir registro e inicio de sesion y despues subir fotos directamente a S3. ¿Que componentes de Cognito necesitas y que hace cada uno?",
+      "respuesta": "Un user pool para registrar y autenticar al usuario (emite tokens) y un identity pool que cambia ese token por credenciales temporales de AWS con un rol IAM que permite escribir en S3.",
+      "nucleo": "User pool autentica; identity pool entrega credenciales temporales"
+    },
+    {
+      "id": "cognito-p2",
+      "despues_de": "cognito-t3",
+      "pregunta_libre": "¿Que token usas para autorizar llamadas a una API por alcances (scopes) y que token sirve para obtener tokens nuevos? ¿Cuanto dura este ultimo por defecto?",
+      "respuesta": "El access token autoriza llamadas a APIs por scope; el refresh token renueva ID y access tokens y por defecto vence 30 dias despues del inicio de sesion (configurable de 60 minutos a 10 anos).",
+      "nucleo": "Access token por scope; refresh token renueva, 30 dias por defecto"
+    },
+    {
+      "id": "cognito-p3",
+      "despues_de": "cognito-t4",
+      "pregunta_libre": "¿Como logras que los usuarios de un grupo reciban permisos de AWS distintos a los de otro grupo en un identity pool?",
+      "respuesta": "Con control de acceso por roles: el identity pool elige el rol IAM segun una regla sobre los claims o segun el grupo del user pool; tambien se puede usar control por atributos con etiquetas de principal.",
+      "nucleo": "Rol IAM elegido por claims o grupo (o atributos como etiquetas)"
+    },
+    {
+      "id": "cognito-p4",
+      "despues_de": "cognito-t7",
+      "pregunta_libre": "Quieres que un ALB exija inicio de sesion con un user pool antes de enviar trafico a la aplicacion. ¿Que accion configuras y que requisito tiene el listener?",
+      "respuesta": "Una accion authenticate-cognito en una regla del listener, que debe ser HTTPS; los claims llegan firmados en el encabezado x-amzn-oidc-data.",
+      "nucleo": "authenticate-cognito; listener HTTPS"
+    }
+  ],
+  "pares": [
+    {
+      "a": "User pool",
+      "b": "Identity pool",
+      "a_es": "Registro de socios: verifica quien eres y entrega carnets (JWT)",
+      "b_es": "Mostrador que cambia el carnet por credenciales temporales de AWS",
+      "como_distinguir": "¿Necesito autenticar y obtener tokens? User pool. ¿Necesito credenciales de AWS para S3/DynamoDB desde la app? Identity pool."
+    },
+    {
+      "a": "ID token",
+      "b": "Access token",
+      "a_es": "Carnet con datos de quien eres",
+      "b_es": "Carnet con los alcances a los que puedes entrar",
+      "como_distinguir": "¿Datos del perfil? ID token. ¿Autorizar llamadas a una API por scope? Access token."
+    },
+    {
+      "a": "authenticate-cognito (ALB)",
+      "b": "Autorizador de Cognito/JWT (API Gateway)",
+      "a_es": "El anfitrion de la entrada revisa el carnet antes de dejar pasar a la aplicacion",
+      "b_es": "La ventanilla de APIs revisa el carnet antes de pasar la solicitud a la oficina",
+      "como_distinguir": "¿Sitio web detras de un ALB? Accion del listener. ¿API detras de API Gateway? Autorizador de la API."
+    },
+    {
+      "a": "Plan Essentials",
+      "b": "Plan Plus",
+      "a_es": "Membresia completa: managed login, passkeys, MFA por correo",
+      "b_es": "Membresia premium: ademas vigila contrasenas filtradas e inicios de sesion de riesgo",
+      "como_distinguir": "¿Detectar credenciales comprometidas o ubicaciones inesperadas? Plus."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cognito-m1",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company is building a mobile app. Users sign in with their Google accounts, and the app must upload each user's photos directly to an Amazon S3 bucket by using temporary credentials. Each user must only be able to write to a prefix that matches their own identity. The company does not want to embed long-term AWS access keys in the app. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa construye una app móvil. Los usuarios inician sesión con sus cuentas de Google y la app debe subir las fotos de cada usuario directamente a un bucket de Amazon S3 usando credenciales temporales. Cada usuario solo debe poder escribir en un prefijo que corresponda a su propia identidad. La empresa no quiere incrustar llaves de acceso de AWS de largo plazo en la app. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "Create an IAM user for each app user and store each user's access keys in the app",
+        "B": "Use an Amazon Cognito identity pool with Google as an identity provider and an IAM role whose policy scopes S3 access to the user's identity",
+        "C": "Use an Amazon Cognito user pool only; the ID token it issues can be used to sign S3 requests",
+        "D": "Make the S3 bucket public and rely on the app to write only to the user's prefix"
+      },
+      "opciones_es": {
+        "A": "Crear un usuario de IAM por cada usuario de la app y guardar sus llaves de acceso en la app",
+        "B": "Usar un identity pool de Amazon Cognito con Google como proveedor de identidad y un rol de IAM cuya política limite el acceso a S3 a la identidad del usuario",
+        "C": "Usar solo un user pool de Amazon Cognito; el ID token que emite sirve para firmar solicitudes a S3",
+        "D": "Hacer público el bucket de S3 y confiar en que la app escriba solo en el prefijo del usuario"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "temporary credentials + Google + per-user prefix",
+      "explicacion": "El mostrador (identity pool) acepta el carnet de Google y entrega una credencial temporal de AWS; el rol IAM limita cada casillero al prefijo de su dueno. Nada de llaves fijas pegadas en la app.",
+      "distractores": {
+        "A": "Credenciales permanentes de un usuario IAM por cada persona incrustadas en la app: justo lo que se quiere evitar y no escala.",
+        "C": "Un user pool entrega tokens JWT; esos tokens no firman solicitudes a S3, hace falta el identity pool que los cambia por credenciales de AWS.",
+        "D": "Un bucket publico no ofrece control por usuario ni credenciales temporales."
+      },
+      "regla": "Acceso directo a recursos de AWS desde la app con credenciales temporales -> identity pool (con user pool o IdP externo) y un rol IAM de minimo privilegio.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-identity.html"
+    },
+    {
+      "id": "cognito-m2",
+      "dominio": "SAA-1",
+      "seleccion": 2,
+      "enunciado": "A company hosts a web application on Amazon EC2 instances behind an Application Load Balancer. The company wants to require users to authenticate with either its corporate SAML identity provider or Google before they can reach the application, without changing the application code. Which TWO actions should a solutions architect take? (Select TWO)",
+      "enunciado_es": "Una empresa aloja una aplicación web en instancias de Amazon EC2 detrás de un Application Load Balancer. La empresa quiere exigir que los usuarios se autentiquen con su proveedor de identidad SAML corporativo o con Google antes de llegar a la aplicación, sin cambiar el código. ¿Qué DOS acciones debe tomar un arquitecto de soluciones? (Elige DOS)",
+      "opciones": {
+        "A": "Create an Amazon Cognito user pool and configure the SAML provider and Google as identity providers",
+        "B": "Add an authenticate-cognito action to a rule of the ALB's HTTPS listener that references the user pool",
+        "C": "Add an authenticate-cognito action to a rule of an HTTP listener on port 80",
+        "D": "Create an Amazon Cognito identity pool and attach it to the ALB",
+        "E": "Write an AWS Lambda authorizer and associate it with the ALB listener"
+      },
+      "opciones_es": {
+        "A": "Crear un user pool de Amazon Cognito y configurar el proveedor SAML y Google como proveedores de identidad",
+        "B": "Agregar una acción authenticate-cognito a una regla del listener HTTPS del ALB que haga referencia al user pool",
+        "C": "Agregar una acción authenticate-cognito a una regla de un listener HTTP en el puerto 80",
+        "D": "Crear un identity pool de Amazon Cognito y asociarlo al ALB",
+        "E": "Escribir un autorizador de AWS Lambda y asociarlo al listener del ALB"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "SAML or Google + ALB + no code changes",
+      "explicacion": "El registro de socios (user pool) acepta el carnet del club corporativo y el de Google y lo traduce a un solo carnet; el anfitrion de la entrada (ALB) revisa ese carnet con la accion authenticate-cognito antes de dejar pasar a nadie.",
+      "distractores": {
+        "C": "Las acciones authenticate-cognito y authenticate-oidc solo funcionan en listeners HTTPS.",
+        "D": "El identity pool cambia tokens por credenciales de AWS; no autentica solicitudes web en un ALB.",
+        "E": "Los autorizadores Lambda son de API Gateway; el ALB no los usa y obligaria a escribir codigo propio."
+      },
+      "regla": "Login para una app detras de un ALB sin tocar codigo -> user pool federado + authenticate-cognito en listener HTTPS.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html"
+    },
+    {
+      "id": "cognito-m3",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company exposes a REST API through Amazon API Gateway. Customers sign up and sign in through an Amazon Cognito user pool. The company wants API Gateway to reject requests that do not carry a valid token issued by the user pool, without writing or maintaining any custom authorization code. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa expone una API REST mediante Amazon API Gateway. Los clientes se registran e inician sesión mediante un user pool de Amazon Cognito. La empresa quiere que API Gateway rechace las solicitudes que no lleven un token válido emitido por el user pool, sin escribir ni mantener código propio de autorización. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "Configure an Amazon Cognito user pool authorizer (or a JWT authorizer) on the API methods",
+        "B": "Write an AWS Lambda authorizer that parses and validates the JWT",
+        "C": "Require an API key on each method and distribute one key to every customer",
+        "D": "Add an Amazon Cognito identity pool in front of the API Gateway stage"
+      },
+      "opciones_es": {
+        "A": "Configurar un autorizador de user pool de Amazon Cognito (o un autorizador JWT) en los métodos de la API",
+        "B": "Escribir un autorizador de AWS Lambda que analice y valide el JWT",
+        "C": "Exigir una clave de API en cada método y distribuir una clave a cada cliente",
+        "D": "Agregar un identity pool de Amazon Cognito delante del stage de API Gateway"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "valid token from the user pool + no custom code",
+      "explicacion": "La ventanilla puede revisar directamente el carnet del club (token del user pool) sin llamar a un revisor propio, que seria codigo por escribir y mantener.",
+      "distractores": {
+        "B": "Funciona, pero es codigo propio de validacion que la ventanilla ya hace de forma administrada.",
+        "C": "Las claves de API identifican clientes y planes de uso; no autentican ni validan tokens del user pool.",
+        "D": "El identity pool entrega credenciales de AWS; no es un autorizador de la API."
+      },
+      "regla": "Tokens de un user pool en API Gateway sin codigo -> autorizador de Cognito / JWT; logica propia -> Lambda authorizer.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+    },
+    {
+      "id": "cognito-m4",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A photo-sharing website lets anonymous visitors browse public thumbnails stored in Amazon S3 directly from the browser, while signed-in members can also upload photos. The company wants visitors to use only the minimum permissions and does not want to create IAM users. Which solution meets these requirements?",
+      "enunciado_es": "Un sitio de fotos permite que visitantes anónimos vean miniaturas públicas almacenadas en Amazon S3 directamente desde el navegador, mientras que los miembros con sesión iniciada también pueden subir fotos. La empresa quiere que los visitantes tengan solo los permisos mínimos y no quiere crear usuarios de IAM. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "A Cognito identity pool with unauthenticated identities enabled, mapped to a read-only IAM role, and an authenticated role with upload permissions",
+        "B": "A Cognito user pool that issues guest tokens that S3 accepts directly",
+        "C": "One shared IAM user whose access keys are embedded in the website JavaScript",
+        "D": "An S3 bucket policy that grants s3:PutObject to Principal \"*\""
+      },
+      "opciones_es": {
+        "A": "Un identity pool de Cognito con identidades no autenticadas habilitadas, asociadas a un rol de IAM de solo lectura, y un rol autenticado con permisos de carga",
+        "B": "Un user pool de Cognito que emita tokens de invitado que S3 acepte directamente",
+        "C": "Un usuario IAM compartido cuyas llaves de acceso estén incrustadas en el JavaScript del sitio",
+        "D": "Una bucket policy de S3 que otorgue s3:PutObject a Principal \"*\""
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "anonymous visitors + signed-in members + minimum permissions",
+      "explicacion": "El mostrador entrega un pase de visita (identidad no autenticada) con un rol de solo lectura y, cuando el visitante se hace socio, una credencial mas amplia con permiso para subir.",
+      "distractores": {
+        "B": "Un user pool no emite credenciales de AWS ni tokens de invitado que S3 reconozca.",
+        "C": "Llaves compartidas y visibles en el codigo del sitio: cualquiera puede copiarlas.",
+        "D": "Permitir PutObject a todo el mundo abre la bodega a cualquiera, incluso a los visitantes."
+      },
+      "regla": "Invitados con acceso minimo + miembros con mas permisos -> identity pool con identidades no autenticadas y autenticadas y un rol IAM para cada una.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-identity.html"
+    },
+    {
+      "id": "cognito-m5",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company runs a consumer application whose users authenticate through an Amazon Cognito user pool. The security team wants the user pool to automatically detect sign-ins from unexpected locations and passwords that appeared in public breaches, and to export risk logs for analysis. Which approach meets these requirements?",
+      "enunciado_es": "Una empresa ejecuta una aplicación para consumidores cuyos usuarios se autentican mediante un user pool de Amazon Cognito. El equipo de seguridad quiere que el user pool detecte automáticamente inicios de sesión desde ubicaciones inesperadas y contraseñas que aparecieron en filtraciones públicas, y que exporte registros de riesgo para análisis. ¿Qué enfoque cumple los requisitos?",
+      "opciones": {
+        "A": "Keep the Lite feature plan and add an AWS WAF web ACL to the hosted UI",
+        "B": "Switch the user pool to the Plus feature plan",
+        "C": "Enable MFA with email one-time codes only",
+        "D": "Add an identity pool with an IAM role that denies access from unknown countries"
+      },
+      "opciones_es": {
+        "A": "Mantener el plan de funciones Lite y agregar una web ACL de AWS WAF a la hosted UI",
+        "B": "Cambiar el user pool al plan de funciones Plus",
+        "C": "Habilitar solo MFA con códigos de un solo uso por correo",
+        "D": "Agregar un identity pool con un rol de IAM que niegue el acceso desde países desconocidos"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "detect compromised passwords and risky sign-ins + export risk logs",
+      "explicacion": "La membresia premium (Plus) trae la vigilancia reforzada: revisa contrasenas filtradas e inicios de sesion de riesgo, y genera registros de actividad y riesgo exportables.",
+      "distractores": {
+        "A": "WAF filtra solicitudes web, pero no evalua contrasenas filtradas ni el riesgo del inicio de sesion; Lite ni siquiera incluye esas funciones.",
+        "C": "El MFA agrega un factor, pero no detecta contrasenas comprometidas ni ubicaciones inesperadas.",
+        "D": "Un rol IAM actua despues de autenticarse y sobre recursos de AWS; no evalua el riesgo de los inicios de sesion."
+      },
+      "regla": "Deteccion de credenciales comprometidas y riesgo de inicio de sesion en user pool -> plan Plus; basico y barato -> Lite; por defecto -> Essentials.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-sign-in-feature-plans.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cifrado",
+    "pregunta": "Cuando una caja debe dormir bajo candado en la bodega y viajar sellada, ¿quien guarda las llaves maestras sin entregarlas nunca y quien cambia solo la combinacion de las cajas fuertes?"
+  },
+  "reglas": [
+    "Autenticar usuarios y obtener tokens JWT, con federacion social, SAML u OIDC -> user pool; credenciales temporales de AWS para acceder a S3 o DynamoDB desde la app -> identity pool; ambos pueden usarse juntos o por separado.",
+    "Invitados sin iniciar sesion con acceso limitado -> identidades no autenticadas del identity pool con un rol IAM de minimo privilegio.",
+    "Distintos permisos por grupo o claim -> control de acceso por roles (claims, grupo) o por atributos (etiquetas de principal) en el identity pool.",
+    "Access token = autorizar APIs por scope; ID token = datos de identidad; refresh token = renovar (30 dias por defecto, 60 minutos a 10 anos).",
+    "Login sin tocar la aplicacion detras de un ALB -> authenticate-cognito o authenticate-oidc en un listener HTTPS; API en API Gateway -> autorizador de Cognito o JWT.",
+    "Plan Lite = basico; Essentials = defecto, con managed login y passkeys; Plus = ademas deteccion de credenciales comprometidas y logs de riesgo.",
+    "Nunca incrustar llaves de acceso de largo plazo en una app: credenciales temporales por identity pool."
+  ],
+  "elementos_nuevos": {
+    "Servidor de recursos y alcances (scopes)": "La lista de areas del club a las que un carnet puede entrar, como 'sala de lectura' o 'gimnasio', escritas en el propio carnet",
+    "Client credentials (M2M)": "Carnet de aplicacion que el club entrega a una maquina o servicio en lugar de a una persona",
+    "Refresh token rotation": "Cada vez que renuevas tu carnet, el club te da tambien un carnet de renovacion nuevo y anula el anterior",
+    "Identidad autenticada por el desarrollador": "El propio club avala a un socio con su sello interno y le pide al mostrador una credencial, sin pasar por otro club",
+    "Control de acceso por atributos (ABAC)": "El mostrador pega en la credencial etiquetas como 'departamento: marketing' y las bodegas abren segun esas etiquetas",
+    "Passkey": "Entrar con la huella o el rostro guardados en el dispositivo, sin escribir contrasena",
+    "Feature plans (Lite, Essentials, Plus)": "Tres membresias de servicio del club: basica, completa y premium con vigilancia reforzada"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-in-scope-services.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-identity.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-with-identity-providers.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-sign-in-feature-plans.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html"
+  ]
+}

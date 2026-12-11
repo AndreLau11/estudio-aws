@@ -1,0 +1,386 @@
+{
+  "modulo": "cifrado",
+  "examen": "SCS",
+  "orden": 20,
+  "titulo": "Protección de datos: KMS, CloudHSM, Secrets Manager y certificados",
+  "imagen": "Cerrajeria",
+  "dominios": ["SCS-5"],
+  "objetivo": "Decidir qué llave, qué política de llave y qué servicio de secretos o certificados usar para proteger datos en tránsito y en reposo, y diagnosticar por qué una llave no deja cifrar, descifrar o compartir.",
+  "tareas_guia": [
+    "Task 5.1 Proteger datos en tránsito: exigir cifrado (TLS) y certificados",
+    "Task 5.2 Proteger datos en reposo: CloudHSM vs KMS, cifrado del lado del cliente vs del servidor",
+    "Task 5.3 Secretos y claves: Secrets Manager y su rotación, material de clave importado y external key stores, enmascarar datos sensibles, claves y certificados en una o varias regiones (KMS, Private CA)"
+  ],
+  "calentamiento": [
+    {
+      "id": "cifrado-c1",
+      "pregunta": "Una caja guardada en la bodega lleva un candado. ¿Cómo se llama ese cuidado y en qué momento protege la caja?",
+      "opciones": {"A": "Cifrado en reposo: mientras la caja duerme guardada", "B": "Cifrado en tránsito: mientras la caja viaja", "C": "Rotación: cuando se cambia la llave"},
+      "correctas": ["A"],
+      "explicacion": "El candado puesto a la caja mientras duerme en la bodega es el cifrado en reposo. El precinto del viaje, avalado por el notario, es el cifrado en tránsito (TLS)."
+    },
+    {
+      "id": "cifrado-c2",
+      "pregunta": "Tu empresa quiere una caja fuerte propia dentro de la cerrajería, donde solo tú conoces la combinación y nadie más comparte el espacio. ¿Qué servicio es?",
+      "opciones": {"A": "KMS con una llave administrada por AWS", "B": "CloudHSM", "C": "ACM"},
+      "correctas": ["B"],
+      "explicacion": "CloudHSM es la caja fuerte propia: un HSM de un solo cliente (single-tenant) cuyos usuarios y llaves administras tú. KMS es el cerrajero compartido que guarda las llaves maestras."
+    },
+    {
+      "id": "cifrado-c3",
+      "pregunta": "Alguien programa por error el retiro de una llave maestra y la cerrajería la deja 'en espera' unos días antes de destruirla. ¿Qué puedes hacer en ese lapso?",
+      "opciones": {"A": "Nada: la destrucción ya no se puede detener", "B": "Cancelar el retiro antes de que termine la espera y recuperar la llave", "C": "Usar la llave normalmente mientras espera"},
+      "correctas": ["B"],
+      "explicacion": "Durante la espera la llave no sirve para ninguna operación, pero el retiro se puede cancelar. Pasada la espera, la destrucción es irreversible y los datos cifrados con ella quedan perdidos."
+    },
+    {
+      "id": "cifrado-c4",
+      "pregunta": "En una libreta de contraseñas de la empresa, ¿qué es mejor si necesitas que la combinación de la caja fuerte cambie sola cada 30 días?",
+      "opciones": {"A": "Un cajón con llave (Parameter Store)", "B": "La caja fuerte que cambia sola la combinación (Secrets Manager)", "C": "Escribirla en el reglamento de la bodega"},
+      "correctas": ["B"],
+      "explicacion": "Secrets Manager es la caja fuerte que rota la combinación por sí misma. El cajón con llave (Parameter Store) guarda configuración cifrada, pero no rota solo."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cifrado-t1",
+      "titulo": "Tres tipos de llave: owned, administrada y del cliente",
+      "analogia": "En la cerrajería hay llaves que el cerrajero usa en sus propias cajas (ni las ves ni las auditas), llaves que él maneja por ti dentro de tu cuenta, y llaves que tú creaste y cuyo uso decides con tu lista de permisos.",
+      "concepto": "AWS KMS distingue AWS owned keys (de uso interno de un servicio, no aparecen en tu cuenta), AWS managed keys (alias aws/<servicio>; solo las puede usar el servicio y solo las identidades de la misma cuenta; no administras ciclo de vida ni permisos) y customer managed keys (tú controlas política, rotación y eliminación; cuestan por mes y por uso). Las administradas por AWS rotan siempre cada año; la rotación de las del cliente es opcional.",
+      "clave_examen": "Si el enunciado pide control total de la política, compartir con otra cuenta o poder deshabilitar y auditar la llave -> customer managed key. Una clave aws/<servicio> no sirve para acceso entre cuentas.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html"
+    },
+    {
+      "id": "cifrado-t2",
+      "titulo": "Key policy: la lista del cerrajero manda",
+      "analogia": "Cada llave maestra tiene su propia lista de quién puede pedirle al cerrajero usarla. Si la lista no incluye al dueño del edificio, los reglamentos del edificio (políticas IAM) no abren nada con esa llave.",
+      "concepto": "A diferencia de otros recursos, una key policy no da permiso automático a la cuenta ni a sus identidades: hace falta una instrucción explícita. La política por defecto permite a la cuenta usar políticas IAM para acceder a la llave; sin esa instrucción, las políticas IAM que permiten el acceso no sirven (las que niegan siguen valiendo). Para acceso entre cuentas se necesita permiso en la key policy de la cuenta dueña Y una política IAM en la cuenta externa.",
+      "clave_examen": "AccessDenied de KMS con IAM correcta -> revisar la key policy (¿habilita IAM? ¿incluye a la otra cuenta?). Entre cuentas: key policy + IAM, las dos.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html"
+    },
+    {
+      "id": "cifrado-t3",
+      "titulo": "Grants y condiciones: permisos finos sobre la llave",
+      "analogia": "Un grant es un pase temporal y específico que el cerrajero entrega a alguien sin tocar la lista de permisos. Las condiciones son letras chicas de la lista: solo atiendo si el pedido llega por cierta ventanilla o viene de cierta empresa.",
+      "concepto": "Un grant concede permisos sobre una llave sin cambiar la key policy ni las políticas IAM; es habitual para permisos temporales y lo usan los servicios de AWS integrados con KMS (crean el grant y lo retiran al terminar). La condición kms:ViaService limita el uso de la llave a solicitudes hechas a través de servicios concretos de AWS y kms:CallerAccount permite o niega a todas las identidades de una cuenta. kms:EncryptionContext exige un contexto de cifrado determinado.",
+      "clave_examen": "Si piden que la llave se use solo a través de un servicio (por ejemplo S3) y no por llamadas directas de usuarios -> kms:ViaService en la key policy.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/conditions-kms.html"
+    },
+    {
+      "id": "cifrado-t4",
+      "titulo": "Envelope encryption, contexto de cifrado y lado cliente vs servidor",
+      "analogia": "El cerrajero no cierra cada caja grande con su llave maestra: entrega un candado pequeño a cada caja y guarda ese candado dentro de su caja fuerte. Además puedes escribir una etiqueta en la caja que debe coincidir al abrirla.",
+      "concepto": "Envelope encryption consiste en cifrar los datos con una data key y luego cifrar esa data key bajo una llave KMS. El encryption context es información adicional autenticada (AAD) ligada criptográficamente al texto cifrado: hace falta el mismo contexto para descifrar y aparece en texto claro en CloudTrail, por lo que sirve para auditar pero no debe contener datos sensibles. En el cifrado del lado del servidor el servicio cifra por ti; en el del lado del cliente cifras tú antes de enviar, por ejemplo con el AWS Encryption SDK.",
+      "clave_examen": "Si el requisito es que AWS nunca vea el dato en claro -> cifrado del lado del cliente. Si piden trazabilidad de qué dato se descifró -> encryption context (visible en CloudTrail).",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html"
+    },
+    {
+      "id": "cifrado-t5",
+      "titulo": "Rotación: automática, bajo demanda y manual",
+      "analogia": "Cambiar el interior de la cerradura maestra no obliga a abrir las cajas ya cerradas: el cerrajero guarda el interior viejo para abrirlas. Puedes pedir el cambio ya mismo (bajo demanda) o dejar un calendario.",
+      "concepto": "La rotación automática opcional solo se admite en llaves de cifrado simétricas con material generado por AWS KMS (origen AWS_KMS); por defecto es cada año y se puede fijar un periodo propio. La rotación bajo demanda aplica a llaves simétricas con material de AWS_KMS o importado (EXTERNAL). Para llaves asimétricas, HMAC y de custom key stores solo hay rotación manual (crear otra llave y repuntar el alias). Rotar no re-cifra los datos ni cambia las data keys ya generadas, y no mitiga una data key comprometida.",
+      "clave_examen": "Llave con material importado -> sin rotación automática; sí bajo demanda importando material nuevo. Rotar no sustituye re-cifrar si se filtró una data key.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
+    },
+    {
+      "id": "cifrado-t6",
+      "titulo": "Material importado y external key store",
+      "analogia": "Puedes traer tu propio interior de cerradura desde tu taller (material importado) o dejar que la cerrajería guarde solo una caja vacía y que el interior real viva en una cerrajería tuya fuera de la ciudad (external key store).",
+      "concepto": "Con material importado (origen EXTERNAL) tú generas el material y lo importas; puedes ponerle expiración y la llave queda inutilizable cuando el material vence o se borra, y puedes volver a importarlo. Se elimina con DeleteImportedKeyMaterial sin la espera de 7 a 30 días de borrar la llave. Un external key store es un custom key store respaldado por un administrador de claves externo que tú posees y operas fuera de AWS; es una gran desviación del modelo de responsabilidad compartida, con más carga operativa y mayor riesgo de disponibilidad y latencia. Las llaves de un custom key store solo rotan manualmente.",
+      "clave_examen": "Requisito regulatorio de que el material de llave nunca esté en AWS y siga usando servicios como S3 con SSE-KMS -> external key store. Si solo piden generar el material con tu propio proceso -> material importado.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html"
+    },
+    {
+      "id": "cifrado-t7",
+      "titulo": "CloudHSM vs KMS",
+      "analogia": "KMS es el cerrajero compartido que guarda muchas llaves maestras y las presta. CloudHSM es la caja fuerte propia dentro de la cerrajería: tú tienes la combinación y administras a quién abre.",
+      "concepto": "CloudHSM entrega HSM de un solo cliente (single-tenant); en modo FIPS los clústeres están validados FIPS 140-2 o 140-3 nivel 3. Tú administras los usuarios del HSM y el plano de datos va cifrado de extremo a extremo sin ser visible para AWS. KMS es un servicio administrado y compartido con algoritmos y longitudes predeterminados. Un AWS CloudHSM key store es un custom key store de KMS respaldado por un clúster de CloudHSM: usas la API de KMS con llaves que generan y guardan tus HSM.",
+      "clave_examen": "Control exclusivo, un solo inquilino y administrar tus propios usuarios del HSM -> CloudHSM. Integración nativa con servicios y menor esfuerzo operativo -> KMS.",
+      "fuente": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html"
+    },
+    {
+      "id": "cifrado-t8",
+      "titulo": "Llaves multi-Region",
+      "analogia": "Copias de la misma llave maestra, con el mismo número de serie, en cerrajerías de varias ciudades; cada copia tiene su propia lista de permisos.",
+      "concepto": "Una llave multi-Region es un conjunto de llaves KMS con el mismo ID y el mismo material en distintas Regiones, así que cualquiera puede descifrar lo cifrado por otra. No son globales: tú creas la primaria y la replicas a las Regiones elegidas. Cada réplica es una llave completa con su propia key policy, grants, alias y tags, que debes administrar por separado. Un ejemplo de uso es descifrar datos en la Región de recuperación sin llamar a otra Región.",
+      "clave_examen": "Datos cifrados en una Región que deben descifrarse localmente en otra, sin re-cifrar -> llave multi-Region. Recuerda: la key policy NO se copia a la réplica.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html"
+    },
+    {
+      "id": "cifrado-t9",
+      "titulo": "Eliminar una llave: espera y alternativa",
+      "analogia": "Retirar una llave maestra es peligroso: lo que cerró con ella queda sellado para siempre. Por eso el cerrajero exige un plazo de espera y, mientras tanto, la llave no abre nada pero se puede rescatar.",
+      "concepto": "Borrar una llave KMS es destructivo e irreversible: elimina el material de llave y los metadatos. Exige un periodo de espera de 7 a 30 días (30 por defecto). En ese lapso el estado es Pending deletion y la llave no se puede usar en ninguna operación criptográfica; se puede cancelar. KMS registra en CloudTrail cuando programas el borrado y cuando se borra. Si no estás seguro de si algo aún usa la llave, deshabilítala primero y vigila los intentos de uso.",
+      "clave_examen": "Sospecha de llave expuesta pero se quiere poder revertir -> deshabilitar; para destruir -> programar borrado con espera. No existe borrado inmediato de una llave KMS.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys.html"
+    },
+    {
+      "id": "cifrado-t10",
+      "titulo": "Secrets Manager: rotación y claves",
+      "analogia": "La caja fuerte que cambia sola la combinación: o lo hace ella misma, o contrata un ayudante (una función Lambda) que cambia la combinación y la puerta a la vez.",
+      "concepto": "Secrets Manager rota secretos de dos formas: rotación administrada (para la mayoría de secretos administrados, sin función Lambda) y rotación con función Lambda para otros tipos. Cifra con envelope encryption: puedes elegir una customer managed key o la clave aws/secretsmanager. Para acceso entre cuentas necesitas una política de recursos en el secreto y que la identidad pueda usar la llave KMS; no se puede usar aws/secretsmanager entre cuentas. Un secreto borrado tiene una ventana de recuperación de al menos siete días.",
+      "clave_examen": "Secreto compartido con otra cuenta -> cifrar con customer managed key, política de recursos en el secreto y permiso en la key policy. Rotar credenciales sin código propio -> Secrets Manager.",
+      "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html"
+    },
+    {
+      "id": "cifrado-t11",
+      "titulo": "ACM y Private CA: certificados para el tránsito",
+      "analogia": "El notario emite y renueva los sellos de autenticidad que avalan el precinto de la caja que viaja. Si necesitas tu propio notariado interno, montas una autoridad privada.",
+      "concepto": "AWS Certificate Manager crea, almacena y renueva certificados TLS públicos y privados. Con validación por DNS, ACM renueva automáticamente mientras el certificado esté en uso y el registro CNAME siga en su lugar. Se despliega en servicios integrados como Elastic Load Balancing y CloudFront. AWS Private CA crea jerarquías de CA privadas (raíz y subordinadas) para emitir certificados internos, y ACM permite exportar certificados firmados por una Private CA para usarlos en tu PKI interna.",
+      "clave_examen": "Certificado público en un ALB con renovación sin intervención -> ACM con validación DNS. PKI interna, mTLS o certificados para dispositivos propios -> AWS Private CA.",
+      "fuente": "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html"
+    },
+    {
+      "id": "cifrado-t12",
+      "titulo": "Enmascarar datos sensibles en logs y mensajes",
+      "analogia": "Tachar con marcador negro los datos personales de los papeles antes de que los lea cualquiera, salvo quien tiene un permiso especial para ver el original.",
+      "concepto": "Las políticas de protección de datos de CloudWatch Logs auditan y enmascaran datos sensibles de los eventos ingeridos en los grupos de logs; el enmascarado se aplica en todos los puntos de salida (Logs Insights, filtros de métricas y de suscripción) y solo quien tenga el permiso logs:Unmask ve el dato original. Una política a nivel de cuenta alcanza grupos existentes y futuros. La protección de datos de mensajes de Amazon SNS ya no está disponible para clientes nuevos desde el 2026-04-30, aunque la guía del examen la menciona.",
+      "clave_examen": "Enmascarar números de tarjeta en todos los logs de una cuenta, con visibilidad solo para seguridad -> política de protección de datos de CloudWatch Logs a nivel de cuenta + logs:Unmask solo para el rol de seguridad.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/mask-sensitive-log-data.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cifrado-p1",
+      "despues_de": "cifrado-t2",
+      "pregunta_libre": "Un rol de otra cuenta tiene kms:Decrypt en su política IAM, pero recibe AccessDenied al usar tu llave. ¿Qué dos lugares revisas y por qué no basta con uno?",
+      "respuesta": "La key policy de la llave (debe permitir a la otra cuenta o al rol) y la política IAM del rol en su cuenta. El acceso entre cuentas exige permiso en ambos lados; además, la key policy no da permiso automático a nadie.",
+      "nucleo": "Key policy y política IAM; entre cuentas hacen falta las dos"
+    },
+    {
+      "id": "cifrado-p2",
+      "despues_de": "cifrado-t5",
+      "pregunta_libre": "Activaste la rotación automática de una llave y alguien dice que ya no hay que re-cifrar nada porque los datos quedaron protegidos con el material nuevo. ¿Es correcto?",
+      "respuesta": "No. La rotación solo cambia el material actual para cifrados nuevos; no re-cifra datos existentes ni rota las data keys ya generadas, y KMS usa el material correcto para descifrar lo antiguo. Tampoco mitiga una data key comprometida.",
+      "nucleo": "La rotación no re-cifra datos ni arregla una data key comprometida"
+    },
+    {
+      "id": "cifrado-p3",
+      "despues_de": "cifrado-t7",
+      "pregunta_libre": "¿Qué frase del enunciado te hace elegir CloudHSM en vez de KMS, y cuándo seguirías con KMS aunque exija HSM?",
+      "respuesta": "Exigir un HSM de un solo cliente con control exclusivo y administrar tus propios usuarios del HSM apunta a CloudHSM. Si se necesita usar la API de KMS y servicios integrados con llaves que respalde tu HSM, se usa un CloudHSM key store.",
+      "nucleo": "Un solo inquilino y control exclusivo -> CloudHSM; integración con servicios -> KMS (con key store de CloudHSM si hace falta)"
+    },
+    {
+      "id": "cifrado-p4",
+      "despues_de": "cifrado-t9",
+      "pregunta_libre": "Detectas que una llave KMS podría estar expuesta, pero no sabes qué sistemas aún la usan. ¿Qué haces primero y qué evitas?",
+      "respuesta": "Deshabilitar la llave (reversible) y vigilar los intentos de uso en CloudTrail; evitar programar el borrado de inmediato, porque la destrucción tras la espera es irreversible y deja los datos ilegibles.",
+      "nucleo": "Deshabilitar y observar; borrar solo con certeza, tras la espera"
+    }
+  ],
+  "pares": [
+    {
+      "a": "KMS",
+      "b": "CloudHSM",
+      "a_es": "Cerrajero compartido y administrado que guarda las llaves maestras y las presta",
+      "b_es": "Caja fuerte propia dentro de la cerrajería: tú tienes la combinación y administras a los usuarios",
+      "como_distinguir": "¿Menor esfuerzo e integración nativa con servicios? KMS. ¿HSM de un solo inquilino con control exclusivo del cliente? CloudHSM."
+    },
+    {
+      "a": "Secrets Manager",
+      "b": "Parameter Store",
+      "a_es": "Caja fuerte que cambia sola la combinación (rotación)",
+      "b_es": "Cajón con llave para configuraciones (SecureString), sin rotación automática",
+      "como_distinguir": "¿Hay que rotar credenciales solo o compartir un secreto entre cuentas con política de recursos? Secrets Manager. ¿Solo guardar configuración cifrada? Parameter Store (la guía SCS nombra solo a Secrets Manager)."
+    },
+    {
+      "a": "Material generado por AWS",
+      "b": "Material importado / external key store",
+      "a_es": "Interior de la cerradura fabricado por el cerrajero: rota solo cada año si lo pides",
+      "b_es": "Interior traído de tu taller (o guardado en una cerrajería tuya fuera de la ciudad): sin rotación automática y con más carga para ti",
+      "como_distinguir": "¿Quieres rotación automática y menor trabajo? Material de AWS. ¿Obligación de poseer o ubicar el material fuera de AWS? Importado o external key store."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cifrado-m1",
+      "dominio": "SCS-5",
+      "seleccion": 1,
+      "enunciado": "A security engineer in Account A stores a database password in AWS Secrets Manager. The secret is encrypted with the default AWS managed key for Secrets Manager (aws/secretsmanager). An application role in Account B must read the secret. The engineer added a resource-based policy to the secret that allows secretsmanager:GetSecretValue for the Account B role, and the role's identity policy also allows it, but calls still fail with an access denied error related to AWS KMS. What should the engineer do to fix this with the least operational effort?",
+      "enunciado_es": "Un ingeniero de seguridad de la cuenta A guarda una contraseña de base de datos en AWS Secrets Manager. El secreto está cifrado con la clave administrada por AWS por defecto de Secrets Manager (aws/secretsmanager). Un rol de aplicación de la cuenta B debe leer el secreto. El ingeniero agregó una política de recursos al secreto que permite secretsmanager:GetSecretValue al rol de la cuenta B, y la política de identidad del rol también lo permite, pero las llamadas siguen fallando con un acceso denegado relacionado con AWS KMS. ¿Qué debe hacer para corregirlo con el menor esfuerzo operativo?",
+      "opciones": {
+        "A": "Add kms:Decrypt to the Account B role's policy for the aws/secretsmanager key",
+        "B": "Create a customer managed KMS key in Account A, allow the Account B role in its key policy and in the role's IAM policy, and re-encrypt the secret with it",
+        "C": "Enable automatic rotation on the aws/secretsmanager key so the key can be shared",
+        "D": "Copy the secret to Account B manually and delete it from Account A"
+      },
+      "opciones_es": {
+        "A": "Agregar kms:Decrypt a la política del rol de la cuenta B para la clave aws/secretsmanager",
+        "B": "Crear una customer managed key de KMS en la cuenta A, permitir al rol de la cuenta B en su key policy y en la política IAM del rol, y volver a cifrar el secreto con ella",
+        "C": "Habilitar la rotación automática en la clave aws/secretsmanager para poder compartirla",
+        "D": "Copiar el secreto a la cuenta B manualmente y borrarlo de la cuenta A"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "AWS managed key + another account",
+      "explicacion": "La llave aws/secretsmanager es una llave que el cerrajero maneja dentro de una sola cuenta: no admite acceso entre cuentas. Hay que usar una llave tuya (customer managed), poner a la otra cuenta en su lista de permisos (key policy), darle el pase en la cuenta B y cifrar el secreto con ella.",
+      "distractores": {
+        "A": "Ninguna política IAM puede dar acceso a una AWS managed key desde otra cuenta; esas llaves no admiten acceso entre cuentas.",
+        "C": "La rotación no cambia quién puede usar la llave; la clave administrada por AWS tampoco permite editar su política para compartirla.",
+        "D": "Copiar a mano pierde la gestión central y la rotación, y exige más trabajo; además el secreto copiado seguiría necesitando su propia llave."
+      },
+      "regla": "Secreto o recurso cifrado con llave aws/<servicio> que otra cuenta debe usar -> customer managed key con key policy (y IAM en la otra cuenta); las llaves administradas por AWS no sirven entre cuentas.",
+      "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_examples_cross.html"
+    },
+    {
+      "id": "cifrado-m2",
+      "dominio": "SCS-5",
+      "seleccion": 2,
+      "enunciado": "A company stores sensitive objects in an Amazon S3 bucket encrypted with SSE-KMS using a customer managed key. A security engineer must ensure that identities in the company's AWS account can use the key only when Amazon S3 in us-east-1 makes the request on their behalf, so that users cannot call kms:Decrypt directly with the key. The key policy statement uses Principal set to AWS: * for the allow. Which TWO conditions should the engineer add to that statement? (Select TWO.)",
+      "enunciado_es": "Una empresa guarda objetos sensibles en un bucket de Amazon S3 cifrado con SSE-KMS usando una customer managed key. Un ingeniero de seguridad debe asegurar que las identidades de la cuenta de AWS de la empresa puedan usar la llave solo cuando Amazon S3 en us-east-1 haga la solicitud en su nombre, de modo que los usuarios no puedan llamar kms:Decrypt directamente con la llave. La instrucción de la key policy usa Principal AWS: * para el permiso. ¿Qué DOS condiciones debe agregar a esa instrucción? (Elige DOS.)",
+      "opciones": {
+        "A": "kms:ViaService with the value s3.us-east-1.amazonaws.com",
+        "B": "kms:CallerAccount with the company's account ID",
+        "C": "aws:SourceIp with the company's office CIDR range",
+        "D": "kms:GrantIsForAWSResource set to false",
+        "E": "aws:MultiFactorAuthPresent set to true"
+      },
+      "opciones_es": {
+        "A": "kms:ViaService con el valor s3.us-east-1.amazonaws.com",
+        "B": "kms:CallerAccount con el ID de la cuenta de la empresa",
+        "C": "aws:SourceIp con el rango CIDR de la oficina de la empresa",
+        "D": "kms:GrantIsForAWSResource en false",
+        "E": "aws:MultiFactorAuthPresent en true"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "only when S3 makes the request on their behalf + all identities in the account",
+      "explicacion": "El cerrajero solo atiende si el pedido llega por la ventanilla de S3 (ViaService) y si quien pide es de la empresa (CallerAccount, porque un Principal * no distingue cuentas). Así un usuario que llame directo a KMS no cumple la condición de ventanilla.",
+      "distractores": {
+        "C": "aws:SourceIp no restringe que la llamada pase por S3: un usuario que llame directo a KMS desde la oficina también cumpliría.",
+        "D": "kms:GrantIsForAWSResource aplica a CreateGrant, ListGrants y RevokeGrant hechos por un servicio de AWS, no limita las llamadas directas a Decrypt.",
+        "E": "MFA no distingue si la llamada viene por S3 o es directa; no impide el uso directo de la llave."
+      },
+      "regla": "Usar la llave solo a través de un servicio -> kms:ViaService; con Principal * para toda una cuenta -> sumar kms:CallerAccount.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/conditions-kms.html"
+    },
+    {
+      "id": "cifrado-m3",
+      "dominio": "SCS-5",
+      "seleccion": 1,
+      "enunciado": "A regulated company must keep the cryptographic key material for its S3 data outside of AWS, in an external key manager that the company owns and operates in its own data center. Applications must keep using Amazon S3 server-side encryption with AWS KMS keys with no code changes. The company accepts the additional operational burden. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa regulada debe mantener el material criptográfico de sus datos de S3 fuera de AWS, en un administrador de claves externo que la empresa posee y opera en su propio centro de datos. Las aplicaciones deben seguir usando el cifrado del lado del servidor de Amazon S3 con claves de AWS KMS sin cambios de código. La empresa acepta la carga operativa adicional. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Customer managed KMS keys with imported key material and an expiration date",
+        "B": "A KMS external key store backed by the company's external key manager",
+        "C": "AWS CloudHSM cluster used directly by the applications through the PKCS#11 library",
+        "D": "AWS managed keys with automatic annual rotation"
+      },
+      "opciones_es": {
+        "A": "Customer managed keys de KMS con material importado y fecha de expiración",
+        "B": "Un external key store de KMS respaldado por el administrador de claves externo de la empresa",
+        "C": "Un clúster de AWS CloudHSM usado directamente por las aplicaciones mediante la biblioteca PKCS#11",
+        "D": "Claves administradas por AWS con rotación anual automática"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "key material outside of AWS ... no code changes",
+      "explicacion": "El external key store es la cerrajería propia fuera de la ciudad: el interior real de la llave nunca entra a AWS y los servicios siguen pidiendo llaves al cerrajero como siempre. El material importado, en cambio, sí se guarda dentro de AWS.",
+      "distractores": {
+        "A": "El material importado se almacena en KMS (dentro de AWS) aunque tú lo generes; no cumple 'fuera de AWS'.",
+        "C": "CloudHSM está en AWS y exigiría cambiar las aplicaciones para usarlo directamente; no hay integración nativa con SSE-KMS sin pasar por KMS.",
+        "D": "Las claves administradas por AWS están totalmente bajo AWS; no dan control del material."
+      },
+      "regla": "Material de llave que no puede residir en AWS y servicios integrados con KMS -> external key store; solo generar tu propio material -> importado.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html"
+    },
+    {
+      "id": "cifrado-m4",
+      "dominio": "SCS-5",
+      "seleccion": 2,
+      "enunciado": "A company imports its own key material into a symmetric customer managed KMS key (EXTERNAL origin) to meet a contractual requirement. Security policy now requires that the key material be rotated every six months. The security engineer cannot enable automatic rotation on this key. Which TWO actions can the engineer take to meet the rotation requirement? (Select TWO.)",
+      "enunciado_es": "Una empresa importa su propio material de clave a una customer managed key simétrica de KMS (origen EXTERNAL) para cumplir un requisito contractual. La política de seguridad ahora exige rotar el material cada seis meses. El ingeniero de seguridad no puede habilitar la rotación automática en esta llave. ¿Qué DOS acciones puede tomar el ingeniero para cumplir el requisito de rotación? (Elige DOS.)",
+      "opciones": {
+        "A": "Import new key material into the existing KMS key and perform on-demand rotation",
+        "B": "Create a new KMS key and point the existing alias to the new key (manual rotation)",
+        "C": "Enable automatic rotation by setting the rotation period to 180 days",
+        "D": "Re-encrypt all existing data so the old key material is no longer needed",
+        "E": "Schedule key deletion with a 7-day waiting period and create a replacement key"
+      },
+      "opciones_es": {
+        "A": "Importar material de clave nuevo a la misma llave de KMS y ejecutar la rotación bajo demanda",
+        "B": "Crear una llave KMS nueva y apuntar el alias existente a la llave nueva (rotación manual)",
+        "C": "Habilitar la rotación automática con un periodo de 180 días",
+        "D": "Volver a cifrar todos los datos existentes para que el material de clave anterior ya no haga falta",
+        "E": "Programar el borrado de la llave con 7 días de espera y crear una llave de reemplazo"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "imported key material + cannot enable automatic rotation",
+      "explicacion": "Con material importado el cerrajero no cambia el interior por calendario, pero sí acepta que traigas un interior nuevo y lo cambies ya (bajo demanda), o que abras otra cerradura y muevas el rótulo (alias) hacia ella.",
+      "distractores": {
+        "C": "La rotación automática solo se admite en llaves con material generado por KMS (origen AWS_KMS), no en llaves EXTERNAL.",
+        "D": "Re-cifrar datos no es un método de rotación de la llave, no cumple el requisito sobre el material y es costoso; KMS descifra con el material correcto automáticamente.",
+        "E": "Borrar la llave es irreversible y deja ilegible lo cifrado con ella; una llave nueva tendría otro ID y no abriría los datos antiguos."
+      },
+      "regla": "Llave con material importado: sin rotación automática; sí bajo demanda (importar material nuevo) o manual con otra llave y alias.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
+    },
+    {
+      "id": "cifrado-m5",
+      "dominio": "SCS-5",
+      "seleccion": 1,
+      "enunciado": "Applications in a company's AWS account write logs to hundreds of Amazon CloudWatch Logs log groups, and some events contain customer credit card numbers. A security engineer must make sure these numbers are masked for every current and future log group in the account, including in CloudWatch Logs Insights queries and metric filters. Only the security team's role must be able to view the original values. Which solution meets these requirements with the least operational effort?",
+      "enunciado_es": "Las aplicaciones de una empresa escriben logs en cientos de grupos de logs de Amazon CloudWatch Logs y algunos eventos contienen números de tarjeta de crédito de clientes. Un ingeniero de seguridad debe asegurar que esos números queden enmascarados en todos los grupos de logs actuales y futuros de la cuenta, incluso en consultas de CloudWatch Logs Insights y filtros de métricas. Solo el rol del equipo de seguridad debe poder ver los valores originales. ¿Qué solución cumple estos requisitos con el menor esfuerzo operativo?",
+      "opciones": {
+        "A": "Create an account-level CloudWatch Logs data protection policy for credit card number data identifiers and grant logs:Unmask only to the security team's role",
+        "B": "Create a data protection policy on each existing log group and repeat it for every new log group",
+        "C": "Encrypt every log group with a customer managed KMS key and share the key only with the security team",
+        "D": "Stream the logs to Amazon S3 and run a Lambda function that rewrites each object to remove the numbers"
+      },
+      "opciones_es": {
+        "A": "Crear una política de protección de datos de CloudWatch Logs a nivel de cuenta con los identificadores de datos de números de tarjeta y conceder logs:Unmask solo al rol del equipo de seguridad",
+        "B": "Crear una política de protección de datos en cada grupo de logs existente y repetirla en cada grupo nuevo",
+        "C": "Cifrar cada grupo de logs con una customer managed key de KMS y compartir la llave solo con el equipo de seguridad",
+        "D": "Enviar los logs a Amazon S3 y ejecutar una función Lambda que reescriba cada objeto para quitar los números"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "every current and future log group + only the security role sees original values",
+      "explicacion": "El marcador negro puesto sobre todos los papeles de la cuenta (política a nivel de cuenta) tacha el dato en todas las salidas y solo quien tiene el permiso especial (logs:Unmask) lee el original. Es la opción que cubre grupos nuevos sin trabajo repetido.",
+      "distractores": {
+        "B": "Funciona grupo por grupo, pero cada grupo nuevo exigiría repetir la tarea; una política de cuenta cubre existentes y futuros.",
+        "C": "Cifrar con KMS protege en reposo, pero no enmascara el dato para quien tiene acceso al grupo de logs ni en Logs Insights.",
+        "D": "Es una solución a medida, con más costo y mantenimiento, y los logs seguirían en claro en CloudWatch Logs."
+      },
+      "regla": "Enmascarar datos sensibles en CloudWatch Logs de toda la cuenta -> política de protección de datos a nivel de cuenta; ver el original -> permiso logs:Unmask solo para quien corresponda.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/mask-sensitive-log-data.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "s3",
+    "pregunta": "Si cada caja de la bodega ya lleva su propio candado, ¿qué reglamento pegado en la puerta impide que alguien deje la bodega abierta a la calle, y quién decide qué cajas se pueden mover o tirar y cuáles quedan selladas hasta cierta fecha?"
+  },
+  "reglas": [
+    "Sin permiso en la key policy no hay acceso aunque la política IAM lo permita: la key policy no habilita a la cuenta por sí sola; entre cuentas hacen falta key policy e IAM.",
+    "Llaves aws/<servicio> (administradas por AWS) no sirven para acceso entre cuentas; usa una customer managed key.",
+    "Rotación automática: solo llaves simétricas con material de AWS KMS; con material importado, bajo demanda o manual; rotar no re-cifra datos ni arregla una data key comprometida.",
+    "Control exclusivo y un solo inquilino -> CloudHSM; material fuera de AWS con servicios nativos -> external key store; menor esfuerzo -> KMS.",
+    "Borrar una llave: espera de 7 a 30 días y es irreversible; ante la duda, deshabilitar primero y vigilar.",
+    "Rotar credenciales automáticamente o compartir secretos entre cuentas -> Secrets Manager; solo guardar configuración -> Parameter Store.",
+    "Limitar el uso de una llave a un servicio -> kms:ViaService; a una cuenta -> kms:CallerAccount; el encryption context aparece en CloudTrail pero no es secreto.",
+    "Enmascarar datos en logs -> política de protección de datos de CloudWatch Logs y logs:Unmask; la protección de datos de mensajes de SNS ya no está disponible para clientes nuevos."
+  ],
+  "elementos_nuevos": {
+    "AWS Private CA": "Notariado privado de la empresa que emite sus propios sellos internos y puede tener notarios subordinados",
+    "External key store (XKS)": "Cerrajería tuya fuera de la ciudad que guarda el interior real de la llave; el cerrajero de AWS solo la consulta",
+    "Material de clave importado": "Interior de cerradura fabricado en tu taller y entregado al cerrajero; puede traer fecha de vencimiento",
+    "Encryption context": "Etiqueta escrita en la caja que debe coincidir al abrirla y que queda a la vista en el libro de visitas (CloudTrail)",
+    "kms:ViaService / kms:CallerAccount": "Letras chicas de la lista del cerrajero: solo atiendo si el pedido llega por cierta ventanilla o de cierta empresa",
+    "Periodo de espera de borrado de una llave": "Plazo de 7 a 30 días en que el cerrajero retiene la llave sin prestarla, antes de destruirla para siempre",
+    "Cifrado del lado del cliente vs del servidor": "Cerrar tú la caja en tu taller antes de entregarla / pedir que la cierren en la bodega",
+    "Política de protección de datos de CloudWatch Logs": "Marcador negro que tacha los datos personales en todos los papeles; solo quien tiene permiso especial ve el original",
+    "CloudHSM key store (de KMS)": "Caja fuerte propia conectada al cerrajero: él atiende el mostrador pero las llaves viven en tu caja fuerte"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/conditions-kms.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html",
+    "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys.html",
+    "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html",
+    "https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_examples_cross.html",
+    "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/mask-sensitive-log-data.html"
+  ]
+}

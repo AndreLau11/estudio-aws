@@ -1,0 +1,370 @@
+{
+  "modulo": "orquestacion",
+  "examen": "DVA",
+  "orden": 13,
+  "titulo": "Step Functions para el desarrollador: Retry, Catch, integraciones y límites",
+  "imagen": "Maestro de obra con el cronograma",
+  "dominios": ["DVA-1"],
+  "objetivo": "Decidir cuándo coordinar pasos con Step Functions en lugar de código propio, elegir Standard o Express y declarar reintentos, planes B, esperas y aprobaciones en el JSON de la máquina de estados.",
+  "tareas_guia": [
+    "Task 1.1 Desarrollar código para aplicaciones en AWS: desacoplar, sincrónico vs asincrónico, tolerancia a fallos (reintentos con backoff, degradación elegante)"
+  ],
+  "calentamiento": [
+    {
+      "id": "orq-c1",
+      "pregunta": "El maestro de obra tiene un cronograma paso a paso de la obra. ¿Cómo se llama ese cronograma en Step Functions?",
+      "opciones": {
+        "A": "State machine",
+        "B": "Bucket",
+        "C": "Topic"
+      },
+      "correctas": ["A"],
+      "explicacion": "La state machine es el cronograma: define los pasos y qué sigue después de cada uno."
+    },
+    {
+      "id": "orq-c2",
+      "pregunta": "Un obrero falla. El maestro puede volver a mandarlo (Retry) o pasar a un plan B. ¿Cómo se llama el plan B?",
+      "opciones": {
+        "A": "Catch",
+        "B": "Wait",
+        "C": "Pass"
+      },
+      "correctas": ["A"],
+      "explicacion": "Catch es el plan B: a qué paso pasar cuando falla y se agotaron los reintentos."
+    },
+    {
+      "id": "orq-c3",
+      "pregunta": "Hay que esperar a que seque el cemento antes de seguir. ¿Qué estado usas?",
+      "opciones": {
+        "A": "Wait",
+        "B": "Choice",
+        "C": "Fail"
+      },
+      "correctas": ["A"],
+      "explicacion": "El estado Wait detiene el cronograma durante un tiempo."
+    },
+    {
+      "id": "orq-c4",
+      "pregunta": "Necesitas una cuadrilla por cada elemento de una lista. ¿Qué estado usas?",
+      "opciones": {
+        "A": "Map",
+        "B": "Succeed",
+        "C": "Pass"
+      },
+      "correctas": ["A"],
+      "explicacion": "El estado Map ejecuta los mismos pasos para cada elemento de un conjunto de datos."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "orq-t1",
+      "titulo": "Amazon States Language: el cronograma en JSON",
+      "analogia": "El cronograma de la obra se escribe en un formato estándar y cada paso dice quién lo hace y cuál sigue.",
+      "concepto": "Amazon States Language (ASL) es un lenguaje estructurado basado en JSON con el que defines una state machine: una colección de estados que pueden hacer trabajo (Task), decidir a cuál estado pasar (Choice), detener la ejecución con éxito o con falla (Succeed, Fail), pasar datos sin trabajo (Pass), esperar (Wait) y repartir en paralelo (Parallel, Map).\n```json\n{ \"StartAt\": \"Cobrar\",\n  \"States\": {\n    \"Cobrar\": { \"Type\": \"Task\", \"Resource\": \"arn:aws:lambda:...:function:cobrar\", \"End\": true }\n  } }\n```",
+      "clave_examen": "'Coordinate several steps with decisions, retries and parallel work declaratively' -> Step Functions con ASL, no un código de coordinación dentro de Lambda.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-amazon-states-language.html"
+    },
+    {
+      "id": "orq-t2",
+      "titulo": "Standard vs Express",
+      "analogia": "Obra larga y auditada vs muchas tareas cortas y rápidas.",
+      "concepto": "El tipo de flujo no se puede cambiar después de crear la máquina de estados. Standard sirve para flujos de larga duración (hasta un año), duraderos y auditables, con modelo exactly-once (cada tarea o estado se ejecuta como máximo una vez salvo que declares Retry), ideal para acciones no idempotentes como procesar pagos; se factura por transiciones de estado y el historial de ejecución se puede consultar hasta 90 días. Express sirve para cargas de alto volumen y eventos, dura como máximo cinco minutos y usa modelo at-least-once (asíncrono: una ejecución podría correr más de una vez) o at-most-once (síncrono); conviene para acciones idempotentes. Express solo admite integraciones de tipo Request Response.",
+      "clave_examen": "'Payments, never run a step twice, up to hours or days, audit history' -> Standard. 'High-volume short event processing, idempotent' -> Express.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html"
+    },
+    {
+      "id": "orq-t3",
+      "titulo": "Retry: volver a mandar al obrero con backoff",
+      "analogia": "El maestro espera cada vez más antes de volver a mandar al obrero que falló, y hasta un máximo de veces.",
+      "concepto": "Task, Parallel y Map pueden tener un campo Retry con una lista de retriers. Cada uno indica ErrorEquals (qué errores) y, opcionalmente, IntervalSeconds (segundos antes del primer reintento; 1 por defecto), MaxAttempts (máximo de reintentos; 3 por defecto, y 0 significa nunca reintentar) y BackoffRate (multiplicador del intervalo tras cada intento; 2.0 por defecto).\n```json\n\"Retry\": [{ \"ErrorEquals\": [\"States.TaskFailed\"],\n            \"IntervalSeconds\": 3, \"MaxAttempts\": 3, \"BackoffRate\": 2 }]\n```\nCon 3 s, 3 intentos y factor 2, el primer reintento ocurre a los 3 s, el segundo 6 s después del primero, y así sucesivamente.",
+      "clave_examen": "'Retry a failing task up to N times with exponential backoff without changing code' -> bloque Retry con IntervalSeconds, MaxAttempts y BackoffRate.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+    },
+    {
+      "id": "orq-t4",
+      "titulo": "Catch: el plan B",
+      "analogia": "Cuando el obrero sigue fallando después de los reintentos, el maestro pasa a otro paso del cronograma en lugar de abandonar la obra.",
+      "concepto": "Los catchers (campo Catch) están disponibles en Task, Parallel y Map, pero no para fallas de la ejecución de nivel superior. Cuando un estado reporta un error y no hay Retry o los reintentos no lo resuelven, Step Functions revisa los catchers en orden: si el nombre del error aparece en ErrorEquals, la máquina pasa al estado indicado en Next. ResultPath determina qué entrada envía el catcher a ese estado (por ejemplo para conservar el error). Sin Retry ni Catch, el comportamiento por defecto es fallar toda la ejecución.",
+      "clave_examen": "'After all retries fail, notify and mark the order as failed' -> Catch con Next hacia un estado de compensación o notificación.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+    },
+    {
+      "id": "orq-t5",
+      "titulo": "Nombres de error: States.* y Lambda.*",
+      "analogia": "Cada falla tiene un nombre en el parte del obrero, y el maestro decide qué hacer según ese nombre.",
+      "concepto": "States.ALL es un comodín que coincide con cualquier error conocido: debe aparecer solo en el catcher y al final de la lista, y no captura States.DataLimitExceeded ni los errores States.Runtime (que no se reintentan y siempre hacen fallar la ejecución). States.TaskFailed coincide con cualquier error conocido excepto States.Timeout. States.Timeout se reporta cuando una tarea supera su TimeoutSeconds, y States.HeartbeatTimeout cuando no envía latido dentro de HeartbeatSeconds. Para Lambda existen errores como Lambda.ServiceException, Lambda.SdkClientException y Lambda.TooManyRequestsException.",
+      "clave_examen": "'Retry only transient Lambda errors' -> ErrorEquals con los nombres Lambda.* concretos; States.ALL solo y al final.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+    },
+    {
+      "id": "orq-t6",
+      "titulo": "Patrones de integración: Request Response, .sync y callback",
+      "analogia": "Encargar el trabajo y seguir, esperar a que el obrero termine, o esperar la firma de alguien con una ficha numerada.",
+      "concepto": "Request Response llama a un servicio y pasa al siguiente estado en cuanto recibe la respuesta HTTP, sin esperar a que el trabajo termine. Run a Job (.sync) llama a un servicio y espera a que el trabajo termine. Wait for Callback (.waitForTaskToken) llama a un servicio con un task token y espera hasta que ese token se devuelva con una carga. Express Workflows solo admiten Request Response; los Standard admiten los tres (según el servicio).",
+      "clave_examen": "'Wait for a long job to finish' -> .sync. 'Wait for a human or an external system' -> .waitForTaskToken (Standard).",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+    },
+    {
+      "id": "orq-t7",
+      "titulo": "Aprobación humana con task token",
+      "analogia": "La ficha con número se entrega a quien debe firmar; el maestro espera hasta que alguien devuelva la ficha, sin preguntar a cada rato.",
+      "concepto": "Con el patrón de callback, la tarea envía el task token (disponible en el contexto como $$.Task.Token) al sistema que debe responder, por ejemplo en un mensaje SQS o un correo con un enlace. El flujo queda en pausa hasta que ese sistema devuelve el token con éxito o con falla mediante la API de Step Functions. Para vigilar tareas largas se puede definir HeartbeatSeconds: si no llega un latido en ese tiempo, el estado falla con States.HeartbeatTimeout.\n```json\n\"Resource\": \"arn:aws:states:::sqs:sendMessage.waitForTaskToken\",\n\"Parameters\": { \"QueueUrl\": \"...\", \"MessageBody\": { \"token.$\": \"$$.Task.Token\" } }\n```",
+      "clave_examen": "'Pause the workflow until a manual approval arrives' -> .waitForTaskToken en un Standard Workflow.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+    },
+    {
+      "id": "orq-t8",
+      "titulo": "Map: una cuadrilla por elemento",
+      "analogia": "El maestro manda una cuadrilla por cada elemento de la lista, todas trabajando a la vez.",
+      "concepto": "El estado Map ejecuta un conjunto de pasos para cada elemento de un conjunto de datos, y sus iteraciones corren en paralelo. Puede recibir un arreglo JSON, una lista de objetos de S3 o un archivo CSV. Tiene dos modos de procesamiento: Inline (concurrencia limitada; cada iteración corre en el contexto del flujo que contiene el Map y su historial se agrega al del padre) y Distributed (para procesar conjuntos grandes).",
+      "clave_examen": "'Process every item of a list/array in parallel' -> estado Map; 'different parallel branches' -> Parallel.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/state-map.html"
+    },
+    {
+      "id": "orq-t9",
+      "titulo": "Límites: payload de 256 KiB y 25,000 eventos",
+      "analogia": "El cuaderno que pasa de paso a paso tiene un tamaño máximo; si es más grande, se deja en la bodega y se anota la referencia.",
+      "concepto": "La entrada o salida de una tarea, estado o ejecución puede tener como máximo 256 KiB de datos como cadena UTF-8; superarlo produce el error terminal States.DataLimitExceeded, que States.ALL no captura (se debe nombrar de forma explícita). En un flujo Standard, el historial de una ejecución llega hasta 25,000 eventos: al alcanzarlo, la ejecución falla. La duración máxima es de 1 año (Standard) o 5 minutos (Express).",
+      "clave_examen": "'Task output too large' -> guardar la carga en S3 y pasar la referencia (bucket y clave) entre estados.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html"
+    },
+    {
+      "id": "orq-t10",
+      "titulo": "Step Functions o código de coordinación en Lambda",
+      "analogia": "El maestro de obra lleva el cronograma, los reintentos y los planes B; los obreros (funciones) solo hacen su trabajo.",
+      "concepto": "Cuando varias funciones deben ejecutarse en orden, con decisiones, ramas paralelas, reintentos y compensaciones, es preferible declarar el flujo en Step Functions (Retry, Catch, Choice, Parallel en JSON) en lugar de programar la coordinación dentro de una función Lambda que llama a otras y espera. Una función no puede esperar más que su timeout (máximo 30 minutos), mientras que un flujo Standard puede durar hasta un año; y las funciones quedan pequeñas y con una sola responsabilidad.",
+      "clave_examen": "'A Lambda function orchestrates other functions and waits for them' -> señal de que debería ser una máquina de estados.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "orq-p1",
+      "despues_de": "orq-t2",
+      "pregunta_libre": "Orquestas un proceso de pago que puede tardar horas y que nunca debe ejecutar un paso dos veces. ¿Standard o Express?",
+      "respuesta": "Standard: admite hasta un año de duración, tiene modelo exactly-once y conserva el historial. Express dura como máximo cinco minutos y es at-least-once.",
+      "nucleo": "Standard"
+    },
+    {
+      "id": "orq-p2",
+      "despues_de": "orq-t3",
+      "pregunta_libre": "Un Retry tiene IntervalSeconds 3, MaxAttempts 3 y BackoffRate 2. ¿Cuántos segundos espera antes de cada reintento?",
+      "respuesta": "3 s antes del primero, 6 s antes del segundo y 12 s antes del tercero.",
+      "nucleo": "3, 6 y 12 segundos"
+    },
+    {
+      "id": "orq-p3",
+      "despues_de": "orq-t4",
+      "pregunta_libre": "¿Cuándo entra en acción un Catch?",
+      "respuesta": "Cuando el estado reporta un error y no hay Retry, o los reintentos no lo resolvieron y el nombre del error aparece en ErrorEquals del catcher; entonces la máquina pasa al estado de Next.",
+      "nucleo": "Después de agotar los Retry"
+    },
+    {
+      "id": "orq-p4",
+      "despues_de": "orq-t6",
+      "pregunta_libre": "¿Qué patrón usas para esperar a que un trabajo de otro servicio termine, y cuál para esperar a una persona?",
+      "respuesta": "Run a Job (.sync) para que el trabajo termine; Wait for Callback (.waitForTaskToken) con un task token para esperar a una persona o a un sistema externo.",
+      "nucleo": ".sync y .waitForTaskToken"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Standard",
+      "b": "Express",
+      "a_es": "Obra larga y auditada, cada paso una vez",
+      "b_es": "Muchas tareas cortas y rápidas, que pueden repetirse",
+      "como_distinguir": "¿Hasta un año, no idempotente, con historial? Standard. ¿Hasta cinco minutos, alto volumen e idempotente? Express."
+    },
+    {
+      "a": "Retry",
+      "b": "Catch",
+      "a_es": "Volver a mandar al obrero con espera creciente",
+      "b_es": "Plan B cuando ya no hay más reintentos",
+      "como_distinguir": "¿El error puede ser pasajero? Retry. ¿Hay que compensar o notificar tras fallar? Catch."
+    },
+    {
+      "a": ".sync (Run a Job)",
+      "b": ".waitForTaskToken (callback)",
+      "a_es": "El maestro espera a que el trabajo termine",
+      "b_es": "El maestro entrega una ficha y espera a que alguien la devuelva",
+      "como_distinguir": "¿Otro servicio de AWS hace el trabajo y avisa solo? .sync. ¿Una persona o un sistema externo debe responder? Callback."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "orq-m1",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A company orchestrates an order workflow that charges a credit card. The workflow can run for several hours, each step must run only once unless a retry is declared, and the team needs an execution history for auditing. Which workflow type should the developer choose?",
+      "enunciado_es": "Una empresa orquesta un flujo de pedidos que cobra una tarjeta de crédito. El flujo puede durar varias horas, cada paso debe ejecutarse una sola vez salvo que se declare un reintento y el equipo necesita un historial de ejecución para auditoría. ¿Qué tipo de flujo debe elegir el desarrollador?",
+      "opciones": {
+        "A": "A Standard Workflow",
+        "B": "An asynchronous Express Workflow",
+        "C": "A synchronous Express Workflow",
+        "D": "An SQS FIFO queue with a polling worker"
+      },
+      "opciones_es": {
+        "A": "Un Standard Workflow",
+        "B": "Un Express Workflow asíncrono",
+        "C": "Un Express Workflow síncrono",
+        "D": "Una cola SQS FIFO con un worker que consulta"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "hours, only once, audit history",
+      "explicacion": "La obra larga y auditada con cada paso una vez es Standard: dura hasta un año, es exactly-once y conserva el historial.",
+      "distractores": {
+        "B": "Express dura como máximo cinco minutos y el asíncrono es at-least-once.",
+        "C": "Express dura como máximo cinco minutos y no persiste el estado entre transiciones.",
+        "D": "Una cola no ofrece el cronograma con estados, reintentos declarativos ni el historial."
+      },
+      "regla": "Pagos, no repetir pasos, horas o días, historial -> Standard; Express máx. 5 minutos y para acciones idempotentes.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html"
+    },
+    {
+      "id": "orq-m2",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A Task state invokes a Lambda function that sometimes fails with transient errors. The developer wants the state to retry up to 5 times, doubling the wait between attempts starting at 2 seconds, without adding code to the function. What should the developer add to the state?",
+      "enunciado_es": "Un estado Task invoca una función Lambda que a veces falla con errores transitorios. El desarrollador quiere que el estado reintente hasta 5 veces, duplicando la espera entre intentos a partir de 2 segundos, sin agregar código a la función. ¿Qué debe agregar al estado?",
+      "opciones": {
+        "A": "A Retry block with IntervalSeconds 2, MaxAttempts 5 and BackoffRate 2",
+        "B": "A Catch block with Next pointing to the same state",
+        "C": "A Wait state of 2 seconds after the Task",
+        "D": "A Retry block with MaxAttempts 0"
+      },
+      "opciones_es": {
+        "A": "Un bloque Retry con IntervalSeconds 2, MaxAttempts 5 y BackoffRate 2",
+        "B": "Un bloque Catch con Next apuntando al mismo estado",
+        "C": "Un estado Wait de 2 segundos después del Task",
+        "D": "Un bloque Retry con MaxAttempts 0"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "retry 5 times, doubling the wait",
+      "explicacion": "El maestro vuelve a mandar al obrero con espera creciente: 2, 4, 8… hasta 5 reintentos.",
+      "distractores": {
+        "B": "Un Catch que vuelve al mismo estado es un ciclo sin control de intentos ni backoff.",
+        "C": "Un Wait fijo no reintenta la tarea.",
+        "D": "MaxAttempts 0 significa que el error nunca se reintenta."
+      },
+      "regla": "Reintentos con backoff sin código -> Retry con IntervalSeconds, MaxAttempts y BackoffRate.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+    },
+    {
+      "id": "orq-m3",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "In a state machine, a Task state keeps failing after all its retries. The developer wants the workflow to continue to a state named NotifyAndCancel instead of failing the whole execution. What should the developer configure?",
+      "enunciado_es": "En una máquina de estados, un estado Task sigue fallando después de todos sus reintentos. El desarrollador quiere que el flujo continúe a un estado llamado NotifyAndCancel en lugar de fallar toda la ejecución. ¿Qué debe configurar?",
+      "opciones": {
+        "A": "A Catch block on the Task with ErrorEquals and Next set to NotifyAndCancel",
+        "B": "A Retry block with a higher MaxAttempts",
+        "C": "A Pass state before the Task",
+        "D": "A Succeed state at the end of the workflow"
+      },
+      "opciones_es": {
+        "A": "Un bloque Catch en el Task con ErrorEquals y Next igual a NotifyAndCancel",
+        "B": "Un bloque Retry con un MaxAttempts mayor",
+        "C": "Un estado Pass antes del Task",
+        "D": "Un estado Succeed al final del flujo"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "after all retries, continue to another state",
+      "explicacion": "El plan B es el Catch: cuando se agotan los reintentos, el cronograma pasa a otro paso.",
+      "distractores": {
+        "B": "Más reintentos retrasan el fallo, pero no definen un camino alternativo.",
+        "C": "Un Pass solo pasa datos; no maneja errores.",
+        "D": "Succeed termina bien la ejecución, no captura el error de un Task."
+      },
+      "regla": "Seguir a un paso de compensación tras agotar reintentos -> Catch con Next.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+    },
+    {
+      "id": "orq-m4",
+      "dominio": "DVA-1",
+      "seleccion": 2,
+      "enunciado": "A workflow must pause until a manager approves a request through an email link, which can take up to two days, without polling. Which TWO choices meet the requirement? (Select TWO.)",
+      "enunciado_es": "Un flujo debe pausarse hasta que un gerente apruebe una solicitud mediante un enlace en un correo, lo que puede tardar hasta dos días, sin hacer sondeo. ¿Qué DOS opciones cumplen el requisito? (Elige DOS.)",
+      "opciones": {
+        "A": "Use a Standard Workflow",
+        "B": "Use the Wait for Callback (.waitForTaskToken) integration pattern and return the task token when the manager approves",
+        "C": "Use an Express Workflow",
+        "D": "Use the Run a Job (.sync) integration pattern",
+        "E": "Run a Lambda function in a loop that checks every minute"
+      },
+      "opciones_es": {
+        "A": "Usar un Standard Workflow",
+        "B": "Usar el patrón de integración Wait for Callback (.waitForTaskToken) y devolver el task token cuando el gerente apruebe",
+        "C": "Usar un Express Workflow",
+        "D": "Usar el patrón de integración Run a Job (.sync)",
+        "E": "Ejecutar una función Lambda en un ciclo que consulte cada minuto"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "two days, human approval, without polling",
+      "explicacion": "La ficha con número se entrega al gerente y el maestro espera hasta que la devuelvan; solo una obra Standard puede esperar días.",
+      "distractores": {
+        "C": "Express dura como máximo cinco minutos y solo admite Request Response.",
+        "D": ".sync espera a que un servicio termine un trabajo, no a una persona.",
+        "E": "Es sondeo y una función no puede esperar más que su timeout."
+      },
+      "regla": "Aprobación humana o sistema externo -> Standard + .waitForTaskToken (callback).",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+    },
+    {
+      "id": "orq-m5",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A state in a Step Functions workflow produces a result larger than the payload quota, and the execution fails with States.DataLimitExceeded. What should the developer do?",
+      "enunciado_es": "Un estado de un flujo de Step Functions produce un resultado mayor que la cuota de payload y la ejecución falla con States.DataLimitExceeded. ¿Qué debe hacer el desarrollador?",
+      "opciones": {
+        "A": "Store the large result in Amazon S3 and pass only a reference (bucket and key) between states",
+        "B": "Switch the workflow to Express to remove the payload limit",
+        "C": "Add a Catch block with States.ALL to ignore the error",
+        "D": "Increase the memory of the Lambda function"
+      },
+      "opciones_es": {
+        "A": "Guardar el resultado grande en Amazon S3 y pasar entre estados solo una referencia (bucket y clave)",
+        "B": "Cambiar el flujo a Express para eliminar el límite de payload",
+        "C": "Agregar un bloque Catch con States.ALL para ignorar el error",
+        "D": "Aumentar la memoria de la función Lambda"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "larger than the payload quota",
+      "explicacion": "El cuaderno que pasa entre pasos tiene un tamaño máximo; lo grande se deja en la bodega y se anota dónde está.",
+      "distractores": {
+        "B": "El límite de 256 KiB aplica a ambos tipos de flujo.",
+        "C": "States.ALL no captura States.DataLimitExceeded y ocultar el error no resuelve el límite.",
+        "D": "La memoria no cambia el tamaño máximo del payload."
+      },
+      "regla": "Datos de más de 256 KiB entre estados -> guardar en S3 y pasar la referencia.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "analitica",
+    "pregunta": "Si en lugar de pasos con decisiones llegan miles de piezas por segundo en una cinta continua, ¿cómo las produces y las lees desde el código, y en qué carril cae cada pieza?"
+  },
+  "reglas": [
+    "Varios pasos con decisiones, reintentos y planes B -> Step Functions (ASL en JSON), no coordinación dentro de una Lambda.",
+    "Standard: hasta 1 año, exactly-once, historial 90 días, para acciones no idempotentes. Express: máx. 5 minutos, at-least-once (asíncrono) o at-most-once (síncrono), idempotente.",
+    "Retry: IntervalSeconds (1), MaxAttempts (3; 0 = nunca), BackoffRate (2.0) por defecto; Catch (plan B) con Next y ResultPath tras agotar los Retry.",
+    "States.ALL solo y al final; no captura States.DataLimitExceeded ni States.Runtime. States.TaskFailed no incluye States.Timeout.",
+    "Patrones: Request Response (no espera el trabajo), .sync (espera a que termine), .waitForTaskToken (espera una respuesta externa, Standard).",
+    "Payload máximo de 256 KiB y 25,000 eventos de historial por ejecución Standard -> datos grandes en S3 con referencia.",
+    "Map: una iteración por elemento (JSON, objetos de S3 o CSV), en modo Inline o Distributed."
+  ],
+  "elementos_nuevos": {
+    "Payload máximo (256 KiB)": "El cuaderno de anotaciones que pasa de paso a paso no admite más de 256 KiB; lo grande se guarda en la bodega y se anota la referencia",
+    "ResultPath": "Dónde anota el maestro el error en el cuaderno antes de pasar al plan B",
+    "States.ALL": "Comodín del parte de fallas: cubre cualquier falla conocida, pero va solo y al final",
+    "Duración máxima del flujo": "Una obra Standard puede durar hasta un año; una Express, como máximo cinco minutos"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-amazon-states-language.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/state-map.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html"
+  ]
+}

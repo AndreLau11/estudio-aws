@@ -1,0 +1,392 @@
+{
+  "modulo": "vpc",
+  "examen": "SAA",
+  "orden": 4,
+  "titulo": "Redes: VPC",
+  "imagen": "Condominio cerrado",
+  "dominios": ["SAA-1", "SAA-3", "SAA-4"],
+  "objetivo": "Disenar una red en AWS: segmentar subredes, elegir entre NAT, endpoints, peering, Transit Gateway, VPN y Direct Connect, y decidir entre Security Group y NACL, cuidando disponibilidad por AZ y costo.",
+  "tareas_guia": [
+    "1.2 Disenar arquitecturas VPC con componentes de seguridad (security groups, route tables, network ACL, NAT gateways) y estrategias de segmentacion (subredes publicas y privadas)",
+    "1.2 Asegurar conexiones externas desde y hacia la nube de AWS (VPN, Direct Connect); endpoints de servicios de AWS",
+    "3.4 Opciones de conexion de red (VPN, Direct Connect, PrivateLink), topologia de red y direccionamiento IP",
+    "4.4 Redes optimizadas en costo: NAT gateway, enrutamiento para minimizar transferencia (endpoints), peering y Transit Gateway, VPN vs Direct Connect"
+  ],
+  "calentamiento": [
+    {
+      "id": "vpc-c1",
+      "pregunta": "Las casas interiores del condominio (sin puerta a la calle) necesitan descargar actualizaciones de internet, pero nadie de afuera debe poder entrar por ahi. ¿Que usas?",
+      "opciones": {"A": "Una salida de solo ida (NAT Gateway)", "B": "Abrir un porton para cada casa", "C": "Quitar el muro del condominio"},
+      "correctas": ["A"],
+      "explicacion": "El NAT Gateway es la salida de solo ida: los de adentro salen, nadie entra por ahi."
+    },
+    {
+      "id": "vpc-c2",
+      "pregunta": "El portero de cada casa deja pasar a quien entra, y cuando la persona sale y vuelve, ¿necesita una regla nueva para dejarla volver?",
+      "opciones": {"A": "Si, siempre", "B": "No, recuerda quien salio y lo deja volver", "C": "Solo si es de noche"},
+      "correctas": ["B"],
+      "explicacion": "El Security Group es el portero de cada casa: recuerda lo que salio y deja volver la respuesta (stateful)."
+    },
+    {
+      "id": "vpc-c3",
+      "pregunta": "Una puerta directa une el condominio A con el B, y otra une A con C. ¿Puede alguien de B llegar a C pasando por A?",
+      "opciones": {"A": "Si, A funciona de paso", "B": "No, cada puerta solo conecta a esos dos condominios", "C": "Si, pero solo con permiso especial"},
+      "correctas": ["B"],
+      "explicacion": "VPC Peering no es transitivo: no se pasa a un tercero a traves de otro condominio."
+    },
+    {
+      "id": "vpc-c4",
+      "pregunta": "Las casas interiores guardan cajas en la bodega de casilleros (S3) y no quieres que el trafico salga a la calle ni pagar la salida de solo ida. ¿Que conviene?",
+      "opciones": {"A": "Un tunel privado directo a la bodega (gateway endpoint)", "B": "Un porton nuevo", "C": "Mudar la bodega dentro del condominio"},
+      "correctas": ["A"],
+      "explicacion": "El gateway endpoint es el tunel privado directo a la bodega (S3) y a la pared de casilleros (DynamoDB), sin salir a la calle."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "vpc-t1",
+      "titulo": "Repaso y diseno de calles: subredes y direcciones",
+      "analogia": "El condominio se divide en calles (subredes) que pertenecen a un solo barrio (AZ). Cada calle reserva unos numeros de casa para el servicio del condominio. Si dos condominios van a conectarse, sus numeraciones no deben repetirse.",
+      "concepto": "Una subred vive en una sola AZ; para alta disponibilidad se crean subredes en varias AZ. El bloque CIDR IPv4 de una subred va de /28 a /16 y los bloques de varias subredes no pueden solaparse. En cada subred AWS reserva cinco direcciones: las cuatro primeras y la ultima (red, router de la VPC, DNS, reservada para uso futuro y broadcast). Una subred /28 deja entonces 11 direcciones usables.",
+      "clave_examen": "'Application needs N IP addresses per subnet' = restar 5. 'Peer two VPCs' = sus CIDR no pueden solaparse.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html"
+    },
+    {
+      "id": "vpc-t2",
+      "titulo": "NAT Gateway por AZ: disponibilidad y costo",
+      "analogia": "La salida de solo ida esta fisicamente en un barrio. Si ese barrio se apaga, las casas de los otros barrios se quedan sin salida. Por eso se pone una salida en cada barrio, y cada calle usa la de su propio barrio.",
+      "concepto": "Un NAT gateway zonal vive en una subred publica de una AZ y necesita una Elastic IP; las instancias de subredes privadas salen a internet por el, sin recibir conexiones iniciadas desde afuera. Para tolerar la falla de una AZ se crea un NAT gateway en cada AZ con recursos y la route table de cada subred privada apunta al de su propia AZ. Se cobra por cada hora disponible y por cada GB procesado; el trafico entre AZ tambien cuesta, asi que conviene que los recursos usen el NAT de su AZ. Para IPv6, la salida de solo ida es el egress-only internet gateway (sin cargo, aunque si por transferencia).",
+      "clave_examen": "'NAT in one AZ is a single point of failure' = un NAT por AZ con rutas por AZ. 'Outbound-only IPv6' = egress-only internet gateway.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html"
+    },
+    {
+      "id": "vpc-t3",
+      "titulo": "NAT Gateway regional: una salida que sigue a las casas",
+      "analogia": "En lugar de poner una salida de solo ida por cada barrio y cambiar las senales de las calles cada vez que se construye en un barrio nuevo, hay una sola salida de la ciudad que se extiende sola a los barrios donde hay casas.",
+      "concepto": "Un NAT gateway regional se expande y contrae por si solo a las AZ donde hay interfaces de red de tus cargas, con un solo ID para todas las rutas, sin necesitar una subred publica que lo aloje. Admite hasta 32 direcciones IP por AZ (8 en el zonal). Puede tardar hasta 60 minutos en expandirse a una AZ nueva, y mientras tanto el trafico se procesa desde otra AZ. No ofrece NAT privado: para eso se usa el zonal. AWS recomienda el regional para todos los casos que no requieran conectividad privada.",
+      "clave_examen": "'Simplest highly available NAT for IPv4 internet egress across AZs' = NAT gateway regional; 'private NAT' = zonal.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html"
+    },
+    {
+      "id": "vpc-t4",
+      "titulo": "Security Group: el portero de cada casa",
+      "analogia": "El portero de cada casa solo tiene lista de a quien SI dejar pasar. Recuerda a quien dejo entrar o salir, asi que la respuesta vuelve sin otra regla. No puede prohibir a alguien en particular: solo deja de incluirlo en la lista.",
+      "concepto": "Un security group es stateful y solo tiene reglas de permitir (no hay Deny). Se asocia a las interfaces de red de los recursos, no a la subred. Una regla puede usar como origen otro security group, lo que permite capas web, app y base de datos sin listar IP. Los security groups no filtran el trafico hacia el DNS de Amazon, DHCP, metadatos de la instancia ni el router de la VPC. No tienen costo adicional.",
+      "clave_examen": "'Allow only the web tier to reach the database' = regla del SG de la BD con origen el SG de la web. 'Explicitly block an IP' = no con SG.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
+    },
+    {
+      "id": "vpc-t5",
+      "titulo": "NACL: la garita de la calle, con orden de reglas",
+      "analogia": "La garita revisa la ida y la vuelta por separado y puede permitir o negar. Lee su lista de arriba a abajo por numero y se queda con la primera regla que coincide.",
+      "concepto": "Una network ACL es stateless: la respuesta no se permite automaticamente, hay que permitir tambien el trafico de retorno (puertos efimeros). Tiene reglas de permitir y de negar, numeradas de 1 a 32766, evaluadas de menor a mayor; la primera coincidencia se aplica. Una subred se asocia a una sola NACL (una NACL puede estar en varias subredes). Actua cuando el trafico entra o sale de la subred, no dentro de ella. No tiene costo adicional. No filtra DNS de Amazon, DHCP ni metadatos.",
+      "clave_examen": "'Block a specific IP range' = regla Deny en la NACL con un numero menor que la regla Allow que la cubriria.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html"
+    },
+    {
+      "id": "vpc-t6",
+      "titulo": "VPC Peering: una puerta directa, sin transitividad",
+      "analogia": "Una puerta directa une dos condominios. No sirve de pasillo para llegar a un tercero ni para usar el porton o la carretera del vecino. Y no se puede abrir si las dos numeraciones de calles coinciden.",
+      "concepto": "El peering conecta dos VPC con IP privadas, de la misma o de otra cuenta y tambien de distintas Regiones. No admite CIDR solapados ni relaciones transitivas, ni usar el internet gateway, NAT, VPN, Direct Connect o gateway endpoint de la VPC del otro lado. Hay que agregar rutas en ambas VPC. No hay cargo por crearlo; el trafico dentro de una misma AZ es gratis y el que cruza AZ o Regiones se cobra. Para muchas VPC, el numero de conexiones crece rapido: ahi conviene Transit Gateway.",
+      "clave_examen": "'Edge-to-edge routing / transitive routing' = no es posible con peering. 'Overlapping CIDRs' = no se puede hacer peering.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html"
+    },
+    {
+      "id": "vpc-t7",
+      "titulo": "Transit Gateway: la rotonda central",
+      "analogia": "En vez de abrir puertas entre cada par de condominios, se construye una rotonda central a la que todos se conectan. Cada entrada de la rotonda tiene su tabla de senales, asi se decide quien puede hablar con quien.",
+      "concepto": "Transit Gateway es un hub de transito que interconecta VPC y redes locales. Admite attachments de VPC, VPN, Direct Connect gateway, peering con otros transit gateways y mas. Cada attachment se asocia a una route table de TGW, lo que permite segmentar (por ejemplo, produccion aislada de desarrollo). Soporta MTU de 8500 bytes entre VPC y Direct Connect. Se cobra por hora de attachment y por dato procesado. El peering entre transit gateways de distintas Regiones requiere rutas estaticas.",
+      "clave_examen": "'Many VPCs + on-premises + transitive routing, centralized' = Transit Gateway. Pocas VPC y sin costo de procesamiento = peering.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html"
+    },
+    {
+      "id": "vpc-t8",
+      "titulo": "Gateway endpoint e interface endpoint para S3",
+      "analogia": "El tunel directo a la bodega (gateway endpoint) es gratis y se anota en las senales de las calles, pero solo lo usan las casas del propio condominio. El tunel con puerta propia (interface endpoint) cuesta, pero lo pueden usar desde fuera por la carretera privada o la VPN.",
+      "concepto": "Un gateway endpoint (solo S3 y DynamoDB) se agrega como destino en las route tables; no tiene cargo, pero solo esta disponible en su Region y no se puede usar desde redes locales, desde VPC en peering de otra Region ni a traves de transit gateway. Un interface endpoint crea una interfaz de red con IP privada en tus subredes (PrivateLink), si tiene costo y permite acceso desde on-premises por VPN o Direct Connect. Ambos admiten endpoint policies; para S3 se debe usar aws:VpcSourceIp en lugar de aws:SourceIp.",
+      "clave_examen": "'Reduce NAT cost for S3 / DynamoDB traffic from private subnets' = gateway endpoint. 'Access S3 from on-premises privately' = interface endpoint.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-endpoints-s3.html"
+    },
+    {
+      "id": "vpc-t9",
+      "titulo": "PrivateLink: una puerta propia al servicio de otro",
+      "analogia": "Un servicio ajeno ofrece una ventanilla; tu condominio abre una puerta propia hacia ella. El dueno del servicio decide quien se conecta y la conexion nunca sale a la calle publica.",
+      "concepto": "Con PrivateLink, un proveedor crea un servicio de endpoint con un load balancer delante (por ejemplo un Network Load Balancer) y concede permisos a principales concretos; el consumidor crea un VPC endpoint de interfaz y el proveedor acepta o rechaza la solicitud. Se crea una interfaz de red en cada subred elegida. El trafico no atraviesa internet. Una endpoint policy controla que principales usan el endpoint (la predeterminada permite todo). Sirve para exponer un servicio propio a otras VPC y cuentas sin abrir una conexion de red completa entre ellas.",
+      "clave_examen": "'Expose a service to other VPCs/accounts privately, only that one service' = PrivateLink (endpoint service tras un load balancer).",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/concepts.html"
+    },
+    {
+      "id": "vpc-t10",
+      "titulo": "Site-to-Site VPN: el tunel blindado por la carretera publica",
+      "analogia": "El tunel blindado por la carretera publica siempre viene con dos carriles en barrios distintos, y se debe usar ambos para que si uno se cierra por mantenimiento el otro siga.",
+      "concepto": "Cada conexion Site-to-Site VPN tiene dos tunnels con IP publica distinta, terminados en AZ distintas; hay que configurar ambos. El ancho de banda estandar es hasta 1.25 Gbps por tunnel; las Large Bandwidth Tunnels (hasta 5 Gbps) solo existen en conexiones asociadas a Transit Gateway o Cloud WAN. Para superar eso se usa ECMP entre varias conexiones. Es la opcion rapida y barata para conectar on-premises, pero sobre internet y con rendimiento variable.",
+      "clave_examen": "'Need >1.25 Gbps over VPN' = Transit Gateway con ECMP o Large Bandwidth Tunnels. 'Quick, encrypted, low cost' = VPN.",
+      "fuente": "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html"
+    },
+    {
+      "id": "vpc-t11",
+      "titulo": "Direct Connect: la carretera privada (y no cifrada por defecto)",
+      "analogia": "La carretera privada propia llega hasta el condominio sin pasar por la calle publica, pero eso no significa que lo que viaja vaya blindado: si se exige blindaje, se agrega el tunel por encima.",
+      "concepto": "Direct Connect enlaza tu red a una ubicacion de Direct Connect con fibra; creas interfaces virtuales: privada (acceso a una VPC), publica (servicios publicos como S3) y de transito (a Transit Gateways). Un Direct Connect gateway permite alcanzar varias VPC en distintas cuentas y Regiones. Se cobra por horas de puerto y por transferencia de salida. El trafico no esta cifrado por defecto: se anade IPsec VPN sobre Direct Connect (o MACsec en conexiones dedicadas compatibles). Es comun usar una VPN como respaldo.",
+      "clave_examen": "'Consistent performance, private link, high bandwidth' = Direct Connect; 'also must be encrypted' = VPN IPsec sobre Direct Connect.",
+      "fuente": "https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html"
+    },
+    {
+      "id": "vpc-t12",
+      "titulo": "Flow Logs: el registro de la garita",
+      "analogia": "El registro de la garita anota quien paso por cada calle y si lo dejaron pasar o lo rechazaron, pero no copia lo que llevaba en las cajas.",
+      "concepto": "VPC Flow Logs captura informacion del trafico IP desde y hacia las interfaces de red (no el contenido) y la publica en CloudWatch Logs, S3 o Amazon Data Firehose. Se recoge fuera de la ruta del trafico, asi que no afecta el rendimiento ni la latencia. Sirve para diagnosticar reglas de security group demasiado restrictivas y para ver la direccion del trafico. Se cobran los cargos de ingesta y archivo de logs de CloudWatch (vended logs).",
+      "clave_examen": "'Troubleshoot why traffic is rejected / audit accepted and rejected connections' = Flow Logs; no es captura de paquetes.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "vpc-p1",
+      "despues_de": "vpc-t1",
+      "pregunta_libre": "Creas una subred IPv4 con CIDR /28. ¿Cuantas direcciones puedes asignar a instancias?",
+      "respuesta": "11: un /28 tiene 16 direcciones y AWS reserva 5 (cuatro primeras y la ultima).",
+      "nucleo": "11 (16 menos 5)"
+    },
+    {
+      "id": "vpc-p2",
+      "despues_de": "vpc-t3",
+      "pregunta_libre": "Tienes NAT gateways zonales y quieres que la salida a internet sobreviva a la caida de una AZ. ¿Cuantos NAT gateways y como son las rutas?",
+      "respuesta": "Uno por AZ con recursos, cada uno en una subred publica de su AZ, y la route table de cada subred privada apunta al NAT de su propia AZ.",
+      "nucleo": "Uno por AZ, ruta de cada subred privada al de su AZ"
+    },
+    {
+      "id": "vpc-p3",
+      "despues_de": "vpc-t6",
+      "pregunta_libre": "La VPC A esta en peering con la B y con la C. ¿Puede B hablar con C a traves de A? ¿Y B puede salir a internet por el NAT de A?",
+      "respuesta": "No a ambas: el peering no es transitivo y tampoco permite usar el NAT ni el internet gateway de la VPC del otro lado.",
+      "nucleo": "No transitivo; no usa NAT/IGW de la otra VPC"
+    },
+    {
+      "id": "vpc-p4",
+      "despues_de": "vpc-t8",
+      "pregunta_libre": "Un servidor local debe llegar a S3 por Direct Connect sin usar internet. ¿Gateway endpoint o interface endpoint? ¿Por que?",
+      "respuesta": "Interface endpoint: el gateway endpoint no permite acceso desde redes locales (ni via VPN, peering de otra Region o transit gateway).",
+      "nucleo": "Interface endpoint; el gateway no sirve desde on-premises"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Security Group",
+      "b": "NACL",
+      "a_es": "Portero de cada casa (stateful, solo permite, en la interfaz de red)",
+      "b_es": "Garita de la calle (stateless, permite y niega por numero, en la subred)",
+      "como_distinguir": "¿Necesito negar un origen concreto o controlar la subred (NACL) o permitir entre capas y que la respuesta vuelva sola (SG)?"
+    },
+    {
+      "a": "Gateway endpoint",
+      "b": "Interface endpoint",
+      "a_es": "Tunel directo y gratis a la bodega (S3) y a la pared (DynamoDB), solo desde dentro de la VPC",
+      "b_es": "Tunel con puerta propia (IP privada), de pago, usable tambien desde fuera por VPN o Direct Connect",
+      "como_distinguir": "¿Solo S3/DynamoDB desde la VPC y al menor costo? Gateway. ¿Otro servicio o acceso desde on-premises? Interface."
+    },
+    {
+      "a": "VPC Peering",
+      "b": "Transit Gateway",
+      "a_es": "Puerta directa entre dos condominios, sin transitividad",
+      "b_es": "Rotonda central que une muchos condominios y redes locales, con tablas por entrada",
+      "como_distinguir": "¿Dos o pocas VPC y lo mas barato (peering) o muchas VPC, transitividad y control central (Transit Gateway)?"
+    },
+    {
+      "a": "Site-to-Site VPN",
+      "b": "Direct Connect",
+      "a_es": "Tunel blindado por la carretera publica (rapido de montar, 1.25 Gbps por tunnel)",
+      "b_es": "Carretera privada propia (rendimiento consistente, no cifrada por defecto)",
+      "como_distinguir": "¿Rapido, barato y cifrado (VPN) o rendimiento y ancho de banda consistentes (Direct Connect, y se cifra aparte si se exige)?"
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "vpc-m1",
+      "dominio": "SAA-4",
+      "seleccion": 1,
+      "enunciado": "A company runs batch jobs on Amazon EC2 instances in private subnets. The jobs read and write several terabytes per day to Amazon S3 and Amazon DynamoDB in the same Region through a NAT gateway. The monthly NAT gateway data-processing charge is very high. The company wants to reduce cost without changing the application. What should a solutions architect do?",
+      "enunciado_es": "Una empresa ejecuta trabajos por lotes en instancias de Amazon EC2 en subredes privadas. Los trabajos leen y escriben varios terabytes al día en Amazon S3 y Amazon DynamoDB de la misma Región a través de un NAT gateway. El cargo mensual por procesamiento de datos del NAT gateway es muy alto. La empresa quiere reducir costos sin cambiar la aplicación. ¿Qué debería hacer un arquitecto de soluciones?",
+      "opciones": {
+        "A": "Create gateway VPC endpoints for Amazon S3 and Amazon DynamoDB and add them to the route tables of the private subnets",
+        "B": "Replace the NAT gateway with a larger NAT gateway",
+        "C": "Create interface VPC endpoints for S3 and DynamoDB in every Availability Zone",
+        "D": "Move the instances to public subnets and assign Elastic IP addresses"
+      },
+      "opciones_es": {
+        "A": "Crear VPC endpoints de tipo gateway para Amazon S3 y Amazon DynamoDB y agregarlos a las route tables de las subredes privadas",
+        "B": "Reemplazar el NAT gateway por uno más grande",
+        "C": "Crear VPC endpoints de interfaz para S3 y DynamoDB en cada Zona de disponibilidad",
+        "D": "Mover las instancias a subredes públicas y asignarles direcciones Elastic IP"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "S3 and DynamoDB + NAT data-processing charge",
+      "explicacion": "El tunel directo y gratis a la bodega (S3) y a la pared de casilleros (DynamoDB) saca ese trafico de la salida de solo ida; el NAT deja de procesar esos terabytes y no hay que tocar la aplicacion.",
+      "distractores": {
+        "B": "Un NAT gateway mas grande no baja el cargo: se cobra por hora y por GB procesado.",
+        "C": "Los endpoints de interfaz tambien cobran por hora y por GB; para S3/DynamoDB desde la VPC el gateway es gratis.",
+        "D": "Exponer las instancias a internet rompe la seguridad y cambia el diseno; ademas el trafico a internet tiene otros costos."
+      },
+      "regla": "Trafico a S3/DynamoDB desde subredes privadas -> gateway endpoint (sin cargo) para evitar el procesamiento del NAT.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html"
+    },
+    {
+      "id": "vpc-m2",
+      "dominio": "SAA-2",
+      "seleccion": 2,
+      "enunciado": "A web application runs on Amazon EC2 instances in private subnets across three Availability Zones. The instances download patches from the internet through one zonal NAT gateway placed in a public subnet in Availability Zone A. During an outage in Availability Zone A, instances in the other zones lose internet access. Which TWO actions will remove this single point of failure while using zonal NAT gateways? (Select TWO)",
+      "enunciado_es": "Una aplicación web se ejecuta en instancias de Amazon EC2 en subredes privadas de tres Zonas de disponibilidad. Las instancias descargan parches de internet a través de un NAT gateway zonal ubicado en una subred pública de la Zona de disponibilidad A. Durante una caída en la Zona de disponibilidad A, las instancias de las otras zonas pierden el acceso a internet. ¿Qué DOS acciones eliminarán este punto único de falla usando NAT gateways zonales? (Elige DOS)",
+      "opciones": {
+        "A": "Create a NAT gateway in a public subnet in each Availability Zone that has instances",
+        "B": "Update the route table of each private subnet to send internet-bound traffic to the NAT gateway in the same Availability Zone",
+        "C": "Increase the size of the existing NAT gateway",
+        "D": "Attach a second internet gateway to the VPC",
+        "E": "Add an inbound rule in the NAT gateway's security group for the other zones"
+      },
+      "opciones_es": {
+        "A": "Crear un NAT gateway en una subred pública de cada Zona de disponibilidad que tenga instancias",
+        "B": "Actualizar la route table de cada subred privada para enviar el tráfico hacia internet al NAT gateway de la misma Zona de disponibilidad",
+        "C": "Aumentar el tamaño del NAT gateway existente",
+        "D": "Adjuntar un segundo internet gateway a la VPC",
+        "E": "Agregar una regla de entrada en el security group del NAT gateway para las otras zonas"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "zonal NAT gateway single point of failure",
+      "explicacion": "La salida de solo ida esta en un solo barrio; hay que poner una en cada barrio y que las senales de cada calle apunten a la de su propio barrio.",
+      "distractores": {
+        "C": "El problema es su ubicacion en una sola AZ, no su capacidad; un NAT mas grande sigue estando solo en esa AZ.",
+        "D": "Una VPC solo admite un internet gateway y el problema es el NAT, no la puerta a internet.",
+        "E": "El problema no es de reglas de trafico sino de ubicacion en una sola AZ."
+      },
+      "regla": "NAT gateway zonal: uno por AZ y la ruta de cada subred privada hacia el NAT de su AZ; el regional lo simplifica.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html"
+    },
+    {
+      "id": "vpc-m3",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A company has 25 VPCs across 8 AWS accounts in the same Region and a Site-to-Site VPN to its data center. Any VPC must be able to reach the data center and, for some environments, other VPCs, while production and development must stay isolated. The company wants a scalable design that avoids managing hundreds of connections. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa tiene 25 VPC en 8 cuentas de AWS en la misma Región y una Site-to-Site VPN hacia su centro de datos. Cualquier VPC debe poder alcanzar el centro de datos y, en algunos entornos, otras VPC, mientras que producción y desarrollo deben permanecer aislados. La empresa quiere un diseño escalable que evite administrar cientos de conexiones. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Create a full mesh of VPC peering connections and a VPN per VPC",
+        "B": "Attach all VPCs and the VPN to an AWS Transit Gateway and use separate transit gateway route tables for production and development",
+        "C": "Peer every VPC to one central VPC and route all traffic through it",
+        "D": "Use a gateway endpoint in every VPC to reach the other VPCs"
+      },
+      "opciones_es": {
+        "A": "Crear una malla completa de conexiones de VPC peering y una VPN por VPC",
+        "B": "Conectar todas las VPC y la VPN a un AWS Transit Gateway y usar route tables de transit gateway separadas para producción y desarrollo",
+        "C": "Hacer peering de todas las VPC con una VPC central y enrutar todo el tráfico a través de ella",
+        "D": "Usar un gateway endpoint en cada VPC para alcanzar las demás VPC"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "25 VPCs + isolation + avoid hundreds of connections",
+      "explicacion": "La rotonda central une muchos condominios y la VPN; cada entrada se asocia a su propia tabla de senales, asi se aislan produccion y desarrollo sin abrir una puerta por cada par.",
+      "distractores": {
+        "A": "Una malla de peering crece de forma cuadratica (cientos de conexiones) y cada VPC necesitaria su VPN.",
+        "C": "El peering no es transitivo: una VPC central no puede reenviar trafico entre las demas ni hacia la VPN.",
+        "D": "Los gateway endpoints solo sirven para S3 y DynamoDB, no para llegar a otras VPC."
+      },
+      "regla": "Muchas VPC + on-premises + segmentacion central -> Transit Gateway con route tables por entorno; peering no es transitivo.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html"
+    },
+    {
+      "id": "vpc-m4",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A financial company has a dedicated 1 Gbps AWS Direct Connect connection between its data center and a VPC. A new regulation requires that all data in transit between the data center and AWS be encrypted. The company wants to keep using the Direct Connect connection. Which solution meets the requirement?",
+      "enunciado_es": "Una empresa financiera tiene una conexión AWS Direct Connect dedicada de 1 Gbps entre su centro de datos y una VPC. Una nueva regulación exige que todos los datos en tránsito entre el centro de datos y AWS estén cifrados. La empresa quiere seguir usando la conexión Direct Connect. ¿Qué solución cumple el requisito?",
+      "opciones": {
+        "A": "Do nothing, because Direct Connect traffic is encrypted by default",
+        "B": "Establish an AWS Site-to-Site VPN (IPsec) over the Direct Connect connection",
+        "C": "Replace the private virtual interface with a public virtual interface",
+        "D": "Enable VPC Flow Logs on the VPC"
+      },
+      "opciones_es": {
+        "A": "No hacer nada, porque el tráfico de Direct Connect está cifrado por defecto",
+        "B": "Establecer una AWS Site-to-Site VPN (IPsec) sobre la conexión de Direct Connect",
+        "C": "Reemplazar la interfaz virtual privada por una interfaz virtual pública",
+        "D": "Habilitar VPC Flow Logs en la VPC"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "encrypted in transit + keep Direct Connect",
+      "explicacion": "La carretera privada no va blindada por defecto. Para cumplir se agrega el tunel blindado (IPsec VPN) por encima de la misma carretera.",
+      "distractores": {
+        "A": "Direct Connect es privado pero no esta cifrado por defecto.",
+        "C": "Una interfaz virtual publica llega a servicios publicos de AWS, no cifra el trafico.",
+        "D": "Flow Logs registra metadatos del trafico; no lo cifra."
+      },
+      "regla": "Direct Connect + cifrado exigido -> VPN IPsec sobre Direct Connect (o MACsec en conexiones dedicadas compatibles).",
+      "fuente": "https://docs.aws.amazon.com/wellarchitected/latest/hybrid-networking-lens/aws-direct-connect-and-ipsec-vpn.html"
+    },
+    {
+      "id": "vpc-m5",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A public web application behind an Application Load Balancer is receiving malicious requests from a known range of IP addresses, 203.0.113.0/24. A solutions architect needs to block that range at the subnet boundary quickly. The network ACL for the public subnets has an inbound rule 100 that allows all traffic from 0.0.0.0/0. Which change blocks the malicious range?",
+      "enunciado_es": "Una aplicación web pública detrás de un Application Load Balancer está recibiendo solicitudes maliciosas de un rango conocido de direcciones IP, 203.0.113.0/24. Un arquitecto de soluciones necesita bloquear ese rango en el límite de la subred rápidamente. La network ACL de las subredes públicas tiene una regla de entrada 100 que permite todo el tráfico desde 0.0.0.0/0. ¿Qué cambio bloquea el rango malicioso?",
+      "opciones": {
+        "A": "Add an inbound Deny rule for 203.0.113.0/24 with rule number 90 to the network ACL",
+        "B": "Add an inbound Deny rule for 203.0.113.0/24 with rule number 200 to the network ACL",
+        "C": "Add a Deny rule for 203.0.113.0/24 to the security group of the load balancer",
+        "D": "Remove the route to the internet gateway from the public subnets"
+      },
+      "opciones_es": {
+        "A": "Agregar a la network ACL una regla de entrada Deny para 203.0.113.0/24 con número de regla 90",
+        "B": "Agregar a la network ACL una regla de entrada Deny para 203.0.113.0/24 con número de regla 200",
+        "C": "Agregar una regla Deny para 203.0.113.0/24 al security group del balanceador de carga",
+        "D": "Quitar de las subredes públicas la ruta hacia el internet gateway"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "block a range at the subnet boundary + rule 100 allows all",
+      "explicacion": "La garita lee las reglas por numero y se queda con la primera que coincide: el Deny debe tener un numero menor que el Allow de 100. El portero (security group) no tiene lista de prohibidos.",
+      "distractores": {
+        "B": "Con numero 200, la regla 100 (Allow todo) coincide primero y deja pasar el trafico.",
+        "C": "Los security groups solo tienen reglas de permitir; no existe Deny.",
+        "D": "Quitar la ruta deja sin acceso a TODO el trafico de internet, no solo al rango malicioso."
+      },
+      "regla": "Bloquear un origen concreto -> regla Deny en la NACL con numero menor que el Allow que lo cubre; los SG no niegan.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "ec2",
+    "pregunta": "Dentro de una casa del condominio, ¿que carro alquilado conviene (por tipo, por modelo de pago y por almacenamiento) y que pasa con el maletero cuando se devuelve el carro?"
+  },
+  "reglas": [
+    "Subred = una sola AZ; AWS reserva 5 IP por subred IPv4 (rango /28 a /16); un /28 deja 11 usables.",
+    "NAT gateway zonal = un punto de falla por AZ: uno por AZ y la ruta de cada subred privada al de su AZ; el NAT regional se extiende solo (no hace NAT privado).",
+    "Tráfico a S3/DynamoDB desde subredes privadas -> gateway endpoint (sin cargo) para evitar el procesamiento del NAT; acceso desde on-premises -> interface endpoint.",
+    "SG = stateful, solo permite, por interfaz; NACL = stateless, permite y niega por numero (menor primero), por subred; para negar un origen -> NACL.",
+    "Peering = sin CIDR solapados, sin transitividad, sin usar NAT/IGW/VPN/DX del otro lado; muchas VPC con transitividad -> Transit Gateway.",
+    "PrivateLink expone un servicio (tras un load balancer) a otras VPC/cuentas solo en ese servicio; el proveedor acepta o rechaza las conexiones.",
+    "VPN = dos tunnels, hasta 1.25 Gbps por tunnel (LBT 5 Gbps con TGW); Direct Connect = rendimiento consistente, no cifrado por defecto -> VPN IPsec encima si hay que cifrar.",
+    "Flow Logs registra metadatos de IP (no contenido) sin afectar el rendimiento; destinos CloudWatch Logs, S3 o Firehose."
+  ],
+  "elementos_nuevos": {
+    "NAT Gateway regional": "Una sola salida de solo ida para toda la ciudad del condominio que se extiende sola a los barrios donde hay casas",
+    "Direcciones reservadas de la subred (5)": "Los primeros cuatro numeros de casa y el ultimo de cada calle estan reservados para el servicio del condominio",
+    "Reglas numeradas de la NACL": "La garita lee su lista de arriba abajo por numero y se queda con la primera regla que coincide",
+    "Direct Connect gateway": "Rotonda de la carretera privada que la conecta con varios condominios de distintas ciudades",
+    "Servicio de endpoint (PrivateLink, lado proveedor)": "La ventanilla de un servicio ajeno detras de un anfitrion, a la que cada condominio abre una puerta propia previa aceptacion del dueno",
+    "Large Bandwidth Tunnel": "Carril ancho del tunel blindado, de hasta 5 Gbps, disponible solo cuando el tunel llega a la rotonda central"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/egress-only-internet-gateway.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html",
+    "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+    "https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html",
+    "https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-endpoints-s3.html",
+    "https://docs.aws.amazon.com/vpc/latest/privatelink/concepts.html",
+    "https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html",
+    "https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html",
+    "https://docs.aws.amazon.com/wellarchitected/latest/hybrid-networking-lens/aws-direct-connect-and-ipsec-vpn.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html"
+  ]
+}

@@ -1,0 +1,388 @@
+{
+  "modulo": "cognito",
+  "examen": "DVA",
+  "orden": 16,
+  "titulo": "Cognito para el desarrollador: tokens, validación en código y credenciales temporales",
+  "imagen": "Club de socios",
+  "dominios": [
+    "DVA-2"
+  ],
+  "objetivo": "Distinguir user pool e identity pool, saber qué token (ID, acceso o refresco) usar en cada llamada, validar un token en tu código y obtener credenciales AWS temporales para un usuario autenticado o invitado.",
+  "tareas_guia": [
+    "Task 2.1 Implementar autenticación y autorización: federación, control de acceso (permisos finos, tokens, MFA), llamadas autenticadas y asumir un rol, con Amazon Cognito"
+  ],
+  "calentamiento": [
+    {
+      "id": "cog-c1",
+      "pregunta": "En el club de socios, el registro de socios verifica quién eres y te entrega un carnet. ¿Cómo se llama ese registro en Cognito?",
+      "opciones": {
+        "A": "User pool",
+        "B": "Identity pool",
+        "C": "Stage"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "El user pool es el registro de socios: autentica al usuario (login) y entrega tokens."
+    },
+    {
+      "id": "cog-c2",
+      "pregunta": "El mostrador del club cambia tu carnet por una llave temporal de las bodegas de AWS. ¿Cómo se llama?",
+      "opciones": {
+        "A": "Hosted UI",
+        "B": "User pool",
+        "C": "Identity pool"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "El identity pool entrega credenciales temporales de AWS a usuarios autenticados o invitados."
+    },
+    {
+      "id": "cog-c3",
+      "pregunta": "¿Cuántos carnets recibe un socio al iniciar sesión en un user pool?",
+      "opciones": {
+        "A": "Tres: de identidad (ID), de acceso y de renovación (refresh)",
+        "B": "Uno solo",
+        "C": "Ninguno: el club no entrega carnets"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "Cognito devuelve un ID token, un access token y un refresh token."
+    },
+    {
+      "id": "cog-c4",
+      "pregunta": "Un carnet con firma digital llega a tu código. ¿Basta con leer lo que dice para confiar en él?",
+      "opciones": {
+        "A": "Sí, si el nombre es correcto",
+        "B": "No: hay que verificar la firma y la vigencia",
+        "C": "Sí, si viene de HTTPS"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "Cualquiera puede decodificar un carnet; la firma y la vigencia son lo que demuestra que es auténtico."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cog-t1",
+      "titulo": "User pool vs identity pool",
+      "analogia": "El registro de socios verifica quién eres y te da un carnet; el mostrador cambia ese carnet por credenciales temporales para entrar a las bodegas de AWS.",
+      "concepto": "Un user pool autentica usuarios (registro, inicio de sesión) y devuelve tokens JWT. Un identity pool entrega credenciales temporales de AWS a usuarios invitados (no autenticados) y a usuarios autenticados que presentan un token de un proveedor de identidad. Para llamar a una API propia (por ejemplo API Gateway) basta el user pool; para que la app llame directo a servicios de AWS (S3, DynamoDB) con el SDK se necesita el identity pool.",
+      "clave_examen": "\"Mobile app users must upload directly to S3\" -> identity pool (credenciales temporales). \"Sign-up and sign-in with tokens\" -> user pool.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/identity-pools.html"
+    },
+    {
+      "id": "cog-t2",
+      "titulo": "Los tres tokens de un user pool",
+      "analogia": "Al entrar, el registro de socios te da tres carnets: uno con tus datos personales, uno con las áreas a las que puedes entrar y uno de renovación.",
+      "concepto": "Al iniciar sesión con éxito, Cognito devuelve un ID token, un access token y un refresh token. El ID token tiene claims de identidad (nombre de usuario, correo). El access token tiene claims como scope para acceder a APIs de terceros, a las operaciones de autoservicio de Cognito y al endpoint userInfo. Ambos incluyen cognito:groups con los grupos del usuario. El refresh token sirve para obtener nuevos tokens o para revocarlos, y es cifrado y opaco: solo lo lee el user pool. Los tokens son cadenas base64url que se pueden decodificar a JSON, por lo que no se debe poner nada secreto en ellos.",
+      "clave_examen": "ID token = quién es el usuario (claims). Access token = qué puede hacer (scopes). Refresh token = pedir tokens nuevos.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-with-identity-providers.html"
+    },
+    {
+      "id": "cog-t3",
+      "titulo": "Qué token mandar a tu API",
+      "analogia": "Para entrar a un área piden el carnet de áreas permitidas (scopes), no el que tiene tus datos personales; el de renovación nunca se entrega en la puerta.",
+      "concepto": "El propósito del access token es autorizar operaciones de API: con scopes OAuth 2.0 derivados de los scopes personalizados de tu user pool puedes autorizar al usuario a leer información de una API. El ID token se puede usar para autenticar usuarios ante tus servidores de recursos o aplicaciones de servidor y, en API Gateway, para autorizar por claims de identidad. En un authorizer de Cognito de una REST API el cliente manda el ID token o el access token en el header Authorization; con scopes se usa el access token. En una HTTP API se puede usar Cognito como JWT authorizer.",
+      "clave_examen": "\"Authorize by custom scopes\" -> access token. \"Use the user's email or identity claims\" -> ID token. El refresh token solo se envía a Cognito.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-access-token.html"
+    },
+    {
+      "id": "cog-t4",
+      "titulo": "Validar un token en tu código",
+      "analogia": "Un carnet falso puede parecer idéntico; lo que lo delata es el sello (firma) que el registro de socios puede comprobar y la fecha de vencimiento.",
+      "concepto": "Decodificar un JWT no lo valida: cualquier aplicación que procese JWT debe verificar la firma. Lo que debes comprobar: que el token no esté mal formado ni vencido y tenga firma válida; que el access token venga del user pool y del app client correctos; que los claims tengan los scopes OAuth correctos; y que la clave que firmó coincida con un kid del JWKS URI del user pool (https://cognito-idp.<Region>.amazonaws.com/<userPoolId>/.well-known/jwks.json). Cognito firma con RS256. Para Node.js o un Lambda authorizer, AWS enlaza a la librería aws-jwt-verify.\n```javascript\nimport { CognitoJwtVerifier } from \"aws-jwt-verify\";\nconst verifier = CognitoJwtVerifier.create({\n  userPoolId: \"us-east-1_ExAmPlE\", tokenUse: \"access\", clientId: \"6o7h8i9jexampleclientid\" });\nconst payload = await verifier.verify(token); // lanza si es inválido\n```",
+      "clave_examen": "\"Backend must trust the token\" -> verificar firma con las llaves del JWKS del user pool, vigencia, emisor y app client; no basta decodificar.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html"
+    },
+    {
+      "id": "cog-t5",
+      "titulo": "Identity pool: autenticados, invitados y roles",
+      "analogia": "El mostrador entrega una llave temporal distinta según seas socio (llave amplia) o visita (llave muy limitada); puede escoger la llave según lo que dice tu carnet.",
+      "concepto": "Un identity pool puede configurarse para acceso autenticado, acceso de invitado o ambos. Eliges un rol de IAM por defecto para usuarios autenticados y otro, con permisos limitados, para invitados. Con control de acceso basado en roles puedes definir reglas que escojan el rol según los claims del ID token del usuario. Cada rol necesita una política de confianza para que solo Cognito pueda asumirlo. El resultado son credenciales temporales y de privilegio limitado, no claves de acceso fijas dentro de la app.",
+      "clave_examen": "\"Guests may only read one public bucket; signed-in users may upload their own files\" -> dos roles en el identity pool, uno para invitados y otro para autenticados.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/role-based-access-control.html"
+    },
+    {
+      "id": "cog-t6",
+      "titulo": "Obtener credenciales con el SDK",
+      "analogia": "Presentas el carnet en el mostrador y recibes la llave temporal, que el SDK pide y renueva por ti la primera vez que la necesitas.",
+      "concepto": "Con el SDK de JavaScript v3 usas un proveedor de credenciales de identity pool; el mapa logins es opcional y lleva los tokens de los usuarios autenticados. Las credenciales se resuelven de forma perezosa en la primera solicitud del cliente.\n```javascript\nimport { S3Client } from \"@aws-sdk/client-s3\";\nimport { fromCognitoIdentityPool } from \"@aws-sdk/credential-providers\";\nconst client = new S3Client({ region, credentials: fromCognitoIdentityPool({\n  identityPoolId: \"IDENTITY_POOL_ID\",\n  logins: { \"accounts.google.com\": GOOGLE_TOKEN }, // opcional: usuario autenticado\n  clientConfig: { region } }) });\n```",
+      "clave_examen": "\"App needs temporary AWS credentials without storing access keys\" -> proveedor de credenciales del identity pool, con logins para autenticados.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/getting-credentials.html"
+    },
+    {
+      "id": "cog-t7",
+      "titulo": "Refresh token: vigencia y rotación",
+      "analogia": "El carnet de renovación sirve para pedir carnets nuevos sin volver a hacer fila; tiene fecha de vencimiento propia y el club puede entregarte uno nuevo cada vez.",
+      "concepto": "Con un refresh token obtienes nuevos ID y access tokens. Por defecto el refresh token expira 30 días después del inicio de sesión; al crear la aplicación puedes fijar su vigencia entre 60 minutos y 10 años. Con la rotación de refresh tokens, cada renovación entrega un refresh token nuevo, pero la sesión sigue venciendo según la vigencia contada desde el primer inicio de sesión, no desde la última rotación: para continuar más allá, el usuario debe volver a autenticarse. También se puede revocar un token para quitar el acceso que permiten los refresh tokens.",
+      "clave_examen": "\"Users are signed out after 30 days and must stay signed in longer\" -> aumentar la vigencia del refresh token del app client; la rotación por sí sola no la extiende.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html"
+    },
+    {
+      "id": "cog-t8",
+      "titulo": "Triggers de Lambda del user pool",
+      "analogia": "Empleados del club a los que el registro llama en momentos clave: al inscribirse un socio, al confirmarlo o justo antes de imprimirle el carnet.",
+      "concepto": "Un user pool puede invocar funciones Lambda en momentos del flujo: pre sign-up (validación personalizada que acepta o rechaza el registro), post confirmation (mensajes de bienvenida o registro de eventos), migrate user (migra un usuario de un directorio existente), custom message (personaliza mensajes), pre token generation (agrega, modifica o suprime claims de los tokens) y los de autenticación personalizada (define, create y verify auth challenge). Si la función devuelve el evento sin cambios, el user pool sigue con la acción predeterminada.",
+      "clave_examen": "\"Add a custom claim to the token\" -> pre token generation. \"Validate or auto-confirm sign-ups\" -> pre sign-up. \"Move users from legacy directory\" -> migrate user.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-working-with-lambda-triggers.html"
+    },
+    {
+      "id": "cog-t9",
+      "titulo": "Cognito como autorizador de API Gateway y federación",
+      "analogia": "La ventanilla acepta el carnet del club sin llamar a nadie; y también puedes entrar al club con el carnet de otro club aliado, que termina emitiendo un carnet del club.",
+      "concepto": "En una REST API se crea un authorizer de API Gateway con el user pool; el cliente inicia sesión, obtiene un ID token o un access token y llama al método con el token en el header Authorization: la llamada solo tiene éxito si el token es válido. Los usuarios que entran con un proveedor externo (social, SAML u OIDC) llevan en el ID token un claim identities que describe el vínculo con el proveedor.",
+      "clave_examen": "\"Sign in with Google/Facebook/SAML but still receive user pool tokens\" -> federación en el user pool; el token incluye identities.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-integrate-with-cognito.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cog-p1",
+      "despues_de": "cog-t3",
+      "pregunta_libre": "Quieres autorizar llamadas a tu API según scopes personalizados definidos en el user pool. ¿Qué token envía el cliente?",
+      "respuesta": "El access token: lleva los scopes OAuth 2.0 derivados de los scopes personalizados. El ID token es para claims de identidad.",
+      "nucleo": "access token (scopes)"
+    },
+    {
+      "id": "cog-p2",
+      "despues_de": "cog-t4",
+      "pregunta_libre": "Tu backend recibe un JWT y solo lo decodifica en base64 para leer el correo. ¿Qué le falta y de dónde obtiene lo necesario?",
+      "respuesta": "Verificar la firma, la vigencia, el emisor (user pool) y el app client. Las llaves públicas salen del JWKS URI del user pool (.well-known/jwks.json), p. ej. con aws-jwt-verify.",
+      "nucleo": "verificar firma con JWKS; vigencia, user pool y app client"
+    },
+    {
+      "id": "cog-p3",
+      "despues_de": "cog-t5",
+      "pregunta_libre": "Tu app móvil debe permitir a visitantes leer un bucket público y a usuarios con sesión subir sus archivos. ¿Cómo lo configuras en Cognito?",
+      "respuesta": "Un identity pool con acceso de invitado y autenticado, cada uno con su rol de IAM de permisos limitados (y política de confianza para Cognito).",
+      "nucleo": "identity pool; un rol para invitados y otro para autenticados"
+    },
+    {
+      "id": "cog-p4",
+      "despues_de": "cog-t7",
+      "pregunta_libre": "La rotación de refresh tokens está activa, pero los usuarios siguen saliendo a los 30 días. ¿Por qué y qué cambias?",
+      "respuesta": "La sesión vence según la vigencia del refresh token contada desde el primer inicio de sesión; la rotación no la extiende. Hay que aumentar la vigencia del refresh token del app client (entre 60 minutos y 10 años).",
+      "nucleo": "subir la vigencia del refresh token del app client"
+    }
+  ],
+  "pares": [
+    {
+      "a": "User pool",
+      "b": "Identity pool",
+      "a_es": "Registro de socios: login y tokens (¿quién eres?)",
+      "b_es": "Mostrador que cambia el carnet por credenciales temporales de AWS",
+      "como_distinguir": "¿Autenticar y recibir tokens JWT? User pool. ¿Que la app llame a S3 o DynamoDB con credenciales AWS? Identity pool."
+    },
+    {
+      "a": "ID token",
+      "b": "Access token",
+      "a_es": "Carnet con tus datos (claims de identidad)",
+      "b_es": "Carnet con las áreas permitidas (scopes y grupos)",
+      "como_distinguir": "¿Necesitas leer datos del usuario? ID token. ¿Autorizar por scopes personalizados? Access token."
+    },
+    {
+      "a": "Decodificar un JWT",
+      "b": "Verificar un JWT",
+      "a_es": "Leer lo que dice el carnet (base64url, cualquiera puede)",
+      "b_es": "Comprobar sello (firma), vigencia, emisor y app client",
+      "como_distinguir": "Confiar en un token exige verificar con las llaves del JWKS; decodificar solo sirve para leer."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cog-m1",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "A mobile app signs users in with an Amazon Cognito user pool. After sign-in, the app must upload photos directly to an Amazon S3 bucket by using the AWS SDK, without embedding long-term credentials in the app. What should the developer do?",
+      "enunciado_es": "Una app móvil inicia sesión de usuarios con un user pool de Amazon Cognito. Tras iniciar sesión, la app debe subir fotos directamente a un bucket de Amazon S3 con el AWS SDK, sin incluir credenciales de largo plazo. ¿Qué debe hacer el desarrollador?",
+      "opciones": {
+        "A": "Configure a Cognito identity pool with an authenticated IAM role that allows s3:PutObject and exchange the user pool token for temporary credentials",
+        "B": "Embed the access keys of an IAM user in the app",
+        "C": "Send the refresh token to Amazon S3 in the Authorization header",
+        "D": "Create an API key and give it to the app"
+      },
+      "opciones_es": {
+        "A": "Configurar un identity pool de Cognito con un rol de IAM para autenticados que permita s3:PutObject y cambiar el token del user pool por credenciales temporales",
+        "B": "Incluir en la app las claves de acceso de un usuario IAM",
+        "C": "Enviar el refresh token a Amazon S3 en el header Authorization",
+        "D": "Crear una API key y entregarla a la app"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "directly to S3, no long-term credentials",
+      "explicacion": "El mostrador (identity pool) cambia el carnet del registro de socios por una llave temporal limitada a lo que permite su rol.",
+      "distractores": {
+        "B": "Las claves fijas dentro de una app quedan expuestas.",
+        "C": "S3 no acepta tokens de Cognito: hacen falta credenciales AWS temporales.",
+        "D": "Las API keys son de API Gateway y no dan acceso a S3."
+      },
+      "regla": "Cliente que llama directo a servicios AWS -> identity pool con rol de IAM y credenciales temporales.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/identity-pools.html"
+    },
+    {
+      "id": "cog-m2",
+      "dominio": "DVA-2",
+      "seleccion": 2,
+      "enunciado": "A backend service receives an access token issued by an Amazon Cognito user pool in the Authorization header. The developer must validate the token in code before trusting its claims. Which TWO checks are required? (Select TWO.)",
+      "enunciado_es": "Un servicio de backend recibe un access token emitido por un user pool de Amazon Cognito en el header Authorization. El desarrollador debe validarlo en código antes de confiar en sus claims. ¿Qué DOS verificaciones son necesarias? (Elige DOS.)",
+      "opciones": {
+        "A": "Verify the signature with the public keys from the user pool JWKS URI",
+        "B": "Verify that the token is not expired and comes from the expected user pool and app client",
+        "C": "Base64-decode the payload and check that the username exists",
+        "D": "Check that the token begins with the characters eyJ",
+        "E": "Send the refresh token to the service together with the access token"
+      },
+      "opciones_es": {
+        "A": "Verificar la firma con las llaves públicas del JWKS URI del user pool",
+        "B": "Verificar que el token no esté vencido y provenga del user pool y del app client esperados",
+        "C": "Decodificar el payload en base64 y comprobar que el usuario existe",
+        "D": "Comprobar que el token empiece con los caracteres eyJ",
+        "E": "Enviar el refresh token al servicio junto con el access token"
+      },
+      "correctas": [
+        "A",
+        "B"
+      ],
+      "palabra_decisiva": "validate before trusting claims",
+      "explicacion": "El sello (firma) comprueba que el carnet lo emitió el club y no fue alterado; la vigencia, el emisor y el app client confirman que es de este club y sigue válido.",
+      "distractores": {
+        "C": "Decodificar solo lee; cualquiera puede fabricar un payload.",
+        "D": "Esos caracteres solo indican el formato, no la autenticidad.",
+        "E": "El refresh token solo se envía a Cognito, nunca a servicios de recursos."
+      },
+      "regla": "Validar JWT de Cognito -> firma con JWKS + vigencia, emisor y app client (y scopes si aplica).",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html"
+    },
+    {
+      "id": "cog-m3",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "An application authenticates customers with an Amazon Cognito user pool. A downstream service needs a custom claim with the customer tier inside the ID and access tokens that the user pool issues, and the value is read from a database at sign-in time. Which solution meets this requirement?",
+      "enunciado_es": "Una aplicación autentica clientes con un user pool de Amazon Cognito. Un servicio posterior necesita un claim personalizado con el nivel del cliente dentro de los ID y access tokens que emite el user pool, y el valor se lee de una base de datos al iniciar sesión. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "A pre token generation Lambda trigger that adds the claim",
+        "B": "A post confirmation Lambda trigger that edits the token",
+        "C": "A pre sign-up Lambda trigger that returns the token",
+        "D": "A migrate user Lambda trigger"
+      },
+      "opciones_es": {
+        "A": "Un trigger de Lambda de pre token generation que agregue el claim",
+        "B": "Un trigger de Lambda de post confirmation que edite el token",
+        "C": "Un trigger de Lambda de pre sign-up que devuelva el token",
+        "D": "Un trigger de Lambda de migrate user"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "add a custom claim to the tokens",
+      "explicacion": "Justo antes de imprimir el carnet, el empleado de pre token generation puede agregar o quitar datos en él.",
+      "distractores": {
+        "B": "Post confirmation corre tras confirmar al usuario; sirve para bienvenidas o registros, no para modificar tokens.",
+        "C": "Pre sign-up valida el registro; los tokens aún no existen.",
+        "D": "Migrate user trae usuarios de otro directorio."
+      },
+      "regla": "Cambiar claims de los tokens -> pre token generation trigger.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-working-with-lambda-triggers.html"
+    },
+    {
+      "id": "cog-m4",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "Users of a web app signed in with an Amazon Cognito user pool are forced to sign in again every 30 days, which is the default refresh token expiration. The requirement is to keep users signed in for 90 days. Refresh token rotation is already enabled. What should the developer do?",
+      "enunciado_es": "Los usuarios de una aplicación web que inician sesión con un user pool de Amazon Cognito deben volver a iniciar sesión cada 30 días, la vigencia predeterminada del refresh token. El requisito es mantenerlos con sesión 90 días. La rotación de refresh tokens ya está activada. ¿Qué debe hacer el desarrollador?",
+      "opciones": {
+        "A": "Increase the refresh token expiration of the app client to 90 days",
+        "B": "Rely on refresh token rotation to extend the session",
+        "C": "Use the ID token to request new refresh tokens",
+        "D": "Create a new user pool for each user"
+      },
+      "opciones_es": {
+        "A": "Aumentar la vigencia del refresh token del app client a 90 días",
+        "B": "Confiar en la rotación del refresh token para extender la sesión",
+        "C": "Usar el ID token para pedir nuevos refresh tokens",
+        "D": "Crear un user pool nuevo para cada usuario"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "every 30 days, rotation already enabled",
+      "explicacion": "El carnet de renovación vence según su vigencia contada desde el primer ingreso; la rotación solo cambia el carnet, no el plazo.",
+      "distractores": {
+        "B": "La sesión sigue venciendo 30 días después del primer inicio de sesión, aunque haya rotación.",
+        "C": "Los refresh tokens no se piden con el ID token.",
+        "D": "No tiene sentido ni resuelve el plazo."
+      },
+      "regla": "Sesión más larga -> subir la vigencia del refresh token del app client (60 min a 10 años).",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html"
+    },
+    {
+      "id": "cog-m5",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "A REST API in Amazon API Gateway uses an Amazon Cognito user pool authorizer and authorizes callers with the OAuth 2.0 custom scopes defined in the user pool resource server. Which token must the client send to the API in the Authorization header?",
+      "enunciado_es": "Una REST API de Amazon API Gateway usa un authorizer de user pool de Amazon Cognito y autoriza a quienes llaman con los scopes personalizados de OAuth 2.0 definidos en el resource server del user pool. ¿Qué token debe enviar el cliente a la API en el header Authorization?",
+      "opciones": {
+        "A": "The access token",
+        "B": "The refresh token",
+        "C": "The temporary AWS access key from the identity pool",
+        "D": "The SECRET_HASH of the app client"
+      },
+      "opciones_es": {
+        "A": "El access token",
+        "B": "El refresh token",
+        "C": "La clave de acceso temporal de AWS del identity pool",
+        "D": "El SECRET_HASH del app client"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "custom scopes",
+      "explicacion": "El carnet de áreas permitidas (access token) trae los scopes; es el que se muestra en la puerta de la ventanilla.",
+      "distractores": {
+        "B": "El refresh token solo se usa ante Cognito para obtener tokens nuevos.",
+        "C": "Las credenciales AWS sirven para autorización IAM, no para scopes de un authorizer de Cognito.",
+        "D": "El SECRET_HASH no es un token de autorización."
+      },
+      "regla": "Autorizar por scopes personalizados -> access token; claims de identidad -> ID token.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-access-token.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "entrega-contenido",
+    "pregunta": "Los socios del club ya tienen carnet y piden las mismas fotos de producto desde todo el país. Si el producto sale de una sola fábrica lejana, ¿cómo lo acercas a cada cliente con franquicias y cómo das un cupón de un solo producto que venza pronto?"
+  },
+  "reglas": [
+    "User pool = autenticar y recibir tokens JWT; identity pool = credenciales AWS temporales (autenticados e invitados) por rol de IAM.",
+    "ID token = claims de identidad; access token = scopes para autorizar APIs; refresh token = pedir tokens nuevos, solo ante Cognito.",
+    "Decodificar no es validar: verifica firma (JWKS del user pool, RS256), vigencia, emisor y app client; aws-jwt-verify ayuda.",
+    "Refresh token: 30 días por defecto (60 min a 10 años); la rotación no extiende la vigencia contada desde el primer inicio.",
+    "Pre token generation = agregar o quitar claims; pre sign-up = validar registro; migrate user = traer usuarios de otro directorio.",
+    "App que llama directo a S3/DynamoDB -> identity pool y rol de IAM; nunca claves fijas en la app.",
+    "REST API: authorizer de Cognito con ID o access token en Authorization; HTTP API: JWT authorizer."
+  ],
+  "elementos_nuevos": {
+    "JWKS URI": "El tablón público del club donde se ven los sellos oficiales con los que se comprueba que un carnet es auténtico",
+    "Claim": "Cada dato impreso en el carnet (nombre, grupo, áreas permitidas)",
+    "Pre token generation (trigger)": "El empleado que, justo antes de imprimir el carnet, agrega o quita datos en él",
+    "Rol de IAM por tipo de identidad": "La llave de bodega de cada tipo de visitante: una más amplia para socios y una muy limitada para invitados",
+    "Vigencia del refresh token": "La fecha de vencimiento del carnet de renovación, contada desde la primera vez que el socio entró"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain2.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-with-identity-providers.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-access-token.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-id-token.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/identity-pools.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/getting-credentials.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/role-based-access-control.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-working-with-lambda-triggers.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-integrate-with-cognito.html"
+  ]
+}

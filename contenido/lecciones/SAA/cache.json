@@ -1,0 +1,357 @@
+{
+  "modulo": "cache",
+  "examen": "SAA",
+  "orden": 13,
+  "titulo": "Cache: ElastiCache",
+  "imagen": "Post-its en el escritorio",
+  "dominios": ["SAA-1", "SAA-2", "SAA-3"],
+  "objetivo": "Decidir que cachear, con que estrategia y con que motor, y disenar un cache de ElastiCache disponible, escalable y seguro, distinguiendolo de DAX y de MemoryDB.",
+  "tareas_guia": [
+    "3.3 Determinar soluciones de base de datos de alto rendimiento: estrategias y servicios de cache (por ejemplo Amazon ElastiCache), patrones de acceso (lectura o escritura intensiva), tipos de base de datos (in-memory)",
+    "3.3 Integrar cache para cumplir requisitos de negocio",
+    "2.1 Disenar arquitecturas escalables y desacopladas: estrategias de cache, principios de microservicios (cargas sin estado vs con estado)",
+    "4.3 Disenar bases de datos optimizadas en costo: estrategias de cache",
+    "1.3 Cifrado de datos en transito y en reposo, politicas de acceso a datos"
+  ],
+  "calentamiento": [
+    {
+      "id": "cache-c1",
+      "pregunta": "Muchas personas piden la misma respuesta y ir al archivero cuesta tiempo. ¿Que pegas en el escritorio?",
+      "opciones": {"A": "Un post-it con la respuesta", "B": "Un archivero mas grande", "C": "Una foto del archivero"},
+      "correctas": ["A"],
+      "explicacion": "Los post-its con las respuestas que mas se piden evitan ir al archivero cada vez: eso es ElastiCache."
+    },
+    {
+      "id": "cache-c2",
+      "pregunta": "Escribes el post-it solo cuando alguien pregunta y no esta pegado. ¿Que estrategia es?",
+      "opciones": {"A": "Lazy loading", "B": "Write-through", "C": "TTL"},
+      "correctas": ["A"],
+      "explicacion": "Escribir el post-it solo cuando alguien pregunta y no esta es lazy loading; puede quedar viejo si la ficha cambia."
+    },
+    {
+      "id": "cache-c3",
+      "pregunta": "Necesitas post-its con respaldo, orden y suplentes en otro barrio. ¿Que tipo eliges?",
+      "opciones": {"A": "Post-its con respaldo y orden (Valkey o Redis OSS)", "B": "Post-its simples desechables (Memcached)", "C": "Ninguno"},
+      "correctas": ["A"],
+      "explicacion": "Los post-its con respaldo y orden (Valkey o Redis OSS) tienen replicas y failover; los simples desechables no."
+    },
+    {
+      "id": "cache-c4",
+      "pregunta": "Al pegar el post-it le pones una duracion para que se despegue solo. ¿Como se llama?",
+      "opciones": {"A": "TTL", "B": "Cache miss", "C": "Lazy loading"},
+      "correctas": ["A"],
+      "explicacion": "El tiempo de vida del post-it es el TTL: evita que el escritorio se llene de respuestas viejas."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cache-t1",
+      "titulo": "Repaso: para que sirven los post-its",
+      "analogia": "Los post-its con las respuestas mas pedidas ahorran viajes al archivero y le quitan trabajo a la secretaria. Pero no todo merece post-it: lo que cambia cada minuto o casi nadie pide, no.",
+      "concepto": "ElastiCache es un almacen clave-valor en memoria con latencia por debajo del milisegundo, que se coloca entre la aplicacion y su base de datos; funciona con Valkey, Redis OSS y Memcached. Conviene cachear datos lentos o caros de obtener, muy solicitados y relativamente estables (por ejemplo consultas con joins). Ademas de cache, se usa para sesiones de usuario compartidas y para tablas de posiciones con conjuntos ordenados.",
+      "clave_examen": "'Reducir carga de lectura de la base de datos y bajar la latencia' = cache. 'Estado de sesion compartido entre instancias sin estado' = ElastiCache.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cache-t2",
+      "titulo": "Estrategias: lazy loading, write-through y TTL",
+      "analogia": "Con lazy loading escribes el post-it solo cuando alguien pregunta y no esta: nunca guardas de mas, pero puede estar viejo. Con write-through reescribes el post-it cada vez que cambias la ficha: siempre al dia, pero haces doble trabajo y guardas post-its que nadie lee. El TTL despega los viejos solos.",
+      "concepto": "Lazy loading: en un cache miss la aplicacion lee la base de datos y escribe en la cache (tres viajes); solo se guarda lo que se pide y un nodo que falla no es fatal, pero los datos pueden quedar desactualizados. Write-through: cada escritura va a la base de datos y a la cache (dos viajes); la cache nunca esta desactualizada, pero un nodo nuevo empieza con datos faltantes y se guardan datos que quiza no se lean. Agregar TTL a cualquiera de las dos combina ventajas y evita llenar la cache de datos sobrantes.",
+      "clave_examen": "'Se tolera un dato algo viejo y se quiere guardar solo lo pedido' = lazy loading con TTL. 'Datos de lectura siempre al dia' = write-through. Las dos suelen combinarse con TTL.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cache-t3",
+      "titulo": "Elegir el motor: Valkey o Redis OSS frente a Memcached",
+      "analogia": "Los post-its simples y desechables (Memcached) son rapidisimos y se reparten en muchos escritorios, pero si un escritorio se pierde, se pierden sus post-its. Los post-its con respaldo y orden (Valkey o Redis OSS) guardan listas ordenadas y tienen suplentes.",
+      "concepto": "Memcached es el modelo mas simple: nodos multihilo que se agregan o quitan segun la demanda, sin replicacion ni alta disponibilidad, util para cachear objetos. Valkey y Redis OSS ofrecen estructuras de datos complejas (listas, conjuntos ordenados, hashes), replicacion con failover automatico, respaldo y restauracion, y pub/sub; son de un solo hilo por nodo. Los respaldos de Valkey y Redis OSS son compatibles entre si y se pueden restaurar en una cache serverless o en un cluster por nodos.",
+      "clave_examen": "'Alta disponibilidad, replicas, persistencia, estructuras ordenadas' = Valkey o Redis OSS. 'Cache simple y multihilo, escalar horizontalmente' = Memcached.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html"
+    },
+    {
+      "id": "cache-t4",
+      "titulo": "Alta disponibilidad: grupos de replicacion y cluster mode",
+      "analogia": "Un escritorio con asistentes (modo cluster deshabilitado) tiene una sola mesa principal con hasta 5 copias de consulta. El modo cluster habilitado reparte los post-its en varias mesas (shards), cada una con sus asistentes y obligatoriamente con suplente en otro barrio.",
+      "concepto": "Con Valkey o Redis OSS en modo cluster deshabilitado hay un solo shard con una primaria y hasta 5 replicas de lectura; Multi-AZ con failover automatico es opcional pero recomendado. En modo cluster habilitado los datos se distribuyen entre 1 y 500 shards (el limite por defecto puede ser menor y subirse), cada shard con una primaria y hasta 5 replicas; Multi-AZ y failover automatico son obligatorios. La replicacion solo existe para Valkey y Redis OSS, no para Memcached.",
+      "clave_examen": "'Escalar escrituras o memoria mas alla de un nodo' = cluster mode habilitado (shards). 'Escalar lecturas' = replicas. 'Sobrevivir a la caida de una AZ' = replicas con Multi-AZ y failover automatico.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Replication.Redis-RedisCluster.html"
+    },
+    {
+      "id": "cache-t5",
+      "titulo": "Escalar y pagar: serverless, nodos y nodos reservados",
+      "analogia": "El escritorio que agrega y quita espacio solo (serverless) se paga por lo que se usa. El escritorio por nodos lo dimensionas tu y, si se usa todo el ano, un contrato de 1 o 3 anos baja la tarifa, pero ese contrato solo aplica a los escritorios por nodos.",
+      "concepto": "ElastiCache Serverless crea una cache en menos de un minuto sin elegir nodos; se cobra por datos almacenados (GB-hora) y por solicitudes (ElastiCache Processing Units). El modelo por nodos exige elegir tipo y numero de nodos y su ubicacion en AZ, y se cobra por hora de nodo; se pueden comprar nodos reservados de 1 o 3 anos, que no estan disponibles para Serverless. Para cargas estables y conocidas, los nodos reservados reducen costo; para cargas variables, Serverless.",
+      "clave_examen": "'Trafico impredecible, sin planear capacidad' = ElastiCache Serverless. 'Carga estable y predecible, reducir costo' = nodos reservados.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.deployment.html"
+    },
+    {
+      "id": "cache-t6",
+      "titulo": "Seguridad: cifrado, AUTH y RBAC",
+      "analogia": "Los post-its pueden guardarse bajo llave (cifrado en reposo) y viajar sellados (TLS). Para decidir quien puede tocarlos hay una contrasena unica para todos (AUTH) o un reglamento por persona con permisos sobre cada comando (RBAC), que es el moderno.",
+      "concepto": "Las caches Valkey y Redis OSS serverless tienen TLS habilitado por defecto; en los clusters por nodos se activa con TransitEncryptionEnabled al crear el grupo de replicacion. Las caches serverless siempre cifran en reposo (llave administrada por AWS o por el cliente en KMS); en los clusters por nodos es opcional. AUTH es un token de contrasena para clusters por nodos con cifrado en transito; RBAC (usuarios, grupos de usuarios y cadenas de acceso) lo reemplaza, es obligatorio en serverless y debe elegirse al crear el cluster junto con el cifrado en transito. Ambos aplican a Valkey y Redis OSS.",
+      "clave_examen": "'Autenticar por usuario con permisos distintos en ElastiCache' = RBAC. 'Cifrar el trafico entre la aplicacion y la cache' = cifrado en transito (TLS), que se decide al crear.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Clusters.RBAC.html"
+    },
+    {
+      "id": "cache-t7",
+      "titulo": "Global Datastore y respaldos: la cache en otra ciudad",
+      "analogia": "El tablero de post-its puede copiarse en otra ciudad para que sus escritorios consulten cerca y sirva de reserva: la copia se actualiza con un pequeno retraso y solo se escribe en la ciudad principal.",
+      "concepto": "Global Datastore replica de forma asincrona entre Regiones para Valkey o Redis OSS en clusters por nodos (no en serverless): escrituras en una sola Region y lecturas multi-Region, con baja latencia de lectura y recuperacion ante desastre. Los respaldos son copias de un punto en el tiempo que sirven para restaurar o crear caches nuevas. Para Memcached no existe replicacion.",
+      "clave_examen": "'Lecturas de baja latencia en otra Region y DR para la cache' = Global Datastore. 'Escribir en varias Regiones a la vez' = no es Global Datastore (una sola Region de escritura).",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastore.html"
+    },
+    {
+      "id": "cache-t8",
+      "titulo": "ElastiCache, DAX o MemoryDB: que post-it para que pared",
+      "analogia": "El mostrador delante de la pared de casilleros (DAX) solo entiende de esa pared y no pide cambios a la aplicacion. Los post-its de uso general (ElastiCache) sirven delante de cualquier archivero o pared, pero la aplicacion los escribe y los lee. Y hay un cuaderno de post-its con libro de actas durable (MemoryDB) para quien lo usa como archivo principal.",
+      "concepto": "DAX es una cache administrada compatible con la API de DynamoDB, con cambios minimos en la aplicacion. ElastiCache sirve delante de cualquier base de datos, para sesiones y tablas de posiciones, y la aplicacion implementa la estrategia (lazy loading o write-through). Amazon MemoryDB guarda los datos en memoria y los escribe en un registro transaccional multi-AZ, pensado como base de datos principal duradera compatible con Valkey y Redis; no esta en la lista in-scope de la guia SAA-C03 y se menciona aqui solo como distractor. ElastiCache con durabilidad (nodos con Valkey 9.0 o posterior) es la alternativa para cargas duraderas de una sola Region.",
+      "clave_examen": "'DynamoDB + microsegundos + sin reescribir' = DAX. 'Sesiones, leaderboards o cache de RDS' = ElastiCache. 'Base principal en memoria con durabilidad multi-AZ' = MemoryDB (distractor).",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/related-services-choose-between-memorydb-and-redis.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cache-p1",
+      "despues_de": "cache-t2",
+      "pregunta_libre": "Una aplicacion de lectura intensiva consulta datos que cambian poco y tolera datos algo viejos. ¿Que estrategia y que mecanismo evita datos demasiado viejos?",
+      "respuesta": "Lazy loading con TTL: se guarda en la cache solo lo que se pide y el TTL hace que los datos expiren y se vuelvan a cargar.",
+      "nucleo": "Lazy loading + TTL"
+    },
+    {
+      "id": "cache-p2",
+      "despues_de": "cache-t3",
+      "pregunta_libre": "Una cache de sesiones debe sobrevivir a la caida de un nodo. ¿Valkey/Redis OSS o Memcached, y por que?",
+      "respuesta": "Valkey o Redis OSS: ofrecen replicas y failover automatico. Memcached no tiene replicacion ni alta disponibilidad.",
+      "nucleo": "Valkey/Redis OSS por replicacion y failover"
+    },
+    {
+      "id": "cache-p3",
+      "despues_de": "cache-t4",
+      "pregunta_libre": "Un cluster de Valkey de un solo shard llega al limite de memoria de un nodo. ¿Aumentas replicas? ¿Que haces?",
+      "respuesta": "No: las replicas aportan lecturas y disponibilidad, no mas memoria de escritura. Se habilita el modo cluster para repartir los datos entre varios shards.",
+      "nucleo": "Cluster mode habilitado con mas shards"
+    },
+    {
+      "id": "cache-p4",
+      "despues_de": "cache-t7",
+      "pregunta_libre": "Quieres una cache de Valkey con lecturas de baja latencia en otra Region y reserva ante desastre. ¿Que usas y desde donde se escribe?",
+      "respuesta": "Global Datastore con un cluster secundario en la otra Region; las escrituras ocurren solo en la Region primaria y la replicacion es asincrona.",
+      "nucleo": "Global Datastore; escritura solo en la primaria"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Lazy loading",
+      "b": "Write-through",
+      "a_es": "Escribes el post-it solo cuando alguien pregunta; puede estar viejo",
+      "b_es": "Escribes el post-it cada vez que cambias la ficha; siempre al dia, con doble trabajo",
+      "como_distinguir": "¿Tolero datos algo viejos y quiero guardar solo lo pedido? Lazy loading. ¿Necesito datos siempre al dia? Write-through."
+    },
+    {
+      "a": "Valkey / Redis OSS",
+      "b": "Memcached",
+      "a_es": "Post-its con respaldo y orden: replicas, failover, estructuras complejas",
+      "b_es": "Post-its simples y multihilo, sin replicas",
+      "como_distinguir": "¿Necesito alta disponibilidad, persistencia o estructuras como conjuntos ordenados? Valkey/Redis OSS."
+    },
+    {
+      "a": "DAX",
+      "b": "ElastiCache",
+      "a_es": "Mostrador solo para la pared DynamoDB, sin cambiar la aplicacion",
+      "b_es": "Post-its de uso general que la aplicacion escribe y lee",
+      "como_distinguir": "¿Solo DynamoDB y sin reescribir? DAX. ¿Delante de RDS, sesiones o leaderboards? ElastiCache."
+    },
+    {
+      "a": "Cluster mode deshabilitado",
+      "b": "Cluster mode habilitado",
+      "a_es": "Una sola mesa de post-its con hasta 5 asistentes",
+      "b_es": "Varias mesas (shards) con asistentes cada una, con Multi-AZ obligatorio",
+      "como_distinguir": "¿Un nodo alcanza en memoria y escrituras? Deshabilitado. ¿Hay que repartir los datos? Habilitado."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cache-m1",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A company's product detail pages issue the same complex join queries against an Amazon RDS for MySQL database thousands of times per minute. The product data changes only a few times per day, and the company can tolerate data that is a few minutes out of date. The company wants to reduce the database load and page latency without adding database read replicas. Which solution meets these requirements?",
+      "enunciado_es": "Las páginas de detalle de producto de una empresa ejecutan las mismas consultas complejas con joins contra una base de datos Amazon RDS for MySQL miles de veces por minuto. Los datos de producto cambian solo unas pocas veces al día y la empresa tolera datos con unos minutos de antigüedad. La empresa quiere reducir la carga de la base de datos y la latencia de las páginas sin agregar read replicas. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Place an Amazon ElastiCache cluster in front of the database and use lazy loading with a TTL of a few minutes.",
+        "B": "Use write-through caching on every table with no TTL.",
+        "C": "Enable Multi-AZ on the RDS instance.",
+        "D": "Move the data to Amazon DynamoDB and use DynamoDB Accelerator (DAX)."
+      },
+      "opciones_es": {
+        "A": "Colocar un cluster de Amazon ElastiCache delante de la base de datos y usar lazy loading con un TTL de unos minutos.",
+        "B": "Usar cache write-through en todas las tablas sin TTL.",
+        "C": "Habilitar Multi-AZ en la instancia de RDS.",
+        "D": "Mover los datos a Amazon DynamoDB y usar DynamoDB Accelerator (DAX)."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "repeated queries + tolerates stale data + no read replicas",
+      "explicacion": "Los post-its (ElastiCache) con lazy loading guardan solo lo que se pide y el TTL de unos minutos los despega solos: la secretaria deja de repetir la misma consulta y las paginas cargan mas rapido.",
+      "distractores": {
+        "B": "Write-through sin TTL escribe de mas, guarda datos que nadie lee y no ataca las consultas repetidas con joins.",
+        "C": "Multi-AZ da disponibilidad; la suplente no atiende lecturas ni reduce la carga.",
+        "D": "Es una reescritura completa a otro modelo de datos y DAX solo funciona delante de DynamoDB."
+      },
+      "regla": "Lecturas repetidas costosas sobre datos poco cambiantes que toleran antiguedad -> ElastiCache con lazy loading y TTL; Multi-AZ = disponibilidad, no rendimiento.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cache-m2",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A web application runs on Amazon EC2 instances in an Auto Scaling group across three Availability Zones behind an Application Load Balancer. User session state is currently stored in each instance's memory with sticky sessions, and users are logged out whenever an instance is terminated. The company wants a stateless web tier that survives instance and Availability Zone failures. Which solution should a solutions architect recommend?",
+      "enunciado_es": "Una aplicación web se ejecuta en instancias Amazon EC2 de un Auto Scaling group en tres Availability Zones detrás de un Application Load Balancer. El estado de sesión de los usuarios se guarda actualmente en la memoria de cada instancia con sticky sessions, y los usuarios pierden la sesión cada vez que se termina una instancia. La empresa quiere un nivel web sin estado que resista fallas de instancias y de Availability Zones. ¿Qué solución debería recomendar un arquitecto de soluciones?",
+      "opciones": {
+        "A": "Store sessions in an Amazon ElastiCache for Valkey replication group with Multi-AZ and automatic failover.",
+        "B": "Store sessions in an ElastiCache for Memcached cluster.",
+        "C": "Increase the stickiness duration on the load balancer.",
+        "D": "Store sessions on EC2 instance store volumes."
+      },
+      "opciones_es": {
+        "A": "Guardar las sesiones en un grupo de replicación de Amazon ElastiCache for Valkey con Multi-AZ y failover automático.",
+        "B": "Guardar las sesiones en un cluster de ElastiCache for Memcached.",
+        "C": "Aumentar la duración de la persistencia (stickiness) en el balanceador de carga.",
+        "D": "Guardar las sesiones en volúmenes de instance store de EC2."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "stateless web tier + survives instance and AZ failures",
+      "explicacion": "Los post-its con respaldo (Valkey con replicas Multi-AZ) guardan la sesion fuera de la instancia y toman el relevo si un barrio falla; asi los meseros (instancias) quedan sin estado.",
+      "distractores": {
+        "B": "Memcached no tiene replicacion: si un nodo cae, se pierden esas sesiones.",
+        "C": "Mas stickiness mantiene el estado dentro de la instancia: justo el problema.",
+        "D": "El instance store se pierde al terminar la instancia."
+      },
+      "regla": "Estado de sesion fuera de la instancia y con alta disponibilidad -> ElastiCache Valkey/Redis OSS con replicas Multi-AZ y failover automatico; Memcached no replica.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html"
+    },
+    {
+      "id": "cache-m3",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A mobile gaming company needs a real-time global leaderboard that ranks millions of players by score. Rankings must be updated and re-ordered within milliseconds each time a score changes, and the top-N list must be read very frequently. Which solution is the MOST appropriate?",
+      "enunciado_es": "Una empresa de juegos móviles necesita una tabla de posiciones global en tiempo real que clasifique a millones de jugadores por puntaje. Las posiciones deben actualizarse y reordenarse en milisegundos cada vez que cambia un puntaje, y la lista de los N mejores se lee con mucha frecuencia. ¿Qué solución es la MÁS apropiada?",
+      "opciones": {
+        "A": "Amazon ElastiCache for Valkey using sorted sets.",
+        "B": "Amazon ElastiCache for Memcached with a key per player.",
+        "C": "An Amazon RDS table with ORDER BY on the score column for each request.",
+        "D": "An Amazon S3 object updated after every game."
+      },
+      "opciones_es": {
+        "A": "Amazon ElastiCache for Valkey usando conjuntos ordenados (sorted sets).",
+        "B": "Amazon ElastiCache for Memcached con una clave por jugador.",
+        "C": "Una tabla de Amazon RDS con ORDER BY sobre la columna de puntaje en cada solicitud.",
+        "D": "Un objeto de Amazon S3 actualizado después de cada partida."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "real-time ranking re-ordered in milliseconds",
+      "explicacion": "Un post-it con una lista de posiciones que se reordena sola cuando cambia un puntaje es justo un conjunto ordenado de Valkey (o Redis OSS).",
+      "distractores": {
+        "B": "Memcached solo guarda valores simples: no ordena ni clasifica.",
+        "C": "Ordenar millones de filas en cada consulta es lento y carga a la base de datos.",
+        "D": "Un objeto de S3 no se reordena en milisegundos ni sirve millones de lecturas."
+      },
+      "regla": "Tablas de posiciones en tiempo real -> Valkey o Redis OSS con conjuntos ordenados.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html"
+    },
+    {
+      "id": "cache-m4",
+      "dominio": "SAA-1",
+      "seleccion": 2,
+      "enunciado": "A company is creating a node-based Amazon ElastiCache for Valkey replication group to cache customer profile data. Security requires encryption of traffic between the application and the cache and per-user authentication with different command permissions for the application and for the operations team. Which TWO actions meet these requirements? (Select TWO)",
+      "enunciado_es": "Una empresa crea un grupo de replicación de Amazon ElastiCache for Valkey basado en nodos para almacenar en cache datos de perfiles de clientes. Seguridad exige cifrado del tráfico entre la aplicación y la cache, y autenticación por usuario con permisos de comandos distintos para la aplicación y para el equipo de operaciones. ¿Qué DOS acciones cumplen estos requisitos? (Elige DOS)",
+      "opciones": {
+        "A": "Enable in-transit encryption (TLS) when creating the replication group.",
+        "B": "Create users and user groups with role-based access control (RBAC) access strings and associate them with the replication group.",
+        "C": "Use a single shared AUTH token for all users.",
+        "D": "Place the cluster in a public subnet to simplify access for the operations team.",
+        "E": "Use Memcached with an AUTH token instead."
+      },
+      "opciones_es": {
+        "A": "Habilitar el cifrado en tránsito (TLS) al crear el grupo de replicación.",
+        "B": "Crear usuarios y grupos de usuarios con cadenas de acceso de control de acceso basado en roles (RBAC) y asociarlos al grupo de replicación.",
+        "C": "Usar un único token AUTH compartido para todos los usuarios.",
+        "D": "Colocar el cluster en una subred pública para simplificar el acceso del equipo de operaciones.",
+        "E": "Usar Memcached con un token AUTH en su lugar."
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "encrypted traffic + per-user authentication with different permissions",
+      "explicacion": "El cifrado en transito sella el trafico y RBAC da a cada persona su propio reglamento sobre los post-its. RBAC exige que el cifrado en transito este habilitado desde la creacion.",
+      "distractores": {
+        "C": "Un unico token compartido no distingue usuarios ni permisos por comando.",
+        "D": "Exponer la cache en una subred publica no es una buena practica y no cumple nada de lo pedido.",
+        "E": "AUTH y RBAC aplican a Valkey y Redis OSS; cambiar a Memcached no resuelve la autenticacion por usuario y pierde la replicacion."
+      },
+      "regla": "Cifrado en transito + permisos por usuario en ElastiCache -> TLS y RBAC (requiere TLS y se elige al crear); AUTH es un unico token.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Clusters.RBAC.html"
+    },
+    {
+      "id": "cache-m5",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A media company serves a read-heavy application from a node-based Amazon ElastiCache for Valkey cluster in us-east-1. The company is adding an active user base in eu-west-1 and needs low-latency reads of the cached data there, plus the ability to promote the European cluster if us-east-1 becomes unavailable. Writes can continue to originate in us-east-1. Which solution meets these requirements with the LEAST operational effort?",
+      "enunciado_es": "Una empresa de medios sirve una aplicación de lectura intensiva desde un cluster de Amazon ElastiCache for Valkey basado en nodos en us-east-1. La empresa suma una base de usuarios activa en eu-west-1 y necesita lecturas de baja latencia de los datos en cache allí, además de poder promover el cluster europeo si us-east-1 deja de estar disponible. Las escrituras pueden seguir originándose en us-east-1. ¿Qué solución cumple estos requisitos con el MENOR esfuerzo operativo?",
+      "opciones": {
+        "A": "Create an ElastiCache Global Datastore with a secondary cluster in eu-west-1.",
+        "B": "Create a separate cache in eu-west-1 and write every update twice from the application.",
+        "C": "Use Memcached with cross-Region replication.",
+        "D": "Create an ElastiCache Serverless cache in eu-west-1 and add it to a Global Datastore."
+      },
+      "opciones_es": {
+        "A": "Crear un Global Datastore de ElastiCache con un cluster secundario en eu-west-1.",
+        "B": "Crear una cache separada en eu-west-1 y escribir cada actualización dos veces desde la aplicación.",
+        "C": "Usar Memcached con replicación entre Regiones.",
+        "D": "Crear una cache ElastiCache Serverless en eu-west-1 y agregarla a un Global Datastore."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "low-latency reads in another Region + promote if primary Region fails + writes stay in primary",
+      "explicacion": "El tablero de post-its copiado en otra ciudad (Global Datastore) se mantiene solo, atiende consultas cerca de los usuarios europeos y se puede ascender si falla la ciudad principal.",
+      "distractores": {
+        "B": "Doble escritura desde la aplicacion agrega codigo y riesgo de inconsistencias.",
+        "C": "Memcached no tiene replicacion.",
+        "D": "Global Datastore esta disponible para clusters por nodos, no para caches serverless."
+      },
+      "regla": "Cache Valkey/Redis OSS con lecturas de baja latencia en otra Region y reserva ante desastre (clusters por nodos, escritura en una sola Region) -> Global Datastore.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastore.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "mensajeria",
+    "pregunta": "Si una aplicacion le manda cartas a otra y la receptora esta ocupada, ¿donde esperan esas cartas, y como se avisa a muchos suscritos a la vez sin que se pierda ninguna?"
+  },
+  "reglas": [
+    "Lecturas repetidas costosas y datos que toleran algo de antiguedad -> cache con lazy loading y TTL; datos siempre al dia -> write-through (con TTL para no llenar la cache).",
+    "Alta disponibilidad, replicas, failover, persistencia o estructuras ordenadas -> Valkey o Redis OSS; Memcached no tiene replicacion.",
+    "Mas lecturas y disponibilidad -> replicas (hasta 5 por shard); mas memoria o escrituras -> cluster mode habilitado con mas shards (Multi-AZ obligatorio).",
+    "Carga impredecible -> ElastiCache Serverless; carga estable -> nodos reservados (1 o 3 anos; no aplican a Serverless).",
+    "Seguridad: TLS se decide al crear; RBAC (usuarios y access strings) reemplaza a AUTH y requiere TLS; serverless exige RBAC.",
+    "Cache en otra Region con una sola Region de escritura -> Global Datastore (clusters por nodos de Valkey o Redis OSS).",
+    "DynamoDB + microsegundos + misma API -> DAX; delante de RDS, sesiones o leaderboards -> ElastiCache; MemoryDB no esta en la lista in-scope (distractor)."
+  ],
+  "elementos_nuevos": {
+    "Grupo de replicacion (primaria y replicas)": "Una mesa de post-its con su titular y sus asistentes que copian lo mismo en otros barrios",
+    "Shard / cluster mode habilitado": "Repartir los post-its entre varias mesas, cada una con sus asistentes, para que quepan mas y se escriba en paralelo",
+    "Multi-AZ con failover automatico (cache)": "El asistente de otro barrio toma la mesa solo si la titular se cae",
+    "Global Datastore": "El tablero de post-its copiado en otra ciudad con un pequeno retraso, con escritura solo en la ciudad principal",
+    "AUTH vs RBAC (ElastiCache)": "Una sola contrasena para tocar los post-its vs un reglamento por persona con permisos sobre cada comando",
+    "Cifrado en transito y en reposo (ElastiCache)": "Los post-its viajan sellados y duermen bajo llave en el escritorio",
+    "Session store": "Post-it donde se guarda quien esta atendido, para que cualquier mesero pueda continuar la atencion",
+    "ElastiCache con durabilidad / MemoryDB": "Un cuaderno de post-its con libro de actas duradero, para quien lo usa como archivo principal (MemoryDB es un distractor: no esta en la lista in-scope)"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain3.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain2.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-in-scope-services.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Replication.Redis-RedisCluster.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.deployment.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Clusters.RBAC.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/in-transit-encryption.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastore.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/related-services-choose-between-memorydb-and-redis.html"
+  ]
+}

@@ -1,0 +1,365 @@
+{
+  "modulo": "almacenamiento-archivos",
+  "examen": "SCS",
+  "orden": 22,
+  "titulo": "Archivos y respaldos seguros: EFS, FSx for Lustre, AWS Backup y DataSync",
+  "imagen": "Biblioteca",
+  "dominios": ["SCS-5"],
+  "objetivo": "Cifrar y controlar el acceso a sistemas de archivos y proteger los respaldos con copias entre cuentas, Backup Vault Lock y bóvedas aisladas, de modo que un atacante o un administrador comprometido no pueda destruirlos.",
+  "tareas_guia": [
+    "Task 5.1 Proteger datos en tránsito: cifrado entre clientes y servicios de archivos y en traslados (EFS, DataSync)",
+    "Task 5.2 Proteger datos en reposo: ciclo de vida y retención (EFS lifecycle), backups de FSx for Lustre, replicación y respaldo (Data Lifecycle Manager, AWS Backup, protección contra ransomware, DataSync)"
+  ],
+  "calentamiento": [
+    {
+      "id": "almacenamiento-archivos-c1",
+      "pregunta": "En la biblioteca pública compartida, ¿qué hace falta para que los libros viajen con precinto desde el lector hasta el estante?",
+      "opciones": {"A": "Cifrado en tránsito con TLS al montar el sistema de archivos", "B": "Solo cifrado en reposo", "C": "Un candado en la puerta de la biblioteca"},
+      "correctas": ["A"],
+      "explicacion": "El cifrado en reposo protege los libros guardados en el estante; el precinto del viaje (TLS) se declara al montar el sistema de archivos."
+    },
+    {
+      "id": "almacenamiento-archivos-c2",
+      "pregunta": "Las fotocopias de seguridad están en una bóveda con candado que ni el dueño puede abrir hasta cumplir su plazo. ¿Cómo se llama ese candado?",
+      "opciones": {"A": "Backup Vault Lock en modo compliance", "B": "Un grant de KMS", "C": "Un legal hold de S3"},
+      "correctas": ["A"],
+      "explicacion": "Backup Vault Lock es el candado de la bóveda de fotocopias; en modo compliance, pasado el periodo de gracia, nadie puede cambiarlo ni borrarlo."
+    },
+    {
+      "id": "almacenamiento-archivos-c3",
+      "pregunta": "Una biblioteca ya creada sin candado de llaves (sin cifrar). ¿Se le puede poner el cifrado en reposo después?",
+      "opciones": {"A": "Sí, con un solo clic", "B": "No: hay que copiar el contenido a una biblioteca nueva cifrada", "C": "Sí, pero solo el fin de semana"},
+      "correctas": ["B"],
+      "explicacion": "La configuración de cifrado de un sistema de archivos EFS no se puede cambiar después de crearlo; hay que replicar los datos a uno nuevo cifrado."
+    },
+    {
+      "id": "almacenamiento-archivos-c4",
+      "pregunta": "Un camión de mudanzas lleva libros de la oficina a la biblioteca con sello de seguridad en todo el recorrido entre ambas. ¿Qué servicio es?",
+      "opciones": {"A": "AWS DataSync", "B": "AWS Backup", "C": "Amazon Data Lifecycle Manager"},
+      "correctas": ["A"],
+      "explicacion": "DataSync mueve datos entre ubicaciones y cifra el tráfico entre ellas con mutual TLS 1.3. AWS Backup guarda fotocopias programadas; Data Lifecycle Manager automatiza snapshots de EBS."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "almacenamiento-archivos-t1",
+      "titulo": "EFS en reposo: cifrado y llave",
+      "analogia": "Cada libro de la biblioteca se guarda con candado, y hasta los nombres de los pasillos van cifrados. El candado se elige al abrir la biblioteca: después no se puede cambiar.",
+      "concepto": "En un EFS cifrado, datos y metadatos se cifran antes de escribirse y se descifran al leerse. El contenido de los archivos usa la llave KMS que indiques: la llave AWS owned por defecto de EFS (aws/elasticfilesystem, sin cargo) o una customer managed key para más control y auditoría; nombres de archivos y directorios los cifra una llave que EFS administra internamente. La guía indica que desde diciembre de 2026 EFS cifra todos los sistemas nuevos. La configuración de cifrado no se puede cambiar tras crearlo: un sistema sin cifrar se replica a uno nuevo cifrado.",
+      "clave_examen": "'Cifrar un EFS existente sin cifrar' -> no se modifica: replicar a un sistema nuevo cifrado. Control y auditoría de la llave -> customer managed key (la key policy debe permitir CreateGrant).",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/encryption-at-rest.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t2",
+      "titulo": "EFS en tránsito: TLS y cómo exigirlo",
+      "analogia": "El precinto del viaje no viene puesto solo: el lector debe pedirlo al entrar. Para que nadie entre sin precinto, el reglamento de la biblioteca lo exige.",
+      "concepto": "EFS cifra los datos en tránsito con TLS cuando lo declaras como opción de montaje; todo el tráfico NFS pasa por esa conexión cifrada. Se recomienda el EFS mount helper (efs-proxy desde efs-utils 2.0.0, antes stunnel). Para exigirlo se agrega a la file system policy un Deny a elasticfilesystem:* cuando aws:SecureTransport es false; tras adjuntarla, los clientes montados sin TLS pierden acceso hasta remontar con TLS.",
+      "clave_examen": "'Ningún cliente puede conectarse sin cifrar' -> política del sistema de archivos con Deny y aws:SecureTransport = false (no basta con un security group).",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/encryption-in-transit.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t3",
+      "titulo": "EFS: IAM, política del sistema y access points",
+      "analogia": "Dos reglamentos controlan el acceso: el de cada lector (IAM) y el de la biblioteca (política del sistema de archivos). Además hay estanterías con llave propia (access points) que encierran a cada aplicación en su pasillo.",
+      "concepto": "EFS evalúa la file system policy junto con las políticas de identidad IAM; un Allow en cualquiera de las dos concede la acción. Los access points son puntos de entrada específicos de aplicación: pueden imponer una identidad de usuario (incluidos sus grupos POSIX) en todas las solicitudes y una raíz de directorio distinta para que el cliente solo vea ese directorio y subdirectorios. Con políticas IAM puedes obligar a una aplicación a usar un access point concreto.",
+      "clave_examen": "Cada aplicación solo debe ver su directorio y con una identidad POSIX fija -> un access point por aplicación + política IAM que exija ese access point.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/efs-access-points.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t4",
+      "titulo": "EFS lifecycle y respaldo con AWS Backup",
+      "analogia": "Los libros sin uso pasan al depósito del sótano y luego al archivo del fondo, más baratos de guardar pero con costo al sacarlos. Las fotocopias programadas las hace el servicio de fotocopiado de toda la biblioteca.",
+      "concepto": "La administración de ciclo de vida de EFS mueve archivos a las clases Infrequent Access (IA) y Archive según el último acceso en Standard; las políticas se aplican a todo el sistema de archivos. EFS se integra de forma nativa con AWS Backup: los sistemas creados en la consola se respaldan automáticamente por defecto, mientras que con la CLI o la API solo los de One Zone.",
+      "clave_examen": "Reducir costo de archivos fríos sin tocar permisos -> lifecycle de EFS (IA y Archive). Respaldo de EFS creado por CLI/API -> verificar que esté en un plan de AWS Backup (no es automático salvo One Zone).",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t5",
+      "titulo": "FSx for Lustre: cifrado y backups",
+      "analogia": "La sala de lectura ultra rápida viene con candado de fábrica. La sala temporal (scratch) usa candados que administra la sala misma; la permanente permite elegir tu llave y sacar fotocopias.",
+      "concepto": "En FSx for Lustre el cifrado en reposo se activa automáticamente al crear el sistema de archivos. En un sistema persistent puedes elegir la llave de AWS KMS; en uno scratch se cifra con llaves que administra Amazon FSx. Los backups automáticos diarios y los iniciados por el usuario aplican a sistemas persistent que no están vinculados a un repositorio de datos de Amazon S3; se guardan de forma incremental en S3.",
+      "clave_examen": "Los backups de FSx for Lustre aplican solo a sistemas persistent no vinculados a un repositorio de S3; scratch no entra en esa regla.",
+      "fuente": "https://docs.aws.amazon.com/fsx/latest/LustreGuide/using-backups-fsx.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t6",
+      "titulo": "Bóvedas de AWS Backup y copias entre cuentas",
+      "analogia": "La bóveda guarda las fotocopias y tiene su propia llave del cerrajero. Para que un ladrón con las llaves de la biblioteca no pueda destruirlas, se manda una copia a la bóveda de otra empresa del grupo.",
+      "concepto": "Al crear un backup vault se indica la llave KMS que cifra algunos backups; el cifrado de otros lo gestiona el servicio de origen. Una copia entre cuentas necesita un vault de destino con su llave y una política de acceso basada en recursos; AWS Backup re-cifra la copia con la llave del vault de destino. Si el recurso de origen usa una customer managed key, se comparte con la cuenta destino. Para tipos de recurso no totalmente administrados por AWS Backup se requiere customer managed key, porque las políticas de las llaves administradas por AWS son inmutables y no se comparten entre cuentas.",
+      "clave_examen": "Respaldo que debe sobrevivir a una cuenta comprometida -> copia a una cuenta separada de la organización con su propio vault y su propia llave.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t7",
+      "titulo": "Backup Vault Lock: gobernanza vs compliance",
+      "analogia": "El candado de la bóveda de fotocopias: en gobernanza lo abre quien tiene el permiso especial; en compliance hay un periodo de gracia para arrepentirse y después ni el dueño ni la biblioteca lo abren.",
+      "concepto": "AWS Backup Vault Lock da una configuración WORM (write-once, read-many) al vault. En modo governance, usuarios con permisos IAM suficientes pueden quitar el bloqueo o administrar el vault. En modo compliance se define un periodo de gracia (grace time): durante él puedes quitar o cambiar el bloqueo; al vencer, el vault y su bloqueo son inmutables y no los puede cambiar ni borrar ningún usuario ni AWS mientras contenga recovery points. Cuidado: los backups con retención 'Always' quedan para siempre.",
+      "clave_examen": "'Ni un administrador comprometido puede borrar los backups' -> Vault Lock en modo compliance (tras el periodo de gracia). Governance no basta: quien tenga el permiso lo quita.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t8",
+      "titulo": "Logically air-gapped vault: bóveda aislada compartible",
+      "analogia": "La bóveda que siempre trae el candado compliance y se puede compartir con otra empresa del grupo para que esa empresa saque las fotocopias si la oficina original queda inaccesible.",
+      "concepto": "Un logically air-gapped vault es un tipo secundario de vault con seguridad adicional: se cifra con una llave AWS owned (por defecto) o una customer managed key, y viene con Vault Lock en modo compliance. Se integra con Multi-party approval (MPA) para recuperar backups aunque la cuenta dueña esté inaccesible, y con AWS Resource Access Manager para compartirlo con otras cuentas (incluso de otras organizaciones) que pueden restaurar desde él.",
+      "clave_examen": "Recuperar respaldos aunque se pierda el acceso a la cuenta dueña -> logically air-gapped vault compartido (RAM) y MPA, no una copia en la misma cuenta.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t9",
+      "titulo": "DataSync: cifrado en el traslado",
+      "analogia": "El camión de mudanzas lleva los libros de una biblioteca a otra y viaja con sello entre ambas. Cómo van protegidos al recoger y al dejar depende de la puerta de cada lugar.",
+      "concepto": "En DataSync los datos y metadatos van cifrados en tránsito, pero el cómo depende de las ubicaciones. La lectura del origen y la escritura en el destino usan las funciones de seguridad del protocolo del sistema de almacenamiento (SMB, NFS o la API de S3). La transferencia entre ubicaciones se cifra con mutual TLS (mTLS) 1.3. Por ejemplo, DataSync no admite autenticación Kerberos con servidores de archivos NFS.",
+      "clave_examen": "Migrar datos cifrados en tránsito entre on-premises y EFS, FSx o S3 -> DataSync cifra el tramo entre ubicaciones; la protección en origen y destino depende de sus protocolos.",
+      "fuente": "https://docs.aws.amazon.com/datasync/latest/userguide/encryption-in-transit.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t10",
+      "titulo": "Data Lifecycle Manager: snapshots de EBS en piloto automático",
+      "analogia": "En la biblioteca, el maletero del carro (EBS) también necesita fotocopias: Data Lifecycle Manager las toma, las retiene y las tira según el calendario.",
+      "concepto": "Amazon Data Lifecycle Manager automatiza la creación, retención y eliminación de snapshots de EBS y de AMI respaldadas por EBS. Ayuda a retener respaldos para auditores o cumplimiento y a crear políticas de recuperación que respalden hacia Regiones o cuentas aisladas. No administra snapshots ni AMI creados por otros medios ni AMI respaldadas por instance store.",
+      "clave_examen": "Snapshots programados de EBS con retención y copia a otra cuenta o Región, sin scripts propios -> Data Lifecycle Manager; para todo tipo de recurso con vaults e inmutabilidad -> AWS Backup.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "almacenamiento-archivos-p1",
+      "despues_de": "almacenamiento-archivos-t2",
+      "pregunta_libre": "Un auditor exige que ningún cliente use NFS sin cifrar contra tu EFS. ¿Qué configuras y qué le pasa a los clientes que ya estaban montados sin TLS?",
+      "respuesta": "Una política del sistema de archivos con un Deny a elasticfilesystem:* cuando aws:SecureTransport sea false. Los clientes montados sin TLS pierden acceso hasta que se remonten con TLS (mount helper con la opción tls).",
+      "nucleo": "Deny con aws:SecureTransport = false; los clientes sin TLS pierden acceso hasta remontar"
+    },
+    {
+      "id": "almacenamiento-archivos-p2",
+      "despues_de": "almacenamiento-archivos-t3",
+      "pregunta_libre": "Tres aplicaciones comparten un EFS, pero cada una solo debe ver su propio directorio. ¿Qué diseñas?",
+      "respuesta": "Un access point por aplicación con su directorio raíz propio y una identidad POSIX impuesta, y una política IAM por rol que exija usar su access point.",
+      "nucleo": "Un access point por aplicación (raíz e identidad impuestas) y política IAM que lo exija"
+    },
+    {
+      "id": "almacenamiento-archivos-p3",
+      "despues_de": "almacenamiento-archivos-t7",
+      "pregunta_libre": "¿Por qué un vault en modo governance no protege los backups de un administrador cuyas credenciales fueron robadas, y qué cambias?",
+      "respuesta": "Porque en governance cualquier usuario con permisos IAM suficientes puede quitar el bloqueo o administrar el vault; el atacante con esas credenciales lo haría. Se cambia a modo compliance con periodo de gracia, que tras vencer es inmutable para cualquier usuario y para AWS.",
+      "nucleo": "Governance lo quita quien tenga permisos; compliance es inmutable al vencer el periodo de gracia"
+    },
+    {
+      "id": "almacenamiento-archivos-p4",
+      "despues_de": "almacenamiento-archivos-t8",
+      "pregunta_libre": "Un atacante tomó el control de la cuenta de producción y puede borrar todo. ¿Qué dos elementos de AWS Backup dejan intactos los respaldos y permiten restaurar desde otra cuenta?",
+      "respuesta": "Un logically air-gapped vault (siempre con Vault Lock en compliance) compartido con otra cuenta mediante RAM, y la integración con Multi-party approval para recuperar aunque la cuenta dueña esté inaccesible.",
+      "nucleo": "Logically air-gapped vault compartido con RAM y MPA"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Vault Lock governance",
+      "b": "Vault Lock compliance",
+      "a_es": "Candado que abre quien tiene el permiso especial",
+      "b_es": "Candado con periodo de gracia, después del cual ni el dueño ni AWS lo abren",
+      "como_distinguir": "¿Deben poder cambiarlo algunos administradores? Governance. ¿Debe ser inmutable incluso ante un administrador comprometido? Compliance."
+    },
+    {
+      "a": "Vault estándar",
+      "b": "Logically air-gapped vault",
+      "a_es": "Bóveda de fotocopias de tu cuenta, con tus llaves y tu lista de permisos",
+      "b_es": "Bóveda aislada con candado compliance de fábrica, compartible para restaurar desde otra cuenta",
+      "como_distinguir": "¿Necesitas restaurar aunque pierdas la cuenta dueña? Logically air-gapped. ¿Respaldo normal con opción de bloqueo? Vault estándar + Vault Lock."
+    },
+    {
+      "a": "AWS Backup",
+      "b": "Data Lifecycle Manager",
+      "a_es": "Servicio de fotocopiado programado de todo el acervo, con bóvedas y bloqueo",
+      "b_es": "Calendario que fotocopia solo los maleteros (snapshots y AMI de EBS)",
+      "como_distinguir": "¿Varios tipos de recurso, vaults, copias entre cuentas e inmutabilidad? AWS Backup. ¿Solo snapshots y AMI de EBS con retención simple? Data Lifecycle Manager."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "almacenamiento-archivos-m1",
+      "dominio": "SCS-5",
+      "seleccion": 1,
+      "enunciado": "A company runs Linux application servers that mount an Amazon EFS file system with the NFS client. A new security requirement states that all NFS traffic between clients and the file system must be encrypted in transit, and any client that tries to connect without TLS must be denied automatically. The security engineer wants a solution enforced on the file system itself, with the least operational effort. Which solution meets this requirement?",
+      "enunciado_es": "Una empresa ejecuta servidores de aplicación Linux que montan un sistema de archivos de Amazon EFS con el cliente NFS. Un nuevo requisito de seguridad indica que todo el tráfico NFS entre clientes y el sistema de archivos debe cifrarse en tránsito y que cualquier cliente que intente conectarse sin TLS debe ser denegado automáticamente. El ingeniero de seguridad quiere una solución aplicada en el propio sistema de archivos, con el menor esfuerzo operativo. ¿Qué solución cumple el requisito?",
+      "opciones": {
+        "A": "Attach a file system policy with a Deny for elasticfilesystem:* when aws:SecureTransport is false, and remount clients with the EFS mount helper using TLS",
+        "B": "Create a customer managed KMS key for the file system and enforce it with a key policy",
+        "C": "Restrict the security group of the mount targets to allow only TCP port 2049",
+        "D": "Create an EFS access point for each server and enable lifecycle management"
+      },
+      "opciones_es": {
+        "A": "Adjuntar una política del sistema de archivos con un Deny a elasticfilesystem:* cuando aws:SecureTransport sea false y remontar los clientes con el EFS mount helper usando TLS",
+        "B": "Crear una customer managed key de KMS para el sistema de archivos y exigirla con una key policy",
+        "C": "Restringir el security group de los mount targets para permitir solo el puerto TCP 2049",
+        "D": "Crear un access point de EFS para cada servidor y habilitar la administración de ciclo de vida"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "denied automatically ... enforced on the file system itself",
+      "explicacion": "El reglamento de la biblioteca puede exigir el precinto de viaje: un Deny cuando la conexión no es segura (aws:SecureTransport = false). Los clientes sin TLS pierden acceso hasta que remonten con TLS.",
+      "distractores": {
+        "B": "La llave KMS protege los datos en reposo, no el tráfico entre clientes y el sistema de archivos.",
+        "C": "El puerto 2049 es el del tráfico NFS tanto con TLS como sin él; no distingue si va cifrado.",
+        "D": "Los access points y el lifecycle no obligan al cifrado en tránsito."
+      },
+      "regla": "Exigir TLS en EFS -> política del sistema de archivos con Deny y aws:SecureTransport = false; la llave KMS es solo en reposo.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/encryption-in-transit.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m2",
+      "dominio": "SCS-5",
+      "seleccion": 2,
+      "enunciado": "A company discovered that an attacker with administrator credentials in a production account deleted both the workloads and the AWS Backup recovery points stored in the same account. A security engineer must redesign backups so that a similar compromise cannot destroy them, while using AWS Backup. The company uses AWS Organizations and has a separate recovery account. Which TWO actions meet these requirements? (Select TWO.)",
+      "enunciado_es": "Una empresa descubrió que un atacante con credenciales de administrador en una cuenta de producción borró tanto las cargas de trabajo como los puntos de recuperación de AWS Backup guardados en la misma cuenta. Un ingeniero de seguridad debe rediseñar los respaldos para que una vulneración similar no pueda destruirlos, usando AWS Backup. La empresa usa AWS Organizations y tiene una cuenta de recuperación separada. ¿Qué DOS acciones cumplen los requisitos? (Elige DOS.)",
+      "opciones": {
+        "A": "Copy the recovery points to a vault in the separate recovery account in the organization with its own encryption key",
+        "B": "Lock the destination vault with AWS Backup Vault Lock in compliance mode, with a grace time, after validation",
+        "C": "Lock the production vault in governance mode and keep the delete permission only for administrators",
+        "D": "Encrypt the production vault with a customer managed KMS key and rotate it every year",
+        "E": "Create an AWS Backup plan with a longer retention period in the production account"
+      },
+      "opciones_es": {
+        "A": "Copiar los puntos de recuperación a un vault de la cuenta de recuperación separada de la organización, con su propia llave de cifrado",
+        "B": "Bloquear el vault de destino con AWS Backup Vault Lock en modo compliance, con periodo de gracia, tras validarlo",
+        "C": "Bloquear el vault de producción en modo governance y dejar el permiso de borrado solo a los administradores",
+        "D": "Cifrar el vault de producción con una customer managed key de KMS y rotarla cada año",
+        "E": "Crear un plan de AWS Backup con un periodo de retención más largo en la cuenta de producción"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "attacker with administrator credentials deleted the recovery points in the same account",
+      "explicacion": "La copia en la bóveda de otra empresa del grupo saca los respaldos del alcance del atacante, y el candado compliance impide que alguien, aun con permisos de administrador, los borre antes de tiempo. Ambos juntos son la defensa en profundidad.",
+      "distractores": {
+        "C": "En governance, quien tenga permisos suficientes puede quitar el bloqueo; un administrador comprometido lo haría.",
+        "D": "El cifrado y la rotación protegen la confidencialidad, no evitan el borrado de los puntos de recuperación.",
+        "E": "Una retención más larga en la misma cuenta no impide que un administrador borre los recovery points."
+      },
+      "regla": "Respaldos a prueba de administrador comprometido -> copia a otra cuenta + Vault Lock compliance (o logically air-gapped vault); governance y misma cuenta no bastan.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m3",
+      "dominio": "SCS-5",
+      "seleccion": 1,
+      "enunciado": "After a ransomware incident, the company's production AWS account is locked while the security team investigates. The business needs to restore critical resources quickly, but all recovery points are stored in vaults owned by that locked account. A security engineer is designing a better approach for the future that lets a different account restore the backups even if the vault-owning account becomes inaccessible. Which AWS Backup feature should the engineer use?",
+      "enunciado_es": "Tras un incidente de ransomware, la cuenta de AWS de producción de la empresa queda bloqueada mientras el equipo de seguridad investiga. El negocio necesita restaurar rápido los recursos críticos, pero todos los puntos de recuperación están en vaults de esa cuenta bloqueada. Un ingeniero de seguridad diseña un enfoque mejor para el futuro que permita que otra cuenta restaure los respaldos aunque la cuenta dueña del vault quede inaccesible. ¿Qué característica de AWS Backup debe usar?",
+      "opciones": {
+        "A": "A logically air-gapped vault shared with another account through AWS RAM and integrated with multi-party approval",
+        "B": "A standard backup vault with a vault access policy that allows the root user of the production account",
+        "C": "Amazon Data Lifecycle Manager policies that copy snapshots to the same account",
+        "D": "Longer retention periods in a vault locked in governance mode"
+      },
+      "opciones_es": {
+        "A": "Un logically air-gapped vault compartido con otra cuenta mediante AWS RAM e integrado con multi-party approval",
+        "B": "Un vault estándar con una política de acceso al vault que permita al usuario root de la cuenta de producción",
+        "C": "Políticas de Amazon Data Lifecycle Manager que copien snapshots a la misma cuenta",
+        "D": "Periodos de retención más largos en un vault bloqueado en modo governance"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "restore the backups even if the vault-owning account becomes inaccessible",
+      "explicacion": "La bóveda aislada que se comparte con otra empresa del grupo permite sacar las fotocopias desde allí aunque la oficina original quede cerrada; la aprobación de varias partes ayuda a recuperarlas sin la cuenta dueña.",
+      "distractores": {
+        "B": "El root de la cuenta bloqueada es justamente el acceso que no está disponible.",
+        "C": "Copiar a la misma cuenta deja el respaldo dentro del mismo límite de compromiso.",
+        "D": "Aun bloqueado en governance, el vault sigue perteneciendo a la cuenta inaccesible y no se puede restaurar desde otra cuenta por sí mismo."
+      },
+      "regla": "Restaurar desde otra cuenta aunque se pierda la dueña -> logically air-gapped vault compartido (RAM) con MPA; no basta con otra retención o el root de la cuenta comprometida.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m4",
+      "dominio": "SCS-5",
+      "seleccion": 1,
+      "enunciado": "During a compliance review, a security engineer finds that an existing Amazon EFS file system containing customer data was created without encryption at rest. The company requires that the data be encrypted with a customer managed KMS key, with the least risk of data loss and without changing the application's data. What should the engineer do?",
+      "enunciado_es": "Durante una revisión de cumplimiento, un ingeniero de seguridad descubre que un sistema de archivos de Amazon EFS existente con datos de clientes se creó sin cifrado en reposo. La empresa exige que los datos se cifren con una customer managed key de KMS, con el menor riesgo de pérdida de datos y sin cambiar los datos de la aplicación. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Enable encryption on the existing file system by editing its settings in the console",
+        "B": "Create a new file system encrypted with the customer managed key and replicate the data from the unencrypted file system to it",
+        "C": "Attach a file system policy that requires aws:SecureTransport so the data becomes encrypted",
+        "D": "Move the unencrypted file system to a different Region, where encryption is applied automatically"
+      },
+      "opciones_es": {
+        "A": "Habilitar el cifrado en el sistema de archivos existente editando su configuración en la consola",
+        "B": "Crear un sistema de archivos nuevo cifrado con la customer managed key y replicar los datos del sistema sin cifrar hacia él",
+        "C": "Adjuntar una política del sistema de archivos que exija aws:SecureTransport para que los datos queden cifrados",
+        "D": "Mover el sistema de archivos sin cifrar a otra Región, donde el cifrado se aplica automáticamente"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "existing file system created without encryption",
+      "explicacion": "A la biblioteca ya construida no se le puede poner el candado después: se decide al crearla. Se abre una nueva con candado y llave propia y se copia el contenido.",
+      "distractores": {
+        "A": "La configuración de cifrado no se puede cambiar tras crear el sistema de archivos EFS.",
+        "C": "aws:SecureTransport protege el tráfico (tránsito), no cifra los datos guardados.",
+        "D": "Mover entre Regiones no cambia la configuración de cifrado de ese sistema de archivos."
+      },
+      "regla": "EFS sin cifrado en reposo -> no se modifica: crear uno nuevo cifrado (customer managed key si se exige control) y replicar los datos.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/encryption-at-rest.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m5",
+      "dominio": "SCS-5",
+      "seleccion": 2,
+      "enunciado": "Three applications running on Amazon EC2 instances share one Amazon EFS file system. Each application's IAM role must only be able to read and write its own directory, and all files it creates must be owned by a fixed POSIX user and group, regardless of which user ID the process uses. The security engineer must meet this with the least operational effort. Which TWO actions should the engineer take? (Select TWO.)",
+      "enunciado_es": "Tres aplicaciones que se ejecutan en instancias de Amazon EC2 comparten un sistema de archivos de Amazon EFS. El rol IAM de cada aplicación solo debe poder leer y escribir en su propio directorio, y todos los archivos que cree deben pertenecer a un usuario y grupo POSIX fijos, sin importar qué ID de usuario use el proceso. El ingeniero de seguridad debe cumplirlo con el menor esfuerzo operativo. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Create one EFS access point per application with its own root directory and an enforced POSIX user and group",
+        "B": "Attach IAM policies that require each application role to use its own access point",
+        "C": "Create three separate EFS file systems, one per application, and share the KMS key among them",
+        "D": "Use one security group per application on the mount targets to limit which directory is visible",
+        "E": "Enable EFS Infrequent Access lifecycle so files of other applications move out of reach"
+      },
+      "opciones_es": {
+        "A": "Crear un access point de EFS por aplicación con su propio directorio raíz y un usuario y grupo POSIX impuestos",
+        "B": "Adjuntar políticas IAM que exijan que el rol de cada aplicación use su propio access point",
+        "C": "Crear tres sistemas de archivos EFS separados, uno por aplicación, y compartir la llave KMS entre ellos",
+        "D": "Usar un security group por aplicación en los mount targets para limitar qué directorio es visible",
+        "E": "Habilitar el lifecycle de Infrequent Access para que los archivos de otras aplicaciones queden fuera de alcance"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "its own directory + fixed POSIX user and group",
+      "explicacion": "Cada aplicación entra por su estantería con llave propia (access point), que impone su pasillo y su identidad, y el reglamento IAM obliga a usar justamente esa estantería, de modo que nadie entre por otra.",
+      "distractores": {
+        "C": "Funciona, pero es mucho más trabajo y costo; los access points resuelven el aislamiento en un solo sistema de archivos.",
+        "D": "Un security group controla la red hacia el mount target, no qué directorio se ve ni qué identidad POSIX se usa.",
+        "E": "El lifecycle mueve archivos entre clases de almacenamiento y no restringe el acceso."
+      },
+      "regla": "Varias aplicaciones en un mismo EFS con aislamiento de directorio e identidad POSIX -> access point por aplicación + IAM que exija usarlo; los security groups no limitan directorios.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/efs-access-points.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "recuperacion-desastres",
+    "pregunta": "Si el incendio de la casa lo provocó un intruso que lleva días dentro, ¿a qué fecha conviene reconstruir las fotos y los muebles para no traerlo de vuelta, y cómo se comprueba que el plan de la familia funciona antes de que ocurra?"
+  },
+  "reglas": [
+    "EFS: cifrado en reposo con KMS (no se cambia tras crearlo: replicar a uno nuevo cifrado); TLS en tránsito con el mount helper y exigido con Deny en la política del sistema de archivos (aws:SecureTransport = false).",
+    "EFS: IAM y política del sistema se evalúan juntos; un access point por aplicación impone directorio raíz e identidad POSIX.",
+    "Los security groups no distinguen directorios ni si el NFS va cifrado; el control fino de EFS es IAM, política del sistema y access points.",
+    "FSx for Lustre: cifrado en reposo automático (llave elegible en persistent); backups solo en persistent no vinculados a un repositorio S3.",
+    "Respaldo a prueba de administrador comprometido: copia a otra cuenta de la organización + Backup Vault Lock en compliance; governance lo quita quien tenga permisos.",
+    "Restaurar aunque se pierda la cuenta dueña: logically air-gapped vault (compliance de fábrica) compartido con RAM e integrado con MPA.",
+    "Copia entre cuentas: vault destino con su llave y política; para tipos de recurso no totalmente administrados por AWS Backup, customer managed key (las llaves administradas por AWS no se comparten).",
+    "DataSync cifra el tramo entre ubicaciones con mTLS 1.3; Data Lifecycle Manager solo automatiza snapshots y AMI de EBS que él mismo crea."
+  ],
+  "elementos_nuevos": {
+    "AWS DataSync": "Camión de mudanzas con sello que lleva libros entre bibliotecas y oficinas; el tramo entre ambas va con sello de seguridad",
+    "Access point de EFS": "Estantería con llave propia que encierra a cada aplicación en su pasillo y le impone la identidad con la que firma",
+    "Política del sistema de archivos (EFS)": "Reglamento de la biblioteca, que se evalúa junto con el reglamento de cada lector (IAM)",
+    "EFS mount helper / TLS": "Ayudante en la puerta que pone el precinto de viaje cada vez que un lector se conecta",
+    "Amazon Data Lifecycle Manager": "Calendario que fotocopia, retiene y tira las copias de los maleteros (volúmenes EBS)",
+    "Copia de backup entre cuentas": "Fotocopia enviada a la bóveda de otra empresa del grupo, con su propia llave",
+    "Multi-party approval (MPA)": "Autorización de varios responsables para abrir la bóveda aislada cuando la oficina dueña está cerrada",
+    "Periodo de gracia (grace time) de Vault Lock": "Plazo en que todavía puedes arrepentirte del candado compliance, antes de que quede sellado para siempre"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/efs/latest/ug/encryption-at-rest.html",
+    "https://docs.aws.amazon.com/efs/latest/ug/encryption-in-transit.html",
+    "https://docs.aws.amazon.com/efs/latest/ug/efs-access-points.html",
+    "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html",
+    "https://docs.aws.amazon.com/fsx/latest/LustreGuide/using-backups-fsx.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html",
+    "https://docs.aws.amazon.com/datasync/latest/userguide/encryption-in-transit.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html"
+  ]
+}

@@ -1,0 +1,392 @@
+{
+  "modulo": "ec2",
+  "examen": "SCS",
+  "orden": 15,
+  "titulo": "EC2 seguro: credenciales de instancia, IMDSv2 y cifrado de EBS",
+  "imagen": "Agencia de alquiler de carros",
+  "dominios": ["SCS-3", "SCS-4", "SCS-5"],
+  "objetivo": "Proteger las credenciales que una instancia EC2 lleva puestas (instance profile, IMDSv2, limitar su uso fuera de la VPC), cifrar y compartir volumenes y snapshots con seguridad, y saber cuando EC2 ya cifra el trafico entre instancias.",
+  "tareas_guia": [
+    "Task 3.2 Computo: instance profiles y roles de servicio; acceso administrativo seguro (EC2 Instance Connect)",
+    "Task 5.1 Datos en transito: cifrado entre recursos (Nitro System)",
+    "Task 5.2 Datos en reposo: cifrado de EBS con KMS, proteccion de snapshots y respaldos con Data Lifecycle Manager"
+  ],
+  "calentamiento": [
+    {
+      "id": "ec2-c1",
+      "pregunta": "Un carro alquilado necesita entrar a la bodega de la agencia. ¿Que es mejor llevar pegado al carro?",
+      "opciones": {
+        "A": "Un portagafete con un gafete temporal que la recepcion renueva sola",
+        "B": "Una llave maestra permanente escrita en la nota del tablero",
+        "C": "Nada: que el conductor pida permiso cada vez por telefono"
+      },
+      "correctas": ["A"],
+      "explicacion": "El instance profile es el portagafete pegado al carro: el carro lleva un gafete temporal (rol) que se renueva solo; no hay llaves permanentes en el tablero."
+    },
+    {
+      "id": "ec2-c2",
+      "pregunta": "En el tablero del carro hay una ventanilla interna donde cualquiera dentro del carro puede pedir el gafete. ¿Como la haces mas dificil de abusar?",
+      "opciones": {
+        "A": "Exigir que primero se pida un numero de turno (IMDSv2) antes de entregar el gafete",
+        "B": "Dejarla abierta para que sea mas facil",
+        "C": "Pintar el tablero de otro color"
+      },
+      "correctas": ["A"],
+      "explicacion": "IMDSv2 es la ventanilla con numero de turno: primero hay que pedir un token con una peticion PUT y luego usarlo en cada consulta."
+    },
+    {
+      "id": "ec2-c3",
+      "pregunta": "El maletero del carro (el volumen EBS) guarda cosas valiosas. ¿Que quieres que ocurra con todo maletero nuevo?",
+      "opciones": {
+        "A": "Que salga siempre cerrado con llave (cifrado), sin depender de que cada conductor se acuerde",
+        "B": "Que quede abierto y se cierre despues si alguien se acuerda",
+        "C": "Que lo cierre solo el cliente de la agencia vecina"
+      },
+      "correctas": ["A"],
+      "explicacion": "El cifrado de EBS por defecto hace que cada maletero nuevo se cierre con llave de KMS desde el primer dia."
+    },
+    {
+      "id": "ec2-c4",
+      "pregunta": "Quieres prestar una foto del maletero (snapshot) a otra agencia de la misma empresa. ¿Que necesitas si la foto esta cerrada con la llave estandar de la ciudad?",
+      "opciones": {
+        "A": "Una llave propia de tu agencia (clave administrada por el cliente) que la otra agencia tambien pueda usar",
+        "B": "Nada: la llave estandar viaja sola",
+        "C": "Quitar el cierre y mandarla abierta"
+      },
+      "correctas": ["A"],
+      "explicacion": "Un snapshot cifrado con la clave administrada por AWS no se comparte tal cual: hay que asociarle una clave administrada por el cliente y permitir que la otra cuenta la use."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "ec2-t1",
+      "titulo": "Instance profile: el portagafete pegado al carro",
+      "analogia": "El carro alquilado no lleva llaves permanentes. Lleva un portagafete (instance profile) con un gafete temporal de visitante que la recepcion le renueva sola.",
+      "concepto": "Una instancia EC2 recibe permisos por un rol de IAM que se le entrega a traves de un instance profile, el contenedor del rol. Las aplicaciones obtienen credenciales temporales que se rotan solas, sin guardar access keys en la AMI ni en el codigo. Si creas el rol por consola, el instance profile se crea con el mismo nombre; por CLI o API se crea aparte. Un rol de servicio es otra cosa: es un rol que asume un servicio de AWS (no la aplicacion de la instancia).",
+      "clave_examen": "'Application on EC2 needs access to AWS services' -> rol por instance profile, nunca access keys en la instancia.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html"
+    },
+    {
+      "id": "ec2-t2",
+      "titulo": "IMDSv1 frente a IMDSv2",
+      "analogia": "Dentro del carro hay una ventanilla interna que entrega el gafete a quien lo pida. La version 1 entrega a cualquier peticion simple; la version 2 exige primero un numero de turno que solo se obtiene con una solicitud especial.",
+      "concepto": "El servicio de metadatos de instancia (IMDS) entrega, entre otros datos, las credenciales temporales del rol. Por defecto una instancia acepta IMDSv1 e IMDSv2; se puede configurar para aceptar solo IMDSv2, y entonces las llamadas IMDSv1 fallan. IMDSv2 es orientado a sesion: se pide un token con una solicitud PUT y se envia en cada consulta GET. La respuesta a esa PUT tiene por defecto un hop limit de 1 en el protocolo IP, de modo que el token no cruza un salto de red; si hace falta mas, se ajusta con modify-instance-metadata-options.",
+      "clave_examen": "'Vulnerable web application could let an attacker read instance credentials' -> exigir IMDSv2 (HttpTokens = required) en la instancia.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html"
+    },
+    {
+      "id": "ec2-t3",
+      "titulo": "Exigir IMDSv2 en toda la cuenta, no instancia por instancia",
+      "analogia": "En lugar de revisar carro por carro, la agencia fija una regla en la oficina central: todo carro nuevo sale con la ventanilla de numero de turno, y nadie puede alquilar uno sin ella.",
+      "concepto": "Las opciones de metadatos para instancias nuevas se configuran a nivel de cuenta, directamente o con una politica declarativa, y por cada Region. Tambien se puede exigir en IAM: las claves de condicion ec2:MetadataHttpTokens, ec2:MetadataHttpEndpoint y ec2:MetadataHttpPutResponseHopLimit controlan que parametros se aceptan al lanzar o modificar instancias, y la clave ec2:RoleDelivery permite comparar la version del IMDS con la que se entregaron las credenciales del rol (valores 1.0 o 2.0).",
+      "clave_examen": "'Ensure every new instance requires IMDSv2' -> valor por defecto de la cuenta o politica declarativa / condicion ec2:MetadataHttpTokens, no revisar a mano.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html"
+    },
+    {
+      "id": "ec2-t4",
+      "titulo": "Limitar el alcance de credenciales robadas de la instancia",
+      "analogia": "Aunque alguien se lleve el gafete del portagafete, el edificio puede comprobar desde donde se usa: si el carro salio de un barrio y el gafete aparece en otro, la puerta se cierra.",
+      "concepto": "Las credenciales de un rol de instancia llevan claves de contexto propias: aws:Ec2InstanceSourceVpc, aws:Ec2InstanceSourcePrivateIPv4 y ec2:SourceInstanceArn. La documentacion de IAM muestra un Deny que compara aws:SourceVpc con ${aws:Ec2InstanceSourceVpc} para que las credenciales solo sirvan desde la VPC donde corre la instancia (aws:SourceVpc solo aparece si la peticion pasa por un VPC endpoint). En deteccion, GuardDuty tiene el hallazgo UnauthorizedAccess:IAMUser/InstanceCredentialExfiltration.OutsideAWS: credenciales de una instancia usadas desde una IP externa.",
+      "clave_examen": "'Credentials issued to an EC2 instance used from an attacker host' -> Deny por VPC/IP de origen (aws:Ec2InstanceSource*) y hallazgo InstanceCredentialExfiltration de GuardDuty.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+    },
+    {
+      "id": "ec2-t5",
+      "titulo": "Que dice GuardDuty cuando salen las credenciales",
+      "analogia": "El cuerpo de seguridad de la ciudad nota que el gafete de un carro de la agencia aparece usado fuera de la ciudad y levanta una alerta de severidad alta.",
+      "concepto": "El hallazgo UnauthorizedAccess:IAMUser/InstanceCredentialExfiltration.OutsideAWS indica que credenciales creadas exclusivamente para una instancia EC2 mediante un rol de lanzamiento se usan desde una IP externa; su severidad por defecto es High y su fuente de datos son los eventos de administracion de CloudTrail (o de datos de S3). La instancia listada puede estar comprometida. Existe tambien la variante InsideAWS, cuando las credenciales se usan desde otra cuenta dentro de AWS.",
+      "clave_examen": "'Temporary credentials created on an instance are used from an external IP' -> InstanceCredentialExfiltration.OutsideAWS; la respuesta es contener la instancia y revocar la sesion del rol.",
+      "fuente": "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_finding-types-iam.html"
+    },
+    {
+      "id": "ec2-t6",
+      "titulo": "Cifrado de EBS por defecto",
+      "analogia": "La agencia cierra con llave todo maletero nuevo desde el momento en que sale de fabrica; los maleteros que ya existian no se tocan por si solos.",
+      "concepto": "El cifrado de EBS usa claves de AWS KMS para volumenes y snapshots. El cifrado por defecto es un ajuste por Region: si lo activas en una Region, todo volumen y copia de snapshot nuevos se cifran y no se puede desactivar para volumenes o snapshots individuales en esa Region. No tiene efecto sobre los volumenes ni snapshots existentes. Quien usa la clave de KMS necesita permisos de KMS en la politica de la clave y en su identidad.",
+      "clave_examen": "'Every new EBS volume must be encrypted, in every Region we use' -> activar el cifrado por defecto en cada Region; no es global.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/encryption-by-default.html"
+    },
+    {
+      "id": "ec2-t7",
+      "titulo": "Compartir snapshots sin regalar los datos",
+      "analogia": "La foto del maletero se puede prestar a otra agencia, pero si esta cerrada con la llave estandar de la ciudad hay que pasarla a una llave propia y permitir a la otra agencia usarla. Y nunca se cuelga en la vitrina publica.",
+      "concepto": "Un snapshot cifrado con una clave administrada por AWS no se comparte solo con el permiso create-volume: primero se le asocia una clave administrada por el cliente, cuya politica permita a la otra cuenta usarla (y la identidad de la otra cuenta tambien); despues se comparte el snapshot como siempre. Aparte, el bloqueo de acceso publico para snapshots (por Region) tiene dos modos: block all sharing, que trata como privados incluso los ya publicados, y block new sharing, que solo impide publicar nuevos; ninguno impide compartir en privado.",
+      "clave_examen": "'Share an encrypted snapshot with the DR account' -> clave administrada por el cliente + politica de la clave + compartir con el ID de cuenta; nunca publico.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html"
+    },
+    {
+      "id": "ec2-t8",
+      "titulo": "Bloquear que un snapshot sea publico",
+      "analogia": "La agencia puede poner un cerrojo general en la vitrina publica: nadie puede exhibir fotos de maleteros al publico en esa ciudad.",
+      "concepto": "El bloqueo de acceso publico de EBS para snapshots es un ajuste regional que bloquea el compartir publico. En modo block all sharing, los snapshots ya compartidos publicamente dejan de estar disponibles aunque sus atributos sigan indicando que son publicos; si se desactiva o se cambia a block new sharing, vuelven a estar disponibles. Debe activarse en cada Region donde quieras la proteccion.",
+      "clave_examen": "'Prevent anyone in the account from making snapshots public' -> block public access for snapshots en modo block all sharing, en cada Region.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/block-public-access-snapshots.html"
+    },
+    {
+      "id": "ec2-t9",
+      "titulo": "Nitro: cifrado en transito entre instancias",
+      "analogia": "Entre las cocheras de la agencia hay carriles con vidrios polarizados: en ciertos modelos de carro, lo que viaja entre ellos va cifrado sin que nadie tenga que instalar nada.",
+      "concepto": "Algunos tipos de instancia usan las capacidades de descarga del hardware Nitro para cifrar automaticamente el trafico entre instancias con algoritmos AEAD de 256 bits, sin impacto en el rendimiento. Los requisitos: tipos de instancia de la lista soportada, instancias en la misma Region, y en la misma VPC o en VPC con peering, sin que el trafico pase por un dispositivo o servicio virtual, como un balanceador de carga o un transit gateway. Si no se cumple, el cifrado hay que ponerlo en la aplicacion (por ejemplo TLS).",
+      "clave_examen": "'Encrypt traffic between instances in the same VPC with no application changes' -> tipos de instancia Nitro compatibles, sin balanceador ni transit gateway entre ellas.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/data-protection.html"
+    },
+    {
+      "id": "ec2-t10",
+      "titulo": "Data Lifecycle Manager y papelera de reciclaje",
+      "analogia": "La agencia saca fotos programadas de cada maletero, conserva solo las que exige el reglamento y tiene un cesto de rescate por si alguien tira una foto por error.",
+      "concepto": "Amazon Data Lifecycle Manager automatiza la creacion, retencion y eliminacion de snapshots de EBS y de AMI respaldadas por EBS; permite mantener respaldos para auditores y politicas de recuperacion ante desastres hacia Regiones o cuentas aisladas. No administra snapshots o AMI creados por otros medios. La Recycle Bin de EBS permite recuperar volumenes, snapshots y AMI eliminados dentro de su periodo de retencion.",
+      "clave_examen": "'Automatically create and expire EBS snapshots to meet a retention requirement' -> Data Lifecycle Manager; para borrados accidentales, Recycle Bin.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html"
+    },
+    {
+      "id": "ec2-t11",
+      "titulo": "EC2 Instance Connect: llave que dura 60 segundos",
+      "analogia": "En lugar de dejar copias de la llave del carro repartidas, la agencia entrega una llave que sirve un minuto y despues deja de servir.",
+      "concepto": "Con EC2 Instance Connect, la API empuja una clave publica SSH a los metadatos de la instancia, donde permanece 60 segundos; una politica de IAM del usuario autoriza ese empuje y el demonio SSH la usa para autenticar. Asi se evita repartir y rotar claves SSH permanentes. Para operar sin abrir ningun puerto de entrada el camino alterno es Session Manager (se ve en endurecimiento-computo).",
+      "clave_examen": "'Short-lived SSH access controlled with IAM and auditable' -> EC2 Instance Connect o Session Manager, no claves .pem compartidas.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/connect-linux-inst-eic.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "ec2-p1",
+      "despues_de": "ec2-t3",
+      "pregunta_libre": "Auditoria encuentra instancias que aun aceptan IMDSv1. ¿Que dos cosas haces: una para las existentes y otra para que no se repita?",
+      "respuesta": "En las existentes, cambiar las opciones de metadatos para requerir IMDSv2 (HttpTokens = required) tras comprobar que las aplicaciones ya usan IMDSv2. Para las nuevas, fijar IMDSv2 como valor por defecto de la cuenta en cada Region o usar una politica declarativa, y/o una condicion IAM sobre ec2:MetadataHttpTokens.",
+      "nucleo": "Requerir IMDSv2 en las existentes + valor por defecto de la cuenta o politica para las nuevas"
+    },
+    {
+      "id": "ec2-p2",
+      "despues_de": "ec2-t5",
+      "pregunta_libre": "GuardDuty muestra InstanceCredentialExfiltration.OutsideAWS para una instancia. ¿Que significa y cual es el primer movimiento?",
+      "respuesta": "Credenciales temporales creadas para esa instancia se estan usando desde una IP fuera de AWS; la instancia puede estar comprometida. Primer movimiento: contener (aislar la instancia, por ejemplo con un security group de cuarentena) y revocar las sesiones del rol para invalidar las credenciales ya emitidas, preservando evidencia como un snapshot.",
+      "nucleo": "Credenciales usadas desde fuera; aislar la instancia y revocar la sesion del rol"
+    },
+    {
+      "id": "ec2-p3",
+      "despues_de": "ec2-t7",
+      "pregunta_libre": "Debes compartir un snapshot cifrado con la clave aws/ebs hacia la cuenta de DR. ¿Que pasos sigues?",
+      "respuesta": "Asociar al snapshot una clave administrada por el cliente (por ejemplo copiandolo y cifrando con ella), permitir en la politica de la clave que la cuenta de DR la use (y su identidad tambien), y compartir el snapshot con el ID de esa cuenta.",
+      "nucleo": "Clave administrada por el cliente + politica de la clave + compartir con la cuenta"
+    },
+    {
+      "id": "ec2-p4",
+      "despues_de": "ec2-t9",
+      "pregunta_libre": "Un equipo quiere cifrado entre instancias de la misma VPC sin tocar la aplicacion, pero el trafico pasa por un balanceador de carga. ¿Se cumple el requisito de Nitro?",
+      "respuesta": "No. El cifrado automatico entre instancias exige que el trafico no pase por un dispositivo o servicio virtual como un balanceador o un transit gateway. Hay que cifrar con TLS en el balanceador y hasta los destinos, o quitar el intermediario.",
+      "nucleo": "No: con balanceador o transit gateway en medio no aplica; usar TLS"
+    }
+  ],
+  "pares": [
+    {
+      "a": "IMDSv1",
+      "b": "IMDSv2",
+      "a_es": "Ventanilla que entrega el gafete a cualquier peticion simple",
+      "b_es": "Ventanilla con numero de turno: primero un token por PUT, luego las consultas",
+      "como_distinguir": "¿Hay una peticion GET sin token que funciona? Es IMDSv1. ¿Se pide un token antes? IMDSv2; exigirlo con HttpTokens = required."
+    },
+    {
+      "a": "Instance profile",
+      "b": "Rol de servicio",
+      "a_es": "Portagafete pegado al carro con el rol para la aplicacion que corre en la instancia",
+      "b_es": "Gafete que se le presta a un servicio de AWS para que actue en tu cuenta",
+      "como_distinguir": "¿Quien lleva puesto el rol? Una instancia EC2: instance profile. Un servicio de AWS que actua por ti: rol de servicio."
+    },
+    {
+      "a": "Snapshot con clave aws/ebs",
+      "b": "Snapshot con clave administrada por el cliente",
+      "a_es": "Foto cerrada con la llave estandar de la ciudad: no se comparte tal cual con otra cuenta",
+      "b_es": "Foto cerrada con una llave propia cuya politica puedes abrir a otra agencia",
+      "como_distinguir": "¿Hay que compartir entre cuentas? Clave administrada por el cliente. ¿Uso interno y sin compartir? Basta la de AWS."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "ec2-m1",
+      "dominio": "SCS-3",
+      "seleccion": 1,
+      "enunciado": "A security engineer discovers that a public web application running on Amazon EC2 has a server-side request forgery (SSRF) vulnerability. During a test, a request to the instance metadata endpoint at 169.254.169.254 returned the temporary credentials of the instance role. The company must reduce the risk that credentials can be read through application bugs, while keeping the instance role in place. Which solution meets this requirement with the LEAST operational effort?",
+      "enunciado_es": "Un ingeniero de seguridad descubre que una aplicación web pública que se ejecuta en Amazon EC2 tiene una vulnerabilidad de server-side request forgery (SSRF). En una prueba, una solicitud al endpoint de metadatos de la instancia en 169.254.169.254 devolvió las credenciales temporales del rol de la instancia. La empresa debe reducir el riesgo de que las credenciales puedan leerse a través de errores de la aplicación, manteniendo el rol de la instancia. ¿Qué solución cumple este requisito con el MENOR esfuerzo operativo?",
+      "opciones": {
+        "A": "Modify the instance metadata options to require IMDSv2 (HttpTokens set to required)",
+        "B": "Move the application to a private subnet behind a NAT gateway",
+        "C": "Remove the instance profile and store long-term access keys in the application configuration",
+        "D": "Add a network ACL rule that denies traffic to 169.254.169.254"
+      },
+      "opciones_es": {
+        "A": "Modificar las opciones de metadatos de la instancia para requerir IMDSv2 (HttpTokens en required)",
+        "B": "Mover la aplicación a una subred privada detrás de un NAT gateway",
+        "C": "Quitar el instance profile y guardar access keys de largo plazo en la configuración de la aplicación",
+        "D": "Agregar una regla de network ACL que deniegue el tráfico hacia 169.254.169.254"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "SSRF + credentials read through the metadata endpoint + keep the instance role",
+      "explicacion": "En la agencia de carros, la ventanilla interna del tablero entrega el gafete. IMDSv2 la convierte en una ventanilla con numero de turno: una peticion simple colada por la aplicacion ya no obtiene el gafete. Es un cambio en las opciones del carro, sin tocar el rol.",
+      "distractores": {
+        "B": "La subred privada no cambia como se consulta el IMDS, que es local a la instancia; el atacante sigue usando la aplicacion vulnerable.",
+        "C": "Access keys de largo plazo en la configuracion empeoran el riesgo: no vencen y quedan al alcance del mismo fallo.",
+        "D": "No es el control previsto contra credenciales expuestas: la defensa documentada es exigir IMDSv2, y bloquear el endpoint ademas dejaria a la aplicacion sin las credenciales que si necesita."
+      },
+      "regla": "SSRF contra credenciales de instancia -> exigir IMDSv2 (HttpTokens = required); es el control directo en el propio carro.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html"
+    },
+    {
+      "id": "ec2-m2",
+      "dominio": "SCS-4",
+      "seleccion": 2,
+      "enunciado": "Temporary credentials of an Amazon EC2 instance role were stolen from a compromised instance and used from a host outside AWS. The instances run in a VPC and reach AWS services through VPC endpoints. The security team wants to prevent the credentials from working outside the VPC where the instance runs, and to be alerted if it happens again. Which TWO actions should a security engineer take? (Select TWO.)",
+      "enunciado_es": "Se robaron las credenciales temporales del rol de una instancia de Amazon EC2 desde una instancia comprometida y se usaron desde un host fuera de AWS. Las instancias se ejecutan en una VPC y llegan a los servicios de AWS mediante VPC endpoints. El equipo de seguridad quiere impedir que las credenciales funcionen fuera de la VPC donde corre la instancia y recibir una alerta si vuelve a ocurrir. ¿Qué DOS acciones debe realizar un ingeniero de seguridad? (Elige DOS.)",
+      "opciones": {
+        "A": "Add a Deny statement that applies when aws:SourceVpc does not match aws:Ec2InstanceSourceVpc for roles used by EC2 instances",
+        "B": "Enable Amazon GuardDuty and route the InstanceCredentialExfiltration findings to a notification",
+        "C": "Shorten the session duration of the instance role to one minute",
+        "D": "Move the credentials to the user data of the instance so they can be rotated at boot",
+        "E": "Disable CloudTrail data events to prevent the credentials from appearing in logs"
+      },
+      "opciones_es": {
+        "A": "Agregar una instrucción Deny que se aplique cuando aws:SourceVpc no coincida con aws:Ec2InstanceSourceVpc para los roles usados por instancias EC2",
+        "B": "Habilitar Amazon GuardDuty y enviar los hallazgos InstanceCredentialExfiltration a una notificación",
+        "C": "Acortar la duración de la sesión del rol de la instancia a un minuto",
+        "D": "Mover las credenciales al user data de la instancia para rotarlas al arrancar",
+        "E": "Deshabilitar los eventos de datos de CloudTrail para que las credenciales no aparezcan en los logs"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "prevent outside the VPC + be alerted",
+      "explicacion": "El gafete del carro lleva anotado el barrio de donde salio. Un Deny que compara el barrio de origen con el barrio de la peticion corta el uso desde fuera (prevenir), y el cuerpo de seguridad de la ciudad (GuardDuty) avisa cuando un gafete aparece afuera (detectar).",
+      "distractores": {
+        "C": "Acortar la duracion no impide que las credenciales robadas se usen de inmediato desde otro lugar, y no es el control que pide el enunciado.",
+        "D": "El user data no es un lugar seguro para credenciales: es legible desde la instancia y agrava la exposicion.",
+        "E": "Quitar registros no impide el uso de las credenciales y borra la evidencia que se necesita para investigar."
+      },
+      "regla": "Credenciales de instancia usadas fuera de su origen -> Deny con aws:Ec2InstanceSourceVpc y alerta con InstanceCredentialExfiltration (prevenir y detectar).",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+    },
+    {
+      "id": "ec2-m3",
+      "dominio": "SCS-5",
+      "seleccion": 1,
+      "enunciado": "A company operates workloads in two AWS Regions, us-east-1 and eu-west-1. Developers sometimes launch Amazon EC2 instances with unencrypted Amazon EBS volumes. Security policy requires that all new EBS volumes and snapshot copies in both Regions are encrypted with AWS KMS, without relying on developers to choose the setting. Which solution meets the requirement with the LEAST operational effort?",
+      "enunciado_es": "Una empresa opera cargas de trabajo en dos Regiones de AWS, us-east-1 y eu-west-1. Los desarrolladores a veces lanzan instancias de Amazon EC2 con volúmenes de Amazon EBS sin cifrar. La política de seguridad exige que todos los volúmenes EBS nuevos y las copias de snapshots en ambas Regiones se cifren con AWS KMS, sin depender de que los desarrolladores elijan la opción. ¿Qué solución cumple el requisito con el MENOR esfuerzo operativo?",
+      "opciones": {
+        "A": "Enable EBS encryption by default in each of the two Regions",
+        "B": "Enable EBS encryption by default in us-east-1 only, because the setting applies to the whole account",
+        "C": "Run a nightly script that finds unencrypted volumes and replaces them with encrypted copies",
+        "D": "Ask developers to select the encryption check box in the launch wizard and review launches monthly"
+      },
+      "opciones_es": {
+        "A": "Habilitar el cifrado de EBS por defecto en cada una de las dos Regiones",
+        "B": "Habilitar el cifrado de EBS por defecto solo en us-east-1, porque el ajuste se aplica a toda la cuenta",
+        "C": "Ejecutar un script nocturno que encuentre volúmenes sin cifrar y los reemplace por copias cifradas",
+        "D": "Pedir a los desarrolladores que marquen la casilla de cifrado en el asistente de lanzamiento y revisar los lanzamientos cada mes"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "both Regions + without relying on developers",
+      "explicacion": "El cierre con llave de todo maletero nuevo es un ajuste de cada ciudad (Region), no de toda la empresa: hay que activarlo en us-east-1 y en eu-west-1. Despues cada maletero nuevo sale cifrado sin que nadie decida nada.",
+      "distractores": {
+        "B": "El cifrado por defecto de EBS es un ajuste por Region; activarlo en una no protege a la otra.",
+        "C": "Es una correccion posterior y manual: el volumen existe sin cifrar durante un tiempo y exige mantener el script.",
+        "D": "Depende de la persona y se revisa tarde; el requisito pide no depender de los desarrolladores."
+      },
+      "regla": "Todo volumen nuevo cifrado -> cifrado de EBS por defecto, activado en cada Region que se use.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/encryption-by-default.html"
+    },
+    {
+      "id": "ec2-m4",
+      "dominio": "SCS-5",
+      "seleccion": 2,
+      "enunciado": "A company must copy its production data to a disaster recovery account. An Amazon EBS snapshot in the production account is encrypted with the AWS managed key for EBS (aws/ebs). The security team tried to grant the createVolumePermission of the snapshot to the DR account, but the DR account still cannot use the snapshot. Which TWO actions should a security engineer take? (Select TWO.)",
+      "enunciado_es": "Una empresa debe copiar sus datos de producción a una cuenta de recuperación ante desastres. Un snapshot de Amazon EBS de la cuenta de producción está cifrado con la clave administrada por AWS para EBS (aws/ebs). El equipo de seguridad intentó conceder el createVolumePermission del snapshot a la cuenta de DR, pero la cuenta de DR sigue sin poder usarlo. ¿Qué DOS acciones debe realizar un ingeniero de seguridad? (Elige DOS.)",
+      "opciones": {
+        "A": "Associate a customer managed KMS key with the snapshot, for example by copying it and encrypting the copy with that key",
+        "B": "Update the key policy of the customer managed key so that the DR account principal can use it, and share the snapshot with the DR account ID",
+        "C": "Make the snapshot public so that the DR account can find and copy it",
+        "D": "Add the DR account to the key policy of the aws/ebs AWS managed key",
+        "E": "Disable EBS encryption for the volume and take a new unencrypted snapshot"
+      },
+      "opciones_es": {
+        "A": "Asociar una clave de KMS administrada por el cliente al snapshot, por ejemplo copiándolo y cifrando la copia con esa clave",
+        "B": "Actualizar la política de la clave administrada por el cliente para que el principal de la cuenta de DR pueda usarla, y compartir el snapshot con el ID de la cuenta de DR",
+        "C": "Hacer público el snapshot para que la cuenta de DR pueda encontrarlo y copiarlo",
+        "D": "Agregar la cuenta de DR a la política de la clave administrada por AWS aws/ebs",
+        "E": "Deshabilitar el cifrado de EBS del volumen y tomar un nuevo snapshot sin cifrar"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "AWS managed key (aws/ebs) + createVolumePermission is not enough",
+      "explicacion": "La foto cerrada con la llave estandar de la ciudad no se presta tal cual. Se pasa a una llave propia (A) y se deja a la otra agencia usar esa llave y recibir la foto (B).",
+      "distractores": {
+        "C": "Publicar un snapshot expone los datos a cualquiera y el cifrado con clave administrada seguiria sin poder compartirse.",
+        "D": "La documentacion de EBS indica que un snapshot cifrado con clave administrada por AWS requiere asociar primero una clave administrada por el cliente; ese no es el camino.",
+        "E": "Elimina el cifrado en reposo, justo lo que la politica busca mantener."
+      },
+      "regla": "Snapshot cifrado con clave administrada por AWS a otra cuenta -> clave administrada por el cliente + politica de la clave + compartir con la cuenta.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html"
+    },
+    {
+      "id": "ec2-m5",
+      "dominio": "SCS-5",
+      "seleccion": 1,
+      "enunciado": "A company runs a three-tier application on current-generation Amazon EC2 instance types in a single VPC and Region. Auditors require that all traffic between the application tier and the database tier instances is encrypted in transit. The development team cannot change the application code or add certificates. The instances communicate directly by private IP address, without a load balancer or transit gateway between them. Which solution meets the requirement with the LEAST operational effort?",
+      "enunciado_es": "Una empresa ejecuta una aplicación de tres capas en tipos de instancia de Amazon EC2 de generación actual, en una sola VPC y Región. Los auditores exigen que todo el tráfico entre las instancias de la capa de aplicación y de la capa de base de datos esté cifrado en tránsito. El equipo de desarrollo no puede cambiar el código de la aplicación ni agregar certificados. Las instancias se comunican directamente por IP privada, sin un balanceador de carga ni un transit gateway en medio. ¿Qué solución cumple el requisito con el MENOR esfuerzo operativo?",
+      "opciones": {
+        "A": "Run both tiers on instance types from the documented list of types that automatically encrypt in-transit traffic between instances using the Nitro System",
+        "B": "Place a Network Load Balancer between the tiers and terminate TLS on it",
+        "C": "Enable EBS encryption by default on the volumes of both tiers",
+        "D": "Add TLS support to the application and install certificates on every instance"
+      },
+      "opciones_es": {
+        "A": "Ejecutar ambas capas en tipos de instancia de la lista documentada de tipos que cifran automáticamente el tráfico en tránsito entre instancias mediante el Nitro System",
+        "B": "Colocar un Network Load Balancer entre las capas y terminar TLS en él",
+        "C": "Habilitar el cifrado de EBS por defecto en los volúmenes de ambas capas",
+        "D": "Agregar soporte TLS a la aplicación e instalar certificados en cada instancia"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "cannot change the application code + no load balancer or transit gateway between them",
+      "explicacion": "Los carriles con vidrio polarizado entre cocheras ya cifran lo que viaja entre ciertos modelos de carro, siempre que vayan directo, en la misma Region y VPC (o VPC con peering). Es la opcion sin tocar la aplicacion.",
+      "distractores": {
+        "B": "El cifrado automatico entre instancias no aplica cuando el trafico pasa por un balanceador, y terminar TLS en el balanceador puede dejar un tramo sin cifrar hacia el destino.",
+        "C": "EBS cifra datos en reposo y entre la instancia y el volumen; no cifra el trafico de red entre una instancia y otra.",
+        "D": "Funcionaria, pero exige cambios de codigo y certificados que el enunciado descarta."
+      },
+      "regla": "Cifrar trafico entre instancias sin cambiar la app -> tipos Nitro compatibles, misma Region, misma VPC o peering y sin balanceador ni transit gateway en medio.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/data-protection.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "endurecimiento-computo",
+    "pregunta": "Antes de entregar cada carro, ¿como se fabrica, se prueba y se mantiene limpio un modelo de carro entero para que todos salgan ya reforzados y parchados?"
+  },
+  "reglas": [
+    "Permisos para una aplicacion en EC2 -> rol por instance profile con credenciales temporales; nunca access keys en la instancia ni en user data.",
+    "SSRF o lectura de credenciales de instancia -> exigir IMDSv2 (HttpTokens = required); a escala, valor por defecto de la cuenta o politica declarativa por Region.",
+    "Credenciales de instancia usadas fuera de su origen -> Deny con aws:Ec2InstanceSourceVpc (con aws:SourceVpc) y alerta de GuardDuty InstanceCredentialExfiltration.",
+    "Todo volumen nuevo cifrado -> cifrado de EBS por defecto: es por Region y no afecta lo ya existente.",
+    "Snapshot a otra cuenta o Region -> si esta cifrado con aws/ebs, primero clave administrada por el cliente, politica de la clave y compartir con el ID; nunca publico.",
+    "Evitar snapshots publicos -> block public access de snapshots en modo block all sharing, en cada Region.",
+    "Cifrado entre instancias sin tocar la app -> tipos Nitro compatibles, misma Region y VPC o peering, sin balanceador ni transit gateway en medio.",
+    "Respaldo automatico de EBS -> Data Lifecycle Manager (solo administra lo que el crea); borrados por error -> Recycle Bin."
+  ],
+  "elementos_nuevos": {
+    "IMDS (servicio de metadatos de la instancia)": "Ventanilla interna del tablero del carro donde el propio carro pide su gafete temporal",
+    "IMDSv2": "La misma ventanilla pero con numero de turno: primero se pide un token y luego se consulta con el",
+    "Politica declarativa de metadatos": "Regla de la oficina central de la agencia que fija como salen todos los carros nuevos de cada ciudad, sin revisar carro por carro",
+    "Deny por VPC de origen (aws:Ec2InstanceSourceVpc)": "El gafete lleva anotado el barrio del que salio el carro y la puerta del edificio lo rechaza si aparece en otro barrio",
+    "Cifrado de EBS por defecto": "Todo maletero nuevo sale cerrado con llave desde fabrica, en cada ciudad donde se active",
+    "Clave administrada por el cliente (para compartir snapshots)": "Llave propia de tu agencia, a diferencia de la llave estandar de la ciudad, que puede prestarse a otra agencia",
+    "Bloqueo de acceso publico de snapshots": "Cerrojo general que impide exhibir fotos de maleteros en la vitrina publica de la ciudad",
+    "Cifrado Nitro entre instancias": "Carriles con vidrio polarizado entre cocheras: en ciertos modelos de carro lo que viaja entre ellos va cifrado sin instalar nada",
+    "Recycle Bin de EBS": "Cesto de rescate donde cae por un tiempo lo que se tira por error"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+    "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_finding-types-iam.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/encryption-by-default.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/block-public-access-snapshots.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/data-protection.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/connect-linux-inst-eic.html"
+  ]
+}

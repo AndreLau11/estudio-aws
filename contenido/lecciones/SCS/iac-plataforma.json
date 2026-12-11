@@ -1,0 +1,355 @@
+{
+  "modulo": "iac-plataforma",
+  "examen": "SCS",
+  "orden": 4,
+  "titulo": "Infraestructura como codigo para gobernar: StackSets, Guard, Hooks, Service Catalog y RAM",
+  "imagen": "Constructora con planos",
+  "dominios": ["SCS-6"],
+  "objetivo": "Desplegar y hacer cumplir configuraciones de seguridad de forma consistente en todas las cuentas: elegir entre StackSets, Guard, Hooks, Service Catalog y RAM, y detectar la deriva.",
+  "tareas_guia": [
+    "Skill 6.2.1 Desplegar IaC entre cuentas (CloudFormation StackSets, CloudFormation Guard, cfn-lint)",
+    "Skill 6.2.2 Usar tags para organizar recursos en grupos de administracion",
+    "Skill 6.2.3 Desplegar y hacer cumplir politicas y configuraciones desde un origen central",
+    "Skill 6.2.4 Compartir recursos entre cuentas (Service Catalog, AWS RAM)"
+  ],
+  "calentamiento": [
+    {
+      "id": "iac-plataforma-c1",
+      "pregunta": "Quieres que la misma casa quede construida igual en muchas empresas del grupo, sin ir a cada obra a pedir cosas a mano. ¿Que usas?",
+      "opciones": {"A": "El plano escrito (plantilla) que la constructora levanta siempre igual", "B": "Una nota verbal al capataz de cada obra", "C": "Una visita a cada obra con la lista de pedidos"},
+      "correctas": ["A"],
+      "explicacion": "El plano escrito (infraestructura como codigo) hace que cualquiera levante la misma casa igual, y se puede revisar antes de construir."
+    },
+    {
+      "id": "iac-plataforma-c2",
+      "pregunta": "Se abre una empresa nueva en el holding y necesitas que reciba sola el plano de seguridad en cuanto entre al grupo. ¿Que usas?",
+      "opciones": {"A": "StackSets con permisos administrados por el servicio y despliegue automatico", "B": "Pedirle a cada empresa que copie el plano", "C": "Enviar el plano por correo"},
+      "correctas": ["A"],
+      "explicacion": "StackSets construye el mismo plano en varias ciudades y empresas; con los permisos administrados por el servicio, las empresas nuevas lo reciben solas."
+    },
+    {
+      "id": "iac-plataforma-c3",
+      "pregunta": "Alguien remodelo una casa a mano sin cambiar el plano. ¿Como se llama y que haces?",
+      "opciones": {"A": "Deriva (drift): se detecta y se vuelve a alinear la casa con el plano", "B": "Rollback: se demuele la casa", "C": "Change set: se aprueba la remodelacion sin mirar"},
+      "correctas": ["A"],
+      "explicacion": "La deriva es la remodelacion fuera del plano. Se detecta comparando la casa con el plano y se corrige para que vuelvan a coincidir."
+    },
+    {
+      "id": "iac-plataforma-c4",
+      "pregunta": "Quieres revisar el plano contra las reglas de seguridad de la empresa antes de construir. ¿Que haces?",
+      "opciones": {"A": "Escribir reglas como codigo y validar el plano contra ellas (Guard)", "B": "Construir y revisar despues", "C": "Esperar a que algun vecino se queje"},
+      "correctas": ["A"],
+      "explicacion": "Revisar el plano antes de construir es mas barato que corregir la obra; Guard evalua el plano contra reglas escritas como codigo."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "iac-plataforma-t1",
+      "titulo": "El plano como control de seguridad",
+      "analogia": "Con el plano escrito, cada casa sale igual y se puede revisar antes de construir. Si ademas la constructora trabaja con un gafete acotado (rol de servicio), solo puede construir lo que el plano permite aunque el arquitecto tenga la llave maestra.",
+      "concepto": "La infraestructura como codigo hace repetibles las configuraciones de seguridad y permite revisarlas antes del despliegue. Un rol de servicio de CloudFormation permite especificar explicitamente las acciones que CloudFormation puede ejecutar, que pueden diferir de las del usuario que lanza la pila: por ejemplo, limitar CloudFormation a acciones de EC2 aunque el usuario sea administrador. Si no se especifica, CloudFormation usa una sesion temporal generada con las credenciales del usuario.",
+      "clave_examen": "'Developers deploy stacks but must not exceed X' -> rol de servicio de CloudFormation con permisos acotados, no permisos amplios para cada desarrollador.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html"
+    },
+    {
+      "id": "iac-plataforma-t2",
+      "titulo": "StackSets: el mismo plano en varias empresas y ciudades",
+      "analogia": "El mismo plano se construye a la vez en varias empresas y ciudades. Con permisos administrados por el servicio, el holding abre la puerta de cada empresa y las nuevas reciben el plano solas; con permisos autoadministrados, tu mismo preparas los gafetes de cada empresa.",
+      "concepto": "Un StackSet es un contenedor de pilas que se despliegan en varias cuentas y Regiones con la misma plantilla. Con permisos autoadministrados creas los roles IAM necesarios para establecer la relacion de confianza entre la cuenta de administracion y las cuentas destino. Con permisos administrados por el servicio, la cuenta de administrador es la cuenta de administracion de la organizacion o un administrador delegado (hasta cinco registrados a la vez), y se puede habilitar el despliegue automatico: se crean pilas en cuentas nuevas que entran a la organizacion o a las OU destino y se retiran o conservan al salir. Se puede fijar el orden de Regiones, la tolerancia a fallos y la concurrencia.",
+      "clave_examen": "'Deploy a security baseline to all existing and future accounts of an OU' -> StackSets con permisos administrados por el servicio y despliegue automatico.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-concepts.html"
+    },
+    {
+      "id": "iac-plataforma-t3",
+      "titulo": "Guard, cfn-lint y Hooks: revisar el plano antes y vigilar en la obra",
+      "analogia": "Guard es la lista de reglas de seguridad que el arquitecto aplica al plano antes de entregarlo; cfn-lint es el corrector que revisa que el plano este bien dibujado; los Hooks son el inspector en la puerta de la obra que detiene o avisa cuando algo no cumple justo antes de construirlo.",
+      "concepto": "AWS CloudFormation Guard es una herramienta de politica como codigo, de codigo abierto: un DSL declarativo para expresar reglas y validar datos JSON o YAML (por ejemplo plantillas), con pruebas unitarias para las reglas. Guard no valida la sintaxis ni los valores permitidos de las plantillas (para eso se usa cfn-lint) y no aplica politicas del lado del servidor: para validar y exigir del lado del servidor se usan los CloudFormation Hooks, que inspeccionan la configuracion de los recursos antes de aprovisionarlos y fallan la operacion (la bloquean) o solo emiten una advertencia. Los controles proactivos de Control Tower se implementan con estos hooks.",
+      "clave_examen": "'Block non-compliant resources at deployment, server side' -> CloudFormation Hooks. 'Check templates in CI/CD before deploying' -> Guard (reglas) y cfn-lint (sintaxis y estructura).",
+      "fuente": "https://docs.aws.amazon.com/cfn-guard/latest/ug/what-is-guard.html"
+    },
+    {
+      "id": "iac-plataforma-t4",
+      "titulo": "Deriva: cuando alguien remodela sin cambiar el plano",
+      "analogia": "Alguien cambio un cuarto a mano, sin pasar por el plano. La casa ya no coincide con el plano, y eso complica cualquier remodelacion o demolicion futura. Se compara la casa real con el plano y se vuelve a alinear.",
+      "concepto": "Los usuarios pueden cambiar recursos fuera de CloudFormation, directamente en el servicio que los creo, por accidente o para atender una urgencia. La deteccion de deriva identifica los recursos de una pila cuya configuracion cambio fuera de CloudFormation: compara los valores esperados (los de la plantilla y los parametros) con los reales de cada propiedad. Un recurso se considera derivado si alguna propiedad difiere o si fue eliminado, y una pila esta derivada si alguno de sus recursos lo esta. Despues se corrige actualizando el recurso o la plantilla para que vuelvan a coincidir.",
+      "clave_examen": "'Someone modified a security group manually; find which resources no longer match the template' -> deteccion de deriva de CloudFormation, no una stack policy.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html"
+    },
+    {
+      "id": "iac-plataforma-t5",
+      "titulo": "Stack policy: candado de emergencia durante actualizaciones",
+      "analogia": "La stack policy es un candado en el plano que impide remodelar ciertas partes de la casa durante una actualizacion. No es el reglamento de quien puede entrar a la obra: para eso esta la credencial.",
+      "concepto": "Una stack policy es un documento JSON que define que acciones de actualizacion se pueden hacer sobre recursos designados. Cuando se define una, todos los recursos de la pila quedan protegidos por defecto y se permite actualizar los que se indican con un Allow explicito. Solo hay una por pila y se aplica a todos los usuarios que intenten actualizarla. Se aplica unicamente durante actualizaciones de pila y no es un control de acceso: es un mecanismo de seguridad adicional para evitar actualizaciones accidentales. Para controlar acceso a acciones y recursos se usa IAM.",
+      "clave_examen": "Stack policy = evitar que una actualizacion toque un recurso critico (p. ej. la base de datos de produccion); no sustituye a IAM ni detecta cambios manuales.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/protect-stack-resources.html"
+    },
+    {
+      "id": "iac-plataforma-t6",
+      "titulo": "Secretos en las plantillas: referencias dinamicas",
+      "analogia": "El plano no debe llevar escrita la clave de la caja fuerte. Lleva una referencia a donde pedirla cuando se construye, y si la clave rota, el plano sigue funcionando.",
+      "concepto": "Para usar credenciales o valores secretos guardados en Secrets Manager dentro de plantillas de CloudFormation se usan referencias dinamicas secretsmanager. Las practicas recomendadas: guardar credenciales en Secrets Manager y usar referencias sin version (sin version-stage ni version-id) para que la rotacion automatica funcione sin cambiar la plantilla, y reservar las referencias con version a casos como pruebas o rollback. CloudFormation no rastrea que version de un secreto se uso en despliegues anteriores.",
+      "clave_examen": "'Do not store the database password in the template or parameters' -> referencia dinamica a Secrets Manager (sin version para rotacion).",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html"
+    },
+    {
+      "id": "iac-plataforma-t7",
+      "titulo": "Etiquetas: para organizar y para decidir acceso",
+      "analogia": "Las etiquetas son los rotulos pegados a cada bien de las obras: sirven para agrupar por departamento o ambiente y, con el reglamento adecuado, para que un gafete abra solo lo que tiene su misma etiqueta (ABAC, modulo iam). El holding puede exigir etiquetar igual en todas las empresas con una regla corporativa de etiquetas (tag policy, modulo organizations).",
+      "concepto": "Un tag es una etiqueta con una clave y un valor opcional que sirve para categorizar recursos por proposito, equipo, ambiente u otros criterios. Con tags se pueden controlar permisos: aws:ResourceTag/clave compara con las etiquetas del recurso y aws:RequestTag/clave limita las etiquetas que se pueden pasar en una peticion. Como los tags deciden acceso en ABAC, quien pueda cambiarlos puede cambiar su acceso, por lo que conviene controlar quien puede etiquetar. Un esquema consistente de etiquetas habilita agrupar para administracion, costos y automatizacion.",
+      "clave_examen": "'Group resources by department, cost center and environment' -> tags consistentes; 'allow access when tags match' -> ABAC con aws:ResourceTag.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_tags.html"
+    },
+    {
+      "id": "iac-plataforma-t8",
+      "titulo": "Service Catalog: solo planos aprobados",
+      "analogia": "El catalogo de la sala de control (modulo monitoreo) muestra solo los servicios aprobados. Aqui el empleado elige un plano aprobado del catalogo y la constructora lo levanta con su propio gafete, sin que el empleado tenga permisos para construir por su cuenta.",
+      "concepto": "AWS Service Catalog permite crear y administrar catalogos de servicios de TI aprobados. Los administradores agrupan productos en portafolios, agregan restricciones (constraints) y etiquetas de recurso para usar al aprovisionar y dan acceso al portafolio mediante IAM; los usuarios lanzan solo los productos aprobados. Una restriccion de lanzamiento (launch constraint) especifica el rol IAM que Service Catalog asume cuando el usuario lanza, actualiza o termina un producto, de modo que el usuario no necesita los permisos de los servicios subyacentes. Los portafolios se comparten por referencia (cuenta a cuenta o con Organizations) o como copia desplegada con StackSets.",
+      "clave_examen": "'Users must launch only approved architectures without permissions to the underlying services' -> producto de Service Catalog con restriccion de lanzamiento (rol).",
+      "fuente": "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/constraints-launch.html"
+    },
+    {
+      "id": "iac-plataforma-t9",
+      "titulo": "AWS RAM: un bien del grupo que las demas empresas usan",
+      "analogia": "Una empresa compra una maquina y las demas la usan como si fuera suya, sin que cada una compre la propia. Dentro del holding no hace falta enviar invitaciones: las empresas autorizadas la usan directamente.",
+      "concepto": "AWS RAM permite compartir recursos de forma segura entre cuentas de AWS, con toda la organizacion o con OU especificas y con roles y usuarios IAM para los tipos de recurso admitidos. Dentro de Organizations hay que habilitar primero el uso compartido con Organizations; al compartir con la organizacion, RAM no envia invitaciones y los principales ganan acceso directamente. Evita duplicar recursos y mantener politicas identicas en cada cuenta, y ofrece visibilidad y auditoria mediante CloudWatch y CloudTrail. Los permisos administrados por el cliente permiten aplicar el minimo privilegio.",
+      "clave_examen": "'Share a resource with all accounts of an OU without enumerating accounts or sending invitations' -> RAM con sharing de Organizations habilitado.",
+      "fuente": "https://docs.aws.amazon.com/ram/latest/userguide/getting-started-sharing.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "iac-plataforma-p1",
+      "despues_de": "iac-plataforma-t2",
+      "pregunta_libre": "Necesitas que cada cuenta existente y futura de la OU Workloads tenga el mismo rol de auditoria, sin crear roles de confianza a mano en cada cuenta. ¿Que usas y que opcion activas?",
+      "respuesta": "CloudFormation StackSets con permisos administrados por el servicio, dirigido a la OU, con el despliegue automatico habilitado.",
+      "nucleo": "StackSets con permisos administrados por el servicio y despliegue automatico"
+    },
+    {
+      "id": "iac-plataforma-p2",
+      "despues_de": "iac-plataforma-t3",
+      "pregunta_libre": "¿Cual es la diferencia entre validar plantillas con Guard en el pipeline y usar un CloudFormation Hook, y cual bloquea del lado del servidor?",
+      "respuesta": "Guard evalua reglas contra la plantilla antes del despliegue (del lado del cliente, en CI/CD) y no aplica del lado del servidor. Un Hook se ejecuta en CloudFormation justo antes de aprovisionar y puede fallar la operacion para bloquearla o emitir una advertencia.",
+      "nucleo": "Guard antes; Hook del lado del servidor bloquea o advierte"
+    },
+    {
+      "id": "iac-plataforma-p3",
+      "despues_de": "iac-plataforma-t4",
+      "pregunta_libre": "Un ingeniero cambio una regla de un security group desde la consola, fuera de CloudFormation. ¿Que funcion detecta ese cambio y con que compara?",
+      "respuesta": "La deteccion de deriva de CloudFormation: compara los valores esperados de la plantilla y los parametros con los valores reales de las propiedades del recurso.",
+      "nucleo": "Deteccion de deriva; plantilla frente a recurso real"
+    },
+    {
+      "id": "iac-plataforma-p4",
+      "despues_de": "iac-plataforma-t6",
+      "pregunta_libre": "¿Como evitas poner la contrasena de una base de datos en texto en la plantilla y como mantienes la rotacion automatica?",
+      "respuesta": "Guardarla en Secrets Manager y usar una referencia dinamica secretsmanager sin especificar version, de modo que la rotacion funcione sin cambiar la plantilla.",
+      "nucleo": "Referencia dinamica a Secrets Manager sin version"
+    }
+  ],
+  "pares": [
+    {
+      "a": "CloudFormation Guard",
+      "b": "CloudFormation Hooks",
+      "a_es": "Reglas de seguridad que el arquitecto aplica al plano antes de entregarlo (CI/CD, del lado del cliente)",
+      "b_es": "Inspector en la puerta de la obra que detiene o avisa justo antes de construir (del lado del servidor)",
+      "como_distinguir": "¿Revisar la plantilla en el pipeline? Guard. ¿Exigir en CloudFormation que no se aprovisione lo no conforme? Hooks."
+    },
+    {
+      "a": "StackSets administrado por el servicio",
+      "b": "StackSets autoadministrado",
+      "a_es": "El holding abre las puertas por ti; las empresas nuevas reciben el plano solas",
+      "b_es": "Preparas tu mismo los gafetes de confianza de cada empresa",
+      "como_distinguir": "¿Organizacion con despliegue automatico a cuentas nuevas? Administrado por el servicio. ¿Cuentas fuera de Organizations? Autoadministrado."
+    },
+    {
+      "a": "Stack policy",
+      "b": "Politica IAM",
+      "a_es": "Candado del plano que impide actualizar un recurso concreto (solo durante actualizaciones)",
+      "b_es": "Reglamento de credenciales que decide quien puede hacer que (modulo iam)",
+      "como_distinguir": "¿Proteger un recurso critico de actualizaciones accidentales? Stack policy. ¿Controlar acceso de personas y roles? IAM."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "iac-plataforma-m1",
+      "dominio": "SCS-6",
+      "seleccion": 1,
+      "enunciado": "A company manages 120 AWS accounts in AWS Organizations, grouped in an OU named Workloads. The security team must deploy the same IAM role and AWS Config settings to every current account of the OU and automatically to any account that is created in or moved to the OU in the future. The team does not want to create trust roles manually in each account. Which solution meets these requirements with the LEAST operational effort?",
+      "enunciado_es": "Una empresa administra 120 cuentas de AWS en AWS Organizations, agrupadas en una OU llamada Workloads. El equipo de seguridad debe desplegar el mismo rol IAM y la misma configuración de AWS Config en todas las cuentas actuales de la OU y, de forma automática, en cualquier cuenta que se cree en la OU o se mueva a ella en el futuro. El equipo no quiere crear roles de confianza manualmente en cada cuenta. ¿Qué solución cumple estos requisitos con el MENOR esfuerzo operativo?",
+      "opciones": {
+        "A": "Create an AWS CloudFormation StackSet with service-managed permissions that targets the Workloads OU and enable automatic deployments",
+        "B": "Create a StackSet with self-managed permissions and create the administration and execution roles manually in each account",
+        "C": "Write a script that runs aws cloudformation create-stack in each account every week",
+        "D": "Attach an SCP to the Workloads OU that allows only the required IAM role and Config settings"
+      },
+      "opciones_es": {
+        "A": "Crear un StackSet de AWS CloudFormation con permisos administrados por el servicio que apunte a la OU Workloads y habilitar los despliegues automáticos",
+        "B": "Crear un StackSet con permisos autoadministrados y crear manualmente los roles de administración y de ejecución en cada cuenta",
+        "C": "Escribir un script que ejecute aws cloudformation create-stack en cada cuenta cada semana",
+        "D": "Adjuntar a la OU Workloads una SCP que permita solo el rol IAM y la configuración de Config requeridos"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "future accounts automatically + no trust roles by hand",
+      "explicacion": "El mismo plano se construye en todas las empresas de la division y, con permisos administrados por el servicio y despliegue automatico, las nuevas lo reciben solas; el holding abre las puertas, no tu.",
+      "distractores": {
+        "B": "Los permisos autoadministrados exigen crear los roles de confianza a mano en cada cuenta, justo lo que no se quiere.",
+        "C": "Un script semanal es manual, tarda en cubrir cuentas nuevas y exige operar credenciales en cada cuenta.",
+        "D": "Una SCP limita permisos; no despliega recursos."
+      },
+      "regla": "Baseline en todas las cuentas de una OU, presentes y futuras -> StackSets con permisos administrados por el servicio y despliegue automatico.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html"
+    },
+    {
+      "id": "iac-plataforma-m2",
+      "dominio": "SCS-6",
+      "seleccion": 2,
+      "enunciado": "A security team wants to stop Amazon S3 buckets without default encryption from being deployed through AWS CloudFormation. The team needs fast feedback for developers before they push a change, and also needs a control that runs in CloudFormation itself and prevents non-compliant resources from being provisioned even if someone skips the pipeline. Which TWO actions meet these requirements? (Select TWO.)",
+      "enunciado_es": "Un equipo de seguridad quiere evitar que se desplieguen mediante AWS CloudFormation buckets de Amazon S3 sin cifrado por defecto. El equipo necesita dar a los desarrolladores retroalimentación rápida antes de que suban un cambio y, además, un control que se ejecute en el propio CloudFormation y evite aprovisionar recursos no conformes aunque alguien se salte el pipeline. ¿Qué DOS acciones cumplen estos requisitos? (Elige DOS.)",
+      "opciones": {
+        "A": "Write CloudFormation Guard rules for the encryption requirement and run the Guard CLI in the CI/CD pipeline",
+        "B": "Activate a CloudFormation Hook that checks the bucket encryption configuration and is set to fail the operation for non-compliant resources",
+        "C": "Rely on cfn-lint alone, because it enforces company security policies on the server side",
+        "D": "Attach a stack policy that denies updates to S3 buckets",
+        "E": "Run drift detection nightly and delete buckets that drifted"
+      },
+      "opciones_es": {
+        "A": "Escribir reglas de CloudFormation Guard para el requisito de cifrado y ejecutar la CLI de Guard en el pipeline de CI/CD",
+        "B": "Activar un Hook de CloudFormation que revise la configuración de cifrado del bucket y esté configurado para fallar la operación con los recursos no conformes",
+        "C": "Confiar solo en cfn-lint, porque aplica las políticas de seguridad de la empresa del lado del servidor",
+        "D": "Adjuntar una stack policy que deniegue las actualizaciones de los buckets de S3",
+        "E": "Ejecutar la detección de deriva cada noche y eliminar los buckets que hayan derivado"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "fast feedback before push + server-side enforcement even if the pipeline is skipped",
+      "explicacion": "Guard es la lista de reglas que se aplica al plano antes de entregarlo (retroalimentacion rapida en el pipeline), y el Hook es el inspector en la puerta de la obra que detiene lo no conforme dentro de CloudFormation, incluso si alguien se salta el pipeline.",
+      "distractores": {
+        "C": "cfn-lint revisa sintaxis y estructura de plantillas, no hace cumplir politicas de la empresa del lado del servidor.",
+        "D": "Una stack policy solo protege recursos de actualizaciones; no revisa que un bucket nuevo tenga cifrado.",
+        "E": "La deriva detecta cambios fuera de CloudFormation despues del hecho; no previene el aprovisionamiento ni es una politica de cifrado."
+      },
+      "regla": "Politica como codigo antes del despliegue -> Guard (y cfn-lint para sintaxis); exigir del lado del servidor -> CloudFormation Hooks.",
+      "fuente": "https://docs.aws.amazon.com/cfn-guard/latest/ug/what-is-guard.html"
+    },
+    {
+      "id": "iac-plataforma-m3",
+      "dominio": "SCS-6",
+      "seleccion": 1,
+      "enunciado": "During an audit, a security engineer discovers that an operator changed the inbound rules of a security group in the console. The security group was created by an AWS CloudFormation stack. The engineer must identify which stack resources no longer match the template across the company's stacks, and then bring them back to the expected configuration. Which approach should the engineer use?",
+      "enunciado_es": "Durante una auditoría, un ingeniero de seguridad descubre que un operador cambió las reglas de entrada de un security group en la consola. El security group fue creado por una pila de AWS CloudFormation. El ingeniero debe identificar qué recursos de las pilas de la empresa ya no coinciden con la plantilla y luego devolverlos a la configuración esperada. ¿Qué enfoque debe usar el ingeniero?",
+      "opciones": {
+        "A": "Run CloudFormation drift detection on the stacks and update the drifted resources or template so that they match again",
+        "B": "Create a change set for each stack and execute it without reviewing the differences",
+        "C": "Add a stack policy so that the console cannot change the security group again",
+        "D": "Delete the stack and create it again from the template every time a change is found"
+      },
+      "opciones_es": {
+        "A": "Ejecutar la detección de deriva de CloudFormation en las pilas y actualizar los recursos derivados o la plantilla para que vuelvan a coincidir",
+        "B": "Crear un change set para cada pila y ejecutarlo sin revisar las diferencias",
+        "C": "Agregar una stack policy para que la consola no pueda volver a cambiar el security group",
+        "D": "Eliminar la pila y crearla de nuevo desde la plantilla cada vez que se encuentre un cambio"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "changed in the console / no longer match the template",
+      "explicacion": "La casa fue remodelada fuera del plano. Se detecta comparando la casa real con el plano (deriva) y despues se corrige para que coincidan.",
+      "distractores": {
+        "B": "Ejecutar un change set sin revisar no identifica que cambio fuera de CloudFormation y es riesgoso.",
+        "C": "La stack policy solo aplica durante actualizaciones de la pila y no impide cambios hechos desde la consola.",
+        "D": "Demoler y reconstruir es desproporcionado y puede causar interrupciones; primero se detecta y se corrige."
+      },
+      "regla": "Cambios fuera de CloudFormation -> deteccion de deriva; la stack policy solo protege durante actualizaciones de la pila.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html"
+    },
+    {
+      "id": "iac-plataforma-m4",
+      "dominio": "SCS-6",
+      "seleccion": 1,
+      "enunciado": "A company wants its application teams to provision only pre-approved architectures, such as a hardened EC2 web tier, in their own accounts. The application teams must not have permissions to create the underlying resources directly, and the security team wants to control the allowed parameters and keep a single version of each architecture. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa quiere que sus equipos de aplicaciones aprovisionen solo arquitecturas preaprobadas, como una capa web de EC2 endurecida, en sus propias cuentas. Los equipos de aplicaciones no deben tener permisos para crear directamente los recursos subyacentes, y el equipo de seguridad quiere controlar los parámetros permitidos y mantener una sola versión de cada arquitectura. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Publish the architectures as AWS Service Catalog products in a portfolio with a launch constraint that specifies an IAM role, and give the teams access to the portfolio",
+        "B": "Give each team the PowerUserAccess managed policy and a document with the approved templates",
+        "C": "Share the CloudFormation templates in an Amazon S3 bucket and ask teams to create stacks with their own permissions",
+        "D": "Create an SCP that denies all EC2 actions to the application teams"
+      },
+      "opciones_es": {
+        "A": "Publicar las arquitecturas como productos de AWS Service Catalog en un portafolio con una restricción de lanzamiento que especifique un rol IAM y dar a los equipos acceso al portafolio",
+        "B": "Dar a cada equipo la política administrada PowerUserAccess y un documento con las plantillas aprobadas",
+        "C": "Compartir las plantillas de CloudFormation en un bucket de Amazon S3 y pedir a los equipos que creen pilas con sus propios permisos",
+        "D": "Crear una SCP que deniegue todas las acciones de EC2 a los equipos de aplicaciones"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "pre-approved architectures + no permissions to create resources directly",
+      "explicacion": "El catalogo entrega solo planos aprobados y la constructora los levanta con su propio gafete (rol de la restriccion de lanzamiento), asi que el equipo no necesita permisos para construir por su cuenta.",
+      "distractores": {
+        "B": "PowerUserAccess da permisos amplios y un documento no obliga a usar las plantillas aprobadas.",
+        "C": "Los equipos necesitarian permisos propios para crear los recursos y nada impide modificar las plantillas.",
+        "D": "Una SCP que deniega EC2 tambien impediria lanzar las arquitecturas aprobadas."
+      },
+      "regla": "Arquitecturas aprobadas sin dar permisos de creacion -> Service Catalog con restriccion de lanzamiento (rol IAM).",
+      "fuente": "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/constraints-launch.html"
+    },
+    {
+      "id": "iac-plataforma-m5",
+      "dominio": "SCS-6",
+      "seleccion": 2,
+      "enunciado": "A central networking account owns a resource that must be usable by all accounts in the OU named Workloads. The security team wants to avoid duplicating the resource and its policies in each account, and does not want to list every account ID or exchange invitations. The accounts belong to the same AWS Organizations organization. Which TWO actions should the team take? (Select TWO.)",
+      "enunciado_es": "Una cuenta central de redes es dueña de un recurso que deben poder usar todas las cuentas de la OU llamada Workloads. El equipo de seguridad quiere evitar duplicar el recurso y sus políticas en cada cuenta y no quiere listar cada ID de cuenta ni intercambiar invitaciones. Las cuentas pertenecen a la misma organización de AWS Organizations. ¿Qué DOS acciones debe realizar el equipo? (Elige DOS.)",
+      "opciones": {
+        "A": "Enable resource sharing with AWS Organizations in AWS Resource Access Manager (AWS RAM)",
+        "B": "Create a resource share and specify the Workloads OU as the principal",
+        "C": "Send a sharing invitation to the root user email of each account in the OU",
+        "D": "Copy the resource into every account and replicate its policies with a script",
+        "E": "Create an IAM user in each account and share its access keys with the networking account"
+      },
+      "opciones_es": {
+        "A": "Habilitar el uso compartido con AWS Organizations en AWS Resource Access Manager (AWS RAM)",
+        "B": "Crear un resource share y especificar la OU Workloads como principal",
+        "C": "Enviar una invitación de uso compartido al correo del usuario root de cada cuenta de la OU",
+        "D": "Copiar el recurso en cada cuenta y replicar sus políticas con un script",
+        "E": "Crear un usuario IAM en cada cuenta y compartir sus access keys con la cuenta de redes"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "all accounts in the OU + no duplication + no invitations",
+      "explicacion": "El bien del grupo lo compra una empresa y las demas lo usan: se habilita el uso compartido dentro del holding y se comparte con la division completa, sin invitaciones ni copias.",
+      "distractores": {
+        "C": "Dentro de una organizacion con el uso compartido habilitado, RAM no envia invitaciones.",
+        "D": "Duplicar recursos obliga a mantener identicas las politicas en cada cuenta, justo lo que RAM evita.",
+        "E": "Usuarios con access keys son credenciales permanentes y no son la forma de compartir recursos."
+      },
+      "regla": "Compartir un recurso con una OU entera -> habilitar RAM con Organizations y crear un resource share hacia la OU; sin invitaciones ni copias.",
+      "fuente": "https://docs.aws.amazon.com/ram/latest/userguide/getting-started-sharing.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cumplimiento-auditoria",
+    "pregunta": "Si la constructora entrega obras iguales en varias ciudades, ¿como hace la notaria para dejar constancia de que cada obra cumple el reglamento y que hace cuando alguna no lo cumple?"
+  },
+  "reglas": [
+    "Baseline en cuentas presentes y futuras de una organizacion -> StackSets con permisos administrados por el servicio y despliegue automatico.",
+    "Antes del despliegue (CI/CD) -> Guard (reglas) y cfn-lint (sintaxis); del lado del servidor, bloquear o advertir -> CloudFormation Hooks.",
+    "Cambios hechos fuera de CloudFormation -> deteccion de deriva; la stack policy solo protege recursos de actualizaciones, no es control de acceso.",
+    "Secretos en plantillas -> referencia dinamica a Secrets Manager sin version para que funcione la rotacion.",
+    "Arquitecturas aprobadas sin dar permisos de creacion -> Service Catalog con restriccion de lanzamiento (rol IAM).",
+    "Compartir recursos con una OU entera -> RAM con sharing de Organizations habilitado; sin invitaciones ni duplicados.",
+    "Tags consistentes para agrupar y para ABAC; protege quien puede cambiarlos."
+  ],
+  "elementos_nuevos": {
+    "CloudFormation Guard": "Lista de reglas de seguridad que el arquitecto aplica al plano antes de entregarlo",
+    "cfn-lint": "Corrector que revisa que el plano este bien dibujado (sintaxis y estructura) antes de construir",
+    "CloudFormation Hooks": "Inspector en la puerta de la obra que detiene o avisa cuando algo no cumple justo antes de construirlo",
+    "Referencia dinamica a Secrets Manager": "En el plano va escrito donde pedir la clave de la caja fuerte, no la clave misma",
+    "Restriccion de lanzamiento (Service Catalog)": "Gafete de la constructora con el que se levanta el plano aprobado, para que quien lo pide no necesite permisos de construccion"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-concepts.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html",
+    "https://docs.aws.amazon.com/cfn-guard/latest/ug/what-is-guard.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/protect-stack-resources.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_tags.html",
+    "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/constraints-launch.html",
+    "https://docs.aws.amazon.com/ram/latest/userguide/getting-started-sharing.html"
+  ]
+}

@@ -1,0 +1,415 @@
+{
+  "modulo": "api-gateway",
+  "examen": "DVA",
+  "orden": 15,
+  "titulo": "API Gateway para el desarrollador: integraciones, autorizadores, stages, CORS, caché y throttling",
+  "imagen": "Ventanilla de atencion al publico",
+  "dominios": [
+    "DVA-1",
+    "DVA-2",
+    "DVA-3",
+    "DVA-4"
+  ],
+  "objetivo": "Construir y proteger una API con API Gateway: elegir el tipo de API y la integración, devolver el formato correcto desde Lambda, autorizar con IAM, Lambda o Cognito/JWT, separar ambientes con stages y resolver errores de CORS, 429 y caché.",
+  "tareas_guia": [
+    "Task 1.1 Desarrollar código para aplicaciones en AWS: crear y mantener APIs (transformaciones, validación de solicitudes)",
+    "Task 2.1 Autenticación y autorización: autorizadores de API Gateway (IAM, Lambda, Cognito/JWT)",
+    "Task 3.1 y 3.2: stages y endpoints de API Gateway, mock APIs, pruebas de APIs por ambiente",
+    "Task 4.3 Optimización: caché y límites (throttling) de la API"
+  ],
+  "calentamiento": [
+    {
+      "id": "apigw-c1",
+      "pregunta": "La ventanilla te dice \"se acabaron los turnos, vuelva a intentar\". ¿Qué código HTTP recibe tu cliente?",
+      "opciones": {
+        "A": "429 Too Many Requests",
+        "B": "403 Forbidden",
+        "C": "502 Bad Gateway"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "El aviso de turnos agotados es el 429: tu cliente debe esperar y reintentar de forma controlada."
+    },
+    {
+      "id": "apigw-c2",
+      "pregunta": "La ventanilla quiere tener a mano las respuestas más pedidas para no molestar a la oficina cada vez. ¿Qué activas en el stage?",
+      "opciones": {
+        "A": "Throttling",
+        "B": "Caching",
+        "C": "CORS"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "El caché de la ventanilla guarda la respuesta del backend durante un tiempo (TTL) y la entrega sin volver a la oficina."
+    },
+    {
+      "id": "apigw-c3",
+      "pregunta": "Antes de atender, la ventanilla revisa la identificación de quien llega. ¿Cómo se llama esa revisión en API Gateway?",
+      "opciones": {
+        "A": "Stage variable",
+        "B": "Authorizer",
+        "C": "Mock integration"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "El authorizer revisa la identificación (IAM, Lambda o Cognito/JWT) antes de dejar pasar la solicitud a la oficina."
+    },
+    {
+      "id": "apigw-c4",
+      "pregunta": "Quieres una ventanilla de prueba y otra oficial para la misma API. ¿Cómo se llama cada una?",
+      "opciones": {
+        "A": "Stage",
+        "B": "Usage plan",
+        "C": "Resource policy"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "Cada stage es una ventanilla con su propia URL, por ejemplo dev y prod, atendiendo un despliegue de la API."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "apigw-t1",
+      "titulo": "REST API, HTTP API y WebSocket API",
+      "analogia": "Hay tres tipos de ventanilla: la completa (con todos los servicios), la express más barata y la línea abierta donde la conversación no se corta.",
+      "concepto": "AWS recomienda HTTP APIs para los casos en que no necesitas las funciones de las REST APIs, y a menor precio. Elige REST API si necesitas claves de API, límites por cliente (usage plans), validación de solicitudes, caché de la API, canary release, integración con AWS WAF, transformación del cuerpo de la solicitud o endpoints privados. Las HTTP APIs no tienen API keys, caché ni validación de solicitudes, pero sí autorizadores JWT, CORS y despliegues automáticos. Las WebSocket APIs mantienen una conexión bidireccional abierta.",
+      "clave_examen": "\"Needs API keys, per-client throttling, request validation or caching\" -> REST API. \"Lowest cost, only JWT authorization and proxy to Lambda\" -> HTTP API.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html"
+    },
+    {
+      "id": "apigw-t2",
+      "titulo": "Integración proxy de Lambda: el evento y la respuesta",
+      "analogia": "En la integración proxy la ventanilla pasa el formulario completo tal cual al taxi (Lambda) y le exige que regrese con el formulario de respuesta bien llenado; si lo regresa mal, la ventanilla avisa que algo falló.",
+      "concepto": "Con la integración proxy de Lambda (tipo AWS_PROXY) la función recibe un evento JSON con la solicitud completa (headers, pathParameters, stageVariables, body, etc.) y debe devolver exactamente este formato: statusCode, headers, body (cadena) e isBase64Encoded. Si la salida tiene otro formato, API Gateway devuelve un error 502 Bad Gateway. Para un error del cliente devuelves tú el código, por ejemplo 400, sin lanzar excepción.\n```python\ndef lambda_handler(event, context):\n    if not event.get('pathParameters'):\n        return {'statusCode': 400, 'body': 'Missing id'}\n    return {'statusCode': 200,\n            'headers': {'Content-Type': 'application/json'},\n            'body': '{\"ok\": true}',\n            'isBase64Encoded': False}\n```",
+      "clave_examen": "\"API returns 502 Bad Gateway with Lambda proxy integration\" -> la función no devolvió el formato (statusCode, body como string).",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-lambda-proxy-integrations.html"
+    },
+    {
+      "id": "apigw-t3",
+      "titulo": "Integración no proxy, mapeo y mock",
+      "analogia": "En la no proxy la ventanilla reescribe el formulario (mapping template) antes de pasarlo y reescribe la respuesta antes de devolverla; la mock es la ventanilla que contesta sola sin molestar a ninguna oficina.",
+      "concepto": "Los tipos de integración son AWS_PROXY (Lambda proxy), AWS (Lambda custom y otras acciones de servicios AWS, donde configuras tú la solicitud y la respuesta de integración y los mapeos de datos), HTTP_PROXY, HTTP y MOCK. En la integración no proxy puedes reutilizar plantillas de mapeo para endpoints con formatos parecidos. La integración MOCK hace que API Gateway responda a la solicitud sin llamar a ningún backend, útil para probar una API antes de tener el backend y para respuestas simples.",
+      "clave_examen": "\"Backend expects a different request format than the client sends\" -> integración no proxy con mapping template. \"Test the API before the backend exists\" -> mock integration.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-integration-types.html"
+    },
+    {
+      "id": "apigw-t4",
+      "titulo": "Validación de solicitudes",
+      "analogia": "La ventanilla revisa que el formulario venga completo antes de pasarlo a la oficina; así la oficina no pierde tiempo con formularios mal llenados.",
+      "concepto": "En una REST API puedes pedir a API Gateway una validación básica antes de la integración: que los parámetros requeridos (URI, query string, headers) estén presentes y no vacíos (solo comprueba que existan, no su tipo ni formato) y que el cuerpo cumpla un modelo (esquema) para su content type. Si falla, API Gateway rechaza la solicitud con un 400 sin llamar al backend y publica el resultado en CloudWatch Logs. Se define un request validator y se asigna a cada método.",
+      "clave_examen": "\"Reject malformed requests without invoking the Lambda function\" -> request validator con modelo en el método (REST API).",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-method-request-validation.html"
+    },
+    {
+      "id": "apigw-t5",
+      "titulo": "Stages y variables de stage",
+      "analogia": "Cada stage es una ventanilla distinta (prueba, oficial) con su propia URL; las variables de stage son notas pegadas en cada ventanilla que cambian qué oficina atiende.",
+      "concepto": "Un stage es un estado del despliegue de la API con su propia URL. Las variables de stage son pares clave-valor, como variables de entorno, que usas en la configuración de la API y en las plantillas de mapeo, por ejemplo para apuntar a otro host HTTP o a otra función Lambda por stage (${stageVariables.url}). Si usas una variable de stage como nombre de función Lambda, debes dar permiso a esa función manualmente con aws lambda add-permission. No puedes usar una variable de stage para cambiar el tipo de integración (de HTTP proxy a Lambda proxy, por ejemplo).",
+      "clave_examen": "\"Same API, different Lambda function or backend URL per environment\" -> stage variables. Si usas el nombre de la función en una variable, falta lambda add-permission.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/stage-variables.html"
+    },
+    {
+      "id": "apigw-t6",
+      "titulo": "Canary release en un stage",
+      "analogia": "Atender con la ventanilla nueva solo a un pequeño porcentaje de clientes mientras el resto sigue con la oficial, y pasar a todos cuando las métricas se vean bien.",
+      "concepto": "En un canary release la misma etapa de producción mantiene la versión base y le añade una versión canary de la API. El tráfico se reparte al azar con una proporción configurada; normalmente el canary recibe un porcentaje pequeño. Puedes ajustar el porcentaje y, cuando las métricas cumplen tus requisitos, promover el canary a producción y desactivarlo. Es una función de las REST APIs (las HTTP APIs no tienen canary release).",
+      "clave_examen": "\"Send 10% of traffic to the new API version, roll back easily\" -> canary release en el stage (REST API).",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/canary-release.html"
+    },
+    {
+      "id": "apigw-t7",
+      "titulo": "Autorizadores: IAM, Lambda y Cognito/JWT",
+      "analogia": "Revisar la identificación antes de atender, con tres formas: el sello de AWS firmado, un empleado que investiga a quien llega, o el carnet del club de socios (Cognito) con firma digital.",
+      "concepto": "Un Lambda authorizer recibe la identidad del que llama y devuelve una política IAM y un identificador de principal; si no devuelve ambos, la llamada falla. Existen dos tipos: TOKEN (identidad en un bearer token, p. ej. JWT u OAuth) y REQUEST (headers, query string, stage variables, etc.). Con caché de autorización habilitada, API Gateway guarda la política y no vuelve a invocar la función; asegúrate de que la política aplique a todos los recursos y métodos de la API. Una política que niega devuelve 403 ACCESS_DENIED y un token ausente o inválido, 401 UNAUTHORIZED. Con un user pool de Cognito, el cliente inicia sesión, obtiene el ID token (autoriza por claims) o el access token (autoriza por scopes) y lo manda en el header Authorization. En HTTP APIs, el JWT authorizer valida firma, iss, aud o client_id, exp y scopes sin escribir una función Lambda.",
+      "clave_examen": "\"Validate a Cognito token without writing code\" -> Cognito authorizer (REST) o JWT authorizer (HTTP). \"Custom logic, e.g. check a database or a SAML assertion\" -> Lambda authorizer.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-use-lambda-authorizer.html"
+    },
+    {
+      "id": "apigw-t8",
+      "titulo": "API keys y usage plans: no son autenticación",
+      "analogia": "La ficha de cliente con cupo de turnos sirve para medir y limitar cuántos turnos usa cada cliente, no para comprobar quién es; para eso está la identificación.",
+      "concepto": "Un usage plan limita (throttling y cuota) las solicitudes de cada API key y los límites se agregan entre todos los stages del plan. Estos límites son de mejor esfuerzo: un cliente puede excederlos en algunos casos. AWS indica no usar API keys para autenticar ni autorizar: quien tiene una key válida de una API de un plan puede acceder a todas las APIs de ese plan. Para controlar el acceso usa un rol IAM, un Lambda authorizer o un user pool de Cognito.",
+      "clave_examen": "\"Limit each customer to N requests per second\" -> usage plan + API key. \"Authenticate users\" -> nunca API keys: IAM, Lambda authorizer o Cognito.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html"
+    },
+    {
+      "id": "apigw-t9",
+      "titulo": "Throttling y errores 429",
+      "analogia": "El cubo de fichas de la ventanilla se rellena a ritmo fijo y permite una ráfaga hasta su capacidad; cuando se vacía, el cliente recibe \"se acabaron los turnos\".",
+      "concepto": "API Gateway usa un token bucket: la tasa es la velocidad de reposición de tokens (solicitudes por segundo) y la ráfaga es el tamaño máximo del cubo. Al pasar los límites, devuelve 429 Too Many Requests y el cliente debe reenviar las solicitudes limitando su ritmo. La cuota por defecto por cuenta y por Región es de 10,000 RPS con ráfaga de 5,000 (algunas Regiones tienen 2,500 y 1,250) y se puede pedir un aumento de la tasa; la ráfaga la decide el servicio. Puedes fijar límites por stage o por método y, con un usage plan, por cliente. En el código cliente: reintento con espera creciente, no un bucle sin pausa.",
+      "clave_examen": "\"Clients receive 429 during traffic spikes\" -> el cliente reintenta con backoff; el desarrollador ajusta límites del stage/método o pide más cuota.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html"
+    },
+    {
+      "id": "apigw-t10",
+      "titulo": "Caching del stage: TTL y clave de caché",
+      "analogia": "La ventanilla guarda a mano la respuesta de un trámite frecuente; la clave de caché (por ejemplo el parámetro de la consulta) decide qué copia le toca a cada cliente.",
+      "concepto": "El caché de API Gateway se habilita por stage, se cobra por hora según el tamaño elegido y no entra en la capa gratuita. El TTL por defecto es de 300 segundos y el máximo de 3,600; TTL=0 desactiva el caché. Al habilitarlo en el stage solo los métodos GET lo tienen activado por defecto; para otros métodos debes anular la configuración del método. Con parámetros de método o de integración como clave de caché (headers, path, query string), cada valor se guarda por separado: GET /users?type=admin y ?type=regular son entradas distintas. Puedes invalidar una entrada o vaciar el caché del stage, y cifrar los datos en caché si son sensibles. Las métricas CacheHitCount y CacheMissCount en CloudWatch indican su efecto.",
+      "clave_examen": "\"Same GET answers requested repeatedly, reduce backend load and latency\" -> habilitar caché del stage con TTL y la query string como clave de caché.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-caching.html"
+    },
+    {
+      "id": "apigw-t11",
+      "titulo": "CORS: quién devuelve los encabezados",
+      "analogia": "El permiso para atender a gente que viene de otra ventanilla: el navegador pregunta antes (preflight) y la respuesta debe traer el permiso escrito.",
+      "concepto": "CORS es una restricción del navegador para solicitudes entre orígenes. En una integración no proxy, para solicitudes no simples (preflight) creas un método OPTIONS con integración mock que devuelve Access-Control-Allow-Headers, Access-Control-Allow-Methods y Access-Control-Allow-Origin, y devuelves Access-Control-Allow-Origin en las respuestas de los métodos. En una integración proxy de Lambda o HTTP proxy, el backend es responsable de devolver esos encabezados, porque la integración proxy no devuelve una respuesta de integración que API Gateway pueda modificar.\n```javascript\nexport const handler = async () => ({\n  statusCode: 200,\n  headers: { \"Access-Control-Allow-Origin\": \"https://www.example.com\" },\n  body: JSON.stringify({ ok: true })\n});\n```",
+      "clave_examen": "\"Browser blocks the response (CORS error) but curl works, Lambda proxy\" -> la función debe incluir Access-Control-Allow-Origin en su respuesta.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-cors.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "apigw-p1",
+      "despues_de": "apigw-t2",
+      "pregunta_libre": "Con la integración proxy de Lambda tu API devuelve 502. La función se ejecutó sin excepción y respondió con la cadena \"ok\". ¿Cuál es la causa y cómo lo arreglas?",
+      "respuesta": "La salida no tiene el formato que exige la integración proxy. Hay que devolver un objeto con statusCode, headers, body (cadena) e isBase64Encoded; otro formato produce 502 Bad Gateway.",
+      "nucleo": "formato incorrecto de salida; devolver statusCode y body"
+    },
+    {
+      "id": "apigw-p2",
+      "despues_de": "apigw-t5",
+      "pregunta_libre": "Quieres que la misma API use la función Lambda order-dev en el stage dev y order-prod en el stage prod, sin duplicar la API. ¿Qué usas y qué paso extra necesitas?",
+      "respuesta": "Una variable de stage con el nombre de la función en cada stage, usada en la integración. Hay que dar permiso a cada función a mano con aws lambda add-permission cuando se usa una variable de stage.",
+      "nucleo": "stage variable; lambda add-permission manual"
+    },
+    {
+      "id": "apigw-p3",
+      "despues_de": "apigw-t8",
+      "pregunta_libre": "Un compañero propone usar API keys para saber qué usuario inicia sesión en la API. ¿Qué le respondes y qué usarías?",
+      "respuesta": "Las API keys no son autenticación ni autorización: sirven para usage plans (medir y limitar). Para controlar el acceso se usa un rol IAM, un Lambda authorizer o un user pool de Cognito.",
+      "nucleo": "API keys no autentican; IAM, Lambda authorizer o Cognito"
+    },
+    {
+      "id": "apigw-p4",
+      "despues_de": "apigw-t10",
+      "pregunta_libre": "Habilitaste el caché del stage con TTL de 300 s, pero GET /users?type=admin devuelve a veces la respuesta guardada de type=regular. ¿Qué te falta configurar?",
+      "respuesta": "El parámetro type debe estar incluido como clave de caché (cache key) del método; así cada valor se guarda por separado.",
+      "nucleo": "incluir type como clave de caché"
+    }
+  ],
+  "pares": [
+    {
+      "a": "REST API",
+      "b": "HTTP API",
+      "a_es": "Ventanilla completa: API keys, validación, caché, canary, WAF, endpoints privados",
+      "b_es": "Ventanilla express más barata: proxy simple, JWT authorizer, CORS",
+      "como_distinguir": "¿Necesitas API keys, caché, validación de solicitudes o canary? REST. ¿Solo proxy a Lambda/HTTP con JWT y mínimo costo? HTTP."
+    },
+    {
+      "a": "Integración proxy",
+      "b": "Integración no proxy",
+      "a_es": "Pasar el formulario tal cual; el backend arma el formato de respuesta (y los encabezados CORS)",
+      "b_es": "Reescribir formulario y respuesta con mapping templates; mock disponible",
+      "como_distinguir": "¿Hay que transformar la solicitud o respuesta en la API? No proxy. ¿La función maneja todo y devuelve statusCode/body? Proxy."
+    },
+    {
+      "a": "API key / usage plan",
+      "b": "Authorizer",
+      "a_es": "Ficha de cliente con cupo de turnos: mide y limita",
+      "b_es": "Revisión de identificación: decide quién pasa",
+      "como_distinguir": "¿Limitar el uso de un cliente? Usage plan. ¿Decidir quién tiene permiso? Authorizer (IAM, Lambda, Cognito/JWT)."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "apigw-m1",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A developer exposes an AWS Lambda function through an Amazon API Gateway REST API by using the Lambda proxy integration. The function runs without errors, but API clients receive a 502 Bad Gateway response. The function code ends with return \"Hello from Lambda\". What should the developer change?",
+      "enunciado_es": "Un desarrollador expone una función AWS Lambda mediante una REST API de Amazon API Gateway con la integración proxy de Lambda. La función se ejecuta sin errores, pero los clientes reciben 502 Bad Gateway. El código termina con return \"Hello from Lambda\". ¿Qué debe cambiar?",
+      "opciones": {
+        "A": "Return an object with statusCode, headers, and a body string",
+        "B": "Increase the Lambda function timeout",
+        "C": "Enable API caching on the stage",
+        "D": "Add an API key requirement to the method"
+      },
+      "opciones_es": {
+        "A": "Devolver un objeto con statusCode, headers y un body en cadena",
+        "B": "Aumentar el timeout de la función Lambda",
+        "C": "Habilitar el caché de la API en el stage",
+        "D": "Agregar un requisito de API key al método"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "Lambda proxy integration, 502, returns a string",
+      "explicacion": "La ventanilla exige que el taxi regrese con el formulario de respuesta en su formato; con una cadena suelta no sabe qué entregar y avisa 502.",
+      "distractores": {
+        "B": "El problema no es de tiempo: la función termina bien.",
+        "C": "El caché no afecta el formato de la respuesta de la función.",
+        "D": "Las API keys controlan uso, no el formato de salida."
+      },
+      "regla": "502 con Lambda proxy -> la salida no respeta statusCode/body (cadena).",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-lambda-proxy-integrations.html"
+    },
+    {
+      "id": "apigw-m2",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A single-page application served from https://www.example.com calls a REST API (Lambda proxy integration) at a different domain. The browser reports a CORS error, although the same request succeeds with curl. What is the MOST appropriate fix?",
+      "enunciado_es": "Una aplicación de una sola página servida desde https://www.example.com llama a una REST API (integración proxy de Lambda) en otro dominio. El navegador muestra un error de CORS, aunque la misma solicitud funciona con curl. ¿Cuál es la solución MÁS adecuada?",
+      "opciones": {
+        "A": "Return the Access-Control-Allow-Origin header in the Lambda function response",
+        "B": "Add the header in an integration response mapping",
+        "C": "Create a usage plan with an API key for the application",
+        "D": "Increase the cache TTL of the stage"
+      },
+      "opciones_es": {
+        "A": "Devolver el header Access-Control-Allow-Origin en la respuesta de la función Lambda",
+        "B": "Agregar el header en un mapeo de la respuesta de integración",
+        "C": "Crear un usage plan con una API key para la aplicación",
+        "D": "Aumentar el TTL del caché del stage"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "Lambda proxy integration, CORS",
+      "explicacion": "Con la integración proxy la ventanilla no reescribe la respuesta: el permiso para atender a gente de otra ventanilla debe venir escrito por la propia oficina (la función).",
+      "distractores": {
+        "B": "La integración proxy no tiene respuesta de integración que modificar.",
+        "C": "Las API keys no resuelven una política del navegador.",
+        "D": "El caché no cambia los encabezados de CORS."
+      },
+      "regla": "CORS con integración proxy -> el backend devuelve los encabezados Access-Control-Allow-*.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-cors.html"
+    },
+    {
+      "id": "apigw-m3",
+      "dominio": "DVA-4",
+      "seleccion": 2,
+      "enunciado": "A REST API method GET /products?category=books is called thousands of times per minute with the same few category values. The backend is overloaded and the data changes only every few minutes. Which TWO actions reduce backend load? (Select TWO.)",
+      "enunciado_es": "El método GET /products?category=books de una REST API se llama miles de veces por minuto con unos pocos valores de categoría. El backend está sobrecargado y los datos cambian solo cada pocos minutos. ¿Qué DOS acciones reducen la carga? (Elige DOS.)",
+      "opciones": {
+        "A": "Enable API caching on the stage with a suitable TTL",
+        "B": "Include the category query string parameter as a cache key",
+        "C": "Set the cache TTL to 0",
+        "D": "Create a usage plan with an API key for each browser",
+        "E": "Add a canary release to the stage"
+      },
+      "opciones_es": {
+        "A": "Habilitar el caché de la API en el stage con un TTL adecuado",
+        "B": "Incluir el parámetro category de la query string como clave de caché",
+        "C": "Fijar el TTL del caché en 0",
+        "D": "Crear un usage plan con una API key para cada navegador",
+        "E": "Agregar un canary release al stage"
+      },
+      "correctas": [
+        "A",
+        "B"
+      ],
+      "palabra_decisiva": "same few values, data changes every few minutes",
+      "explicacion": "La ventanilla guarda la respuesta unos minutos (caché con TTL) y la clave de caché hace que cada categoría tenga su copia; así la oficina casi no se molesta.",
+      "distractores": {
+        "C": "TTL=0 desactiva el caché.",
+        "D": "Un usage plan limita clientes, no reduce llamadas repetidas al backend.",
+        "E": "Un canary reparte versiones de la API, no guarda respuestas."
+      },
+      "regla": "Mismas respuestas GET repetidas -> caché del stage con TTL + parámetros como clave de caché.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-caching.html"
+    },
+    {
+      "id": "apigw-m4",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "A company builds an HTTP API for a mobile app whose users sign in with an Amazon Cognito user pool. The developer must authorize requests by validating the access token with the LEAST amount of custom code. Which solution meets this requirement?",
+      "enunciado_es": "Una empresa construye una HTTP API para una app móvil cuyos usuarios inician sesión con un user pool de Amazon Cognito. El desarrollador debe autorizar solicitudes validando el access token con la MENOR cantidad de código propio. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Configure a JWT authorizer with the user pool issuer and the app client as audience",
+        "B": "Write a Lambda authorizer that parses and verifies the token",
+        "C": "Require an API key in the usage plan for each user",
+        "D": "Use IAM authorization and sign each request with SigV4 using user credentials"
+      },
+      "opciones_es": {
+        "A": "Configurar un JWT authorizer con el emisor del user pool y el app client como audiencia",
+        "B": "Escribir un Lambda authorizer que analice y verifique el token",
+        "C": "Exigir una API key del usage plan para cada usuario",
+        "D": "Usar autorización IAM y firmar cada solicitud con SigV4 usando credenciales del usuario"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "least custom code, Cognito access token",
+      "explicacion": "El carnet del club ya trae firma digital: la ventanilla lo revisa sola (firma, emisor, audiencia, vigencia, scopes) sin llamar a un empleado extra.",
+      "distractores": {
+        "B": "Funciona, pero exige escribir y mantener código que el JWT authorizer ya hace.",
+        "C": "Las API keys no autentican usuarios.",
+        "D": "Obligaría a obtener credenciales AWS por usuario, algo que no pide el caso."
+      },
+      "regla": "Token de Cognito/JWT + mínimo código -> JWT authorizer (HTTP API) o Cognito authorizer (REST).",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html"
+    },
+    {
+      "id": "apigw-m5",
+      "dominio": "DVA-3",
+      "seleccion": 1,
+      "enunciado": "A team deploys a new version of a REST API to the prod stage. They want only 10% of the traffic to reach the new version at first, with the option to promote it after monitoring metrics, without creating a separate API. What should they use?",
+      "enunciado_es": "Un equipo despliega una nueva versión de una REST API en el stage prod. Quieren que solo el 10 % del tráfico llegue a la nueva versión al inicio, con la opción de promoverla tras revisar métricas, sin crear otra API. ¿Qué deben usar?",
+      "opciones": {
+        "A": "A canary release deployment on the prod stage",
+        "B": "A stage variable with the value 10",
+        "C": "A usage plan with a 10 requests per second limit",
+        "D": "A mock integration on the prod stage"
+      },
+      "opciones_es": {
+        "A": "Un canary release deployment en el stage prod",
+        "B": "Una variable de stage con el valor 10",
+        "C": "Un usage plan con un límite de 10 solicitudes por segundo",
+        "D": "Una mock integration en el stage prod"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "10% of the traffic, promote after monitoring",
+      "explicacion": "La ventanilla nueva atiende un porcentaje al azar de clientes mientras la oficial atiende al resto; si todo va bien, se promueve.",
+      "distractores": {
+        "B": "Una variable de stage no reparte tráfico por porcentaje.",
+        "C": "Un usage plan limita la tasa por cliente, no divide versiones.",
+        "D": "Una mock integration no llama a ningún backend real."
+      },
+      "regla": "Probar una versión nueva con un % del tráfico en el mismo stage -> canary release.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/canary-release.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cognito",
+    "pregunta": "La ventanilla revisa un carnet con firma digital, pero ¿quién lo emite? Si tu app necesita registrar socios, hacer login y entregarles ese carnet, ¿qué registro de socios usarías y cuál es la diferencia con el mostrador que cambia el carnet por credenciales temporales de AWS?"
+  },
+  "reglas": [
+    "HTTP API = más barata, proxy, JWT y CORS; REST API = API keys, validación, caché, canary, WAF y endpoints privados.",
+    "502 con Lambda proxy -> la función no devolvió statusCode y body (cadena); 429 -> límite de la API, el cliente reintenta con espera creciente.",
+    "Proxy = el backend maneja el formato y los encabezados CORS; no proxy = mapping templates en la API y OPTIONS con mock para CORS.",
+    "Variables de stage = una API, varios ambientes (otra función o URL por stage); con Lambda, lambda add-permission manual.",
+    "Autorización: IAM, Lambda authorizer (política + principal, TOKEN o REQUEST), Cognito (REST) o JWT (HTTP); API keys nunca autentican.",
+    "Caché del stage: TTL 300 s por defecto (máx. 3,600; 0 lo apaga), solo GET por defecto, parámetros como clave de caché.",
+    "Canary release = % del tráfico a la versión nueva en el mismo stage (REST); promover o desactivar según métricas."
+  ],
+  "elementos_nuevos": {
+    "Stage variable": "Nota pegada en cada ventanilla (prueba, oficial) que dice a qué oficina o taxi enviar el formulario",
+    "Mock integration": "Ventanilla que contesta sola con una respuesta preparada, sin molestar a ninguna oficina",
+    "Respuesta 502 Bad Gateway": "La ventanilla avisa que el taxi regresó con un formulario de respuesta mal llenado",
+    "Clave de caché por parámetro": "El dato del formulario (parámetro de la consulta) que decide qué copia guardada le toca a cada cliente",
+    "Caché de autorización del authorizer": "La ventanilla recuerda la identificación ya revisada y no vuelve a llamar al empleado que la investiga"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain3.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-lambda-proxy-integrations.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-integration-types.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-method-request-validation.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/stage-variables.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/canary-release.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-use-lambda-authorizer.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-integrate-with-cognito.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-caching.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-cors.html"
+  ]
+}

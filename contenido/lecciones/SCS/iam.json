@@ -1,0 +1,391 @@
+{
+  "modulo": "iam",
+  "examen": "SCS",
+  "orden": 1,
+  "titulo": "IAM e identidad: evaluacion de politicas y acceso avanzado",
+  "imagen": "Edificio de oficinas con control de acceso",
+  "dominios": ["SCS-4"],
+  "objetivo": "Predecir si una peticion se permite o se niega cuando intervienen varias capas de politicas y cuentas, elegir la credencial temporal correcta y diagnosticar un AccessDenied con evidencia.",
+  "tareas_guia": [
+    "Task 4.1 Disenar y evaluar la autenticacion: IAM Identity Center, MFA, integracion con IdP, credenciales temporales (STS) y su troubleshooting",
+    "Task 4.2 Disenar y evaluar la autorizacion: Verified Permissions, rutas IAM (paths), IAM Roles Anywhere, resource policies entre cuentas, trust policies",
+    "Skill 4.2.2 ABAC y RBAC con tags; minimo privilegio con permission boundaries y session policies",
+    "Skill 4.2.3 Analizar fallos de politicas (Policy Simulator, Access Analyzer) y corregir permisos no deseados"
+  ],
+  "calentamiento": [
+    {
+      "id": "iam-c1",
+      "pregunta": "En el edificio, dos reglamentos se contradicen: uno abre una puerta y otro la tiene tapiada. ¿Que pasa?",
+      "opciones": {"A": "Se abre, porque basta un reglamento que la permita", "B": "No se abre: la puerta tapiada (Deny explicito) gana siempre", "C": "Decide el reglamento mas nuevo"},
+      "correctas": ["B"],
+      "explicacion": "El Deny explicito es la puerta tapiada: ningun permiso la abre, sin importar cuantos reglamentos digan que si."
+    },
+    {
+      "id": "iam-c2",
+      "pregunta": "Se filtro un gafete temporal de un rol y quieres que los gafetes emitidos antes de cierta hora dejen de funcionar. ¿Que haces?",
+      "opciones": {"A": "Esperar a que venzan solos sin hacer nada", "B": "Anular los gafetes anteriores a esa hora (revocar las sesiones del rol)", "C": "Cambiar el nombre del rol"},
+      "correctas": ["B"],
+      "explicacion": "La recepcion puede anular todos los gafetes emitidos antes de un momento dado; quien siga necesitando entrar pide uno nuevo."
+    },
+    {
+      "id": "iam-c3",
+      "pregunta": "Una empresa auditora externa entra a tu oficina con un gafete prestado y trabaja para muchos clientes. ¿Que le pides para que otro cliente no pueda usar a la auditora y entrar a tu oficina?",
+      "opciones": {"A": "Una contrasena de visita unica para ti (ExternalId)", "B": "La llave maestra del dueno", "C": "Una credencial permanente de empleado"},
+      "correctas": ["A"],
+      "explicacion": "El ExternalId es la contrasena de visita unica por cliente: evita que otro cliente de la auditora la use para entrar a tu oficina. No es un secreto, es una condicion de la lista de recepcion."
+    },
+    {
+      "id": "iam-c4",
+      "pregunta": "Una maquina que esta fuera del edificio necesita un gafete temporal sin llevar una credencial permanente. ¿Con que se identifica?",
+      "opciones": {"A": "Con una access key guardada en un archivo", "B": "Con su sello digital (certificado) ante IAM Roles Anywhere", "C": "Con la contrasena del usuario root"},
+      "correctas": ["B"],
+      "explicacion": "IAM Roles Anywhere entrega gafetes temporales a maquinas externas que se identifican con un certificado emitido por una autoridad de confianza."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "iam-t1",
+      "titulo": "Responsabilidad compartida: la identidad es tu parte",
+      "analogia": "El dueno del edificio vigila los cimientos, los muros y la electricidad. Pero quien recibe gafetes y decide que puertas abre cada uno eres tu: el edificio no puede adivinar que un gafete esta en malas manos.",
+      "concepto": "AWS es responsable de la seguridad DE la nube (hardware, software, red e instalaciones que ejecutan los servicios). El cliente es responsable de la seguridad EN la nube: IAM, politicas, credenciales, configuracion de sus recursos y sus datos. En un examen de seguridad, casi todo fallo de identidad (clave filtrada, politica demasiado amplia, rol sin MFA) es responsabilidad del cliente.",
+      "clave_examen": "Si el enunciado trata de permisos, credenciales o configuracion de un servicio, la correccion la hace el cliente; AWS no 'arregla' la politica por ti.",
+      "fuente": "https://aws.amazon.com/compliance/shared-responsibility-model/"
+    },
+    {
+      "id": "iam-t2",
+      "titulo": "Como se decide un permiso: evaluacion con varias capas",
+      "analogia": "Cada puerta se revisa asi: por defecto esta cerrada; si algun reglamento la tapia (Deny explicito) se acabo; y despues se necesita que el reglamento de la credencial la permita sin que el techo del puesto, el limite corporativo o la nota de la visita la recorten.",
+      "concepto": "Por defecto todo se niega (denegacion implicita). Un Deny explicito en cualquier politica aplicable gana sobre cualquier Allow. En una misma cuenta, un Allow en la politica de identidad o en la basada en recursos basta (con excepciones como la key policy de KMS o la trust policy de un rol). Las SCP, las RCP, los permission boundaries y las session policies no conceden: solo recortan, y la accion debe estar permitida por todas las capas aplicables (interseccion). Entre cuentas, hace falta Allow en la politica de recursos y en la de identidad del principal.",
+      "clave_examen": "Si el mensaje dice 'with an explicit deny in a service control policy', agregar un Allow en la politica de identidad no sirve: hay que cambiar la SCP.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html"
+    },
+    {
+      "id": "iam-t3",
+      "titulo": "Trust policy, acceso entre cuentas y ExternalId",
+      "analogia": "La lista de recepcion (trust policy) dice quien puede pedir ese gafete. Un gafete de un edificio vecino te deja entrar a su oficina, pero dejas tus permisos de origen en recepcion. Con la auditora externa, ademas, se exige una contrasena de visita distinta por cliente.",
+      "concepto": "Un rol tiene dos politicas con funciones distintas: la trust policy (quien puede asumirlo) y las politicas de permisos (que puede hacer). Para asumir un rol de otra cuenta se necesita que la trust policy del rol confie en el principal y que el principal tenga permiso sts:AssumeRole en su propia cuenta. Si el servicio soporta resource policy, se puede dar acceso entre cuentas sin asumir un rol y el principal conserva sus permisos. El ExternalId (condicion sts:ExternalId) previene el problema del suplente confuso con terceros que atienden a muchos clientes; AWS no lo trata como secreto: lo ve quien pueda ver el rol.",
+      "clave_examen": "'Third-party vendor accesses our account and serves many customers' -> rol entre cuentas con sts:ExternalId unico por cliente en la trust policy.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html"
+    },
+    {
+      "id": "iam-t4",
+      "titulo": "Claves de condicion que mas aparecen",
+      "analogia": "Las condiciones son letras chicas del reglamento: 'solo si el empleado pertenece a este holding', 'solo si entra por la puerta de servicio privada', 'solo si mostro la huella hace poco'. Sin la letra chica, el reglamento es mas amplio de lo que parece.",
+      "concepto": "aws:PrincipalOrgID limita el acceso a principales que pertenecen a tu organizacion (solo esta presente si el principal es miembro de una organizacion). aws:SourceVpce y aws:SourceVpc exigen que la peticion llegue por un endpoint de VPC o desde una VPC concreta. aws:MultiFactorAuthPresent solo existe en credenciales temporales: las access keys de largo plazo no incluyen esa clave, asi que la condicion no puede cumplirse con ellas. aws:MultiFactorAuthAge permite exigir MFA reciente. Usa condiciones con comodines con cuidado: pueden dejar pasar valores no previstos.",
+      "clave_examen": "'Only principals in our organization can read the bucket' -> Allow con aws:PrincipalOrgID en la bucket policy, no una lista de cuentas que cambia.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+    },
+    {
+      "id": "iam-t5",
+      "titulo": "Permission boundary y session policy: techo y recorte por visita",
+      "analogia": "El permission boundary es el techo del puesto: ni el jefe puede darte mas que eso. La session policy es la nota que se agrega al gafete al entregarlo para reducirlo todavia mas, solo por esa visita. Ninguna de las dos abre puertas por si sola.",
+      "concepto": "Un permission boundary es una politica administrada que fija el maximo que las politicas de identidad pueden conceder a un usuario o rol: los permisos efectivos son la interseccion. No concede permisos por si mismo. Una session policy se pasa al asumir un rol o al federar con la CLI o la API y limita los permisos de esa sesion; tampoco concede. Sirven para delegar la creacion de roles sin que el delegado pueda escalar privilegios: se le exige poner el boundary a todo rol que cree.",
+      "clave_examen": "'Developers can create roles but must never exceed X' -> permission boundary exigido por condicion (iam:PermissionsBoundary) en la politica del delegado.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+    },
+    {
+      "id": "iam-t6",
+      "titulo": "ABAC contra RBAC con etiquetas",
+      "analogia": "Con RBAC se escribe un reglamento por cada puesto. Con ABAC se pegan etiquetas en el gafete y en la puerta ('proyecto: azul') y un solo reglamento dice: abre si las etiquetas coinciden. Los proyectos nuevos no obligan a escribir reglamentos nuevos.",
+      "concepto": "ABAC define permisos a partir de atributos, que en AWS son tags, en el principal (aws:PrincipalTag) y en el recurso (aws:ResourceTag). Una sola politica puede permitir la accion cuando el tag del principal coincide con el del recurso, y escala sin tocar politicas al agregar proyectos. Los tags de sesion pueden venir del proveedor de identidad. Cuidado: no se debe controlar quien puede pasar un rol etiquetando el rol y usando aws:ResourceTag con iam:PassRole, porque no funciona. Y quien pueda cambiar los tags puede cambiar su acceso: hay que protegerlos.",
+      "clave_examen": "'Hundreds of projects, avoid updating policies as projects are added' -> ABAC con una politica que compara aws:PrincipalTag con aws:ResourceTag.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html"
+    },
+    {
+      "id": "iam-t7",
+      "titulo": "IAM Identity Center: permission sets y federacion con un IdP",
+      "analogia": "El torniquete unico entrega a cada persona el paquete de permisos de su puesto (permission set) en cada edificio al que tiene derecho. Los empleados llegan del directorio de la empresa o de otro proveedor de identidad; no se les crea una credencial por edificio.",
+      "concepto": "IAM Identity Center conecta a la fuerza laboral con las cuentas de AWS y con aplicaciones. Un permission set es una plantilla de una o mas politicas IAM que se asigna a usuarios y grupos en cuentas de la organizacion; Identity Center crea el rol correspondiente en cada cuenta. Puede sincronizar usuarios y grupos desde un IdP externo con SCIM y usar atributos de usuario como tags para ABAC. Directory Service (AWS Managed Microsoft AD, AD Connector) permite usar o conectar un Active Directory. Si un usuario del permission set no ve la cuenta asignada, revisa la asignacion, la sincronizacion y el estado de aprovisionamiento.",
+      "clave_examen": "'Workforce users across many accounts, existing IdP' -> IAM Identity Center con permission sets, no un usuario IAM por cuenta.",
+      "fuente": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html"
+    },
+    {
+      "id": "iam-t8",
+      "titulo": "IAM Roles Anywhere: gafete temporal para maquinas externas",
+      "analogia": "La maquina que no esta en el edificio se presenta con su sello digital (certificado). Si lo emitio una autoridad que el edificio reconoce, recepcion le entrega un gafete temporal y no hace falta una credencial permanente.",
+      "concepto": "IAM Roles Anywhere entrega credenciales temporales a cargas fuera de AWS (servidores, contenedores, aplicaciones). Requiere certificados X.509 emitidos por tu CA. Se crea un trust anchor que referencia AWS Private CA o el certificado de una CA externa, un rol cuya trust policy confia en el servicio rolesanywhere.amazonaws.com y un profile que lista los roles que se pueden asumir. Los certificados deben cumplir requisitos (por ejemplo X.509v3, uso de clave con firma digital).",
+      "clave_examen": "'On-premises server needs AWS access without long-term access keys' -> IAM Roles Anywhere con trust anchor + perfil + rol.",
+      "fuente": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html"
+    },
+    {
+      "id": "iam-t9",
+      "titulo": "Amazon Verified Permissions: autorizacion para tus aplicaciones",
+      "analogia": "IAM es el reglamento para entrar a las oficinas de AWS. Verified Permissions es una sala de reglamentos propios para las puertas de tu aplicacion: le preguntas '¿este usuario puede ver este documento?' y te responde permitido o denegado.",
+      "concepto": "Amazon Verified Permissions es un servicio de autorizacion fina para aplicaciones propias. Usas el lenguaje de politicas Cedar, guardas las politicas en un policy store y tu aplicacion consulta una decision de permitir o denegar; asi se separa la autorizacion de la logica de negocio. Se integra con proveedores de identidad (por ejemplo Cognito) mediante identity sources y tokens.",
+      "clave_examen": "'Application needs fine-grained, centrally managed authorization for its own resources' -> Verified Permissions (Cedar), no politicas IAM.",
+      "fuente": "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/what-is-avp.html"
+    },
+    {
+      "id": "iam-t10",
+      "titulo": "Access Analyzer y Policy Simulator: ver antes de abrir",
+      "analogia": "El inspector (Access Analyzer) recorre el edificio y avisa que puertas estan abiertas hacia afuera, cuales credenciales no se usan y si un reglamento esta mal escrito. El simulacro (Policy Simulator) prueba que puertas abriria un reglamento sin abrir ninguna de verdad.",
+      "concepto": "IAM Access Analyzer ofrece analizadores de acceso externo (recursos compartidos fuera de tu zona de confianza, cuenta u organizacion), de acceso interno, de acceso no usado, validacion de politicas, comprobaciones personalizadas de politicas y generacion de politicas a partir de la actividad. El Policy Simulator evalua politicas de identidad, boundaries, SCP y politicas de recursos que le proporcionas, sin enviar peticiones reales; sus resultados pueden diferir del entorno real.",
+      "clave_examen": "'Find roles with permissions not used' -> unused access analyzer. 'Find buckets shared outside the org' -> external access analyzer. 'Would this policy allow X?' -> Policy Simulator.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html"
+    },
+    {
+      "id": "iam-t11",
+      "titulo": "Credenciales temporales: duracion, role chaining y revocacion",
+      "analogia": "Cada gafete temporal vence. Si pides un gafete usando otro gafete (role chaining), el nuevo dura como maximo una hora. Si se filtra uno, recepcion anula todos los gafetes anteriores a cierta hora y los empleados legitimos piden uno nuevo.",
+      "concepto": "AWS STS entrega credenciales temporales. Con AssumeRole se puede pedir hasta 43200 segundos segun la duracion maxima del rol, pero con role chaining la sesion queda limitada a una hora y pedir mas falla. Para revocar sesiones de un rol, IAM agrega una politica en linea llamada AWSRevokeOlderSessions que deniega todo a quien asumio el rol antes de ese momento (condicion sobre aws:TokenIssueTime). No se puede revocar la sesion de un rol vinculado a servicio, y los roles creados por permission sets se revocan desde Identity Center.",
+      "clave_examen": "'Temporary credentials were leaked' -> revocar sesiones del rol (deniega las anteriores), no borrar el rol sin mas; el rol sigue sirviendo para sesiones nuevas.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_revoke-sessions.html"
+    },
+    {
+      "id": "iam-t12",
+      "titulo": "Diagnosticar un AccessDenied",
+      "analogia": "El mensaje de rechazo es la nota que deja la recepcion: dice si fue por una puerta tapiada, por un techo del puesto o porque ningun reglamento la permitia. Y el libro de actas (CloudTrail) guarda el intento con quien, que puerta y cuando.",
+      "concepto": "El mensaje de AccessDenied indica el tipo de politica: 'with an explicit deny in a ... policy' (puede incluir el ARN de la politica) frente a 'because no ... policy allows' (denegacion implicita). Los tipos incluyen SCP, RCP, permission boundary, session policy, politica de identidad y politica de recursos. Con ese dato se sabe que capa corregir. Si el error no aparece en CloudTrail, puede ser un VPC endpoint policy de otra cuenta. Para confirmar, simula con Policy Simulator y revisa el evento en CloudTrail.",
+      "clave_examen": "Lee la frase del error: 'explicit deny in a service control policy' = SCP; 'no identity-based policy allows' = falta Allow en la politica de identidad.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "iam-p1",
+      "despues_de": "iam-t2",
+      "pregunta_libre": "El mensaje dice 'explicit deny in a service control policy' aunque tu politica de identidad si permite la accion. ¿Que capa corriges y por que no basta agregar otro Allow?",
+      "respuesta": "La SCP de la organizacion: hay que modificarla o mover la cuenta. Un Deny explicito gana sobre cualquier Allow, y las SCP no conceden permisos, solo ponen el limite.",
+      "nucleo": "Corregir la SCP; el Deny explicito gana"
+    },
+    {
+      "id": "iam-p2",
+      "despues_de": "iam-t3",
+      "pregunta_libre": "Un proveedor SaaS asume un rol en tu cuenta y atiende a cientos de clientes. ¿Que agregas a la trust policy y contra que problema protege?",
+      "respuesta": "Una condicion sts:ExternalId con un valor unico para tu cuenta. Protege contra el problema del suplente confuso: otro cliente del proveedor no puede usarlo para asumir tu rol.",
+      "nucleo": "sts:ExternalId unico; suplente confuso"
+    },
+    {
+      "id": "iam-p3",
+      "despues_de": "iam-t6",
+      "pregunta_libre": "Tienes cientos de proyectos y cada equipo solo debe tocar las instancias EC2 de su proyecto, sin editar politicas por proyecto nuevo. ¿Que modelo usas y que compara la condicion?",
+      "respuesta": "ABAC: una politica que compara el tag del principal (aws:PrincipalTag) con el tag del recurso (aws:ResourceTag).",
+      "nucleo": "ABAC con PrincipalTag igual a ResourceTag"
+    },
+    {
+      "id": "iam-p4",
+      "despues_de": "iam-t11",
+      "pregunta_libre": "Sospechas que unas credenciales temporales de un rol se filtraron. ¿Como cortas el acceso de esas sesiones sin impedir que los usuarios legitimos vuelvan a asumir el rol?",
+      "respuesta": "Revocar las sesiones activas del rol: IAM agrega AWSRevokeOlderSessions, que deniega a quien asumio el rol antes de ese momento. Los usuarios legitimos asumen el rol de nuevo.",
+      "nucleo": "Revocar sesiones del rol (deniega lo emitido antes)"
+    }
+  ],
+  "pares": [
+    {
+      "a": "SCP",
+      "b": "Permission boundary",
+      "a_es": "Politica corporativa del holding: limita a todas las empresas de una OU (modulo organizations)",
+      "b_es": "Techo del puesto: limita a un usuario o rol concreto aunque el jefe quiera darle mas",
+      "como_distinguir": "¿El limite es para cuentas enteras de la organizacion? SCP. ¿Para una identidad especifica? Permission boundary. Ninguna concede permisos."
+    },
+    {
+      "a": "IAM Access Analyzer",
+      "b": "Policy Simulator",
+      "a_es": "Inspector que recorre el edificio y reporta puertas abiertas de mas o credenciales sin uso",
+      "b_es": "Simulacro del reglamento: prueba que abriria sin abrir nada de verdad",
+      "como_distinguir": "¿Quieres descubrir acceso externo o sin uso que ya existe? Access Analyzer. ¿Quieres saber si una politica permitiria una accion concreta? Policy Simulator."
+    },
+    {
+      "a": "IAM Identity Center",
+      "b": "Amazon Cognito",
+      "a_es": "Torniquete unico del edificio para los empleados (fuerza laboral) y sus cuentas de AWS",
+      "b_es": "Registro de socios del club para los clientes de la aplicacion (modulo cognito)",
+      "como_distinguir": "¿Personas de la empresa que entran a cuentas de AWS? Identity Center. ¿Usuarios finales de tu aplicacion? Cognito."
+    },
+    {
+      "a": "ABAC",
+      "b": "RBAC",
+      "a_es": "Etiquetas en el gafete y en la puerta: un reglamento, abre si coinciden",
+      "b_es": "Un reglamento por puesto: cada puesto nuevo exige uno nuevo",
+      "como_distinguir": "¿Muchos proyectos que cambian y poca administracion de politicas? ABAC. ¿Pocos puestos estables? RBAC."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "iam-m1",
+      "dominio": "SCS-4",
+      "seleccion": 1,
+      "enunciado": "A company uses AWS Organizations. A developer in a member account assumes an IAM role whose identity-based policy allows s3:PutObject on a specific bucket. The call fails with an error message that reads: 'is not authorized to perform: s3:PutObject with an explicit deny in a service control policy'. A security engineer must restore access for this role only while keeping the principle of least privilege and the least operational effort. What should the engineer do?",
+      "enunciado_es": "Una empresa usa AWS Organizations. Un desarrollador de una cuenta miembro asume un rol IAM cuya política basada en identidad permite s3:PutObject sobre un bucket concreto. La llamada falla con un mensaje que dice: 'is not authorized to perform: s3:PutObject with an explicit deny in a service control policy'. Un ingeniero de seguridad debe restaurar el acceso solo para este rol, manteniendo el mínimo privilegio y el menor esfuerzo operativo. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Add an Allow statement for s3:PutObject to the role's identity-based policy",
+        "B": "Modify the SCP that contains the explicit deny so that it excludes this role, for example with a condition on aws:PrincipalArn",
+        "C": "Remove the permissions boundary from the role",
+        "D": "Add an Allow for the role in the bucket policy"
+      },
+      "opciones_es": {
+        "A": "Agregar una instrucción Allow para s3:PutObject a la política basada en identidad del rol",
+        "B": "Modificar la SCP que contiene el Deny explícito para que excluya a este rol, por ejemplo con una condición sobre aws:PrincipalArn",
+        "C": "Quitar el permission boundary del rol",
+        "D": "Agregar un Allow para el rol en la bucket policy"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "explicit deny in a service control policy",
+      "explicacion": "El mensaje dice que la puerta esta tapiada por la politica corporativa del holding (SCP). Un Deny explicito gana sobre cualquier Allow, venga del reglamento de la credencial o del letrero del bucket. Solo se arregla en la SCP, y lo menos amplio es exceptuar a ese rol con una condicion en lugar de borrar el limite.",
+      "distractores": {
+        "A": "Un Allow en la politica de identidad no vence un Deny explicito de una SCP.",
+        "C": "El mensaje no menciona un permission boundary; quitarlo ampliaria permisos sin atacar la causa.",
+        "D": "Un Allow en la bucket policy tampoco supera el Deny explicito de una SCP, y las SCP se evaluan sobre la identidad."
+      },
+      "regla": "Error con 'explicit deny in a service control policy' -> corregir la SCP; ningun Allow en otra capa lo vence.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html"
+    },
+    {
+      "id": "iam-m2",
+      "dominio": "SCS-4",
+      "seleccion": 2,
+      "enunciado": "A company hires a third-party cost-monitoring vendor that connects to its AWS account by assuming an IAM role from the vendor's own AWS account. The vendor serves hundreds of customers with the same account and role-assumption process. A security engineer needs to prevent another customer of the vendor from being able to use the vendor to access this company's account, and to follow least privilege. Which combination of actions should the engineer take? (Select TWO.)",
+      "enunciado_es": "Una empresa contrata a un proveedor externo de monitoreo de costos que se conecta a su cuenta de AWS asumiendo un rol IAM desde la cuenta de AWS del propio proveedor. El proveedor atiende a cientos de clientes con la misma cuenta y el mismo proceso para asumir roles. Un ingeniero de seguridad debe evitar que otro cliente del proveedor pueda usarlo para acceder a la cuenta de esta empresa y seguir el mínimo privilegio. ¿Qué combinación de acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Add a condition on sts:ExternalId with a value unique to this company in the role's trust policy",
+        "B": "Create an IAM user for the vendor and send the access keys by encrypted email",
+        "C": "Attach to the role only the cost-related read permissions the vendor needs",
+        "D": "Set the Principal of the trust policy to * and filter with aws:PrincipalOrgID of the vendor's organization",
+        "E": "Require aws:MultiFactorAuthPresent in the trust policy so the vendor's automated service enters a code on each call"
+      },
+      "opciones_es": {
+        "A": "Agregar en la trust policy del rol una condición sobre sts:ExternalId con un valor único para esta empresa",
+        "B": "Crear un usuario IAM para el proveedor y enviarle las access keys por correo cifrado",
+        "C": "Adjuntar al rol solo los permisos de lectura de costos que el proveedor necesita",
+        "D": "Poner el Principal de la trust policy en * y filtrar con aws:PrincipalOrgID de la organización del proveedor",
+        "E": "Exigir aws:MultiFactorAuthPresent en la trust policy para que el servicio automatizado del proveedor escriba un código en cada llamada"
+      },
+      "correctas": ["A", "C"],
+      "palabra_decisiva": "same vendor account for hundreds of customers (confused deputy) + least privilege",
+      "explicacion": "La auditora externa trabaja para muchos clientes con el mismo gafete: la contrasena de visita unica (ExternalId) impide que otro cliente la use para entrar a tu oficina, y el gafete debe abrir solo las puertas de lectura de costos que la auditora necesita.",
+      "distractores": {
+        "B": "Las access keys son credenciales permanentes que se pueden filtrar; el rol es la practica correcta para terceros.",
+        "D": "Un Principal abierto es una puerta sin guardia y la organizacion del proveedor no identifica a tu cliente concreto; no resuelve el suplente confuso.",
+        "E": "Un servicio automatizado no puede teclear un codigo de MFA en cada llamada; no resuelve el problema de varios clientes."
+      },
+      "regla": "Tercero que atiende a muchos clientes -> rol entre cuentas con sts:ExternalId unico + permisos minimos; las access keys permanentes no son la opcion.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html"
+    },
+    {
+      "id": "iam-m3",
+      "dominio": "SCS-4",
+      "seleccion": 1,
+      "enunciado": "A company runs hundreds of projects in one AWS account. Each project's Amazon EC2 instances are tagged with Project=<name>. Developers sign in through an external identity provider that passes the developer's project as a session tag. A security engineer must make sure that developers can start and stop only the instances of their own project, and that the policies do not need to be updated every time a new project is added. Which solution meets these requirements with the LEAST operational effort?",
+      "enunciado_es": "Una empresa ejecuta cientos de proyectos en una cuenta de AWS. Las instancias de Amazon EC2 de cada proyecto están etiquetadas con Project=<nombre>. Los desarrolladores inician sesión mediante un proveedor de identidad externo que pasa el proyecto del desarrollador como etiqueta de sesión. Un ingeniero de seguridad debe asegurar que los desarrolladores puedan iniciar y detener solo las instancias de su propio proyecto, y que las políticas no se tengan que actualizar cada vez que se agrega un proyecto. ¿Qué solución cumple estos requisitos con el MENOR esfuerzo operativo?",
+      "opciones": {
+        "A": "Create one IAM policy per project and attach each policy to a separate role",
+        "B": "Create a single policy that allows ec2:StartInstances and ec2:StopInstances with a StringEquals condition that compares aws:ResourceTag/Project to ${aws:PrincipalTag/Project}",
+        "C": "Attach a resource-based policy to every EC2 instance that lists the developers of its project",
+        "D": "Use a permissions boundary per project and attach all of them to a single shared role"
+      },
+      "opciones_es": {
+        "A": "Crear una política IAM por proyecto y adjuntar cada política a un rol distinto",
+        "B": "Crear una sola política que permita ec2:StartInstances y ec2:StopInstances con una condición StringEquals que compare aws:ResourceTag/Project con ${aws:PrincipalTag/Project}",
+        "C": "Adjuntar una política basada en recursos a cada instancia EC2 que liste a los desarrolladores de su proyecto",
+        "D": "Usar un permission boundary por proyecto y adjuntarlos todos a un solo rol compartido"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "session tag + do not update policies when projects are added",
+      "explicacion": "Es ABAC: una sola politica compara la etiqueta del gafete (principal) con la de la puerta (recurso). Un proyecto nuevo solo necesita etiquetas, no reglamentos nuevos.",
+      "distractores": {
+        "A": "Un reglamento por proyecto es RBAC: cada proyecto nuevo exige politica y rol nuevos.",
+        "C": "Las instancias EC2 no soportan politicas basadas en recursos.",
+        "D": "Un boundary no concede permisos y solo se puede asociar uno por identidad; no resuelve la tarea."
+      },
+      "regla": "Muchos proyectos y cero cambios de politica al crecer -> ABAC con aws:PrincipalTag igual a aws:ResourceTag.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html"
+    },
+    {
+      "id": "iam-m4",
+      "dominio": "SCS-4",
+      "seleccion": 2,
+      "enunciado": "A company has batch servers in its own data center that must write results to Amazon S3. Today the servers use IAM user access keys stored in configuration files, and a recent audit flagged that the keys are long-lived. The company already runs an internal X.509 certificate authority and issues a certificate to each server. A security engineer needs to remove the long-term keys without changing the servers' network design. Which combination of steps should the engineer take? (Select TWO.)",
+      "enunciado_es": "Una empresa tiene servidores de procesamiento por lotes en su propio centro de datos que deben escribir resultados en Amazon S3. Hoy los servidores usan access keys de usuarios IAM guardadas en archivos de configuración, y una auditoría reciente señaló que las llaves son de larga duración. La empresa ya opera una autoridad certificadora X.509 interna y emite un certificado a cada servidor. Un ingeniero de seguridad debe eliminar las llaves de largo plazo sin cambiar el diseño de red de los servidores. ¿Qué combinación de pasos debe seguir? (Elige DOS.)",
+      "opciones": {
+        "A": "Create an IAM Roles Anywhere trust anchor that references the company's certificate authority",
+        "B": "Create an IAM role whose trust policy trusts the rolesanywhere.amazonaws.com service principal and a profile that lists that role",
+        "C": "Rotate the IAM user access keys every 24 hours with a scheduled script",
+        "D": "Store the access keys in AWS Secrets Manager and let the servers read them",
+        "E": "Create an Amazon Cognito identity pool with unauthenticated access for the servers"
+      },
+      "opciones_es": {
+        "A": "Crear un trust anchor de IAM Roles Anywhere que referencie la autoridad certificadora de la empresa",
+        "B": "Crear un rol IAM cuya trust policy confíe en el service principal rolesanywhere.amazonaws.com y un profile que liste ese rol",
+        "C": "Rotar las access keys del usuario IAM cada 24 horas con un script programado",
+        "D": "Guardar las access keys en AWS Secrets Manager y dejar que los servidores las lean",
+        "E": "Crear un identity pool de Amazon Cognito con acceso no autenticado para los servidores"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "internal X.509 CA + remove long-term keys",
+      "explicacion": "La maquina externa se presenta con su sello digital: el trust anchor le dice a la recepcion que autoridad de sellos reconoce, y el rol con su perfil define que gafete temporal se entrega. No quedan credenciales permanentes.",
+      "distractores": {
+        "C": "Rotar llaves sigue dejando credenciales de largo plazo en los servidores.",
+        "D": "Guardar las mismas llaves en Secrets Manager cambia el lugar, no elimina la credencial permanente.",
+        "E": "El acceso no autenticado de Cognito es para invitados con acceso muy limitado, no para servidores con certificados."
+      },
+      "regla": "Carga fuera de AWS con certificado X.509 -> IAM Roles Anywhere: trust anchor + rol que confia en rolesanywhere.amazonaws.com + profile.",
+      "fuente": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/getting-started.html"
+    },
+    {
+      "id": "iam-m5",
+      "dominio": "SCS-4",
+      "seleccion": 1,
+      "enunciado": "A security team that manages an AWS Organizations environment with 80 accounts must produce a report of IAM roles and users that have permissions they have not used for a defined period, so it can apply least privilege. The team wants the solution that requires the LEAST development effort and works across the whole organization from a central account. Which solution should the team use?",
+      "enunciado_es": "Un equipo de seguridad que administra un entorno de AWS Organizations con 80 cuentas debe generar un reporte de roles y usuarios IAM que tienen permisos que no han usado durante un periodo definido, para aplicar el mínimo privilegio. El equipo quiere la solución que requiera el MENOR esfuerzo de desarrollo y que funcione en toda la organización desde una cuenta central. ¿Qué solución debe usar el equipo?",
+      "opciones": {
+        "A": "Create an IAM Access Analyzer unused access analyzer with the organization as the zone of trust, from the management or delegated administrator account",
+        "B": "Run the IAM policy simulator against every role in every account",
+        "C": "Write an AWS Lambda function in each account that calls GetCredentialReport and compares permissions manually",
+        "D": "Enable Amazon GuardDuty in all accounts and review the findings about unused roles"
+      },
+      "opciones_es": {
+        "A": "Crear un analizador de acceso no usado de IAM Access Analyzer con la organización como zona de confianza, desde la cuenta de administración o el administrador delegado",
+        "B": "Ejecutar el IAM policy simulator contra cada rol en cada cuenta",
+        "C": "Escribir una función AWS Lambda en cada cuenta que llame a GetCredentialReport y compare permisos manualmente",
+        "D": "Habilitar Amazon GuardDuty en todas las cuentas y revisar los hallazgos sobre roles no usados"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "permissions not used + organization + least development effort",
+      "explicacion": "El inspector del edificio (Access Analyzer) tiene un analizador de acceso no usado que se crea una vez con toda la organizacion como alcance y reporta credenciales y permisos sin uso, sin escribir codigo.",
+      "distractores": {
+        "B": "El simulador solo prueba si una politica permitiria una accion; no mide el uso real.",
+        "C": "El reporte de credenciales muestra el uso de contrasenas y llaves de usuarios, no el uso de permisos, y exige desarrollo por cuenta.",
+        "D": "GuardDuty detecta actividad sospechosa, no reporta permisos sin uso."
+      },
+      "regla": "Permisos o credenciales sin uso en toda la organizacion -> analizador de acceso no usado de Access Analyzer; acceso compartido hacia afuera -> analizador de acceso externo.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cognito",
+    "pregunta": "Si un club recibe un carnet que dice ser de un socio, ¿que revisa el registro de socios para saber que no esta falsificado y que no se uso en otro club?"
+  },
+  "reglas": [
+    "Evaluacion: todo se niega por defecto; un Deny explicito en cualquier capa gana; SCP, RCP, boundary y session policy solo recortan (interseccion), no conceden.",
+    "Entre cuentas: Allow en la politica de recursos Y en la de identidad del principal; con rol asumido, el principal deja sus permisos de origen.",
+    "Tercero que atiende a muchos clientes -> rol entre cuentas con sts:ExternalId unico; nunca access keys compartidas.",
+    "Carga externa con certificado -> IAM Roles Anywhere; fuerza laboral en varias cuentas -> IAM Identity Center; usuarios de tu app -> Cognito.",
+    "Muchos proyectos y poca administracion -> ABAC (PrincipalTag = ResourceTag); permisos delegables sin escalada -> permission boundary.",
+    "Credenciales temporales filtradas -> revocar sesiones del rol (deniega lo emitido antes); role chaining limita la sesion a una hora.",
+    "Acceso sin uso o hacia afuera -> Access Analyzer; '¿lo permitiria esta politica?' -> Policy Simulator; el texto del error dice que capa corregir."
+  ],
+  "elementos_nuevos": {
+    "ABAC (en IAM)": "Etiquetas pegadas en el gafete y en la puerta: un solo reglamento dice abre si las etiquetas coinciden",
+    "Amazon Verified Permissions": "Sala de reglamentos propios para las puertas internas de tu aplicacion: se le pregunta si este socio puede abrir este documento y responde permitido o denegado",
+    "IAM Policy Simulator": "Simulacro del reglamento: prueba que puertas abriria una credencial sin abrir ninguna de verdad",
+    "Revocar sesiones de un rol": "Anular todos los gafetes emitidos antes de cierta hora para que quien siga necesitando entrar pida uno nuevo",
+    "Claves de condicion (aws:PrincipalOrgID, aws:SourceVpce, aws:MultiFactorAuthPresent)": "Letras chicas del reglamento: solo si el empleado es del holding, solo si entra por la puerta de servicio privada, solo si mostro la huella",
+    "Paths de IAM": "Pasillo o piso del edificio donde se archivan las credenciales, para escribir reglamentos por pasillo"
+  },
+  "fuentes": [
+    "https://aws.amazon.com/compliance/shared-responsibility-model/",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html",
+    "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+    "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html",
+    "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/getting-started.html",
+    "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/what-is-avp.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_revoke-sessions.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/security-specialty-03/security-specialty-03-domain4.html"
+  ]
+}

@@ -1,0 +1,395 @@
+{
+  "modulo": "dynamodb",
+  "examen": "DVA",
+  "orden": 10,
+  "titulo": "DynamoDB para el desarrollador: claves, Query y Scan, consistencia, condiciones y throttling",
+  "imagen": "Pared de casilleros numerados",
+  "dominios": ["DVA-1", "DVA-4"],
+  "objetivo": "Leer y escribir en DynamoDB desde el código con la operación correcta (Query, no Scan), manejar paginación, consistencia, escrituras condicionales, lotes, transacciones, TTL y los errores de capacidad.",
+  "tareas_guia": [
+    "Task 1.3 Almacenes de datos: configurar DynamoDB (claves de alta cardinalidad, consistencia, Query vs Scan, índices), TTL y ciclo de vida",
+    "Task 1.2 Desarrollar código para Lambda: integración con DynamoDB (Streams)",
+    "Task 4.3 Optimizar: throttling, reintentos y capacidad"
+  ],
+  "calentamiento": [
+    {
+      "id": "ddb-c1",
+      "pregunta": "En la pared de casilleros, ¿qué es más barato y rápido: ir directo al pasillo que necesitas o recorrer toda la pared?",
+      "opciones": {
+        "A": "Ir directo al pasillo (Query)",
+        "B": "Recorrer toda la pared (Scan)",
+        "C": "Es igual"
+      },
+      "correctas": ["A"],
+      "explicacion": "Query va al pasillo por su número (partition key); Scan revisa todos los casilleros."
+    },
+    {
+      "id": "ddb-c2",
+      "pregunta": "Quieres que un casillero se vacíe solo en una fecha. ¿Qué configuras?",
+      "opciones": {
+        "A": "TTL",
+        "B": "Streams",
+        "C": "Un índice global"
+      },
+      "correctas": ["A"],
+      "explicacion": "TTL es el casillero que se vacía solo cuando llega su fecha de vencimiento."
+    },
+    {
+      "id": "ddb-c3",
+      "pregunta": "Casi todo el mundo hace fila en el mismo pasillo mientras los demás están vacíos. ¿Cómo se llama el problema?",
+      "opciones": {
+        "A": "Hot partition",
+        "B": "Cold start",
+        "C": "Delete marker"
+      },
+      "correctas": ["A"],
+      "explicacion": "Una partición caliente: demasiadas solicitudes sobre las mismas claves aunque la pared tenga ventanillas libres."
+    },
+    {
+      "id": "ddb-c4",
+      "pregunta": "Solo quieres guardar tu cambio si el casillero sigue como lo dejaste. ¿Qué usas?",
+      "opciones": {
+        "A": "Una escritura condicional",
+        "B": "Un Scan antes de cada escritura",
+        "C": "Un TTL"
+      },
+      "correctas": ["A"],
+      "explicacion": "La escritura condicional solo procede si la condición se cumple; es la base del bloqueo optimista."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "ddb-t1",
+      "titulo": "Claves: partition key y sort key",
+      "analogia": "El número de pasillo (partition key) reparte los casilleros; la posición dentro del pasillo (sort key) los ordena.",
+      "concepto": "La clave primaria puede ser simple (solo partition key) o compuesta (partition key más sort key). La guía pide diseñar para actividad uniforme entre todas las claves de partición de la tabla y de sus índices secundarios, así que conviene una clave con muchos valores distintos (alta cardinalidad). Cada partición está diseñada para entregar como máximo 3,000 unidades de lectura y 1,000 de escritura por segundo, y la capacidad adaptable (adaptive capacity) aplica a on-demand y provisioned.",
+      "clave_examen": "'A few keys receive most of the traffic and requests are throttled' -> la partition key tiene poca cardinalidad; elige una con valores más variados.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html"
+    },
+    {
+      "id": "ddb-t2",
+      "titulo": "Operaciones de ítem y su tamaño",
+      "analogia": "Cada casillero se abre, se llena, se cambia o se vacía con una sola acción atómica; ningún casillero cabe más de 400 KB.",
+      "concepto": "Las operaciones básicas son PutItem (crear), GetItem (leer), UpdateItem (actualizar) y DeleteItem (borrar); todas son atómicas y exigen la clave primaria completa del ítem. El tamaño máximo de un ítem es 400 KB. UpdateItem permite contadores atómicos.\n```python\ntable.put_item(Item={'pk': 'u1', 'sk': 'o1', 'total': 25})\nr = table.get_item(Key={'pk': 'u1', 'sk': 'o1'})\ntable.update_item(Key={'pk': 'u1', 'sk': 'o1'},\n    UpdateExpression='ADD visits :n', ExpressionAttributeValues={':n': 1})\n```",
+      "clave_examen": "Ítems que pasan de 400 KB no caben: hay que dividirlos o guardar lo grande en otro lugar (por ejemplo S3) y dejar solo la referencia.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/WorkingWithItems.html"
+    },
+    {
+      "id": "ddb-t3",
+      "titulo": "Query vs Scan",
+      "analogia": "Ir directo al pasillo y a la posición, o recorrer toda la pared casillero por casillero.",
+      "concepto": "Query busca ítems por valores de la clave primaria: debes dar el nombre de la partition key y un único valor, y opcionalmente una condición sobre la sort key; devuelve los ítems con esa partition key. Scan lee toda la tabla (o un índice) y puede aplicar una filter expression, pero el filtro se aplica después de leer: Scan consume la misma capacidad de lectura con o sin filtro, y la lectura es de hasta 1 MB antes de filtrar. Lo mismo vale para el filtro de Query: se aplica después de la consulta y consume igual capacidad.",
+      "clave_examen": "'Find items by an attribute and the operation is slow and consumes too much read capacity' -> usar Query (sobre la tabla o un índice secundario), no Scan con filtro.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Scan.html"
+    },
+    {
+      "id": "ddb-t4",
+      "titulo": "Paginación: LastEvaluatedKey",
+      "analogia": "La pared entrega los casilleros por tandas de 1 MB y un recibo con la última posición para pedir la tanda siguiente.",
+      "concepto": "Query y Scan devuelven páginas de 1 MB como máximo. Si la respuesta incluye un LastEvaluatedKey no nulo, hay más resultados: se repite la misma solicitud con ese valor como ExclusiveStartKey. Si no hay LastEvaluatedKey, ya no hay más ítems.\n```python\nkw = {'KeyConditionExpression': Key('pk').eq('u1')}\nitems = []\nwhile True:\n    r = table.query(**kw)\n    items += r['Items']\n    if 'LastEvaluatedKey' not in r:\n        break\n    kw['ExclusiveStartKey'] = r['LastEvaluatedKey']\n```",
+      "clave_examen": "'Query returns only part of the items' -> límite de 1 MB: paginar con LastEvaluatedKey / ExclusiveStartKey.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.Pagination.html"
+    },
+    {
+      "id": "ddb-t5",
+      "titulo": "Consistencia de lectura",
+      "analogia": "Una lectura rápida puede mostrar el casillero un instante atrasado; la lectura exacta pregunta a la fuente y cuesta el doble.",
+      "concepto": "Las lecturas eventualmente consistentes son el modelo por defecto: pueden no reflejar una escritura recién completada, aunque al repetir la lectura poco después la respuesta debe devolver el dato más reciente; cuestan la mitad de una lectura fuertemente consistente. Tablas y LSI ofrecen las dos opciones (se pide la fuerte con el parámetro ConsistentRead); todas las lecturas de GSI y de streams son eventualmente consistentes. Una respuesta HTTP 200 a una escritura significa que se completó y se guardó de forma duradera.",
+      "clave_examen": "'Read right after a write returns old data' -> ConsistentRead=true en la tabla (no se puede en un GSI).",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html"
+    },
+    {
+      "id": "ddb-t6",
+      "titulo": "Capacidad: provisioned vs on-demand",
+      "analogia": "Ventanillas que tú decides abrir y pagas haya fila o no, o ventanillas que se abren solas según la fila.",
+      "concepto": "En modo provisioned especificas las unidades de capacidad: una RCU es una lectura fuertemente consistente por segundo (o dos eventualmente consistentes) para un ítem de hasta 4 KB, y una WCU es una escritura por segundo para un ítem de hasta 1 KB; el tamaño se redondea hacia arriba. El modo on-demand escala automáticamente sin planificar capacidad y cobra por solicitud; la documentación lo señala como el modo por defecto y recomendado, y se acomoda al tráfico hasta cualquier nivel alcanzado antes. Puedes cambiar de modo.",
+      "clave_examen": "Tráfico impredecible o con picos y sin querer planificar capacidad -> on-demand. Tráfico estable y predecible -> provisioned (con auto scaling).",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
+    },
+    {
+      "id": "ddb-t7",
+      "titulo": "Errores y reintentos: qué se reintenta",
+      "analogia": "Si las ventanillas se saturan se vuelve más tarde con espera creciente; si el casillero rechaza tu condición, repetir lo mismo no cambia nada.",
+      "concepto": "ProvisionedThroughputExceededException indica que superaste la capacidad provisionada de una tabla o un GSI; ThrottlingException aparece si haces operaciones de plano de control demasiado rápido. Los errores 5xx se reintentan; los 4xx (salvo throttling) significan que debes corregir la solicitud, y ConditionalCheckFailedException no se reintenta tal cual. Los SDK de AWS reintentan solos con backoff exponencial, y los clientes de DynamoDB usan por defecto 4 intentos máximos con una espera base más corta que otros servicios (según la guía de reintentos de los SDK).",
+      "clave_examen": "Throttling durante picos -> backoff exponencial (SDK) y subir la capacidad o pasar a on-demand. ConditionalCheckFailed y ValidationException -> corregir, no reintentar.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Programming.Errors.html"
+    },
+    {
+      "id": "ddb-t8",
+      "titulo": "Operaciones por lote y UnprocessedItems",
+      "analogia": "Llevar o recoger varios casilleros en un solo viaje; lo que no alcanzó viene devuelto para repetirlo.",
+      "concepto": "BatchGetItem lee hasta 100 ítems de una o más tablas. BatchWriteItem escribe hasta 25 ítems (solicitudes PutItem y DeleteItem, no UpdateItem), hasta 16 MB. Si algunas operaciones fallan por superar el throughput u otra falla interna, vuelven en el parámetro UnprocessedItems: el código debe llamar a BatchWriteItem en un bucle y reenviar solo lo no procesado, con espera creciente, hasta terminar.",
+      "clave_examen": "Un lote de más de 25 escrituras o con UpdateItem falla: dividir en lotes de 25 y reintentar UnprocessedItems.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BatchWriteItem.html"
+    },
+    {
+      "id": "ddb-t9",
+      "titulo": "Escrituras condicionales y bloqueo optimista",
+      "analogia": "Solo guardas si el casillero sigue como lo dejaste; si no, te avisan y tienes que volver a mirar.",
+      "concepto": "Una escritura condicional usa un ConditionExpression y solo procede si la condición es verdadera; si es falsa, devuelve ConditionalCheckFailedException (The conditional request failed). Con attribute_not_exists sobre la clave se evita sobrescribir un ítem que ya existe. Para bloqueo optimista se guarda un atributo de versión y se actualiza con la condición de que la versión siga siendo la leída; si falla, se vuelve a leer y se reintenta con los datos nuevos.\n```python\ntable.update_item(Key=k, UpdateExpression='SET qty=:q, v=:n',\n    ConditionExpression='v = :v',\n    ExpressionAttributeValues={':q': 5, ':v': 3, ':n': 4})\n```",
+      "clave_examen": "'Concurrent updates overwrite each other' -> condición sobre un atributo de versión (optimistic locking); las lecturas fuertes no evitan la actualización perdida.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html"
+    },
+    {
+      "id": "ddb-t10",
+      "titulo": "Transacciones: todos o ninguno",
+      "analogia": "Cambiar varios casilleros a la vez: o se cambian todos o ninguno.",
+      "concepto": "TransactWriteItems es una operación de escritura síncrona e idempotente que agrupa hasta 100 acciones de escritura (Put, Update, Delete y ConditionCheck) en una operación de todo o nada, sobre hasta 100 ítems distintos de una o más tablas de la misma cuenta y la misma región; el tamaño agregado no puede pasar de 4 MB. TransactGetItems agrupa hasta 100 acciones Get con los mismos límites. Las transacciones cuestan más capacidad que las operaciones individuales.",
+      "clave_examen": "'Update two items in different tables so both succeed or both fail' -> TransactWriteItems, no dos PutItem seguidos ni BatchWriteItem.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html"
+    },
+    {
+      "id": "ddb-t11",
+      "titulo": "GSI vs LSI",
+      "analogia": "GSI: otro índice de la pared con otro número de pasillo. LSI: otro orden dentro del mismo pasillo, definido al construir la pared.",
+      "concepto": "Un índice secundario global (GSI) tiene su propia partition key y sort key y se actualiza de forma asíncrona y eventualmente consistente: los cambios suelen propagarse en una fracción de segundo, pero tu aplicación debe prever el retraso; las consultas a un GSI no pueden traer atributos de la tabla base que no estén proyectados. Un índice secundario local (LSI) usa la misma partition key que la tabla con otra sort key, se define al crear la tabla (puedes crear hasta cinco) y permite lecturas fuertemente consistentes.",
+      "clave_examen": "Consultar por un atributo que no es la clave de la tabla -> GSI. Otra sort key con la misma partition key y lectura fuerte -> LSI (solo al crear la tabla).",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html"
+    },
+    {
+      "id": "ddb-t12",
+      "titulo": "TTL y Streams",
+      "analogia": "El casillero que se vacía solo en una fecha, y la cinta que avisa cada cambio durante un día.",
+      "concepto": "TTL elimina ítems vencidos sin consumir capacidad de escritura. El atributo debe ser de tipo Number con una marca de tiempo Unix epoch en segundos; DynamoDB elimina los ítems vencidos típicamente en el plazo de unos días, así que un ítem vencido aún puede leerse y la aplicación debe filtrarlo por su fecha. DynamoDB Streams captura una secuencia ordenada de modificaciones a nivel de ítem y la conserva hasta 24 horas; StreamViewType (KEYS_ONLY, NEW_IMAGE, OLD_IMAGE o NEW_AND_OLD_IMAGES) define qué se escribe y no se puede editar una vez configurado el stream. Las lecturas del stream son eventualmente consistentes y puede procesarlas Lambda.",
+      "clave_examen": "'Expire sessions automatically at no cost' -> TTL. 'React to every item change' -> Streams con una función Lambda.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "ddb-p1",
+      "despues_de": "ddb-t5",
+      "pregunta_libre": "Escribes un ítem y un GetItem inmediato devuelve el valor anterior. ¿Qué parámetro usas y qué costo tiene?",
+      "respuesta": "ConsistentRead=true para una lectura fuertemente consistente en la tabla; consume el doble de capacidad que una lectura eventualmente consistente. En un GSI no es posible.",
+      "nucleo": "ConsistentRead=true (el doble de capacidad)"
+    },
+    {
+      "id": "ddb-p2",
+      "despues_de": "ddb-t3",
+      "pregunta_libre": "Un Scan con filtro devuelve pocos ítems. ¿Pagas solo la capacidad de lo filtrado?",
+      "respuesta": "No: el filtro se aplica después de leer, así que consume la misma capacidad que sin filtro. La solución es usar Query (con la clave o un índice).",
+      "nucleo": "El filtro no reduce la capacidad consumida"
+    },
+    {
+      "id": "ddb-p3",
+      "despues_de": "ddb-t12",
+      "pregunta_libre": "Un ítem con TTL venció hace una hora y todavía se lee. ¿Es un error?",
+      "respuesta": "No: DynamoDB elimina los ítems vencidos típicamente en un plazo de unos días. La aplicación debe filtrar por la fecha de expiración si no quiere leerlos.",
+      "nucleo": "El borrado no es inmediato; filtrar en la aplicación"
+    },
+    {
+      "id": "ddb-p4",
+      "despues_de": "ddb-t10",
+      "pregunta_libre": "¿Cuántas acciones admite una transacción de escritura y dónde pueden estar los ítems?",
+      "respuesta": "Hasta 100 acciones sobre hasta 100 ítems distintos, de una o más tablas de la misma cuenta y la misma región; el tamaño agregado no puede superar 4 MB.",
+      "nucleo": "100 acciones, misma cuenta y región, 4 MB"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Query",
+      "b": "Scan",
+      "a_es": "Ir directo al pasillo por su número",
+      "b_es": "Recorrer toda la pared",
+      "como_distinguir": "¿Conoces la partition key? Query. ¿Buscas por un atributo cualquiera? Crea un índice y haz Query; Scan solo si no queda otra."
+    },
+    {
+      "a": "GSI",
+      "b": "LSI",
+      "a_es": "Otro índice con otro número de pasillo (eventualmente consistente, se puede crear después)",
+      "b_es": "Otro orden dentro del mismo pasillo (solo al crear la tabla, admite lectura fuerte)",
+      "como_distinguir": "¿Otra partition key o crearlo ya con la tabla en uso? GSI. ¿Misma partition key con otra sort key y lectura fuerte? LSI."
+    },
+    {
+      "a": "Lectura eventualmente consistente",
+      "b": "Lectura fuertemente consistente",
+      "a_es": "Rápida y barata, puede ir un instante atrasada",
+      "b_es": "Exacta, cuesta el doble",
+      "como_distinguir": "¿Necesitas ver la última escritura? ConsistentRead. ¿Basta un dato casi al día? Por defecto."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "ddb-m1",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "An application queries a DynamoDB table with a KeyConditionExpression on a partition key. For customers with many orders, the application receives only part of their items, although all of them exist in the table. What should the developer do?",
+      "enunciado_es": "Una aplicación consulta una tabla de DynamoDB con un KeyConditionExpression sobre una partition key. Para los clientes con muchos pedidos, la aplicación recibe solo una parte de sus ítems, aunque todos existen en la tabla. ¿Qué debe hacer el desarrollador?",
+      "opciones": {
+        "A": "Repeat the Query using LastEvaluatedKey as ExclusiveStartKey until no LastEvaluatedKey is returned",
+        "B": "Replace the Query with a Scan",
+        "C": "Switch the table to on-demand capacity mode",
+        "D": "Request strongly consistent reads"
+      },
+      "opciones_es": {
+        "A": "Repetir el Query usando LastEvaluatedKey como ExclusiveStartKey hasta que no se devuelva LastEvaluatedKey",
+        "B": "Reemplazar el Query por un Scan",
+        "C": "Cambiar la tabla al modo de capacidad on-demand",
+        "D": "Solicitar lecturas fuertemente consistentes"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "only part of the items",
+      "explicacion": "La pared entrega los casilleros por tandas de 1 MB; el recibo con la última posición (LastEvaluatedKey) sirve para pedir la tanda siguiente.",
+      "distractores": {
+        "B": "Scan también devuelve páginas de 1 MB y lee mucho más.",
+        "C": "La capacidad no cambia el límite de 1 MB por respuesta.",
+        "D": "La consistencia no afecta el tamaño de la página."
+      },
+      "regla": "Query/Scan devuelven páginas de hasta 1 MB -> paginar con LastEvaluatedKey y ExclusiveStartKey.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.Pagination.html"
+    },
+    {
+      "id": "ddb-m2",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "An Orders table has the partition key orderId. The application finds the orders of a customer by running a Scan with a filter expression on customerEmail. The operation is slow and consumes a large amount of read capacity as the table grows. What is the MOST efficient solution?",
+      "enunciado_es": "Una tabla Orders tiene la partition key orderId. La aplicación busca los pedidos de un cliente con un Scan con una filter expression sobre customerEmail. La operación es lenta y consume mucha capacidad de lectura a medida que crece la tabla. ¿Cuál es la solución MÁS eficiente?",
+      "opciones": {
+        "A": "Create a global secondary index with customerEmail as the partition key and use Query on the index",
+        "B": "Add a larger filter expression to the Scan",
+        "C": "Use the Scan operation with a higher page size",
+        "D": "Create a local secondary index on customerEmail"
+      },
+      "opciones_es": {
+        "A": "Crear un índice secundario global con customerEmail como partition key y usar Query sobre el índice",
+        "B": "Agregar una filter expression más grande al Scan",
+        "C": "Usar la operación Scan con un tamaño de página mayor",
+        "D": "Crear un índice secundario local sobre customerEmail"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "Scan with filter, grows, read capacity",
+      "explicacion": "Un segundo número de pasillo (GSI) con el correo del cliente permite ir directo a sus casilleros sin recorrer la pared.",
+      "distractores": {
+        "B": "El filtro se aplica después de leer: consume la misma capacidad.",
+        "C": "Una página mayor no reduce lo leído; el Scan sigue recorriendo la tabla.",
+        "D": "Un LSI exige la misma partition key que la tabla (orderId) y solo se crea con la tabla."
+      },
+      "regla": "Buscar por un atributo que no es la clave -> GSI con ese atributo como partition key y Query.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html"
+    },
+    {
+      "id": "ddb-m3",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "Two instances of a service read an inventory item, change the quantity and write it back. Sometimes one update silently overwrites the other and quantities become wrong. The developer wants to prevent lost updates. What should the developer do?",
+      "enunciado_es": "Dos instancias de un servicio leen un ítem de inventario, cambian la cantidad y lo escriben de nuevo. A veces una actualización sobrescribe en silencio a la otra y las cantidades quedan mal. El desarrollador quiere evitar las actualizaciones perdidas. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Store a version attribute and use a ConditionExpression on it; on ConditionalCheckFailedException read the item again and retry",
+        "B": "Use strongly consistent reads before every write",
+        "C": "Increase the write capacity of the table",
+        "D": "Enable DynamoDB Streams on the table"
+      },
+      "opciones_es": {
+        "A": "Guardar un atributo de versión y usar un ConditionExpression sobre él; ante ConditionalCheckFailedException volver a leer el ítem y reintentar",
+        "B": "Usar lecturas fuertemente consistentes antes de cada escritura",
+        "C": "Aumentar la capacidad de escritura de la tabla",
+        "D": "Habilitar DynamoDB Streams en la tabla"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "silently overwrites, lost updates",
+      "explicacion": "Solo guardas si el casillero sigue como lo dejaste: si cambió, te lo avisan, miras de nuevo y repites.",
+      "distractores": {
+        "B": "Una lectura fuerte no impide que otro escriba entre tu lectura y tu escritura.",
+        "C": "La capacidad no controla la concurrencia entre escritores.",
+        "D": "Streams registra los cambios; no los impide."
+      },
+      "regla": "Actualizaciones concurrentes -> bloqueo optimista: condición sobre una versión y reintento ante ConditionalCheckFailedException.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html"
+    },
+    {
+      "id": "ddb-m4",
+      "dominio": "DVA-4",
+      "seleccion": 2,
+      "enunciado": "A provisioned-capacity DynamoDB table receives unpredictable traffic bursts, and the application logs ProvisionedThroughputExceededException during the peaks. Which TWO actions address the problem? (Select TWO.)",
+      "enunciado_es": "Una tabla de DynamoDB con capacidad provisioned recibe ráfagas de tráfico impredecibles y la aplicación registra ProvisionedThroughputExceededException durante los picos. ¿Qué DOS acciones resuelven el problema? (Elige DOS.)",
+      "opciones": {
+        "A": "Make sure the client retries with exponential backoff (the AWS SDK does it by default)",
+        "B": "Switch the table to on-demand capacity mode",
+        "C": "Replace the Query calls with Scan calls",
+        "D": "Increase the item size to batch more data per write",
+        "E": "Disable retries so the application fails fast"
+      },
+      "opciones_es": {
+        "A": "Asegurar que el cliente reintente con backoff exponencial (el AWS SDK lo hace por defecto)",
+        "B": "Cambiar la tabla al modo de capacidad on-demand",
+        "C": "Reemplazar las llamadas Query por llamadas Scan",
+        "D": "Aumentar el tamaño de los ítems para agrupar más datos por escritura",
+        "E": "Desactivar los reintentos para que la aplicación falle rápido"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "unpredictable bursts, ProvisionedThroughputExceededException",
+      "explicacion": "Las ventanillas se saturan: se vuelve con espera creciente y se pasa a ventanillas que se abren solas según la fila.",
+      "distractores": {
+        "C": "Scan consume más capacidad que Query y empeora el problema.",
+        "D": "Ítems más grandes consumen más unidades por escritura.",
+        "E": "Sin reintentos los picos se convierten en fallos para el usuario."
+      },
+      "regla": "Throttling por picos -> reintentos con backoff exponencial y modo on-demand (o más capacidad con auto scaling).",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Programming.Errors.html"
+    },
+    {
+      "id": "ddb-m5",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A developer must load 30 new items into a DynamoDB table with a single BatchWriteItem call, and the call is rejected. What should the developer do?",
+      "enunciado_es": "Un desarrollador debe cargar 30 ítems nuevos en una tabla de DynamoDB con una sola llamada a BatchWriteItem y la llamada es rechazada. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Split the items into batches of at most 25 and resend any UnprocessedItems with exponential backoff",
+        "B": "Use BatchWriteItem with UpdateItem requests",
+        "C": "Increase the provisioned write capacity of the table to 30",
+        "D": "Use Scan to insert the items"
+      },
+      "opciones_es": {
+        "A": "Dividir los ítems en lotes de como máximo 25 y reenviar los UnprocessedItems con backoff exponencial",
+        "B": "Usar BatchWriteItem con solicitudes UpdateItem",
+        "C": "Aumentar la capacidad de escritura provisioned de la tabla a 30",
+        "D": "Usar Scan para insertar los ítems"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "30 items, BatchWriteItem rejected",
+      "explicacion": "Un viaje admite hasta 25 casilleros; lo que no se pudo hacer vuelve en UnprocessedItems y se repite poco a poco.",
+      "distractores": {
+        "B": "BatchWriteItem no admite UpdateItem.",
+        "C": "La capacidad no cambia el máximo de 25 solicitudes por lote.",
+        "D": "Scan lee datos; no inserta."
+      },
+      "regla": "BatchWriteItem: máximo 25 solicitudes (Put/Delete); reenviar UnprocessedItems con backoff.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/WorkingWithItems.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cache",
+    "pregunta": "Si miles de lecturas piden la misma respuesta una y otra vez a la pared de casilleros, ¿qué post-its pegas en el escritorio y cómo decides cuándo se despegan para no mostrar un dato viejo?"
+  },
+  "reglas": [
+    "Partition key de alta cardinalidad y tráfico uniforme; cada partición entrega como máximo 3,000 lecturas y 1,000 escrituras por segundo.",
+    "Query por la clave; Scan lee todo, y el filtro se aplica después de leer (misma capacidad). Buscar por otro atributo -> GSI + Query.",
+    "Query y Scan devuelven páginas de 1 MB: paginar con LastEvaluatedKey y ExclusiveStartKey.",
+    "Lectura eventualmente consistente por defecto (mitad de costo); ConsistentRead=true para la fuerte (tabla y LSI; nunca GSI ni streams).",
+    "RCU: 4 KB fuerte (o 2 eventuales); WCU: 1 KB; on-demand para tráfico impredecible (modo por defecto y recomendado).",
+    "Throttling (ProvisionedThroughputExceededException) -> backoff exponencial (el SDK) y on-demand o más capacidad; ConditionalCheckFailed y errores 4xx no se reintentan tal cual.",
+    "Actualizaciones concurrentes -> ConditionExpression con versión (optimistic locking); transacciones: hasta 100 acciones y 4 MB; BatchWriteItem: 25 solicitudes; ítem máximo 400 KB.",
+    "TTL: atributo Number en epoch segundos, borrado típicamente en unos días y sin consumir WCU; Streams: hasta 24 horas, con Lambda."
+  ],
+  "elementos_nuevos": {
+    "Paginación con LastEvaluatedKey": "La pared entrega los casilleros por tandas de 1 MB y un recibo con la última posición para pedir la tanda siguiente",
+    "ConditionalCheckFailedException": "El casillero ya no estaba como lo dejaste: tu guardado se rechaza y hay que volver a mirar",
+    "Operaciones por lote y UnprocessedItems": "Llevar o recoger varios casilleros en un viaje; lo que no alcanzó vuelve para repetirlo",
+    "Tamaño máximo de ítem (400 KB)": "Ningún casillero admite más de 400 KB de contenido"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/WorkingWithItems.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Scan.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.Pagination.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Programming.Errors.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BatchWriteItem.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html"
+  ]
+}

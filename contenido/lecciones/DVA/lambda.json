@@ -1,0 +1,392 @@
+{
+  "modulo": "lambda",
+  "examen": "DVA",
+  "orden": 6,
+  "titulo": "Lambda para el desarrollador: invocación, errores, concurrencia y despliegue",
+  "imagen": "Taxi",
+  "dominios": ["DVA-1", "DVA-3", "DVA-4"],
+  "objetivo": "Escribir y configurar funciones Lambda sabiendo qué pasa cuando fallan según cómo se invocan (síncrona, asíncrona o por lote), cómo controlar la concurrencia y cómo desplegar versiones con alias.",
+  "tareas_guia": [
+    "Task 1.2 Desarrollar código para AWS Lambda: configuración (memoria, concurrencia, timeout, handler), ciclo de eventos y errores (destinations, DLQ), integración (event source mappings)",
+    "Task 3.3 Desplegar código: empaque de Lambda (.zip, imagen, layers), versiones y alias",
+    "Task 4.3 Optimizar: concurrencia (provisioned concurrency), memoria y cómputo"
+  ],
+  "calentamiento": [
+    {
+      "id": "lam-c1",
+      "pregunta": "Llamas un taxi y esperas dentro hasta llegar (invocación síncrona). Si el viaje falla, ¿quién se entera y quién decide si repetirlo?",
+      "opciones": {
+        "A": "Tú, que ibas esperando: recibes el error y decides si reintentas",
+        "B": "La central siempre repite el viaje sola",
+        "C": "Nadie se entera"
+      },
+      "correctas": ["A"],
+      "explicacion": "En una invocación síncrona el error vuelve a quien llamó; Lambda no reintenta por ti."
+    },
+    {
+      "id": "lam-c2",
+      "pregunta": "Mandas un paquete en taxi y te vas (invocación asíncrona). Si el viaje falla, ¿qué hace la central?",
+      "opciones": {
+        "A": "Lo descarta de inmediato sin avisar",
+        "B": "Reintenta el viaje por su cuenta y, si sigue fallando, puede avisar a un destino de fallas",
+        "C": "Te llama por teléfono para que regreses"
+      },
+      "correctas": ["B"],
+      "explicacion": "En la invocación asíncrona Lambda pone el evento en una cola, reintenta por su cuenta y puede enviar el evento fallido a un destino o a una cola de mensajes muertos."
+    },
+    {
+      "id": "lam-c3",
+      "pregunta": "Quieres taxis esperando con el motor ya encendido para que el primer viaje no tarde. ¿Qué configuras?",
+      "opciones": {
+        "A": "Provisioned concurrency",
+        "B": "Reserved concurrency en 0",
+        "C": "Un timeout más largo"
+      },
+      "correctas": ["A"],
+      "explicacion": "Provisioned concurrency mantiene entornos de ejecución ya inicializados, como taxis con el motor encendido."
+    },
+    {
+      "id": "lam-c4",
+      "pregunta": "Un despachador revisa un apartado postal (SQS) y manda un taxi con un lote de cartas. ¿Cómo se llama ese despachador?",
+      "opciones": {
+        "A": "Event source mapping",
+        "B": "Layer",
+        "C": "Alias"
+      },
+      "correctas": ["A"],
+      "explicacion": "El event source mapping lee un lote de la cola o del flujo y llama a la función con él."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "lam-t1",
+      "titulo": "Handler e inicialización fuera del handler",
+      "analogia": "El handler es el punto de partida del viaje. Lo que el taxista prepara al arrancar (GPS, mapa) se hace una vez y se reutiliza en los viajes siguientes.",
+      "concepto": "El handler es el método de tu código que procesa los eventos. AWS recomienda aprovechar la reutilización del entorno de ejecución: inicializa clientes del SDK y conexiones fuera del handler y guarda en caché recursos estáticos en /tmp; las invocaciones siguientes atendidas por la misma instancia los reutilizan, y eso reduce el tiempo de ejecución y el costo.\n```python\nimport boto3\ns3 = boto3.client('s3')  # fuera del handler: una vez por entorno\n\ndef lambda_handler(event, context):\n    return s3.head_object(Bucket='b', Key=event['key'])['ContentLength']\n```",
+      "clave_examen": "'Function is slow because it creates a new SDK client or database connection on every invocation' -> moverlos fuera del handler.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html"
+    },
+    {
+      "id": "lam-t2",
+      "titulo": "Configuración: memoria, CPU, timeout y variables",
+      "analogia": "El tamaño del taxi decide cuánto motor trae; ningún viaje dura más del tope de la central; las instrucciones pegadas en el tablero son las variables de entorno.",
+      "concepto": "La memoria va de 128 MB a 10,240 MB en incrementos de 1 MB y la CPU se asigna en proporción: con 1,769 MB una función tiene el equivalente a una vCPU. El timeout por defecto es de 3 segundos y el máximo es de 1,800 segundos (30 minutos); material antiguo dice 15 minutos. Las variables de entorno de una función suman como máximo 4 KB en conjunto. Subir la memoria puede acelerar una función limitada por CPU.",
+      "clave_examen": "'CPU-bound function is slow' -> subir la memoria (sube también la CPU). 'Function times out at 3 seconds' -> el timeout por defecto es 3 s; hay que aumentarlo.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+    },
+    {
+      "id": "lam-t3",
+      "titulo": "Síncrona vs asíncrona: quién maneja el error",
+      "analogia": "Esperas en el taxi hasta llegar, o mandas un paquete y te vas.",
+      "concepto": "El parámetro InvocationType de la API Invoke decide: RequestResponse es síncrona (esperas la respuesta; código 200) y Event es asíncrona (Lambda pone el evento en cola y responde enseguida; código 202); DryRun valida sin ejecutar (204). En una invocación síncrona, un error se devuelve en la respuesta y tú decides reintentar; en una asíncrona, Lambda maneja los reintentos y puede enviar un registro a un destino. Un evento demasiado grande da RequestTooLargeException (413). Si se excede la concurrencia, Invoke devuelve TooManyRequestsException.",
+      "clave_examen": "Si en el enunciado quien llama espera la respuesta, es síncrona; si pide InvocationType=Event, es asíncrona. El manejo de errores es distinto en cada caso.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-invocation.html"
+    },
+    {
+      "id": "lam-t4",
+      "titulo": "Invocación asíncrona: reintentos y descarte",
+      "analogia": "La central manda el taxi de nuevo dos veces, con una espera creciente, antes de dar el paquete por perdido.",
+      "concepto": "Si la función devuelve un error, por defecto Lambda la ejecuta dos veces más, con una espera de un minuto entre el primer y el segundo intento y de dos minutos entre el segundo y el tercero. Si no hay concurrencia suficiente (429) o hay errores del sistema (serie 500), Lambda devuelve el evento a la cola y reintenta hasta 6 horas por defecto, con un intervalo creciente de 1 s a 5 min. Puedes configurar MaximumRetryAttempts (entre 0 y 2) y MaximumEventAgeInSeconds (hasta 6 horas). Un evento expirado o que agota los intentos se descarta; incluso sin error puedes recibir el mismo evento más de una vez, así que el código debe ser idempotente.",
+      "clave_examen": "'Asynchronous function fails and events must not be lost' -> configurar un destino en caso de falla o una DLQ; reducir reintentos con MaximumRetryAttempts.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html"
+    },
+    {
+      "id": "lam-t5",
+      "titulo": "Destinations y DLQ: a dónde se avisa",
+      "analogia": "Una nota que dice a dónde se avisa si el viaje terminó o falló; la DLQ solo guarda el paquete, el destino guarda el paquete y el informe del viaje.",
+      "concepto": "Lambda puede enviar registros de invocaciones asíncronas a SQS (estándar), SNS (estándar), S3 (solo en falla), otra función Lambda o un bus de EventBridge, con destinos separados para éxito y para falla. El registro incluye detalles de la solicitud y la respuesta en JSON. Alternativamente, una cola SQS estándar o un tema SNS estándar puede ser una dead-letter queue: recibe solo el contenido del evento, sin detalles de la respuesta. Las colas FIFO y los temas FIFO no se admiten como destino.",
+      "clave_examen": "Necesitas el evento y el error -> on-failure destination. Solo guardar el evento descartado -> DLQ. FIFO no sirve como destino.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html"
+    },
+    {
+      "id": "lam-t6",
+      "titulo": "Event source mapping: el despachador de lotes",
+      "analogia": "Un despachador revisa un lote de pedidos pendientes y manda un taxi con todo el lote.",
+      "concepto": "Para fuentes de colas y flujos (SQS, Kinesis, DynamoDB Streams, MQ, MSK, entre otros) Lambda lee registros y llama a tu función con lotes; esto se llama event source mapping. El lote se controla con BatchSize y una ventana de agrupación (MaximumBatchingWindowInSeconds, de 0 a 300 segundos; por defecto 0 para Kinesis, DynamoDB y SQS). Los event source mappings procesan cada evento al menos una vez, así que puede haber duplicados: hay que hacer la función idempotente.",
+      "clave_examen": "Con SQS, Kinesis o DynamoDB Streams no se configura un 'trigger' que empuja eventos: Lambda hace el sondeo y manda lotes; el código recibe una lista de registros.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-eventsourcemapping.html"
+    },
+    {
+      "id": "lam-t7",
+      "titulo": "SQS: respuesta parcial del lote",
+      "analogia": "El despachador devuelve a la fila solo las cartas que fallaron, no todo el lote.",
+      "concepto": "Por defecto, si Lambda encuentra un error al procesar un lote, todos los mensajes del lote vuelven a la cola, incluso los que se procesaron bien. Para devolver solo los fallidos, activa ReportBatchItemFailures en FunctionResponseTypes del mapping y devuelve los IDs fallidos:\n```json\n{ \"batchItemFailures\": [ { \"itemIdentifier\": \"id2\" } ] }\n```\nUna lista vacía o nula se considera éxito total; un JSON inválido o un itemIdentifier vacío se considera falla total. Si la función lanza una excepción o vence, todo el lote se considera fallido. Con colas FIFO, detén el procesamiento tras la primera falla y devuelve los fallidos y los no procesados. El timeout de la función debe ser menor o igual al visibility timeout de la cola, que se recomienda de al menos seis veces el timeout de la función.",
+      "clave_examen": "'One bad message makes the whole batch be reprocessed' -> ReportBatchItemFailures. 'Increase function timeout' -> primero aumenta el visibility timeout.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html"
+    },
+    {
+      "id": "lam-t8",
+      "titulo": "Concurrencia reservada vs aprovisionada",
+      "analogia": "Reservada: taxis apartados solo para una ruta (y que no pueden ser más). Aprovisionada: taxis esperando con el motor encendido.",
+      "concepto": "La concurrencia es el número de solicitudes en curso. La cuenta tiene por defecto 1,000 ejecuciones concurrentes por región, compartidas entre funciones; al agotarse hay throttling (TooManyRequestsException). La concurrencia reservada fija el máximo y el mínimo de una función: nadie más puede usar esa capacidad y la función no puede superarla; sirve para no saturar recursos como bases de datos, y con 0 se detiene la función a propósito; no tiene cargo. La concurrencia aprovisionada mantiene entornos ya inicializados para reducir cold starts, tiene cargo adicional y no se puede usar con $LATEST: se configura sobre una versión o un alias.",
+      "clave_examen": "Limitar y proteger un recurso aguas abajo -> reservada. Reducir latencia del primer viaje -> aprovisionada (en un alias o versión).",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html"
+    },
+    {
+      "id": "lam-t9",
+      "titulo": "Cold start y reutilización del entorno",
+      "analogia": "El taxi que estaba apagado tiene que arrancar el motor; uno con el motor tibio sale casi al instante.",
+      "concepto": "La fase Init del ciclo de vida inicia las extensiones, arranca el runtime y ejecuta el código de inicialización de la función (fuera del handler). Esa latencia solo se paga en un entorno nuevo; los siguientes invocaciones sobre el mismo entorno la omiten. Reducir la inicialización (dependencias pequeñas, clientes creados una vez) y usar concurrencia aprovisionada reducen el impacto del cold start.",
+      "clave_examen": "'First request after idle is slow, the rest are fast' -> cold start. Soluciones: provisioned concurrency, menos trabajo en Init.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html"
+    },
+    {
+      "id": "lam-t10",
+      "titulo": "Versiones y alias: ambientes y canary",
+      "analogia": "Una versión es un taxi numerado y fijo; el alias es la etiqueta que señala cuál versión atiende hoy y puede repartir pasajeros entre dos.",
+      "concepto": "Un alias es un puntero actualizable a una versión de la función; quienes lo llaman usan el ARN del alias. Al desplegar una versión nueva puedes actualizar el alias o dividir el tráfico entre dos versiones con una configuración de ruteo ponderado:\n```bash\naws lambda create-alias --function-name my-function --name routing-alias \\\n  --function-version 1 --routing-config AdditionalVersionWeights={\"2\"=0.03}\n```\nAquí la versión 2 recibe 3 % del tráfico y la 1 el 97 %. Para pasar todo a la versión 2, update-alias con --function-version 2 restablece el ruteo.",
+      "clave_examen": "Despliegue gradual (canary) de una función -> alias con ruteo ponderado (AdditionalVersionWeights); rollback = apuntar el alias a la versión anterior.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuring-alias-routing.html"
+    },
+    {
+      "id": "lam-t11",
+      "titulo": "Empaque y límites que decide el código",
+      "analogia": "El equipo del taxi tiene un tope de peso y la carga que lleva el pasajero también.",
+      "concepto": "Paquete .zip: 50 MB comprimido al subirlo por la API o el SDK (sube archivos más grandes con S3) y 250 MB descomprimido, contando capas y runtimes personalizados. Imagen de contenedor: hasta 10 GB sin comprimir. Una función admite hasta 5 layers. Payload de invocación: 6 MB para solicitud y respuesta síncronas y 1 MB para las asíncronas. /tmp: entre 512 MB y 10,240 MB. Los eventos de prueba del editor de consola son 10 como máximo.",
+      "clave_examen": "Dependencias grandes -> imagen de contenedor (hasta 10 GB) o layers. Datos de más de 6 MB en una respuesta síncrona -> escribir en S3 y devolver la referencia.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "lam-p1",
+      "despues_de": "lam-t5",
+      "pregunta_libre": "Una función invocada de forma asíncrona falla y no quieres perder los eventos. ¿Cuántos reintentos hace por defecto y qué configuras para conservarlos?",
+      "respuesta": "Lambda reintenta dos veces más (tres intentos en total). Para conservarlos se configura un destino en caso de falla (con detalle del error) o una dead-letter queue (SQS o SNS estándar).",
+      "nucleo": "2 reintentos; on-failure destination o DLQ"
+    },
+    {
+      "id": "lam-p2",
+      "despues_de": "lam-t7",
+      "pregunta_libre": "Un lote de 10 mensajes SQS falla porque un mensaje es inválido y vuelve entero a la cola. ¿Qué configuras?",
+      "respuesta": "ReportBatchItemFailures en el event source mapping y que la función devuelva batchItemFailures con el itemIdentifier (messageId) del mensaje fallido.",
+      "nucleo": "ReportBatchItemFailures y batchItemFailures"
+    },
+    {
+      "id": "lam-p3",
+      "despues_de": "lam-t8",
+      "pregunta_libre": "Quieres que una función nunca use más de 50 ejecuciones a la vez para proteger una base de datos. ¿Reservada o aprovisionada?",
+      "respuesta": "Concurrencia reservada en 50: fija el máximo (y reserva esa capacidad). La aprovisionada no limita; solo mantiene entornos calientes.",
+      "nucleo": "Reservada"
+    },
+    {
+      "id": "lam-p4",
+      "despues_de": "lam-t6",
+      "pregunta_libre": "Con una cola SQS como origen vas a subir el timeout de la función a 10 minutos. ¿Qué cambias antes?",
+      "respuesta": "El visibility timeout de la cola, que debe ser mayor o igual al timeout de la función (se recomienda al menos seis veces); si no, los mensajes reaparecen y se procesan dos veces.",
+      "nucleo": "Subir primero el visibility timeout"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Invocación síncrona",
+      "b": "Invocación asíncrona",
+      "a_es": "Esperas en el taxi: el error te llega a ti",
+      "b_es": "Mandas el paquete y te vas: la central reintenta y avisa a un destino",
+      "como_distinguir": "¿Quien llama espera la respuesta? Síncrona (RequestResponse). ¿Entrega el evento y sigue (InvocationType=Event)? Asíncrona."
+    },
+    {
+      "a": "Concurrencia reservada",
+      "b": "Concurrencia aprovisionada",
+      "a_es": "Taxis apartados para una ruta, con tope máximo",
+      "b_es": "Taxis esperando con el motor encendido",
+      "como_distinguir": "¿Limitar o garantizar capacidad? Reservada. ¿Quitar el cold start? Aprovisionada (en un alias o versión, con costo)."
+    },
+    {
+      "a": "On-failure destination",
+      "b": "Dead-letter queue (DLQ)",
+      "a_es": "Registro del viaje: el paquete y el informe de qué pasó",
+      "b_es": "Solo el paquete que no se pudo entregar",
+      "como_distinguir": "¿Necesitas detalles del error? Destination. ¿Basta guardar el evento? DLQ."
+    },
+    {
+      "a": "Versión publicada",
+      "b": "Alias",
+      "a_es": "Taxi numerado y fijo",
+      "b_es": "Etiqueta que señala cuál taxi atiende hoy, o reparte entre dos",
+      "como_distinguir": "¿Algo que no cambia? Versión. ¿Un nombre estable que se mueve entre versiones (ambientes, canary)? Alias."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "lam-m1",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "An AWS Lambda function processes batches of up to 10 messages from an Amazon SQS queue. When one message is invalid, the function throws an exception and the whole batch returns to the queue, so valid messages are processed repeatedly. How can the developer fix this with the LEAST impact on throughput?",
+      "enunciado_es": "Una función AWS Lambda procesa lotes de hasta 10 mensajes de una cola de Amazon SQS. Cuando un mensaje es inválido, la función lanza una excepción y todo el lote vuelve a la cola, por lo que los mensajes válidos se procesan repetidamente. ¿Cómo puede corregirlo el desarrollador con el MENOR impacto en el rendimiento?",
+      "opciones": {
+        "A": "Enable ReportBatchItemFailures on the event source mapping and return the invalid message ID in batchItemFailures",
+        "B": "Catch the exception and return normally so the whole batch is deleted",
+        "C": "Increase the visibility timeout of the queue to the maximum",
+        "D": "Return an empty batchItemFailures list when any message fails"
+      },
+      "opciones_es": {
+        "A": "Habilitar ReportBatchItemFailures en el event source mapping y devolver el ID del mensaje inválido en batchItemFailures",
+        "B": "Capturar la excepción y terminar normalmente para que todo el lote se elimine",
+        "C": "Aumentar el visibility timeout de la cola al máximo",
+        "D": "Devolver una lista batchItemFailures vacía cuando falle cualquier mensaje"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "whole batch returns, valid messages repeated",
+      "explicacion": "El despachador devuelve a la fila solo las cartas que fallaron: la función informa cuáles IDs fallaron y el resto se borra.",
+      "distractores": {
+        "B": "Terminar bien elimina también el mensaje inválido y se pierde sin reintento ni DLQ.",
+        "C": "Un timeout mayor solo retrasa la reaparición; el lote entero seguiría volviendo.",
+        "D": "Una lista vacía se interpreta como éxito total y el mensaje inválido se pierde."
+      },
+      "regla": "Lote SQS con fallas parciales -> ReportBatchItemFailures + batchItemFailures con los messageId fallidos.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html"
+    },
+    {
+      "id": "lam-m2",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A function is invoked asynchronously by Amazon S3 events. Some invocations fail after all retries. The developer must capture the failed events together with the error details for later analysis, with the LEAST code. What should the developer configure?",
+      "enunciado_es": "Una función se invoca de forma asíncrona por eventos de Amazon S3. Algunas invocaciones fallan después de todos los reintentos. El desarrollador debe capturar los eventos fallidos junto con los detalles del error para analizarlos después, con el MENOR código. ¿Qué debe configurar?",
+      "opciones": {
+        "A": "An on-failure destination (for example an Amazon SQS standard queue) for the function",
+        "B": "Increase the function's MaximumRetryAttempts to 5",
+        "C": "Increase the function timeout to the maximum",
+        "D": "An Amazon SQS FIFO queue as the dead-letter queue"
+      },
+      "opciones_es": {
+        "A": "Un destino en caso de falla (por ejemplo una cola estándar de Amazon SQS) para la función",
+        "B": "Aumentar MaximumRetryAttempts de la función a 5",
+        "C": "Aumentar el timeout de la función al máximo",
+        "D": "Una cola Amazon SQS FIFO como dead-letter queue"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "events together with the error details",
+      "explicacion": "El destino de falla guarda el registro del viaje: el evento y el informe de qué falló. La DLQ solo guarda el paquete.",
+      "distractores": {
+        "B": "MaximumRetryAttempts va de 0 a 2; no se puede fijar en 5 y los reintentos no capturan eventos.",
+        "C": "Más tiempo no conserva los eventos que ya fallaron.",
+        "D": "Las colas FIFO no se admiten como destino o DLQ de Lambda."
+      },
+      "regla": "Evento fallido + detalle del error (invocación asíncrona) -> on-failure destination; solo el evento -> DLQ; FIFO no sirve.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html"
+    },
+    {
+      "id": "lam-m3",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "A critical Lambda function writes to a relational database that supports at most 100 concurrent connections. During traffic peaks the database rejects connections. The developer must make sure the function never runs more than 100 invocations at the same time. What should the developer do?",
+      "enunciado_es": "Una función Lambda crítica escribe en una base de datos relacional que admite como máximo 100 conexiones concurrentes. En los picos de tráfico la base rechaza conexiones. El desarrollador debe asegurar que la función nunca ejecute más de 100 invocaciones al mismo tiempo. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Set the function's reserved concurrency to 100",
+        "B": "Configure provisioned concurrency of 100 on $LATEST",
+        "C": "Increase the function's memory to 10,240 MB",
+        "D": "Configure a dead-letter queue for the function"
+      },
+      "opciones_es": {
+        "A": "Fijar la concurrencia reservada de la función en 100",
+        "B": "Configurar concurrencia aprovisionada de 100 en $LATEST",
+        "C": "Aumentar la memoria de la función a 10,240 MB",
+        "D": "Configurar una dead-letter queue para la función"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "never runs more than 100 at the same time",
+      "explicacion": "Los taxis apartados para esa ruta son los únicos que la atienden y no pueden ser más: el tope protege a la base.",
+      "distractores": {
+        "B": "La concurrencia aprovisionada reduce cold starts, no limita el máximo, y no aplica a $LATEST.",
+        "C": "La memoria no limita cuántas invocaciones corren a la vez.",
+        "D": "Una DLQ guarda eventos fallidos; no controla la concurrencia."
+      },
+      "regla": "Limitar el máximo de ejecuciones simultáneas (proteger recursos aguas abajo) -> concurrencia reservada.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html"
+    },
+    {
+      "id": "lam-m4",
+      "dominio": "DVA-4",
+      "seleccion": 2,
+      "enunciado": "An interactive API backed by a Lambda function has high latency on the first request after a period of inactivity. Each invocation also creates a new AWS SDK client inside the handler. Which TWO actions reduce the latency? (Select TWO.)",
+      "enunciado_es": "Una API interactiva respaldada por una función Lambda tiene latencia alta en la primera solicitud tras un período de inactividad. Además, cada invocación crea un nuevo cliente del AWS SDK dentro del handler. ¿Qué DOS acciones reducen la latencia? (Elige DOS.)",
+      "opciones": {
+        "A": "Configure provisioned concurrency on a published version or alias of the function",
+        "B": "Create the SDK client outside the handler so it is reused between invocations",
+        "C": "Set reserved concurrency to 0",
+        "D": "Add a dead-letter queue to the function",
+        "E": "Decrease the function timeout to 1 second"
+      },
+      "opciones_es": {
+        "A": "Configurar concurrencia aprovisionada en una versión publicada o un alias de la función",
+        "B": "Crear el cliente del SDK fuera del handler para reutilizarlo entre invocaciones",
+        "C": "Fijar la concurrencia reservada en 0",
+        "D": "Agregar una dead-letter queue a la función",
+        "E": "Reducir el timeout de la función a 1 segundo"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "first request after inactivity, client created in the handler",
+      "explicacion": "Taxis con el motor encendido para el primer viaje (aprovisionada, en un alias) y el GPS preparado una sola vez al arrancar (cliente fuera del handler).",
+      "distractores": {
+        "C": "Con reservada en 0 la función deja de ejecutarse.",
+        "D": "Una DLQ no reduce la latencia.",
+        "E": "Un timeout menor solo hace fallar antes las invocaciones lentas."
+      },
+      "regla": "Latencia de arranque -> concurrencia aprovisionada (alias o versión) + inicialización fuera del handler.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html"
+    },
+    {
+      "id": "lam-m5",
+      "dominio": "DVA-3",
+      "seleccion": 1,
+      "enunciado": "A developer published version 2 of a Lambda function and wants to send 10 percent of production traffic to it while version 1 keeps 90 percent. Clients invoke the function through the alias named prod, which points to version 1. What should the developer do?",
+      "enunciado_es": "Un desarrollador publicó la versión 2 de una función Lambda y quiere enviarle el 10 por ciento del tráfico de producción mientras la versión 1 conserva el 90 por ciento. Los clientes invocan la función mediante el alias llamado prod, que apunta a la versión 1. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Update the prod alias with a routing configuration that gives version 2 a weight of 0.1",
+        "B": "Update the $LATEST version and keep the alias unchanged",
+        "C": "Point the prod alias to version 2 and set reserved concurrency to 10",
+        "D": "Create a second function and an event source mapping that splits the traffic"
+      },
+      "opciones_es": {
+        "A": "Actualizar el alias prod con una configuración de ruteo que dé a la versión 2 un peso de 0.1",
+        "B": "Actualizar la versión $LATEST y dejar el alias sin cambios",
+        "C": "Apuntar el alias prod a la versión 2 y fijar la concurrencia reservada en 10",
+        "D": "Crear una segunda función y un event source mapping que divida el tráfico"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "10 percent to version 2 through the alias",
+      "explicacion": "El alias es la etiqueta que reparte pasajeros entre dos taxis numerados: 90 % a la versión 1 y 10 % a la 2, sin cambiar a quienes llaman.",
+      "distractores": {
+        "B": "Cambiar $LATEST no reparte tráfico; el alias seguiría apuntando a la versión 1.",
+        "C": "Apuntar a la versión 2 manda el 100 % del tráfico; la concurrencia reservada no divide tráfico.",
+        "D": "Un event source mapping no reparte llamadas de clientes entre dos funciones."
+      },
+      "regla": "Canary en Lambda -> alias con ruteo ponderado (--routing-config AdditionalVersionWeights); rollback = apuntar el alias a la versión anterior.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuring-alias-routing.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "contenedores",
+    "pregunta": "Si tu aplicación no cabe en un taxi (ni en tiempo ni en tamaño) y prefieres cargarla en un contenedor estándar, ¿dónde se guarda ese contenedor vacío y listo para copiar y qué gafete necesita el personal del puerto para sacarlo?"
+  },
+  "reglas": [
+    "Handler = método que procesa el evento; clientes del SDK y conexiones fuera del handler para reutilizarlos entre invocaciones.",
+    "Memoria 128-10,240 MB y la CPU crece con ella (1,769 MB = 1 vCPU); timeout por defecto 3 s, máximo 30 min; variables de entorno 4 KB en total.",
+    "Síncrona (RequestResponse): el error vuelve a quien llama; asíncrona (Event): Lambda reintenta (2 veces por defecto, MaximumRetryAttempts de 0 a 2) y puede usar destinos o DLQ.",
+    "Evento fallido con detalle del error -> on-failure destination; solo el evento -> DLQ (SQS o SNS estándar; no FIFO).",
+    "SQS como origen: ReportBatchItemFailures y batchItemFailures; visibility timeout de la cola >= timeout de la función (recomendado 6 veces); el código debe ser idempotente (al menos una vez).",
+    "Limitar el máximo y proteger recursos -> concurrencia reservada; quitar cold starts -> aprovisionada en un alias o versión (no $LATEST, con costo).",
+    "Canary -> alias con ruteo ponderado; versiones publicadas no cambian; rollback = mover el alias.",
+    "Límites de empaque y payload: zip 50 MB (comprimido)/250 MB (descomprimido), imagen 10 GB, 5 layers, 6 MB síncrono y 1 MB asíncrono."
+  ],
+  "elementos_nuevos": {
+    "Handler": "El punto de partida del viaje: la instrucción que dice a qué función de tu código llega primero el pasajero",
+    "Inicialización fuera del handler": "Lo que el taxista prepara al arrancar el motor (GPS, mapa) una sola vez y reutiliza en los viajes siguientes",
+    "Alias ponderado (canary)": "La etiqueta que reparte los pasajeros entre dos taxis numerados, por ejemplo 90 % al primero y 10 % al segundo",
+    "TooManyRequestsException": "La central responde 'no hay taxis libres' cuando se agotó el cupo de viajes simultáneos"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/lambda-invocation.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/invocation-eventsourcemapping.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuring-alias-routing.html"
+  ]
+}

@@ -1,0 +1,375 @@
+{
+  "modulo": "escalado-balanceo",
+  "examen": "DVA",
+  "orden": 5,
+  "titulo": "ELB y Auto Scaling: health checks, 502/503/504 y lo que tu app debe responder",
+  "imagen": "Restaurante en hora pico",
+  "dominios": ["DVA-4"],
+  "objetivo": "Saber qué debe responder tu aplicación para que el balanceador la considere sana, leer un 502, 503 o 504 y encontrar su causa, y entender cómo Auto Scaling decide reemplazar una instancia.",
+  "tareas_guia": [
+    "Task 4.2 Observabilidad: health checks (liveness y readiness) y qué responde la aplicación",
+    "Task 4.3 Optimizar: concurrencia, conexiones y Auto Scaling frente a la carga",
+    "Task 4.1 Análisis de causa raíz: interpretar errores del balanceador"
+  ],
+  "calentamiento": [
+    {
+      "id": "esc-c1",
+      "pregunta": "El anfitrión del restaurante revisa cada cierto tiempo que cada mesero esté disponible antes de mandarle clientes. ¿Cómo se llama esa revisión?",
+      "opciones": {
+        "A": "Health check",
+        "B": "Sticky session",
+        "C": "Deregistration delay"
+      },
+      "correctas": ["A"],
+      "explicacion": "El health check es la revisión del anfitrión: si el mesero no responde como se espera, deja de mandarle clientes."
+    },
+    {
+      "id": "esc-c2",
+      "pregunta": "Si el anfitrión cree que TODOS los meseros están no disponibles a la vez, ¿qué hace?",
+      "opciones": {
+        "A": "Cierra el restaurante",
+        "B": "Manda clientes a todos ellos de todos modos",
+        "C": "Despide a todos los meseros"
+      },
+      "correctas": ["B"],
+      "explicacion": "Cuando todos los destinos parecen no sanos, el balanceador falla abierto: reparte entre todos para no dejar a nadie sin atender."
+    },
+    {
+      "id": "esc-c3",
+      "pregunta": "Un cliente siempre pide al mismo mesero durante su visita. ¿Cómo se llama?",
+      "opciones": {
+        "A": "Cross-zone",
+        "B": "Sticky sessions",
+        "C": "Slow start"
+      },
+      "correctas": ["B"],
+      "explicacion": "Sticky sessions: el anfitrión recuerda con qué mesero atendió al cliente y lo manda siempre al mismo."
+    },
+    {
+      "id": "esc-c4",
+      "pregunta": "¿Quién llama meseros extra en hora pico y los manda a casa cuando baja la fila?",
+      "opciones": {
+        "A": "El gerente (Auto Scaling Group)",
+        "B": "El cliente",
+        "C": "El cocinero"
+      },
+      "correctas": ["A"],
+      "explicacion": "El Auto Scaling Group es el gerente que ajusta cuántos meseros hay según la necesidad."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "esc-t1",
+      "titulo": "El health check del balanceador: qué debe responder tu app",
+      "analogia": "El anfitrión pregunta cada tanto en una puerta concreta si el mesero está disponible, y solo cuenta como 'sí' la respuesta que espera.",
+      "concepto": "El balanceador envía una solicitud de health check a cada destino registrado, con el protocolo, el puerto y la ruta configurados (la ruta por defecto es /). Un destino es sano si responde con un código de éxito (Matcher; por defecto 200; para HTTP se pueden usar valores de 200 a 499, por ejemplo 200-299). Valores por defecto en destinos de tipo instance o ip: intervalo de 30 s, timeout de 5 s, 5 éxitos consecutivos para considerarlo sano y 2 fallos consecutivos para considerarlo no sano.",
+      "clave_examen": "'Targets are unhealthy but the app works' -> compara la ruta del health check y el código que devuelve (por ejemplo una redirección 302) con los success codes.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html"
+    },
+    {
+      "id": "esc-t2",
+      "titulo": "Una ruta de salud superficial miente",
+      "analogia": "Si el mesero contesta 'aquí estoy' aunque no pueda llevar platos porque no tiene cocina, el anfitrión le sigue mandando clientes.",
+      "concepto": "El balanceador solo ve el código de respuesta de la ruta configurada. Una ruta que siempre devuelve 200 mantiene sano al destino aunque una dependencia (base de datos, caché) esté caída. Un chequeo más profundo puede reflejar esa dependencia, pero también puede sacar de servicio a todos los destinos a la vez si la dependencia compartida falla; es una decisión de diseño de la ruta de salud.",
+      "clave_examen": "Requests fallan con errores del backend pero el destino sigue 'healthy' -> la ruta de health check no prueba lo que importa.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html"
+    },
+    {
+      "id": "esc-t3",
+      "titulo": "Si todos parecen no sanos: falla abierto",
+      "analogia": "Si el anfitrión creyera que ningún mesero sirve, aun así manda clientes a todos antes que dejarlos afuera.",
+      "concepto": "Si un grupo de destinos solo tiene destinos no sanos registrados, el balanceador enruta solicitudes a todos ellos sin importar su estado. Es decir, si todos fallan el health check al mismo tiempo en todas las zonas habilitadas, el balanceador falla abierto.",
+      "clave_examen": "Todos los destinos 'unhealthy' y aun así llegan solicitudes -> comportamiento de fail-open, no un error del balanceador.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html"
+    },
+    {
+      "id": "esc-t4",
+      "titulo": "Auto Scaling: qué considera una instancia no sana",
+      "analogia": "El gerente por defecto solo se fija en si el mesero está en pie y respira (EC2). Si quiere que también cuente lo que el anfitrión dice, hay que pedírselo.",
+      "concepto": "Por defecto, Amazon EC2 Auto Scaling usa los status checks de EC2 como tipo de health check y, por defecto, ignora los resultados de los health checks de Elastic Load Balancing. Si activas los de ELB en el grupo, cuando el balanceador marca una instancia como Unhealthy, el grupo la marca no sana en su siguiente revisión periódica y la reemplaza. Las fuentes que puede usar incluyen EC2, Elastic Load Balancing, VPC Lattice, EBS y chequeos personalizados.",
+      "clave_examen": "'The app on an instance is down but the Auto Scaling group does not replace it' -> activar los health checks de ELB en el grupo.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html"
+    },
+    {
+      "id": "esc-t5",
+      "titulo": "Período de gracia: darle tiempo al mesero nuevo",
+      "analogia": "A un mesero recién llegado se le da un rato para acomodarse antes de juzgar si está disponible.",
+      "concepto": "El health check grace period es el tiempo mínimo, en segundos, que una instancia nueva permanece en servicio antes de poder ser terminada por estar no sana. Evita terminar instancias que aún están inicializando. Por defecto, en la consola es de 300 segundos al crear el grupo; con la AWS CLI o un SDK el valor por defecto es 0, y 0 desactiva el período de gracia. Si es demasiado alto, reduce la eficacia de los health checks.",
+      "clave_examen": "'Instances are terminated and replaced in a loop right after launch while the app is still starting' -> aumentar el health check grace period por encima del tiempo de arranque.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html"
+    },
+    {
+      "id": "esc-t6",
+      "titulo": "502, 503 y 504: qué dice cada uno",
+      "analogia": "502: el mesero respondió algo ininteligible o colgó. 503: no hay meseros disponibles. 504: el mesero no contestó a tiempo.",
+      "concepto": "502 (Bad Gateway): el balanceador recibió un TCP RST del destino, una respuesta mal formada o inválida, o el destino cerró la conexión mientras había una solicitud pendiente; ahí hay que comprobar si el keep-alive del destino es más corto que el idle timeout del balanceador. 503 (Service Unavailable): el grupo de destinos no tiene destinos registrados, o todos están en estado unused. 504 (Gateway Timeout): el balanceador no pudo conectar con el destino antes del timeout de conexión (10 s) o el destino no respondió antes de que venciera el idle timeout; también puede deberse a una NACL que bloquea el tráfico de vuelta.",
+      "clave_examen": "502 = respuesta inválida o conexión cerrada por el destino. 503 = sin destinos disponibles. 504 = el destino no respondió a tiempo.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html"
+    },
+    {
+      "id": "esc-t7",
+      "titulo": "Idle timeout y keep-alive",
+      "analogia": "El anfitrión cuelga la línea si la mesa no dice nada durante un rato; el mesero también cuelga si se aburre antes que el anfitrión.",
+      "concepto": "El connection idle timeout es el tiempo que una conexión existente puede estar inactiva, sin enviar ni recibir datos, antes de que el balanceador la cierre; por defecto es de 60 segundos. Para que operaciones largas, como cargas de archivos, tengan tiempo de terminar, hay que enviar al menos 1 byte antes de que venza el idle timeout y aumentar el idle timeout si hace falta. Si el keep-alive del destino es más corto que el idle timeout del balanceador, el destino puede cerrar la conexión mientras el balanceador la reutiliza y aparece un 502.",
+      "clave_examen": "502 intermitentes en conexiones reutilizadas -> el keep-alive de la app debe ser mayor que el idle timeout del balanceador.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html"
+    },
+    {
+      "id": "esc-t8",
+      "titulo": "X-Forwarded-For: la IP del cliente",
+      "analogia": "El anfitrión pega al pedido una nota con el nombre real del cliente que llegó a la puerta; sin ella, el mesero solo ve al anfitrión.",
+      "concepto": "Como el balanceador intercepta el tráfico, los logs de acceso de tu servidor solo contienen la IP del balanceador. Para ver la IP del cliente se usa la cabecera X-Forwarded-For. El atributo routing.http.xff_header_processing.mode controla si el balanceador la modifica, la conserva o la elimina antes de enviarla al destino (append, preserve o remove; por defecto append). La documentación advierte usar la cabecera con cuidado.",
+      "clave_examen": "'The app logs always show the load balancer's IP' -> leer la IP del cliente de la cabecera X-Forwarded-For.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html"
+    },
+    {
+      "id": "esc-t9",
+      "titulo": "Deregistration delay: terminar los pedidos en curso",
+      "analogia": "El anfitrión deja de mandar clientes nuevos al mesero que se va y espera a que termine los que ya atiende.",
+      "concepto": "Elastic Load Balancing deja de enviar solicitudes a los destinos que se están dando de baja. Por defecto espera 300 segundos antes de completar el proceso, lo que permite terminar las solicitudes en curso; el estado inicial del destino es draining y después pasa a unused. Si el período termina mientras un destino aún atiende una solicitud, el balanceador puede devolver 502, por lo que hay que aumentarlo para operaciones largas.",
+      "clave_examen": "'502 on long requests during deployments or scale-in' -> aumentar el deregistration delay.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html"
+    },
+    {
+      "id": "esc-t10",
+      "titulo": "Sticky sessions: el cliente que siempre pide al mismo mesero",
+      "analogia": "El anfitrión recuerda con qué mesero atendió al cliente y lo manda siempre al mismo; útil si el mesero guarda el pedido en la cabeza.",
+      "concepto": "Las sticky sessions se activan en el grupo de destinos y requieren que el cliente soporte cookies. El ALB soporta cookies basadas en duración (la genera el balanceador) y cookies basadas en la aplicación (la sesión sigue la duración de la cookie propia). La persistencia por destino no es compatible con cross-zone load balancing desactivado. Sirve a servidores que mantienen estado de sesión, pero si la instancia se retira el estado se pierde.",
+      "clave_examen": "App con estado de sesión local detrás de un ALB -> sticky sessions como parche; la solución de fondo es sacar la sesión de la instancia.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html#sticky-sessions"
+    }
+  ],
+  "practica": [
+    {
+      "id": "esc-p1",
+      "despues_de": "esc-t1",
+      "pregunta_libre": "La ruta / de tu app devuelve un 302 hacia /login y los destinos aparecen unhealthy. ¿Por qué y qué cambias?",
+      "respuesta": "El código de éxito por defecto es 200 y el 302 no coincide. Apunta el health check a una ruta que devuelva 200 o ajusta los success codes para incluir el 302.",
+      "nucleo": "Success codes por defecto 200; cambiar la ruta o los códigos"
+    },
+    {
+      "id": "esc-p2",
+      "despues_de": "esc-t7",
+      "pregunta_libre": "Hay 502 intermitentes en conexiones que se reutilizan. ¿Qué dos valores comparas?",
+      "respuesta": "El keep-alive del servidor de la aplicación y el idle timeout del balanceador (60 s por defecto): el keep-alive del destino debe ser mayor.",
+      "nucleo": "Keep-alive del destino > idle timeout del balanceador"
+    },
+    {
+      "id": "esc-p3",
+      "despues_de": "esc-t4",
+      "pregunta_libre": "La app de una instancia está caída pero el Auto Scaling Group no la reemplaza porque los status checks de EC2 pasan. ¿Qué activas?",
+      "respuesta": "Los health checks de Elastic Load Balancing en el grupo, porque por defecto se ignoran y solo se usan los de EC2.",
+      "nucleo": "Activar health checks de ELB en el ASG"
+    },
+    {
+      "id": "esc-p4",
+      "despues_de": "esc-t9",
+      "pregunta_libre": "Durante un escalado hacia abajo, solicitudes largas que están en curso reciben 502. ¿Qué ajustas?",
+      "respuesta": "Aumentar el deregistration delay (por defecto 300 s) para que las solicitudes en curso terminen antes de completar la baja.",
+      "nucleo": "Aumentar el deregistration delay"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Health check del balanceador",
+      "b": "Status check de EC2",
+      "a_es": "El anfitrión pregunta en una puerta concreta si el mesero responde lo esperado",
+      "b_es": "El gerente comprueba que el mesero esté en pie (instancia y hardware)",
+      "como_distinguir": "¿La app responde bien? Health check de ELB (y activarlo en el ASG). ¿La instancia está viva? Status check de EC2."
+    },
+    {
+      "a": "502 Bad Gateway",
+      "b": "504 Gateway Timeout",
+      "a_es": "El mesero respondió algo inválido o colgó la conversación",
+      "b_es": "El mesero no contestó antes de que venciera el tiempo",
+      "como_distinguir": "¿Hubo una respuesta mala o una conexión cerrada? 502. ¿No hubo respuesta a tiempo? 504."
+    },
+    {
+      "a": "Idle timeout",
+      "b": "Deregistration delay",
+      "a_es": "Cuánto espera el anfitrión en silencio antes de colgar una conversación",
+      "b_es": "Cuánto espera el anfitrión a que el mesero que se va termine sus pedidos",
+      "como_distinguir": "¿Una conexión inactiva se corta? Idle timeout. ¿Se corta una solicitud al retirar un destino? Deregistration delay."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "esc-m1",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "Clients occasionally receive HTTP 502 errors from an Application Load Balancer when the connection is reused after a period of inactivity. The web server on the targets closes idle connections after 30 seconds, and the ALB has the default connection idle timeout. What should the developer do?",
+      "enunciado_es": "Los clientes reciben ocasionalmente errores HTTP 502 de un Application Load Balancer cuando se reutiliza una conexión tras un período de inactividad. El servidor web de los destinos cierra las conexiones inactivas a los 30 segundos y el ALB tiene el connection idle timeout por defecto. ¿Qué debe hacer el desarrollador?",
+      "opciones": {
+        "A": "Configure the web server keep-alive timeout to be longer than the ALB idle timeout",
+        "B": "Increase the health check interval of the target group",
+        "C": "Enable sticky sessions on the target group",
+        "D": "Add more targets to the target group"
+      },
+      "opciones_es": {
+        "A": "Configurar el keep-alive del servidor web para que sea mayor que el idle timeout del ALB",
+        "B": "Aumentar el intervalo de health check del grupo de destinos",
+        "C": "Habilitar sticky sessions en el grupo de destinos",
+        "D": "Agregar más destinos al grupo de destinos"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "server closes idle connections after 30 s; ALB default idle timeout",
+      "explicacion": "El mesero cuelga antes que el anfitrión (30 s contra 60 s): cuando el anfitrión reutiliza la línea, esta ya está cortada y da un 502. El mesero debe esperar más que el anfitrión.",
+      "distractores": {
+        "B": "Cambiar el intervalo del health check no afecta las conexiones reutilizadas.",
+        "C": "Las sticky sessions no cambian quién cierra la conexión.",
+        "D": "Más destinos no corrigen un destino que cierra conexiones antes que el balanceador."
+      },
+      "regla": "502 intermitente en conexiones reutilizadas -> keep-alive del destino mayor que el idle timeout del ALB (60 s por defecto).",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html"
+    },
+    {
+      "id": "esc-m2",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "All targets of an ALB target group show as unhealthy, although the application works when opened in a browser. The health check uses the default settings with path / and the application answers / with an HTTP 302 redirect to /login. What is the BEST solution?",
+      "enunciado_es": "Todos los destinos de un grupo de destinos de un ALB aparecen como unhealthy, aunque la aplicación funciona al abrirla en un navegador. El health check usa la configuración por defecto con la ruta / y la aplicación responde a / con una redirección HTTP 302 a /login. ¿Cuál es la MEJOR solución?",
+      "opciones": {
+        "A": "Point the health check to an endpoint that returns 200, or add 302 to the success codes",
+        "B": "Increase the healthy threshold count to 10",
+        "C": "Increase the deregistration delay to 600 seconds",
+        "D": "Enable cross-zone load balancing"
+      },
+      "opciones_es": {
+        "A": "Apuntar el health check a un endpoint que devuelva 200, o agregar 302 a los success codes",
+        "B": "Aumentar el healthy threshold count a 10",
+        "C": "Aumentar el deregistration delay a 600 segundos",
+        "D": "Habilitar cross-zone load balancing"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "default settings, 302 redirect",
+      "explicacion": "El anfitrión espera la respuesta 200 en la puerta que pregunta; recibe un 302 y la cuenta como fallo. Se le cambia la puerta o se le dice que el 302 también vale.",
+      "distractores": {
+        "B": "Más éxitos consecutivos no ayudan si cada respuesta es un fallo.",
+        "C": "El deregistration delay solo afecta a destinos que se dan de baja.",
+        "D": "Cross-zone reparte entre zonas; no cambia el código de éxito esperado."
+      },
+      "regla": "Destinos unhealthy con la app funcionando -> comparar la ruta y el código de respuesta con los success codes (por defecto 200).",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html"
+    },
+    {
+      "id": "esc-m3",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "An application behind an ALB uses an Auto Scaling group. The application process on one instance crashes, the ALB reports the instance as unhealthy, but the Auto Scaling group does not replace it because the EC2 status checks still pass. What should the developer do?",
+      "enunciado_es": "Una aplicación detrás de un ALB usa un grupo de Auto Scaling. El proceso de la aplicación de una instancia se cae, el ALB reporta la instancia como unhealthy, pero el grupo de Auto Scaling no la reemplaza porque los status checks de EC2 siguen pasando. ¿Qué debe hacer el desarrollador?",
+      "opciones": {
+        "A": "Turn on Elastic Load Balancing health checks for the Auto Scaling group",
+        "B": "Set the health check grace period to 0 seconds",
+        "C": "Increase the connection idle timeout of the ALB",
+        "D": "Enable sticky sessions"
+      },
+      "opciones_es": {
+        "A": "Activar los health checks de Elastic Load Balancing en el grupo de Auto Scaling",
+        "B": "Fijar el health check grace period en 0 segundos",
+        "C": "Aumentar el connection idle timeout del ALB",
+        "D": "Habilitar sticky sessions"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "ELB reports unhealthy, Auto Scaling does not replace",
+      "explicacion": "El gerente por defecto solo mira si el mesero está en pie. Hay que pedirle que también cuente lo que dice el anfitrión.",
+      "distractores": {
+        "B": "El período de gracia solo evita juzgar a instancias nuevas; con 0 no se activa el chequeo de ELB.",
+        "C": "El idle timeout no tiene relación con el reemplazo de instancias.",
+        "D": "Las sticky sessions no afectan la decisión de reemplazo."
+      },
+      "regla": "ASG ignora por defecto los health checks de ELB; activarlos para que reemplace instancias que el balanceador marca no sanas.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html"
+    },
+    {
+      "id": "esc-m4",
+      "dominio": "DVA-4",
+      "seleccion": 2,
+      "enunciado": "File uploads that take several minutes fail with HTTP 504 errors from an Application Load Balancer. The ALB has the default connection idle timeout, and the application is silent while it processes the upload. Which TWO actions resolve the problem? (Select TWO.)",
+      "enunciado_es": "Las cargas de archivos que tardan varios minutos fallan con errores HTTP 504 de un Application Load Balancer. El ALB tiene el connection idle timeout por defecto y la aplicación permanece en silencio mientras procesa la carga. ¿Qué DOS acciones resuelven el problema? (Elige DOS.)",
+      "opciones": {
+        "A": "Increase the connection idle timeout of the ALB above the longest expected operation",
+        "B": "Send data (at least 1 byte) from the application before the idle timeout elapses",
+        "C": "Decrease the health check timeout",
+        "D": "Enable sticky sessions on the target group",
+        "E": "Decrease the deregistration delay"
+      },
+      "opciones_es": {
+        "A": "Aumentar el connection idle timeout del ALB por encima de la operación esperada más larga",
+        "B": "Enviar datos (al menos 1 byte) desde la aplicación antes de que venza el idle timeout",
+        "C": "Disminuir el timeout del health check",
+        "D": "Habilitar sticky sessions en el grupo de destinos",
+        "E": "Disminuir el deregistration delay"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "504, silent application, idle timeout",
+      "explicacion": "El anfitrión cuelga si la mesa se queda callada más de 60 s. O se le da más paciencia, o la mesa dice algo antes de que se agote.",
+      "distractores": {
+        "C": "El health check no controla la duración de una conexión de datos.",
+        "D": "La persistencia de sesión no alarga el idle timeout.",
+        "E": "Un delay menor solo cortaría antes las solicitudes de destinos que salen."
+      },
+      "regla": "504 por operaciones largas -> subir el idle timeout y/o enviar al menos 1 byte antes de que venza.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html"
+    },
+    {
+      "id": "esc-m5",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "A web application behind an Application Load Balancer logs the same client IP address for every request, and the address belongs to the load balancer. How can the application identify the IP address of each client?",
+      "enunciado_es": "Una aplicación web detrás de un Application Load Balancer registra la misma dirección IP de cliente en todas las solicitudes y esa dirección pertenece al balanceador. ¿Cómo puede la aplicación identificar la IP de cada cliente?",
+      "opciones": {
+        "A": "Read the X-Forwarded-For request header",
+        "B": "Read the X-Forwarded-Proto request header",
+        "C": "Enable cross-zone load balancing",
+        "D": "Enable sticky sessions"
+      },
+      "opciones_es": {
+        "A": "Leer la cabecera de solicitud X-Forwarded-For",
+        "B": "Leer la cabecera de solicitud X-Forwarded-Proto",
+        "C": "Habilitar cross-zone load balancing",
+        "D": "Habilitar sticky sessions"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "same IP, belongs to the load balancer",
+      "explicacion": "El anfitrión pega una nota con el nombre real del cliente; el mesero tiene que leerla porque solo ve al anfitrión.",
+      "distractores": {
+        "B": "X-Forwarded-Proto indica el protocolo (HTTP o HTTPS) usado por el cliente, no su IP.",
+        "C": "Cross-zone reparte entre zonas; no agrega la IP del cliente.",
+        "D": "Las sticky sessions fijan el destino, no revelan al cliente."
+      },
+      "regla": "IP del cliente detrás de un ALB -> cabecera X-Forwarded-For (por defecto el ALB la agrega).",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "lambda",
+    "pregunta": "Si en lugar de meseros fijos cada pedido lo lleva un taxi que solo se paga por el trayecto, ¿qué pasa con el primer viaje cuando ese taxi estaba apagado y qué puedes hacer para que salga más rápido?"
+  },
+  "reglas": [
+    "Health check del ALB: la ruta debe devolver un código de éxito (por defecto 200); ruta y success codes se ajustan al comportamiento real de la app.",
+    "Una ruta de salud que siempre responde 200 no detecta una dependencia caída; el diseño de la ruta decide qué se considera sano.",
+    "Si todos los destinos parecen no sanos, el balanceador falla abierto y reparte entre todos.",
+    "ASG: por defecto usa solo status checks de EC2; activa los health checks de ELB para reemplazar instancias que el balanceador marca no sanas.",
+    "Health check grace period: más largo que el arranque de la app (consola 300 s por defecto; CLI/SDK 0 s).",
+    "502 = respuesta inválida o conexión cerrada por el destino (keep-alive del destino > idle timeout del ALB). 503 = sin destinos disponibles. 504 = el destino no respondió a tiempo.",
+    "Idle timeout por defecto 60 s; operaciones largas -> subirlo y/o enviar al menos 1 byte antes de que venza.",
+    "IP del cliente detrás de un ALB -> X-Forwarded-For. Retirar destinos con solicitudes largas -> aumentar el deregistration delay (300 s por defecto)."
+  ],
+  "elementos_nuevos": {
+    "Idle timeout": "Cuánto espera el anfitrión en silencio (60 segundos por defecto) antes de colgar una conversación inactiva con un mesero",
+    "X-Forwarded-For": "Nota que el anfitrión pega al pedido con el nombre del cliente que llegó a la puerta; sin ella el mesero solo ve al anfitrión",
+    "Health check grace period": "Rato que se le da a un mesero recién llegado antes de juzgar si está disponible",
+    "502, 503 y 504": "El anfitrión avisa: el mesero respondió algo inválido o colgó (502), no hay meseros disponibles (503) o el mesero no contestó a tiempo (504)"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain4.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html#sticky-sessions"
+  ]
+}

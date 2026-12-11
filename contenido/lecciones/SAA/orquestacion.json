@@ -1,0 +1,358 @@
+{
+  "modulo": "orquestacion",
+  "examen": "SAA",
+  "orden": 15,
+  "titulo": "Orquestacion: AWS Step Functions",
+  "imagen": "Maestro de obra con el cronograma",
+  "dominios": ["SAA-2", "SAA-3"],
+  "objetivo": "Elegir entre Standard y Express, el patron de integracion y el manejo de errores correctos de Step Functions segun duracion, volumen, idempotencia y espera de una persona o un sistema externo.",
+  "tareas_guia": [
+    "2.1 Disenar arquitecturas escalables y con acoplamiento flexible (microservicios, flujos de trabajo, servicios de integracion)",
+    "2.2 Disenar arquitecturas altamente disponibles y tolerantes a fallas (reintentos, manejo de errores)",
+    "3.2 Disenar soluciones de computo de alto rendimiento y elasticas (orquestacion serverless de tareas por lotes y por eventos)"
+  ],
+  "calentamiento": [
+    {
+      "id": "orquestacion-c1",
+      "pregunta": "Una obra tiene 5 pasos que deben ocurrir en orden, y si uno falla hay que repetirlo o tomar otro camino. ¿Quien lleva el cronograma, sabe en que paso va y decide que hacer si falla?",
+      "opciones": {"A": "Cada obrero avisandole al siguiente por su cuenta", "B": "El maestro de obra con el cronograma (Step Functions)", "C": "Una circular masiva a todos los obreros"},
+      "correctas": ["B"],
+      "explicacion": "El maestro de obra conoce el estado de la obra: que paso sigue, que obrero encargarse y que hacer si algo falla. Los obreros sueltos no llevan la cuenta del conjunto."
+    },
+    {
+      "id": "orquestacion-c2",
+      "pregunta": "Una obra puede durar meses y cada paso debe quedar anotado y hacerse una sola vez. ¿Que tipo de maestro de obra necesitas?",
+      "opciones": {"A": "Standard: obra larga y auditada", "B": "Express: muchas tareas cortas y rapidas", "C": "Ninguno, un taxi (Lambda) basta"},
+      "correctas": ["A"],
+      "explicacion": "La obra larga y auditada es Standard: puede durar hasta un ano y cada paso se ejecuta exactamente una vez. Express es para tareas cortas de alto volumen."
+    },
+    {
+      "id": "orquestacion-c3",
+      "pregunta": "En medio de la obra hace falta la firma de un ingeniero que puede tardar dias. ¿Que hace el maestro de obra?",
+      "opciones": {"A": "Se queda esperando con un taxi encendido todo ese tiempo", "B": "Cancela la obra", "C": "Pausa el cronograma hasta que la firma regrese con su numero de ficha (task token)"},
+      "correctas": ["C"],
+      "explicacion": "El maestro entrega una ficha con numero al ingeniero y pausa ese paso. Cuando la firma regresa con la ficha, la obra continua. No gasta computo mientras espera."
+    },
+    {
+      "id": "orquestacion-c4",
+      "pregunta": "Un obrero falla una vez por un problema pasajero. ¿Cual es la primera reaccion razonable del maestro?",
+      "opciones": {"A": "Volver a mandarlo (Retry)", "B": "Cerrar la obra con fallo", "C": "Despedir a todas las cuadrillas"},
+      "correctas": ["A"],
+      "explicacion": "Retry es volver a intentar. Solo si se agotan los intentos entra el plan B (Catch)."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "orquestacion-t1",
+      "titulo": "Repaso: el maestro de obra y su cronograma",
+      "analogia": "Step Functions es el maestro de obra con el cronograma: no pone ladrillos, pero sabe que trabajo sigue, a quien encargarselo y que hacer si algo sale mal. Cada corrida del cronograma es una obra en marcha (execution).",
+      "concepto": "Step Functions define flujos de trabajo (state machines) hechos de estados; cada instancia en marcha es una ejecucion. Un estado Task representa una unidad de trabajo que hace otro servicio de AWS. Las state machines se definen con Amazon States Language (ASL) y se pueden armar en Workflow Studio. En el examen aparece como la forma de coordinar pasos con estado, ramas paralelas, decisiones, reintentos y esperas sin escribir ese codigo de control en tus funciones.",
+      "clave_examen": "'Coordinate multiple steps / retries / human approval / parallel branches with minimal code' = Step Functions. Mensajes sueltos desacoplados = SQS/SNS/EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html"
+    },
+    {
+      "id": "orquestacion-t2",
+      "titulo": "Standard vs Express: duracion y garantia de ejecucion",
+      "analogia": "Standard es la obra larga y auditada: puede durar hasta un ano y cada paso se hace exactamente una vez. Express son muchas obras cortas, de hasta 5 minutos, a un ritmo enorme, donde un paso podria repetirse y por eso las tareas deben tolerarlo.",
+      "concepto": "Standard: duracion maxima de un ano, semantica exactly-once (un paso no se ejecuta mas de una vez salvo que definas Retry), historial disponible en la API por hasta 90 dias, ideal para acciones no idempotentes como procesar pagos o iniciar un cluster de EMR. Express: hasta 5 minutos, at-least-once, ideal para ingesta de IoT, procesamiento de streams y backends moviles; las acciones deben ser idempotentes. El tipo no se puede cambiar despues de crear la state machine.",
+      "clave_examen": "'Runs for days / exactly once / non-idempotent / audit' = Standard. 'High-volume event processing, under 5 minutes, idempotent' = Express.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html"
+    },
+    {
+      "id": "orquestacion-t3",
+      "titulo": "Express sincrono y asincrono",
+      "analogia": "En el Express asincrono el maestro te dice 'recibido, la obra empezo' y tu te vas; el resultado lo ves despues en las grabaciones. En el sincrono te quedas en la ventanilla (API Gateway) hasta que la obra corta termina y recibes el resultado de una vez.",
+      "concepto": "Express asincrono: devuelve confirmacion de inicio sin esperar; el resultado se consulta en CloudWatch Logs; semantica at-least-once. Express sincrono: inicia, espera y devuelve el resultado; semantica at-most-once; se invoca desde API Gateway, Lambda o con la API StartSyncExecution; sirve para orquestar microservicios detras de una API. En ambos el historial no lo guarda Step Functions: se habilita el registro en CloudWatch Logs.",
+      "clave_examen": "'API returns the workflow result to the caller within seconds' = Express sincrono desde API Gateway. 'Fire and forget at high rate' = Express asincrono.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html"
+    },
+    {
+      "id": "orquestacion-t4",
+      "titulo": "Como se cobra y por que cambia la eleccion",
+      "analogia": "Al maestro Standard le pagas por cada paso del cronograma que se completa. Al Express le pagas por cuantas obras cortas corre, cuanto dura cada una y cuanta memoria usa. Si la obra tiene miles de pasos pequenos y se repite millones de veces, pagar por paso se vuelve caro.",
+      "concepto": "Standard se factura por transiciones de estado (cada paso completado, y los reintentos tambien cuentan como transiciones). Express se factura por numero de ejecuciones, duracion y memoria consumida. Como el modelo de cobro difiere, conviene comparar segun el patron: muchos trabajos cortos y repetidos favorecen el cobro por ejecucion, duracion y memoria de Express; flujos largos con pocas transiciones encajan con Standard.",
+      "clave_examen": "'Millions of short executions, lowest cost' = Express. 'Long-running, few steps' = Standard.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html"
+    },
+    {
+      "id": "orquestacion-t5",
+      "titulo": "Tres patrones de integracion con otros obreros",
+      "analogia": "Al encargar trabajo hay tres formas: pedirlo y seguir sin esperar (solicitud-respuesta); pedirlo y quedarse hasta que el obrero termine el trabajo (.sync); o dar una ficha con numero y esperar a que alguien la devuelva (.waitForTaskToken). El obrero puede ser un taxi (Lambda), un viaje de carga del puerto (ECS/Fargate) o una flota por lotes (Batch).",
+      "concepto": "Request Response: Step Functions sigue al siguiente estado en cuanto recibe la respuesta HTTP de la API. Run a Job (.sync): espera a que termine el trabajo (por ejemplo Batch, ECS/Fargate, Glue, Athena, EMR, SageMaker AI). Wait for Callback (.waitForTaskToken): pausa hasta que alguien llame SendTaskSuccess o SendTaskFailure con el token. Importante: los workflows Express solo soportan Request Response; .sync y .waitForTaskToken son de Standard.",
+      "clave_examen": "'Wait until the Batch/ECS job finishes' = .sync (Standard). 'Wait for a human or third party' = .waitForTaskToken (Standard). Express con callback = incorrecto.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+    },
+    {
+      "id": "orquestacion-t6",
+      "titulo": "Aprobacion humana con callback y heartbeat",
+      "analogia": "El maestro de obra pausa el cronograma y manda una ficha con numero (task token) a la persona que debe firmar, por ejemplo con un mensaje que deja en un apartado postal (SQS). Mientras no vuelva la ficha, la obra espera sin gastar. Si se teme que la firma nunca llegue, se fija un tiempo maximo entre senales de vida (heartbeat).",
+      "concepto": "Con .waitForTaskToken el token se obtiene del objeto de contexto ($$.Task.Token) y se pasa al sistema externo. La tarea espera hasta que el token regresa con SendTaskSuccess o SendTaskFailure; sin heartbeat puede esperar hasta el limite de un ano de la ejecucion. HeartbeatSeconds define el intervalo; si no llega un latido valido, la tarea falla con States.Timeout. Los tokens deben enviarse desde principales de la misma cuenta de AWS.",
+      "clave_examen": "'Pause the workflow for human approval / third-party callback' = callback con task token; 'avoid waiting forever' = HeartbeatSeconds o TimeoutSeconds.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+    },
+    {
+      "id": "orquestacion-t7",
+      "titulo": "Retry y Catch: reintentar y plan B",
+      "analogia": "Primero el maestro manda al obrero a intentarlo otra vez, esperando un poco mas cada vez (Retry con backoff). Solo si se agotan los intentos pasa al plan B (Catch) en otro tramo del cronograma. Si no hay plan B, la obra completa se cierra con fallo.",
+      "concepto": "Task, Parallel y Map admiten Retry y Catch. Valores por defecto de un Retrier: IntervalSeconds = 1, MaxAttempts = 3, BackoffRate = 2.0; tambien existen MaxDelaySeconds y JitterStrategy (FULL o NONE, por defecto NONE). Se aplican primero los Retry y, si no resuelven, el Catch que coincida. States.ALL debe ir solo y al final de la lista; States.TaskFailed coincide con cualquier error salvo States.Timeout. Sin manejo de errores, el error hace fallar toda la ejecucion. Los reintentos cuentan como transiciones de estado para el cobro.",
+      "clave_examen": "'Transient failure -> retry with exponential backoff' = Retry (BackoffRate). 'Route to a fallback / compensating step' = Catch.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+    },
+    {
+      "id": "orquestacion-t8",
+      "titulo": "Parallel, Map y Distributed Map",
+      "analogia": "Parallel pone varias cuadrillas a hacer cosas distintas a la vez; si una falla de forma no manejada, se detienen todas. Map pone una cuadrilla por cada elemento de una lista. Para una lista gigante guardada en la bodega de casilleros (S3), el maestro usa el modo distribuido: miles de cuadrillas con su propio cuaderno de anotaciones.",
+      "concepto": "Parallel ejecuta ramas distintas con una copia de la entrada y devuelve un arreglo con una salida por rama; si una rama falla, todo el estado falla y se detienen las ramas. Map procesa cada elemento de un conjunto de datos. Distributed Map se recomienda cuando el conjunto supera 256 KiB, el historial pasaria de 25,000 eventos o se necesitan mas de 40 iteraciones concurrentes; puede leer datos masivos de S3 (JSON, CSV, objetos), cada iteracion es una ejecucion hija con su propio historial, y si no limitas MaxConcurrency corre 10,000 ejecuciones hijas en paralelo. Distributed Map solo se usa en workflows Standard; las ejecuciones hijas pueden ser Standard o Express. ToleratedFailurePercentage o ToleratedFailureCount definen cuantos fallos tolera.",
+      "clave_examen": "'Process millions of S3 objects/CSV rows in parallel' = Distributed Map. 'Same items, up to ~40 concurrent' = Map inline.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html"
+    },
+    {
+      "id": "orquestacion-t9",
+      "titulo": "Orquestar con el maestro vs coordinar con correos",
+      "analogia": "Los mensajes sueltos son cartas del correo (SQS apartado postal, SNS circular masiva, EventBridge clasificador): cada carta viaja sola y nadie sabe en que paso va la obra. El maestro de obra coordina pasos con estado: sabe cual sigue, cual fallo y que hacer. Y puede mezclar ambos: iniciarse por un evento del clasificador, o encargar un mensaje al apartado postal como un paso mas.",
+      "concepto": "Step Functions se puede iniciar desde API Gateway, reglas y programaciones de EventBridge (decenas de fuentes) o la API. Dentro del flujo puede publicar en SNS, enviar a SQS, invocar Lambda o llamar a mas de 200 servicios con integraciones SDK. Cuando el requisito es orden, estado, ramificaciones, reintentos y esperas largas, es Step Functions; cuando solo se necesita desacoplar productores de consumidores o repartir eventos, es colas, temas o bus de eventos.",
+      "clave_examen": "'Order of steps, state, retries, wait for human' = Step Functions; 'decouple and buffer messages' = SQS; 'broadcast' = SNS; 'route by rule' = EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "orquestacion-p1",
+      "despues_de": "orquestacion-t2",
+      "pregunta_libre": "Un flujo de procesamiento de pagos puede tardar dias y cobrar dos veces seria grave. ¿Que tipo de workflow eliges y por que?",
+      "respuesta": "Standard, porque es exactly-once, puede durar hasta un ano y tiene historial auditable; Express es at-least-once y dura maximo 5 minutos.",
+      "nucleo": "Standard: exactly-once y larga duracion"
+    },
+    {
+      "id": "orquestacion-p2",
+      "despues_de": "orquestacion-t5",
+      "pregunta_libre": "Quieres que Step Functions espere a que termine un job de AWS Batch antes de seguir. ¿Que patron usas y que restriccion tiene respecto de Express?",
+      "respuesta": "Run a Job con el sufijo .sync en el Resource; solo funciona en workflows Standard porque Express solo soporta Request Response.",
+      "nucleo": ".sync; solo Standard"
+    },
+    {
+      "id": "orquestacion-p3",
+      "despues_de": "orquestacion-t7",
+      "pregunta_libre": "Un paso falla por un error transitorio. ¿Que valores por defecto usa un Retry y que ocurre si los reintentos se agotan?",
+      "respuesta": "Intervalo de 1 segundo, 3 intentos y backoff de 2.0. Al agotarse se aplica el Catch que coincida; si no hay Catch, falla toda la ejecucion.",
+      "nucleo": "1 s, 3 intentos, backoff 2.0; luego Catch o falla"
+    },
+    {
+      "id": "orquestacion-p4",
+      "despues_de": "orquestacion-t8",
+      "pregunta_libre": "Hay que procesar un archivo CSV enorme en S3 con cientos de miles de filas en paralelo. ¿Que estado usas y por que no el Map normal?",
+      "respuesta": "Map en modo Distributed: lee datos masivos de S3 y corre hasta 10,000 ejecuciones hijas en paralelo, cada una con su historial; el Map inline se queda corto por tamano de datos, historial y concurrencia.",
+      "nucleo": "Distributed Map por tamano, historial y concurrencia"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Standard",
+      "b": "Express",
+      "a_es": "Obra larga y auditada: hasta un ano, exactly-once, pago por paso completado",
+      "b_es": "Muchas obras cortas y rapidas: hasta 5 minutos, at-least-once, pago por ejecucion, duracion y memoria",
+      "como_distinguir": "¿Dura mas de 5 minutos, es no idempotente o necesita .sync / callback? Standard. ¿Alto volumen, corto e idempotente? Express."
+    },
+    {
+      "a": ".sync (Run a Job)",
+      "b": ".waitForTaskToken (callback)",
+      "a_es": "El maestro se queda esperando a que el obrero termine el trabajo que encargo",
+      "b_es": "El maestro da una ficha con numero y espera a que alguien la devuelva",
+      "como_distinguir": "¿El servicio mismo avisa al terminar (Batch, ECS, Glue)? .sync. ¿Una persona o sistema externo debe responder? Callback con token."
+    },
+    {
+      "a": "Map inline",
+      "b": "Distributed Map",
+      "a_es": "Una cuadrilla por elemento dentro del mismo cronograma, con tope de datos y de concurrencia",
+      "b_es": "Miles de cuadrillas con cuaderno propio leyendo la bodega S3 directamente",
+      "como_distinguir": "¿Mas de 256 KiB, mas de 25,000 eventos o mas de 40 iteraciones a la vez, o los datos estan en S3? Distributed."
+    },
+    {
+      "a": "Retry",
+      "b": "Catch",
+      "a_es": "Mandar al obrero a intentarlo de nuevo con espera creciente",
+      "b_es": "Plan B: seguir por otro camino del cronograma cuando ya no se puede reintentar",
+      "como_distinguir": "¿Fallo pasajero? Retry. ¿Fallo definitivo con accion alterna? Catch (se evalua despues de los Retry)."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "orquestacion-m1",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A company processes loan applications. Each application requires several steps, may wait up to 10 days for a manual approval from an underwriter, and must never trigger the same credit check twice. The company wants a fully managed service with an auditable execution history and minimal custom code. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa procesa solicitudes de préstamo. Cada solicitud requiere varios pasos, puede esperar hasta 10 días por una aprobación manual de un analista y nunca debe disparar dos veces la misma consulta de crédito. La empresa quiere un servicio totalmente administrado con historial de ejecución auditable y el mínimo de código propio. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "An AWS Step Functions Express workflow that uses the .waitForTaskToken integration pattern for the approval step",
+        "B": "An AWS Step Functions Standard workflow that uses the .waitForTaskToken integration pattern for the approval step",
+        "C": "An AWS Lambda function that sleeps for 10 days and then continues processing",
+        "D": "An Amazon SQS standard queue with a consumer on Amazon EC2 that polls until the approval arrives"
+      },
+      "opciones_es": {
+        "A": "Un workflow Express de AWS Step Functions que usa el patrón de integración .waitForTaskToken en el paso de aprobación",
+        "B": "Un workflow Standard de AWS Step Functions que usa el patrón de integración .waitForTaskToken en el paso de aprobación",
+        "C": "Una función de AWS Lambda que duerme 10 días y luego continúa el procesamiento",
+        "D": "Una cola estándar de Amazon SQS con un consumidor en Amazon EC2 que consulta hasta que llegue la aprobación"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "10 days + exactly once + auditable",
+      "explicacion": "El maestro de obra Standard puede pausar el cronograma hasta un ano con una ficha (task token) y cada paso se hace exactamente una vez, con historial. Es justo la obra larga y auditada.",
+      "distractores": {
+        "A": "El maestro Express dura maximo 5 minutos, es at-least-once y no soporta el patron de callback.",
+        "C": "El taxi (Lambda) tiene un tiempo maximo por viaje y pagarias por esperar; no es para esperas de dias.",
+        "D": "El apartado postal no lleva el estado de los pasos ni garantiza que una consulta se haga una sola vez; ademas obliga a mantener un servidor."
+      },
+      "regla": "Espera larga, no idempotente y con auditoria -> Standard con callback; Express -> max 5 minutos y sin callback.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html"
+    },
+    {
+      "id": "orquestacion-m2",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A mobile application backend receives about 50,000 requests per second. Each request starts a short workflow (about 2 seconds) that validates and transforms a record and writes it to Amazon DynamoDB with a PUT. The caller needs the result in the same HTTP response through Amazon API Gateway. Which solution is the MOST cost-effective and meets the requirement?",
+      "enunciado_es": "El backend de una aplicación móvil recibe unas 50,000 solicitudes por segundo. Cada solicitud inicia un workflow corto (unos 2 segundos) que valida y transforma un registro y lo escribe en Amazon DynamoDB con un PUT. El llamador necesita el resultado en la misma respuesta HTTP a través de Amazon API Gateway. ¿Qué solución es la MÁS económica y cumple el requisito?",
+      "opciones": {
+        "A": "A Step Functions Standard workflow started asynchronously by API Gateway",
+        "B": "A Step Functions Express workflow started synchronously by API Gateway",
+        "C": "A Step Functions Express workflow started asynchronously, with the client polling Amazon CloudWatch Logs",
+        "D": "A Step Functions Standard workflow that uses the .sync integration pattern"
+      },
+      "opciones_es": {
+        "A": "Un workflow Standard de Step Functions iniciado de forma asíncrona por API Gateway",
+        "B": "Un workflow Express de Step Functions iniciado de forma síncrona por API Gateway",
+        "C": "Un workflow Express de Step Functions iniciado de forma asíncrona, con el cliente consultando Amazon CloudWatch Logs",
+        "D": "Un workflow Standard de Step Functions que usa el patrón de integración .sync"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "short workflow + high rate + result in the same response",
+      "explicacion": "Obras cortas de enorme volumen son Express. Como el cliente espera el resultado en la ventanilla (API Gateway), se usa el Express sincrono: la ventanilla espera y devuelve la respuesta.",
+      "distractores": {
+        "A": "Standard cobra por cada paso completado y no tiene el ritmo de inicio de Express; ademas el modo asincrono no devuelve el resultado.",
+        "C": "El asincrono solo confirma el inicio; pedir al cliente que consulte las grabaciones (CloudWatch Logs) no entrega el resultado en la misma respuesta.",
+        "D": ".sync es un patron de integracion con otros servicios, no una forma de devolver el resultado al cliente, y es de Standard."
+      },
+      "regla": "Corto + alto volumen + resultado inmediato por API -> Express sincrono desde API Gateway.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html"
+    },
+    {
+      "id": "orquestacion-m3",
+      "dominio": "SAA-2",
+      "seleccion": 2,
+      "enunciado": "A company uses an AWS Step Functions Standard workflow to call a third-party payment API through an AWS Lambda function. The API occasionally returns transient errors, and sometimes rejects a payment permanently because of insufficient funds. The company wants transient errors retried automatically with increasing wait times, and permanent rejections to route to a step that notifies the customer. Which TWO actions should a solutions architect take? (Select TWO)",
+      "enunciado_es": "Una empresa usa un workflow Standard de AWS Step Functions para llamar a una API de pagos de un tercero mediante una función de AWS Lambda. La API devuelve ocasionalmente errores transitorios y a veces rechaza un pago de forma permanente por fondos insuficientes. La empresa quiere que los errores transitorios se reintenten automáticamente con esperas crecientes y que los rechazos permanentes se envíen a un paso que notifique al cliente. ¿Qué DOS acciones debe tomar un arquitecto de soluciones? (Elige DOS)",
+      "opciones": {
+        "A": "Add a Retry field with a BackoffRate greater than 1 on the Task state for the transient errors",
+        "B": "Add a Catch field on the Task state whose Next state notifies the customer for the payment-rejected error",
+        "C": "Convert the workflow to an Express workflow so that failed steps are retried automatically",
+        "D": "Add a Wait state after the Task state and loop back to it until it succeeds",
+        "E": "Set MaxAttempts to 0 on the Task state so that the error is escalated to the caller"
+      },
+      "opciones_es": {
+        "A": "Agregar un campo Retry con un BackoffRate mayor que 1 en el estado Task para los errores transitorios",
+        "B": "Agregar un campo Catch en el estado Task cuyo estado Next notifique al cliente cuando ocurra el error de pago rechazado",
+        "C": "Convertir el workflow a Express para que los pasos fallidos se reintenten automáticamente",
+        "D": "Agregar un estado Wait después del Task y volver a él en bucle hasta que tenga éxito",
+        "E": "Establecer MaxAttempts en 0 en el estado Task para que el error se escale al llamador"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "retried with increasing wait times + route permanent errors to another step",
+      "explicacion": "El maestro manda al obrero a repetir el trabajo esperando cada vez mas (Retry con backoff) y, para el rechazo definitivo, tiene un plan B (Catch) que lleva a otro tramo del cronograma que avisa al cliente.",
+      "distractores": {
+        "C": "Express no reintenta por si solo; es at-least-once, no una politica de reintentos, y cambiar el tipo no resuelve el manejo de errores.",
+        "D": "Un bucle con Wait sin limites reinventa mal el Retry, puede repetir un rechazo permanente para siempre y complica el cronograma.",
+        "E": "MaxAttempts en 0 significa que nunca se reintenta, lo contrario de lo pedido para los errores transitorios."
+      },
+      "regla": "Fallo pasajero -> Retry con BackoffRate; fallo definitivo con accion alterna -> Catch; Retry se evalua primero.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+    },
+    {
+      "id": "orquestacion-m4",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A media company stores 40 million small image files in an Amazon S3 bucket. It must run a thumbnail-generation Lambda function on every object as a one-time backfill, with as much parallelism as possible, and tolerate up to 1% failed items before the job is considered failed. The orchestration must stay serverless and require minimal operational overhead. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa de medios guarda 40 millones de imágenes pequeñas en un bucket de Amazon S3. Debe ejecutar una función Lambda que genere miniaturas sobre cada objeto como una carga única de relleno, con el mayor paralelismo posible, y tolerar hasta 1 % de elementos fallidos antes de considerar fallido el trabajo. La orquestación debe seguir siendo serverless y con la mínima carga operativa. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "A Step Functions Standard workflow with an inline Map state and MaxConcurrency set to 40",
+        "B": "A Step Functions Standard workflow with a Map state in Distributed mode that reads the objects from Amazon S3 and sets ToleratedFailurePercentage to 1",
+        "C": "A Step Functions Express workflow with a Map state in Distributed mode",
+        "D": "An Amazon EC2 Auto Scaling group that lists the bucket and invokes Lambda for each object"
+      },
+      "opciones_es": {
+        "A": "Un workflow Standard de Step Functions con un estado Map inline y MaxConcurrency en 40",
+        "B": "Un workflow Standard de Step Functions con un estado Map en modo Distributed que lee los objetos de Amazon S3 y establece ToleratedFailurePercentage en 1",
+        "C": "Un workflow Express de Step Functions con un estado Map en modo Distributed",
+        "D": "Un grupo de Amazon EC2 Auto Scaling que lista el bucket e invoca Lambda por cada objeto"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "40 million S3 objects + max parallelism + failure tolerance",
+      "explicacion": "Para repartir una lista enorme guardada en la bodega de casilleros (S3) entre miles de cuadrillas se usa el Map distribuido, que corre hasta 10,000 ejecuciones hijas y permite fijar el porcentaje de fallos tolerado.",
+      "distractores": {
+        "A": "El Map inline esta pensado para conjuntos pequenos y pocas decenas de iteraciones concurrentes; 40 millones de objetos lo rebasan.",
+        "C": "Distributed Map no se soporta dentro de un workflow Express (el workflow padre debe ser Standard).",
+        "D": "Funciona, pero exige administrar servidores, escalado y logica de fallos propia; no es la opcion con menos carga operativa."
+      },
+      "regla": "Conjunto masivo en S3 + paralelismo alto + tolerancia a fallos -> Distributed Map en un workflow Standard.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html"
+    },
+    {
+      "id": "orquestacion-m5",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "An architect is designing an order-processing system. A Step Functions Standard workflow must submit a long-running AWS Batch job and continue to the next state only after the job completes, without any custom polling code. Which approach should the architect use?",
+      "enunciado_es": "Un arquitecto diseña un sistema de procesamiento de pedidos. Un workflow Standard de Step Functions debe enviar un job de larga duración de AWS Batch y continuar al siguiente estado solo cuando el job termine, sin código propio de sondeo. ¿Qué enfoque debe usar el arquitecto?",
+      "opciones": {
+        "A": "Use the default Request Response integration with batch:submitJob and add a Wait state in a loop",
+        "B": "Use the Run a Job integration pattern by appending .sync to the Resource of the Batch task (batch:submitJob.sync)",
+        "C": "Use the .waitForTaskToken pattern with Batch because Batch supports callbacks",
+        "D": "Publish a message to Amazon SNS and let Step Functions continue immediately"
+      },
+      "opciones_es": {
+        "A": "Usar la integración Request Response por defecto con batch:submitJob y agregar un estado Wait en un bucle",
+        "B": "Usar el patrón de integración Run a Job agregando .sync al Resource de la tarea de Batch (batch:submitJob.sync)",
+        "C": "Usar el patrón .waitForTaskToken con Batch porque Batch admite callbacks",
+        "D": "Publicar un mensaje en Amazon SNS y dejar que Step Functions continúe de inmediato"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "continue only after the job completes, no custom polling",
+      "explicacion": "Con .sync el maestro de obra se queda esperando a que la flota del lote (Batch) termine el trabajo y solo entonces sigue; no hay que escribir un bucle de espera propio.",
+      "distractores": {
+        "A": "Request Response sigue apenas recibe la respuesta de la API de envio; el bucle con Wait es el sondeo propio que se queria evitar.",
+        "C": "Segun la tabla de integraciones optimizadas, Batch soporta .sync pero no .waitForTaskToken.",
+        "D": "Publicar en SNS no espera nada: el flujo continua de inmediato sin saber si el job termino."
+      },
+      "regla": "Esperar a que un job de Batch/ECS/Glue termine -> .sync; esperar a una persona o sistema externo -> .waitForTaskToken.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "api-gateway",
+    "pregunta": "Cuando alguien de afuera quiere pedirle algo a tu aplicacion, ¿quien lo recibe en la ventanilla, revisa su identificacion, le pone limite de turnos y lo pasa a la oficina correcta?"
+  },
+  "reglas": [
+    "Dura mas de 5 minutos, es no idempotente o necesita auditoria -> Standard (exactly-once, hasta un ano); alto volumen, corto e idempotente -> Express.",
+    "Express sincrono (at-most-once) devuelve el resultado a API Gateway; Express asincrono (at-least-once) solo confirma el inicio.",
+    "Esperar a que un job termine -> .sync; esperar a una persona o tercero -> .waitForTaskToken con HeartbeatSeconds; Express solo admite Request Response.",
+    "Fallo pasajero -> Retry (por defecto 1 s, 3 intentos, backoff 2.0); fallo definitivo -> Catch; Retry se evalua antes que Catch.",
+    "Lista masiva en S3 o mas de 40 iteraciones concurrentes -> Distributed Map en un workflow Standard; ramas distintas a la vez -> Parallel.",
+    "Estado, orden y reintentos entre pasos -> Step Functions; desacoplar o repartir mensajes -> SQS, SNS o EventBridge.",
+    "Standard cobra por transicion (los reintentos tambien cuentan); Express cobra por ejecucion, duracion y memoria."
+  ],
+  "elementos_nuevos": {
+    "Exactly-once vs at-least-once vs at-most-once": "El maestro de obra Standard hace cada paso una sola vez; el Express asincrono puede repetir un paso; el Express sincrono nunca repite pero tampoco reinicia si algo falla",
+    "Distributed Map": "El maestro reparte una lista gigante de la bodega de casilleros (S3) entre miles de cuadrillas, cada una con su propio cuaderno de anotaciones",
+    "Token de tarea (task token) y heartbeat": "La ficha con numero que se entrega a quien debe firmar y el tiempo maximo que el maestro espera entre senales de vida",
+    "Backoff exponencial": "El maestro espera cada vez mas antes de volver a mandar al obrero que fallo",
+    "Idempotente": "Un trabajo que si se hace dos veces deja la obra igual que si se hubiera hecho una (por ejemplo, reescribir el mismo casillero)",
+    "ToleratedFailurePercentage": "Cuantas cuadrillas pueden fallar antes de dar la obra por fracasada"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-in-scope-services.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/state-parallel.html"
+  ]
+}

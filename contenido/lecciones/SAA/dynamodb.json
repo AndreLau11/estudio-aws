@@ -1,0 +1,389 @@
+{
+  "modulo": "dynamodb",
+  "examen": "SAA",
+  "orden": 12,
+  "titulo": "NoSQL: DynamoDB",
+  "imagen": "Pared de casilleros numerados",
+  "dominios": ["SAA-2", "SAA-3", "SAA-4"],
+  "objetivo": "Disenar con DynamoDB: calcular capacidad, evitar pasillos saturados, elegir indices, cache, replicacion global y clase de tabla segun rendimiento, consistencia y costo.",
+  "tareas_guia": [
+    "3.3 Determinar soluciones de base de datos de alto rendimiento: planificacion de capacidad (unidades de capacidad), patrones de acceso (lectura o escritura intensiva), estrategias de cache, bases relacionales vs no relacionales, in-memory",
+    "2.1 Disenar arquitecturas escalables y desacopladas: arquitecturas orientadas a eventos, servicios propositos especificos",
+    "2.2 Disenar arquitecturas altamente disponibles y tolerantes a fallas: estrategias de failover, almacenamiento (durabilidad, replicacion)",
+    "4.3 Disenar bases de datos optimizadas en costo: capacidad (unidades de capacidad), retencion de datos, tipos de base de datos y servicios (DynamoDB vs RDS, serverless)",
+    "Lista in-scope (Database): Amazon DynamoDB, Amazon DocumentDB, Amazon Keyspaces, Amazon Neptune"
+  ],
+  "calentamiento": [
+    {
+      "id": "dynamodb-c1",
+      "pregunta": "En la pared de casilleros, ¿que dos datos son obligatorios para ubicar un casillero?",
+      "opciones": {"A": "El numero de pasillo (partition key) y, si la tabla lo tiene, la posicion (sort key)", "B": "El nombre y la edad del cliente", "C": "El tamano del casillero"},
+      "correctas": ["A"],
+      "explicacion": "Solo el numero de pasillo (y la posicion, si la tabla la define) son obligatorios; el resto de etiquetas puede cambiar en cada casillero."
+    },
+    {
+      "id": "dynamodb-c2",
+      "pregunta": "Todos los clientes hacen fila en el mismo pasillo mientras los demas estan vacios. ¿Como se llama el problema?",
+      "opciones": {"A": "Hot partition", "B": "Cold start", "C": "Replica lag"},
+      "correctas": ["A"],
+      "explicacion": "Un pasillo saturado mientras los demas estan libres es una hot partition: el problema esta en como se reparte el numero de pasillo."
+    },
+    {
+      "id": "dynamodb-c3",
+      "pregunta": "Quieres un mostrador de respuestas rapidas delante de la pared, sin cambiar la forma de preguntar. ¿Que es?",
+      "opciones": {"A": "DAX", "B": "Un LSI", "C": "Un Scan"},
+      "correctas": ["A"],
+      "explicacion": "DAX es el mostrador de respuestas rapidas delante de la pared, compatible con la API de DynamoDB."
+    },
+    {
+      "id": "dynamodb-c4",
+      "pregunta": "Quieres la misma pared copiada en varias ciudades para que cada una atienda a sus clientes. ¿Que usas?",
+      "opciones": {"A": "Global Tables", "B": "TTL", "C": "Streams"},
+      "correctas": ["A"],
+      "explicacion": "Global Tables es la misma pared copiada en varias ciudades (Regiones), con atencion local en cada una."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "dynamodb-t1",
+      "titulo": "Repaso y cuando DynamoDB en vez de RDS",
+      "analogia": "La pared de casilleros sirve cuando siempre llegas con el numero de pasillo: sale en milisegundos aunque la pared sea gigante. El archivero con secretaria (RDS) sirve cuando necesitas relacionar fichas entre si con consultas complejas.",
+      "concepto": "DynamoDB es una base NoSQL totalmente administrada y sin servidores, de clave-valor y documento, con latencia de milisegundos a cualquier escala; no soporta JOIN y se modela segun los patrones de acceso. Conviene cuando el acceso es por clave, con trafico impredecible o muy alto y sin administrar capacidad. Si hacen falta consultas ad hoc con joins y transacciones relacionales complejas, RDS o Aurora. Una tabla se identifica por su clave primaria (partition key, mas sort key opcional).",
+      "clave_examen": "'Acceso por clave, milisegundos a cualquier escala, serverless' = DynamoDB. 'Joins y consultas ad hoc' = relacional.",
+      "fuente": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/databases-on-aws-how-to-choose.html"
+    },
+    {
+      "id": "dynamodb-t2",
+      "titulo": "Unidades de capacidad: como se calcula",
+      "analogia": "Cada ventanilla de lectura (RCU) atiende una lectura exacta por segundo de un casillero de hasta 4 KB, o dos si te basta con una respuesta que puede estar un instante atrasada. Una ventanilla de escritura (WCU) atiende una escritura por segundo de hasta 1 KB. Un cambio con garantia de todo-o-nada ocupa dos ventanillas.",
+      "concepto": "1 RCU = una lectura fuertemente consistente por segundo, o dos eventualmente consistentes, para items de hasta 4 KB; las lecturas transaccionales cuestan 2 RCU por 4 KB. 1 WCU = una escritura por segundo de hasta 1 KB; las escrituras transaccionales cuestan 2 WCU por 1 KB. Los tamanos se redondean hacia arriba al siguiente multiplo de 4 KB (lecturas) o 1 KB (escrituras). Ejemplo: un item de 6 KB leido con consistencia fuerte consume 2 RCU; 100 lecturas por segundo requieren 200 RCU.",
+      "clave_examen": "Redondea el item hacia arriba, luego multiplica por lecturas por segundo; eventual = la mitad; transaccional = el doble.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
+    },
+    {
+      "id": "dynamodb-t3",
+      "titulo": "On-demand o provisioned",
+      "analogia": "On-demand abre las ventanillas segun la fila y cobra por cada atencion; provisioned es abrir un numero fijo de ventanillas y pagarlas aunque no haya fila. Conviene abrir fijas solo si la fila es estable y predecible.",
+      "concepto": "En modo on-demand no planeas capacidad y pagas por solicitud de lectura y escritura; es el modo recomendado para la mayoria de las cargas, sobre todo con trafico impredecible o tablas nuevas. En modo provisioned especificas las lecturas y escrituras por segundo y pagas la capacidad aprovisionada por hora, aunque no se consuma; conviene con cargas estables y predecibles.",
+      "clave_examen": "'Trafico impredecible o nuevo, cero administracion de capacidad' = on-demand. 'Carga estable y predecible, optimizar costo' = provisioned.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
+    },
+    {
+      "id": "dynamodb-t4",
+      "titulo": "Particiones, hot keys y limites por pasillo",
+      "analogia": "Cada pasillo atiende como maximo 3,000 lecturas y 1,000 escrituras por segundo, aunque la pared tenga ventanillas de sobra. Si un solo pasillo concentra la fila, la pared reasigna ventanillas hacia el, pero solo hasta ese tope.",
+      "concepto": "Cada particion esta disenada para entregar como maximo 3,000 unidades de lectura y 1,000 de escritura por segundo. Esta limitacion aplica aunque la tabla tenga capacidad de sobra y afecta tanto a tablas provisioned como on-demand, lo que da una hot partition. Adaptive capacity viene habilitada en todas las tablas sin costo y deja a una particion caliente seguir atendiendo sin throttling mientras no supere la capacidad total ni el maximo por particion. La solucion de fondo es una partition key con muchos valores y trafico repartido.",
+      "clave_examen": "'Throttling con capacidad de sobra' = hot partition: mejorar la partition key (alta cardinalidad), no subir RCU.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html"
+    },
+    {
+      "id": "dynamodb-t5",
+      "titulo": "GSI y LSI: cuando agregar otro pasillo",
+      "analogia": "El indice global (GSI) es otra pared con otro numero de pasillo y se puede agregar o quitar despues. El indice local (LSI) es otro orden dentro del mismo pasillo y solo se arma al construir la pared; ademas el pasillo, con LSI, tiene tope de 10 GB.",
+      "concepto": "Un GSI tiene partition key y sort key que pueden ser distintas de las de la tabla; se puede agregar o eliminar en cualquier momento. Un LSI comparte la partition key de la tabla con otra sort key; solo se define al crear la tabla y no se puede agregar ni borrar despues, y sus item collections no pueden superar 10 GB. Por defecto se admiten hasta 20 GSI y 5 LSI por tabla. Los LSI sirven sobre todo cuando el indice debe tener consistencia fuerte con la tabla base. DynamoDB mantiene los indices automaticamente.",
+      "clave_examen": "'Consultar una tabla existente por otro atributo' = GSI (el LSI ya no se puede agregar). 'Otra sort key con la misma partition key y lectura fuerte' = LSI (a la creacion).",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/SecondaryIndexes.html"
+    },
+    {
+      "id": "dynamodb-t6",
+      "titulo": "DAX: el mostrador delante de la pared",
+      "analogia": "El mostrador guarda en la mano las respuestas que mas se piden: una libreta para casilleros sueltos y otra para resultados de consultas. Responde en microsegundos, pero si exiges la version mas reciente del casillero, hay que ir a la pared. Funciona mejor cuando la gente repite sus preguntas.",
+      "concepto": "DAX es una cache en memoria administrada y compatible con la API de DynamoDB que entrega microsegundos para lecturas eventualmente consistentes con cambios minimos en la aplicacion. Tiene una cache de items (GetItem y BatchGetItem) y una cache de consultas (Query y Scan), que puede quedar desactualizada hasta que expire su TTL. Las lecturas fuertemente consistentes no se sirven desde la cache y se hacen contra la tabla. Rinde mejor con tasas de acierto superiores al 90 % y no es ideal para cargas de muchas escrituras ni sin lecturas repetidas. Las escrituras pasan por DAX de forma sincrona hacia DynamoDB.",
+      "clave_examen": "'Lecturas repetidas muy intensivas, microsegundos, sin reescribir la app' = DAX. 'Lecturas fuertemente consistentes o cargas de escritura' = DAX no ayuda.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/evaluate-dax-suitability.html"
+    },
+    {
+      "id": "dynamodb-t7",
+      "titulo": "Streams y TTL: reaccionar y limpiar sin ventanillas",
+      "analogia": "La cinta de Streams avisa cada cambio a quien este al final (por ejemplo un taxi Lambda que reacciona). La fecha de vencimiento de cada casillero (TTL) lo vacia sola, sin ocupar ventanillas de escritura.",
+      "concepto": "DynamoDB Streams captura en orden cada cambio a nivel de item y lo conserva hasta 24 horas; se combina con Lambda para disparadores y arquitecturas orientadas a eventos. TTL elimina automaticamente los items vencidos, normalmente en unos dias tras expirar, sin consumir capacidad de escritura, ideal para sesiones o registros temporales.",
+      "clave_examen": "'Ejecutar codigo cuando cambia un item' = Streams + Lambda. 'Borrar datos viejos sin costo de escritura' = TTL.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html"
+    },
+    {
+      "id": "dynamodb-t8",
+      "titulo": "Respaldos, exportaciones y transacciones",
+      "analogia": "Las fotos continuas de la pared (PITR) permiten volver a cualquier segundo de los ultimos dias y, con ellas, se puede copiar la pared a la bodega de casilleros (S3) sin usar ventanillas. Y cambiar varios casilleros con garantia de todo-o-nada se hace con una transaccion de hasta 100 acciones.",
+      "concepto": "La recuperacion a un punto en el tiempo (PITR) mantiene un periodo configurable de 1 a 35 dias (35 por defecto) y se cobra segun el tamano de la tabla y sus LSI. La exportacion a S3 requiere PITR habilitado, puede usar cualquier momento dentro de la ventana y no consume capacidad de lectura ni afecta el rendimiento. TransactWriteItems agrupa hasta 100 acciones (ConditionCheck, Put, Update, Delete) que pueden estar en distintas tablas, pero no en distintas cuentas ni Regiones, y dos acciones no pueden apuntar al mismo item.",
+      "clave_examen": "'Recuperar la tabla a como estaba ayer a las 3 pm' = PITR. 'Analizar la tabla con Athena sin impactar el rendimiento' = exportar a S3. 'Todo o nada en varios items' = transaccion.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery_Howitworks.html"
+    },
+    {
+      "id": "dynamodb-t9",
+      "titulo": "Global Tables: consistencia eventual o fuerte",
+      "analogia": "La misma pared copiada en varias ciudades puede copiarse al instante pero con retraso de un segundo (MREC), o esperar a que otra ciudad confirme antes de dar por guardada la ficha (MRSC), para que cualquier ciudad lea siempre la ultima version.",
+      "concepto": "Las Global Tables replican entre Regiones de forma multi-activa. Con consistencia eventual multi-Region (MREC, el valor por defecto) las escrituras se replican de forma asincrona, normalmente en cerca de un segundo, los conflictos los resuelve 'last writer wins' por item y las lecturas fuertes solo son fiables en la Region donde se escribio por ultima vez. Con consistencia fuerte multi-Region (MRSC) la escritura se replica de forma sincrona a por lo menos otra Region antes de confirmar, las lecturas fuertes en cualquier replica devuelven la ultima version, el RPO es cero, la latencia de escritura es mayor y no soporta transacciones. MRSC abarca exactamente tres Regiones (tres replicas o dos mas un testigo). El modo no se puede cambiar despues de crear la tabla.",
+      "clave_examen": "'Multi-activa con baja latencia local y consistencia eventual' = MREC. 'RPO cero y lecturas siempre al dia en cualquier Region' = MRSC.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html"
+    },
+    {
+      "id": "dynamodb-t10",
+      "titulo": "Clase de tabla y costo: Standard o Standard-IA",
+      "analogia": "Los casilleros del fondo cuestan menos por tener cajas guardadas, pero cada visita sale mas cara. Conviene mandar al fondo la pared de historial que casi nadie visita y dejar al frente lo activo.",
+      "concepto": "DynamoDB Standard-IA reduce el precio del almacenamiento pero sube el de lecturas y escrituras; es la mejor opcion cuando el almacenamiento representa aproximadamente el 50 % o mas del costo mensual de la tabla (historial de pedidos, logs de aplicacion). Para series de tiempo, la tabla del periodo activo va en Standard y los periodos antiguos en Standard-IA. No se permiten mas de dos cambios de clase en 30 dias, y se recomienda revisar el costo historico en Cost Explorer o el Cost and Usage Report. Se combina con TTL para eliminar lo que ya no sirve.",
+      "clave_examen": "'Tabla enorme con historial que rara vez se lee y el almacenamiento domina el costo' = Standard-IA. 'Tabla muy activa' = Standard.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/WorkingWithTables.tableclasses.html"
+    },
+    {
+      "id": "dynamodb-t11",
+      "titulo": "Otras paredes especializadas: Keyspaces, DocumentDB, Neptune",
+      "analogia": "Hay paredes especializadas: una con estantes de columnas anchas para quien ya usa Cassandra (Keyspaces), una con carpetas completas al estilo MongoDB (DocumentDB) y una donde lo importante son los hilos entre casilleros (Neptune).",
+      "concepto": "Amazon Keyspaces es un servicio serverless compatible con Apache Cassandra (CQL) para cargas de columnas anchas a gran escala, util para migrar cargas Cassandra con latencia de un digito de milisegundos. Amazon DocumentDB es una base de documentos compatible con MongoDB; sus elastic clusters escalan a millones de lecturas y escrituras. Amazon Neptune es una base de grafos para datos muy conectados: recomendaciones, deteccion de fraude, grafos de conocimiento y seguridad de redes.",
+      "clave_examen": "'Cassandra' = Keyspaces. 'MongoDB' = DocumentDB. 'Relaciones entre entidades, grafo, fraude' = Neptune.",
+      "fuente": "https://docs.aws.amazon.com/whitepapers/latest/choosing-an-aws-nosql-database/understanding-amazon-nosql-data-stores.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "dynamodb-p1",
+      "despues_de": "dynamodb-t2",
+      "pregunta_libre": "Una aplicacion lee 50 items por segundo de 10 KB cada uno, con lecturas eventualmente consistentes. ¿Cuantas RCU necesitas?",
+      "respuesta": "10 KB se redondea a 12 KB = 3 unidades de 4 KB por lectura; las eventualmente consistentes valen la mitad: 50 x 3 / 2 = 75 RCU.",
+      "nucleo": "75 RCU (redondear a 12 KB, mitad por ser eventual)"
+    },
+    {
+      "id": "dynamodb-p2",
+      "despues_de": "dynamodb-t4",
+      "pregunta_libre": "Una tabla recibe throttling pero solo usa el 20 % de la capacidad total y casi todo el trafico va a una misma partition key. ¿Subes la capacidad? ¿Que haces?",
+      "respuesta": "No: el limite por particion (3,000 RCU y 1,000 WCU) aplica aunque la tabla tenga capacidad de sobra. Se redisena la partition key para repartir el trafico entre muchos valores.",
+      "nucleo": "Redisenar la partition key; no subir capacidad"
+    },
+    {
+      "id": "dynamodb-p3",
+      "despues_de": "dynamodb-t5",
+      "pregunta_libre": "Una tabla en produccion debe consultarse tambien por otro atributo que no es la clave. ¿LSI o GSI? ¿Por que?",
+      "respuesta": "GSI: los LSI solo se pueden definir al crear la tabla; un GSI se puede agregar despues y puede tener otra partition key.",
+      "nucleo": "GSI; el LSI no se puede agregar despues"
+    },
+    {
+      "id": "dynamodb-p4",
+      "despues_de": "dynamodb-t9",
+      "pregunta_libre": "Una aplicacion multi-Region necesita que un usuario lea siempre la version mas reciente de un item sin importar la Region, y acepta mayor latencia de escritura. ¿Que modo de Global Tables?",
+      "respuesta": "MRSC (consistencia fuerte multi-Region): replica de forma sincrona, RPO cero, en tres Regiones.",
+      "nucleo": "MRSC"
+    }
+  ],
+  "pares": [
+    {
+      "a": "GSI",
+      "b": "LSI",
+      "a_es": "Otra pared con otro numero de pasillo, se agrega cuando quieras",
+      "b_es": "Otro orden dentro del mismo pasillo, solo al construir la pared (tope de 10 GB por pasillo)",
+      "como_distinguir": "¿Tabla ya existente o distinta partition key? GSI."
+    },
+    {
+      "a": "DAX",
+      "b": "ElastiCache",
+      "a_es": "Mostrador de respuestas rapidas compatible con la API de DynamoDB, sin cambiar la aplicacion",
+      "b_es": "Post-its de uso general delante de cualquier fuente de datos, que la aplicacion escribe y lee",
+      "como_distinguir": "¿Solo DynamoDB, lecturas repetidas y sin reescribir? DAX. ¿Cualquier fuente o estructuras como leaderboards? ElastiCache."
+    },
+    {
+      "a": "On-demand",
+      "b": "Provisioned",
+      "a_es": "Ventanillas que se abren solas segun la fila",
+      "b_es": "Ventanillas fijas que pagas haya fila o no",
+      "como_distinguir": "¿Trafico impredecible? On-demand. ¿Carga estable y conocida? Provisioned."
+    },
+    {
+      "a": "MREC",
+      "b": "MRSC",
+      "a_es": "Copias en varias ciudades con retraso de un segundo; last writer wins",
+      "b_es": "Copias que confirman entre ciudades antes de guardar: siempre la ultima version, RPO cero",
+      "como_distinguir": "¿Baja latencia de escritura local y acepto lecturas atrasadas? MREC. ¿Lecturas siempre al dia y RPO cero? MRSC."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "dynamodb-m1",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "An application reads items from an Amazon DynamoDB table that is in provisioned capacity mode. The application performs 100 strongly consistent reads per second, and each item is 6 KB in size. How many read capacity units (RCUs) should a solutions architect provision to avoid throttling?",
+      "enunciado_es": "Una aplicación lee items de una tabla de Amazon DynamoDB en modo de capacidad provisioned. La aplicación realiza 100 lecturas fuertemente consistentes por segundo y cada item pesa 6 KB. ¿Cuántas unidades de capacidad de lectura (RCU) debería aprovisionar un arquitecto de soluciones para evitar el throttling?",
+      "opciones": {
+        "A": "100",
+        "B": "150",
+        "C": "200",
+        "D": "400"
+      },
+      "opciones_es": {
+        "A": "100",
+        "B": "150",
+        "C": "200",
+        "D": "400"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "strongly consistent + 6 KB rounds up to 8 KB",
+      "explicacion": "Cada ventanilla de lectura atiende una lectura fuerte de hasta 4 KB por segundo. Un casillero de 6 KB se redondea hacia arriba a 8 KB, es decir, 2 ventanillas por lectura: 100 x 2 = 200 RCU.",
+      "distractores": {
+        "A": "Olvida el redondeo: serviria para items de hasta 4 KB.",
+        "B": "Calcula 6 KB / 4 KB = 1.5 sin redondear hacia arriba; DynamoDB redondea al siguiente multiplo de 4 KB.",
+        "D": "Seria el costo si las lecturas fueran transaccionales (el doble)."
+      },
+      "regla": "RCU = lecturas por segundo x (item redondeado hacia arriba a 4 KB / 4 KB); eventual = la mitad; transaccional = el doble.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html"
+    },
+    {
+      "id": "dynamodb-m2",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A retail company's product catalog is stored in Amazon DynamoDB. During promotions, the same few thousand items are read millions of times per minute, and the application needs response times in microseconds. The company wants to meet this requirement with minimal changes to the application code, which already uses the DynamoDB API. Which solution meets these requirements?",
+      "enunciado_es": "El catálogo de productos de una empresa de comercio minorista está almacenado en Amazon DynamoDB. Durante las promociones, los mismos pocos miles de items se leen millones de veces por minuto y la aplicación necesita tiempos de respuesta de microsegundos. La empresa quiere cumplir este requisito con cambios mínimos en el código de la aplicación, que ya usa la API de DynamoDB. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Deploy a DynamoDB Accelerator (DAX) cluster in front of the table.",
+        "B": "Increase the provisioned read capacity of the table.",
+        "C": "Add a global secondary index on the product ID.",
+        "D": "Move the catalog to Amazon RDS with read replicas."
+      },
+      "opciones_es": {
+        "A": "Desplegar un cluster de DynamoDB Accelerator (DAX) delante de la tabla.",
+        "B": "Aumentar la capacidad de lectura aprovisionada de la tabla.",
+        "C": "Agregar un índice secundario global sobre el ID del producto.",
+        "D": "Mover el catálogo a Amazon RDS con read replicas."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "microseconds + same items read repeatedly + minimal code changes",
+      "explicacion": "El mostrador de respuestas rapidas (DAX) responde en microsegundos las lecturas repetidas y es compatible con la API de DynamoDB, asi que la aplicacion casi no cambia. Subir ventanillas no baja la latencia a microsegundos.",
+      "distractores": {
+        "B": "Mas capacidad evita throttling pero la latencia sigue en milisegundos y no se llega a microsegundos.",
+        "C": "Un indice ya existe por la clave primaria; no acelera lecturas repetidas.",
+        "D": "Es otra base de datos y una reescritura; tampoco llega a microsegundos."
+      },
+      "regla": "Lecturas repetidas, microsegundos, misma API -> DAX; lecturas fuertemente consistentes o muchas escrituras -> DAX no ayuda.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/evaluate-dax-suitability.html"
+    },
+    {
+      "id": "dynamodb-m3",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A financial application stores account balances in an Amazon DynamoDB global table across three AWS Regions. Users in each Region must always read the most recent committed balance from their local replica, and the company requires a recovery point objective of zero if a Region fails. The company accepts higher write latency. Which global table configuration meets these requirements?",
+      "enunciado_es": "Una aplicación financiera guarda saldos de cuentas en una tabla global de Amazon DynamoDB en tres Regiones de AWS. Los usuarios de cada Región deben leer siempre el saldo confirmado más reciente desde su réplica local, y la empresa exige un objetivo de punto de recuperación de cero si falla una Región. La empresa acepta una mayor latencia de escritura. ¿Qué configuración de tabla global cumple estos requisitos?",
+      "opciones": {
+        "A": "Multi-Region eventual consistency (MREC) with last-writer-wins conflict resolution.",
+        "B": "Multi-Region strong consistency (MRSC) across three Regions.",
+        "C": "A single-Region table with cross-Region backups every hour.",
+        "D": "A DynamoDB table in one Region with DAX clusters in the other two Regions."
+      },
+      "opciones_es": {
+        "A": "Consistencia eventual multi-Región (MREC) con resolución de conflictos last-writer-wins.",
+        "B": "Consistencia fuerte multi-Región (MRSC) en tres Regiones.",
+        "C": "Una tabla de una sola Región con respaldos entre Regiones cada hora.",
+        "D": "Una tabla de DynamoDB en una Región con clusters de DAX en las otras dos Regiones."
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "always the most recent + RPO of zero + accepts higher write latency",
+      "explicacion": "Con MRSC la pared espera la confirmacion de otra ciudad antes de dar por guardada la ficha, asi que cualquier ciudad lee la ultima version y no se pierde nada si una ciudad cae; el precio es mas latencia de escritura.",
+      "distractores": {
+        "A": "MREC replica de forma asincrona (retraso de cerca de un segundo): puede haber lecturas atrasadas y RPO distinto de cero.",
+        "C": "Respaldos cada hora implican RPO de hasta una hora.",
+        "D": "DAX es una cache de lectura; no replica datos ni da RPO cero."
+      },
+      "regla": "Multi-Region con RPO cero y lecturas siempre al dia -> MRSC (tres Regiones, mayor latencia de escritura); baja latencia local y retraso aceptable -> MREC.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html"
+    },
+    {
+      "id": "dynamodb-m4",
+      "dominio": "SAA-4",
+      "seleccion": 2,
+      "enunciado": "A company stores 20 TB of historical order records in an Amazon DynamoDB table that is rarely read; storage accounts for most of the monthly cost of the table. The same table also holds user session items that are useless after 24 hours. The company wants to reduce costs with the LEAST operational effort. Which TWO actions should a solutions architect take? (Select TWO)",
+      "enunciado_es": "Una empresa almacena 20 TB de registros históricos de pedidos en una tabla de Amazon DynamoDB que se lee muy rara vez; el almacenamiento representa la mayor parte del costo mensual de la tabla. La misma tabla también contiene items de sesión de usuarios que no sirven después de 24 horas. La empresa quiere reducir costos con el MENOR esfuerzo operativo. ¿Qué DOS acciones debería tomar un arquitecto de soluciones? (Elige DOS)",
+      "opciones": {
+        "A": "Change the table class to DynamoDB Standard-IA.",
+        "B": "Enable TTL on an expiration attribute for the session items.",
+        "C": "Increase the provisioned write capacity to speed up deletions.",
+        "D": "Add a global secondary index on the order date.",
+        "E": "Place a DAX cluster in front of the table."
+      },
+      "opciones_es": {
+        "A": "Cambiar la clase de la tabla a DynamoDB Standard-IA.",
+        "B": "Habilitar TTL en un atributo de expiración para los items de sesión.",
+        "C": "Aumentar la capacidad de escritura aprovisionada para acelerar los borrados.",
+        "D": "Agregar un índice secundario global sobre la fecha del pedido.",
+        "E": "Colocar un cluster de DAX delante de la tabla."
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "storage dominates cost + rarely read + sessions expire after 24 hours",
+      "explicacion": "Los casilleros del fondo (Standard-IA) hacen mas barato guardar historial que casi nadie visita, y la fecha de vencimiento (TTL) vacia las sesiones sola, sin ocupar ventanillas de escritura.",
+      "distractores": {
+        "C": "TTL elimina sin consumir capacidad de escritura; subir WCU solo agrega costo.",
+        "D": "Un indice extra duplica almacenamiento y agrega costo.",
+        "E": "DAX acelera lecturas repetidas, no reduce el costo de almacenamiento de un historial poco leido."
+      },
+      "regla": "Almacenamiento domina (>= ~50 % del costo) y poca lectura -> Standard-IA; datos que expiran -> TTL (sin costo de escritura).",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/WorkingWithTables.tableclasses.html"
+    },
+    {
+      "id": "dynamodb-m5",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "An application stores orders in a production Amazon DynamoDB table with CustomerID as the partition key and OrderDate as the sort key. A new feature must query orders by OrderStatus across all customers. The table already holds hundreds of millions of items and cannot be recreated. What should a solutions architect do?",
+      "enunciado_es": "Una aplicación almacena pedidos en una tabla de producción de Amazon DynamoDB con CustomerID como partition key y OrderDate como sort key. Una nueva funcionalidad debe consultar pedidos por OrderStatus de todos los clientes. La tabla ya contiene cientos de millones de items y no puede recrearse. ¿Qué debería hacer un arquitecto de soluciones?",
+      "opciones": {
+        "A": "Add a local secondary index with OrderStatus as the sort key.",
+        "B": "Add a global secondary index with OrderStatus as the partition key.",
+        "C": "Run a Scan with a filter expression on OrderStatus every time.",
+        "D": "Create a new table with a local secondary index and migrate the data manually."
+      },
+      "opciones_es": {
+        "A": "Agregar un índice secundario local con OrderStatus como sort key.",
+        "B": "Agregar un índice secundario global con OrderStatus como partition key.",
+        "C": "Ejecutar un Scan con una expresión de filtro sobre OrderStatus cada vez.",
+        "D": "Crear una tabla nueva con un índice secundario local y migrar los datos manualmente."
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "existing table + query by another attribute across all customers",
+      "explicacion": "Otro numero de pasillo para la misma pared (GSI) se puede agregar en cualquier momento, y consulta por OrderStatus de todos los clientes. El indice local solo se arma al construir la pared y mantiene el mismo pasillo (CustomerID).",
+      "distractores": {
+        "A": "Un LSI solo se define al crear la tabla y conserva la partition key CustomerID, por lo que no consulta entre clientes.",
+        "C": "Un Scan recorre toda la pared en cada consulta: lento y consume muchas unidades de capacidad.",
+        "D": "Obliga a recrear y migrar cientos de millones de items; un GSI lo evita."
+      },
+      "regla": "Consultar una tabla existente por otro atributo -> GSI (se agrega en linea); el LSI solo se define al crear la tabla; evitar Scan.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/SecondaryIndexes.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cache",
+    "pregunta": "Si diez mil personas te piden la misma respuesta en un dia, ¿que pegarias en tu escritorio para no ir cada vez al archivero o a la pared? ¿Y como decides cuando el post-it esta viejo?"
+  },
+  "reglas": [
+    "Acceso por clave, milisegundos a cualquier escala, sin administrar servidores -> DynamoDB; joins y consultas ad hoc -> RDS o Aurora.",
+    "1 RCU = 1 lectura fuerte de 4 KB (2 eventuales); transaccional = el doble; 1 WCU = 1 escritura de 1 KB; el tamano se redondea hacia arriba.",
+    "Throttling con capacidad de sobra = hot partition (3,000 RCU / 1,000 WCU por particion): mejorar la partition key, no subir capacidad.",
+    "Otro atributo en una tabla existente -> GSI (se agrega despues); LSI solo al crear la tabla y con tope de 10 GB por item collection; evitar Scan.",
+    "Lecturas repetidas en microsegundos sin reescribir la app -> DAX (solo lecturas eventualmente consistentes); fuertes o escrituras intensivas = no ayuda.",
+    "Streams (24 h) + Lambda para reaccionar; TTL para expirar sin consumir WCU; PITR de 1 a 35 dias; exportar a S3 sin usar capacidad de lectura.",
+    "Multi-Region: MREC (asincrono, last writer wins) vs MRSC (sincrono, RPO cero, tres Regiones, sin transacciones).",
+    "Costo: on-demand para trafico impredecible, provisioned para carga estable, Standard-IA cuando el almacenamiento pasa de ~50 % del costo; Keyspaces = Cassandra, DocumentDB = MongoDB, Neptune = grafos."
+  ],
+  "elementos_nuevos": {
+    "Unidad de lectura fuerte vs eventual vs transaccional": "Una ventanilla atiende una lectura exacta por segundo, dos si basta una respuesta que puede estar un instante atrasada, y la mitad si se exige todo-o-nada",
+    "Particion y limite por particion": "Cada pasillo atiende como maximo 3,000 lecturas y 1,000 escrituras por segundo, aunque la pared tenga ventanillas libres",
+    "Adaptive capacity": "La pared reasigna ventanillas al pasillo con fila, hasta el tope de ese pasillo, sin costo extra",
+    "DAX item cache vs query cache": "Libreta del mostrador con casilleros sueltos vs libreta con resultados de consultas, que puede quedar vieja hasta que venza su TTL",
+    "MREC vs MRSC (Global Tables)": "Pared copiada en varias ciudades con retraso de un segundo y gana la ultima escritura vs pared que espera la confirmacion de otra ciudad antes de dar por guardada la ficha (siempre la ultima version, RPO cero)",
+    "Clase de tabla Standard-IA": "Casilleros del fondo: guardar cuesta menos, pero cada visita sale mas cara",
+    "Exportar a S3": "Copiar la pared a la bodega de casilleros desde las fotos continuas, sin usar ventanillas",
+    "Transaccion de DynamoDB (hasta 100 acciones)": "Cambiar hasta 100 casilleros a la vez, todos o ninguno, dentro de la misma ciudad y cuenta",
+    "Item collection (LSI) de 10 GB": "Todos los casilleros de un pasillo, que con LSI no pueden pasar de 10 GB",
+    "Amazon Keyspaces": "Otra pared especializada: estantes de columnas anchas para quien ya trabaja con Cassandra, sin servidores que administrar",
+    "DocumentDB elastic clusters": "La pared de carpetas que se amplia sola para atender millones de lecturas y escrituras"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain2.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain3.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain4.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-in-scope-services.html",
+    "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/databases-on-aws-how-to-choose.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/provisioned-capacity-mode.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/read-write-operations.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/SecondaryIndexes.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/evaluate-dax-suitability.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery_Howitworks.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/WorkingWithTables.tableclasses.html",
+    "https://docs.aws.amazon.com/whitepapers/latest/choosing-an-aws-nosql-database/understanding-amazon-nosql-data-stores.html"
+  ]
+}

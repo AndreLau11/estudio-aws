@@ -1,0 +1,380 @@
+{
+  "modulo": "iam",
+  "examen": "SAA",
+  "orden": 2,
+  "titulo": "IAM e identidad",
+  "imagen": "Edificio de oficinas con control de acceso",
+  "dominios": ["SAA-1"],
+  "objetivo": "Disenar el acceso a AWS: decidir entre usuarios, roles, politicas, federacion e Identity Center, y predecir si una peticion se permite o se niega cuando intervienen varias politicas y cuentas.",
+  "tareas_guia": [
+    "1.1 Disenar acceso seguro a recursos de AWS: modelo de autorizacion flexible con usuarios, grupos, roles y politicas",
+    "1.1 Estrategia de control de acceso basado en roles (AWS STS, cambio de rol, acceso entre cuentas)",
+    "1.1 Determinar el uso apropiado de politicas basadas en recursos",
+    "1.1 Determinar cuando federar un servicio de directorio con roles de IAM",
+    "1.1 Mejores practicas de seguridad para usuarios IAM y usuario root (por ejemplo MFA)"
+  ],
+  "calentamiento": [
+    {
+      "id": "iam-c1",
+      "pregunta": "Un visitante de otra empresa necesita entrar a una oficina de tu edificio por unos dias. ¿Que le das?",
+      "opciones": {"A": "Una credencial permanente de empleado", "B": "Un gafete temporal que vence", "C": "La llave maestra del dueno"},
+      "correctas": ["B"],
+      "explicacion": "El rol es el gafete temporal de visitante: se presta, vence y no obliga a crear una credencial permanente."
+    },
+    {
+      "id": "iam-c2",
+      "pregunta": "Un reglamento dice que tu credencial abre la puerta del archivo, pero otro reglamento la tiene tapiada. ¿Que pasa?",
+      "opciones": {"A": "Se abre, porque un reglamento la permite", "B": "No se abre: la puerta tapiada gana", "C": "Se abre solo entre semana"},
+      "correctas": ["B"],
+      "explicacion": "Un Deny explicito es una puerta tapiada: ningun permiso la abre, sin importar cuantos reglamentos digan que si."
+    },
+    {
+      "id": "iam-c3",
+      "pregunta": "El 'techo del puesto' de una credencial dice que solo se pueden abrir puertas del area de contabilidad. ¿Eso por si solo abre alguna puerta?",
+      "opciones": {"A": "Si, todas las de contabilidad", "B": "No, solo marca el limite maximo; hace falta ademas el reglamento que concede", "C": "Si, pero solo la primera"},
+      "correctas": ["B"],
+      "explicacion": "El permissions boundary pone el techo, no concede nada. Lo efectivo es lo que permiten a la vez el reglamento de la credencial y el techo."
+    },
+    {
+      "id": "iam-c4",
+      "pregunta": "Una empresa tiene muchos edificios y quiere un unico torniquete para que sus empleados entren a todos. ¿Que usa?",
+      "opciones": {"A": "Una credencial permanente distinta en cada edificio", "B": "Un torniquete unico (IAM Identity Center)", "C": "La llave maestra en cada edificio"},
+      "correctas": ["B"],
+      "explicacion": "IAM Identity Center es el torniquete unico para entrar a todos los edificios de la empresa con credenciales temporales."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "iam-t1",
+      "titulo": "Repaso y practica recomendada: temporal antes que permanente",
+      "analogia": "En el edificio, la regla de oro es repartir gafetes temporales (roles) y no credenciales permanentes. A las personas se les da el torniquete unico; a las maquinas, su propio gafete.",
+      "concepto": "Usuarios, grupos, roles y politicas son los bloques basicos. Las mejores practicas de IAM: exigir que las personas usen federacion con un proveedor de identidad y credenciales temporales; exigir que las cargas de trabajo usen roles de IAM; MFA para usuarios IAM y root; access keys de largo plazo solo cuando no hay alternativa; minimo privilegio; revisar y quitar lo que no se usa; guardrails con SCP/RCP y boundaries para delegar. En EC2 o Lambda, AWS entrega a la carga las credenciales temporales del rol.",
+      "clave_examen": "Si el enunciado dice 'application on EC2 needs to access S3', la respuesta es un rol (instance profile), nunca access keys incrustadas.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
+    },
+    {
+      "id": "iam-t2",
+      "titulo": "Como se decide: negar por defecto y Deny explicito",
+      "analogia": "Por defecto todas las puertas estan cerradas. Una puerta se abre solo si algun reglamento la permite y ningun reglamento la tapia. La puerta tapiada (Deny explicito) gana siempre.",
+      "concepto": "AWS niega por defecto. Dentro de una cuenta, los permisos de politicas basadas en identidad y basadas en recursos se unen: basta que una permita. Los permissions boundaries, las SCP, las RCP y las session policies no conceden: filtran, y el resultado es la interseccion. Un Deny explicito en cualquiera de esas politicas anula cualquier Allow.",
+      "clave_examen": "'Explicit deny' > 'Allow'. Si una SCP, boundary o session policy no permite la accion, el Allow de la politica de identidad no alcanza.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html"
+    },
+    {
+      "id": "iam-t3",
+      "titulo": "Misma cuenta vs entre cuentas: cuantas llaves hacen falta",
+      "analogia": "Dentro de tu edificio basta que el reglamento de la credencial O el letrero de la puerta digan que si. Para entrar al edificio vecino hacen falta las dos: que el vecino te invite en su puerta Y que tu empresa te autorice a salir.",
+      "concepto": "En la misma cuenta, una politica de identidad o una basada en recursos puede conceder el acceso. Entre cuentas, el principal necesita un Allow en su politica de identidad Y en la politica basada en recursos del recurso. La cuenta de confianza solo puede delegar a sus identidades hasta lo que el recurso concedio a la cuenta. Servicios como S3 (bucket policy), SNS y SQS soportan politicas basadas en recursos.",
+      "clave_examen": "'Cross-account S3 still AccessDenied' = falta el Allow en el lado de la cuenta que accede (o en la bucket policy). Se necesitan ambos.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html"
+    },
+    {
+      "id": "iam-t4",
+      "titulo": "Rol entre cuentas o politica basada en recursos",
+      "analogia": "Con el gafete del edificio vecino (rol) entras a su oficina pero dejas tu credencial en recepcion: mientras lo usas, no tienes tus permisos de origen. Con el letrero en la puerta del recurso (resource policy) entras con tu propia credencial y conservas lo tuyo.",
+      "concepto": "Si el servicio soporta politicas basadas en recursos, puedes dar acceso entre cuentas poniendo la politica en el recurso: el principal sigue trabajando en su cuenta y conserva sus permisos originales (util para copiar entre una cuenta y otra). Cuando un principal asume un rol, deja sus permisos originales y toma solo los del rol. Si el servicio no soporta politicas basadas en recursos, se usa un rol entre cuentas como proxy.",
+      "clave_examen": "'Copy objects from bucket in account A to bucket in account B' = resource policy conserva los permisos propios. 'Service has no resource policy' = rol entre cuentas.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html"
+    },
+    {
+      "id": "iam-t5",
+      "titulo": "Rol y STS: politica de confianza, sesion y encadenamiento",
+      "analogia": "La recepcion (STS) entrega el gafete solo si la lista de confianza dice que esa persona puede pedirlo. El gafete vence; si pides gafete con otro gafete (encadenar), dura como maximo una hora.",
+      "concepto": "Un rol tiene dos politicas: la politica de confianza (trust policy: quien puede asumirlo) y las de permisos (que puede hacer). Se asume con AssumeRole (o AssumeRoleWithSAML / AssumeRoleWithWebIdentity). La duracion de la sesion va de 15 minutos al maximo configurado en el rol (1 a 12 horas), 1 hora por defecto. En el role chaining (usar un rol para asumir otro) la sesion se limita a 1 hora. Las credenciales de un rol de EC2 (instance profile) no estan sujetas a la duracion maxima del rol y AWS las renueva solo.",
+      "clave_examen": "'Role chaining' = maximo 1 hora. 'EC2 needs permissions' = instance profile con rol.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use.html"
+    },
+    {
+      "id": "iam-t6",
+      "titulo": "Acceso de terceros: ExternalId y el diputado confundido",
+      "analogia": "Una empresa de auditoria visita muchos edificios con el mismo gafete de su empresa. Para que alguien no la enganie y la use para abrir MI oficina, le exijo una contrasena de visita unica para mi edificio: el ExternalId.",
+      "concepto": "Para dar acceso a un tercero, crea un rol con la cuenta del tercero como principal en la politica de confianza y agrega la condicion sts:ExternalId. El ExternalId lo genera el tercero y es unico por cliente; ayuda a prevenir el problema del diputado confundido en entornos multi-cliente. No es un secreto: cualquiera que pueda ver el rol lo ve. Nunca entregues un usuario IAM con access keys a un tercero.",
+      "clave_examen": "'Third-party SaaS accesses multiple customers' accounts' = rol entre cuentas + ExternalId; no access keys.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html"
+    },
+    {
+      "id": "iam-t7",
+      "titulo": "Permissions boundary: el techo para delegar",
+      "analogia": "El techo del puesto: ni el jefe te puede dar mas que eso. Sirve para que un administrador local cree credenciales sin poder superar el techo que fijo la oficina central.",
+      "concepto": "Un permissions boundary es una politica administrada que fija el maximo que una politica de identidad puede conceder a un usuario o rol. Los permisos efectivos son la interseccion de la politica de identidad y el boundary; el boundary no concede por si solo. Se usa para delegar creacion de usuarios y roles: la politica del delegado exige, con la condicion iam:PermissionsBoundary, que todo lo que cree lleve el boundary. Una politica basada en recursos que nombra el ARN de un usuario IAM no queda limitada por el boundary dentro de la misma cuenta.",
+      "clave_examen": "'Allow developers to create roles but not exceed X' = permissions boundary + condicion iam:PermissionsBoundary.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+    },
+    {
+      "id": "iam-t8",
+      "titulo": "Identity Center y los permission sets",
+      "analogia": "El torniquete unico asigna un paquete de permisos por puesto (permission set) y en cada edificio genera automaticamente el gafete correspondiente. Un mismo empleado puede tener varios paquetes y elige el mas bajo que le sirva.",
+      "concepto": "En IAM Identity Center, un permission set es una plantilla con una o mas politicas (administradas, propias o inline y, opcionalmente, un permissions boundary). Al asignarlo a un usuario o grupo en una cuenta, Identity Center crea en esa cuenta un rol IAM que el usuario asume desde el portal o el CLI. La duracion de la sesion de la cuenta es 1 hora por defecto (maximo 12); la sesion del portal es 8 horas por defecto (maximo 90 dias). Se pueden asignar varios permission sets a la misma persona.",
+      "clave_examen": "'Workforce access to many accounts in an organization, central, temporary credentials' = IAM Identity Center con permission sets.",
+      "fuente": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html"
+    },
+    {
+      "id": "iam-t9",
+      "titulo": "Federacion: Identity Center, IAM o Cognito",
+      "analogia": "Entrar al edificio con el carnet de otra empresa de confianza. Hay tres puertas: el torniquete unico (muchas cuentas, empleados), el convenio directo con cada edificio (una cuenta) y el mostrador de visitantes de la app (clientes finales).",
+      "concepto": "Federacion con IAM Identity Center: varias cuentas de Organizations, usuarios de la fuerza laboral (SAML 2.0, Active Directory administrado o directorio propio). Federacion con IAM: una sola cuenta, pocos usuarios o cargas maquina (SAML 2.0 u OIDC; OIDC conecta apps como GitHub Actions). Federacion con identity pools de Cognito: usuarios de apps que necesitan credenciales IAM. Para maquinas fuera de AWS: IAM Roles Anywhere (certificado X.509), AssumeRoleWithSAML o AssumeRoleWithWebIdentity.",
+      "clave_examen": "'Many accounts + workforce + external IdP' = Identity Center; 'mobile/web app users' = Cognito; 'single account, OIDC from CI/CD' = IAM con IdP OIDC.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers.html"
+    },
+    {
+      "id": "iam-t10",
+      "titulo": "Directory Service: que directorio y cuando federar",
+      "analogia": "El directorio de empleados del edificio puede ser el verdadero Active Directory administrado por AWS, un recepcionista que solo reenvia las consultas al directorio de la casa matriz, o una version ligera y barata.",
+      "concepto": "AWS Managed Microsoft AD es un Active Directory real administrado por AWS: sirve para aplicaciones AD-aware, RDS for SQL Server y WorkSpaces, y puede conectarse a un AD existente con una relacion de confianza. AD Connector es un proxy: reenvia los inicios de sesion al AD local sin sincronizar ni alojar el directorio en AWS. Simple AD es un directorio ligero compatible, basado en Samba 4, sin MFA ni relaciones de confianza. Si el directorio se usa con IAM Identity Center, se obtienen credenciales temporales para consola, CLI y SDK.",
+      "clave_examen": "'Proxy to on-premises AD, no directory data in AWS' = AD Connector; 'real AD features or RDS SQL Server' = AWS Managed Microsoft AD; 'basic, low cost' = Simple AD.",
+      "fuente": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html"
+    },
+    {
+      "id": "iam-t11",
+      "titulo": "IAM Access Analyzer: el inspector de puertas",
+      "analogia": "El inspector revisa que puertas estan abiertas de mas, hacia quien, y cuales credenciales tienen llaves que nunca usan. Tambien redacta el reglamento ajustado a lo que de verdad se uso.",
+      "concepto": "Access Analyzer incluye: analizadores de acceso externo (recursos compartidos fuera de tu zona de confianza, que es la cuenta o la organizacion), de acceso interno, de acceso no usado (roles, access keys y contrasenas sin uso), validacion de politicas, comprobaciones personalizadas y generacion de politicas a partir de la actividad de CloudTrail. El analizador de acceso externo analiza solo la Region donde se crea, asi que hay que crear uno por cada Region con recursos. El acceso no usado se cobra por analizador.",
+      "clave_examen": "'Find S3 buckets/roles shared outside the organization' = Access Analyzer (acceso externo). 'Generate least-privilege policy from CloudTrail' = generacion de politicas.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "iam-p1",
+      "despues_de": "iam-t3",
+      "pregunta_libre": "La cuenta A tiene un bucket con una bucket policy que permite a la cuenta B. Un usuario de la cuenta B recibe AccessDenied. ¿Que falta?",
+      "respuesta": "Un Allow en la politica de identidad del usuario (o su rol) en la cuenta B. Entre cuentas hacen falta el Allow del recurso y el de la identidad.",
+      "nucleo": "Politica de identidad en B; se necesitan ambos lados"
+    },
+    {
+      "id": "iam-p2",
+      "despues_de": "iam-t4",
+      "pregunta_libre": "Un proceso en la cuenta A debe copiar objetos de un bucket de la cuenta B a uno de A sin perder sus permisos originales. ¿Rol entre cuentas o bucket policy? ¿Por que?",
+      "respuesta": "Bucket policy (politica basada en recursos): el principal sigue en su cuenta y conserva sus permisos. Al asumir un rol se dejan los permisos originales y solo valen los del rol.",
+      "nucleo": "Resource policy; el rol hace perder los permisos de origen"
+    },
+    {
+      "id": "iam-p3",
+      "despues_de": "iam-t5",
+      "pregunta_libre": "Una funcion usa un rol para asumir un segundo rol (role chaining). ¿Cual es el maximo de duracion de esa sesion encadenada?",
+      "respuesta": "Una hora.",
+      "nucleo": "1 hora"
+    },
+    {
+      "id": "iam-p4",
+      "despues_de": "iam-t7",
+      "pregunta_libre": "Un usuario tiene una politica que permite s3:* y iam:CreateUser, y un permissions boundary que permite solo s3:* y ec2:*. ¿Que puede hacer?",
+      "respuesta": "Solo acciones de S3 (la interseccion). No puede crear usuarios IAM: el boundary no lo permite, y no concede ec2 porque la politica de identidad tampoco.",
+      "nucleo": "Interseccion: solo s3:*"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Rol entre cuentas",
+      "b": "Politica basada en recursos",
+      "a_es": "Gafete del edificio vecino: dejas tus permisos y tomas los del rol",
+      "b_es": "Letrero en la puerta del recurso: entras con tu credencial y conservas lo tuyo",
+      "como_distinguir": "¿El servicio soporta resource policy y debo conservar mis permisos de origen? Resource policy. ¿No la soporta? Rol."
+    },
+    {
+      "a": "SCP",
+      "b": "Permissions boundary",
+      "a_es": "Politica corporativa que limita a TODAS las identidades de una cuenta o division",
+      "b_es": "Techo del puesto de UNA credencial (usuario o rol)",
+      "como_distinguir": "¿Limito una cuenta u OU completa (SCP) o una identidad concreta dentro de una cuenta (boundary)? Ninguna concede permisos."
+    },
+    {
+      "a": "IAM Identity Center",
+      "b": "Identity pool de Cognito",
+      "a_es": "Torniquete unico para los empleados de la empresa en todos los edificios",
+      "b_es": "Mostrador que cambia el carnet de un socio de un club por credenciales temporales",
+      "como_distinguir": "¿Empleados que entran a cuentas de AWS (Identity Center) o clientes finales de una app (Cognito)?"
+    },
+    {
+      "a": "AD Connector",
+      "b": "AWS Managed Microsoft AD",
+      "a_es": "Recepcionista que reenvia las consultas al directorio de la casa matriz (sin copiar nada)",
+      "b_es": "Directorio de empleados real, alojado y administrado en el edificio",
+      "como_distinguir": "¿Debo seguir usando solo el AD local (AD Connector) o necesito un AD real en AWS (Managed AD)?"
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "iam-m1",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company's data account (Account A) has an Amazon S3 bucket with a bucket policy that allows the AWS account ID of its analytics account (Account B) to read objects. A data scientist in Account B, whose IAM user only has permissions for Amazon Athena and Amazon CloudWatch, calls GetObject on the bucket and receives an Access Denied error. What should a solutions architect do to fix the issue while following the principle of least privilege?",
+      "enunciado_es": "La cuenta de datos de una empresa (Cuenta A) tiene un bucket de Amazon S3 con una bucket policy que permite leer objetos al ID de cuenta de AWS de su cuenta de análisis (Cuenta B). Un científico de datos de la Cuenta B, cuyo usuario IAM solo tiene permisos para Amazon Athena y Amazon CloudWatch, llama a GetObject sobre el bucket y recibe un error Access Denied. ¿Qué debería hacer un arquitecto de soluciones para corregirlo siguiendo el principio de mínimo privilegio?",
+      "opciones": {
+        "A": "Attach an identity-based policy in Account B that allows s3:GetObject on that bucket to the data scientist's IAM user or role",
+        "B": "Make the bucket public so that any principal can read the objects",
+        "C": "Add the data scientist's user to the bucket policy as a Deny exception",
+        "D": "Enable AWS CloudTrail in Account B to grant the permission"
+      },
+      "opciones_es": {
+        "A": "Adjuntar en la Cuenta B una política basada en identidad que permita s3:GetObject sobre ese bucket al usuario o rol IAM del científico de datos",
+        "B": "Hacer público el bucket para que cualquier principal pueda leer los objetos",
+        "C": "Agregar al usuario del científico de datos en la bucket policy como excepción de Deny",
+        "D": "Habilitar AWS CloudTrail en la Cuenta B para otorgar el permiso"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "bucket policy allows the account, user only has Athena and CloudWatch",
+      "explicacion": "Entre cuentas hacen falta las dos llaves: el letrero en la puerta del recurso (bucket policy) ya dice que si a la cuenta B, pero el reglamento de la credencial del cientifico no incluye S3. Falta el Allow en su politica de identidad, solo para ese bucket.",
+      "distractores": {
+        "B": "Abrir la bodega al publico rompe el minimo privilegio y no es necesario; el letrero ya permite a la cuenta B.",
+        "C": "Un Deny no concede acceso; ademas la logica requiere un Allow del lado de la identidad.",
+        "D": "CloudTrail solo registra actividad, no concede permisos."
+      },
+      "regla": "Acceso entre cuentas -> Allow en la politica de identidad del principal Y en la politica basada en recursos; falta uno = Access Denied.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html"
+    },
+    {
+      "id": "iam-m2",
+      "dominio": "SAA-1",
+      "seleccion": 2,
+      "enunciado": "A cost-optimization SaaS vendor needs read-only access to its customers' AWS accounts. The vendor serves hundreds of customers from a single AWS account and a customer's security team is worried that another customer could trick the vendor into reading its data. Which TWO steps should the customer take to grant access securely? (Select TWO)",
+      "enunciado_es": "Un proveedor SaaS de optimización de costos necesita acceso de solo lectura a las cuentas de AWS de sus clientes. El proveedor atiende a cientos de clientes desde una sola cuenta de AWS y el equipo de seguridad de un cliente teme que otro cliente pueda engañar al proveedor para que lea sus datos. ¿Qué DOS pasos debería dar el cliente para otorgar el acceso de forma segura? (Elige DOS)",
+      "opciones": {
+        "A": "Create an IAM role with a read-only permissions policy and a trust policy that names the vendor's AWS account as the principal",
+        "B": "Add a sts:ExternalId condition to the role's trust policy, using a unique value provided by the vendor",
+        "C": "Create an IAM user with access keys and send the keys to the vendor, rotating them every 90 days",
+        "D": "Set the principal in the trust policy to \"*\" and rely on the role name being hard to guess",
+        "E": "Share the root user credentials of the account with the vendor and enable MFA"
+      },
+      "opciones_es": {
+        "A": "Crear un rol IAM con una política de permisos de solo lectura y una política de confianza que nombre la cuenta de AWS del proveedor como principal",
+        "B": "Agregar a la política de confianza del rol una condición sts:ExternalId, con un valor único proporcionado por el proveedor",
+        "C": "Crear un usuario IAM con access keys y enviárselas al proveedor, rotándolas cada 90 días",
+        "D": "Poner el principal de la política de confianza como \"*\" y confiar en que el nombre del rol es difícil de adivinar",
+        "E": "Compartir con el proveedor las credenciales del usuario root de la cuenta y habilitar MFA"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "another customer could trick the vendor",
+      "explicacion": "Se le presta un gafete temporal (rol) cuya lista de confianza nombra la empresa del proveedor, y se le exige una contrasena de visita unica (ExternalId) para que otro cliente no pueda usar al proveedor para abrir tu oficina (problema del diputado confundido).",
+      "distractores": {
+        "C": "Un usuario con access keys entrega credenciales de largo plazo a un tercero; la practica es usar un rol con credenciales temporales.",
+        "D": "Con principal abierto cualquiera puede intentar asumir el rol; el nombre no es un control de seguridad.",
+        "E": "El usuario root nunca se comparte; tiene acceso completo a la cuenta."
+      },
+      "regla": "Acceso de terceros -> rol entre cuentas con la cuenta del tercero como principal + sts:ExternalId; nunca access keys ni root.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html"
+    },
+    {
+      "id": "iam-m3",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company wants its application developers to create IAM roles for their own workloads without waiting for the security team. The security team requires that no role created by developers can ever have permissions beyond Amazon S3, Amazon DynamoDB and Amazon CloudWatch, and that developers cannot remove that limit. Which solution meets these requirements within a single account?",
+      "enunciado_es": "Una empresa quiere que sus desarrolladores creen roles IAM para sus propias cargas de trabajo sin esperar al equipo de seguridad. El equipo de seguridad exige que ningún rol creado por los desarrolladores pueda tener permisos más allá de Amazon S3, Amazon DynamoDB y Amazon CloudWatch, y que los desarrolladores no puedan quitar ese límite. ¿Qué solución cumple estos requisitos dentro de una sola cuenta?",
+      "opciones": {
+        "A": "Give developers iam:* with no restrictions and review the roles weekly",
+        "B": "Create a permissions boundary policy that allows only those three services, and allow developers to create roles only when iam:PermissionsBoundary equals that policy, while denying removal of the boundary",
+        "C": "Attach an Organizations SCP that allows only those three services to the management account",
+        "D": "Create one IAM group with the S3, DynamoDB and CloudWatch policies and add the roles to the group"
+      },
+      "opciones_es": {
+        "A": "Dar a los desarrolladores iam:* sin restricciones y revisar los roles cada semana",
+        "B": "Crear una política de permissions boundary que permita solo esos tres servicios, y permitir que los desarrolladores creen roles solo cuando iam:PermissionsBoundary sea igual a esa política, negando además quitar el boundary",
+        "C": "Adjuntar una SCP de Organizations que permita solo esos tres servicios a la cuenta de administración",
+        "D": "Crear un grupo IAM con las políticas de S3, DynamoDB y CloudWatch y agregar los roles al grupo"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "developers create roles ... cannot exceed ... cannot remove that limit",
+      "explicacion": "Es el techo del puesto: se delega la creacion de credenciales, pero todo lo que se cree debe llevar el techo (boundary) y nadie puede quitarlo. Los roles nuevos nunca superan S3, DynamoDB y CloudWatch aunque se les adjunte AdministratorAccess.",
+      "distractores": {
+        "A": "Sin limite, un desarrollador podria crear un rol con mas permisos y revisar despues es reaccionar tarde.",
+        "C": "Las SCP no afectan a la cuenta de administracion, y limitarian a toda la cuenta, no solo a los roles creados por desarrolladores.",
+        "D": "Los roles no pertenecen a grupos de IAM (los grupos contienen usuarios) y un grupo concede, no limita."
+      },
+      "regla": "Delegar creacion de identidades sin pasar un techo -> permissions boundary + condicion iam:PermissionsBoundary + denegar quitarlo.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+    },
+    {
+      "id": "iam-m4",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company has 120 AWS accounts in an organization. Its workforce is managed in an external SAML 2.0 identity provider. Administrators need console and AWS CLI access to different accounts with different job-function permissions, using temporary credentials, and the company wants to avoid configuring trust separately in each account. Which solution meets these requirements with the LEAST operational overhead?",
+      "enunciado_es": "Una empresa tiene 120 cuentas de AWS en una organización. Su fuerza laboral se administra en un proveedor de identidad SAML 2.0 externo. Los administradores necesitan acceso a la consola y al AWS CLI en distintas cuentas con permisos distintos según su función, usando credenciales temporales, y la empresa quiere evitar configurar la confianza por separado en cada cuenta. ¿Qué solución cumple estos requisitos con la MENOR carga operativa?",
+      "opciones": {
+        "A": "Create an IAM user for each administrator in every account and require MFA",
+        "B": "Configure a SAML identity provider and roles in each of the 120 accounts",
+        "C": "Enable AWS IAM Identity Center, connect the external SAML identity provider, and assign permission sets to groups for each account",
+        "D": "Use an Amazon Cognito identity pool with the external provider as the sign-in source for administrators"
+      },
+      "opciones_es": {
+        "A": "Crear un usuario IAM para cada administrador en cada cuenta y exigir MFA",
+        "B": "Configurar un proveedor de identidad SAML y roles en cada una de las 120 cuentas",
+        "C": "Habilitar AWS IAM Identity Center, conectar el proveedor de identidad SAML externo y asignar permission sets a grupos para cada cuenta",
+        "D": "Usar un identity pool de Amazon Cognito con el proveedor externo como fuente de inicio de sesión para los administradores"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "120 accounts + external SAML IdP + temporary credentials",
+      "explicacion": "El torniquete unico (Identity Center) se conecta al IdP externo y reparte paquetes de permisos (permission sets) por puesto; en cada edificio genera solo el gafete. No hay que repetir la confianza 120 veces.",
+      "distractores": {
+        "A": "Usuarios IAM crean credenciales permanentes y multiplican el trabajo por 120 cuentas.",
+        "B": "La federacion directa con IAM sirve para una cuenta o pocas; con 120 cuentas implica repetir proveedor y roles en cada una.",
+        "D": "El identity pool de Cognito esta pensado para usuarios finales de apps, no para el acceso de la fuerza laboral a la consola."
+      },
+      "regla": "Fuerza laboral + varias cuentas de Organizations + IdP externo -> IAM Identity Center con permission sets; una sola cuenta -> federacion directa con IAM.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers.html"
+    },
+    {
+      "id": "iam-m5",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company runs Amazon WorkSpaces for its employees. Corporate policy states that user identities and passwords must remain in the on-premises Microsoft Active Directory, with no directory data stored or replicated in AWS. Employees must sign in to WorkSpaces with their existing Active Directory credentials. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa ejecuta Amazon WorkSpaces para sus empleados. La política corporativa establece que las identidades y contraseñas de los usuarios deben permanecer en el Microsoft Active Directory local, sin que ningún dato del directorio se almacene ni replique en AWS. Los empleados deben iniciar sesión en WorkSpaces con sus credenciales actuales de Active Directory. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "AWS Directory Service for Simple AD",
+        "B": "AD Connector configured to proxy authentication requests to the on-premises Active Directory",
+        "C": "AWS Managed Microsoft AD with the users recreated in AWS",
+        "D": "An Amazon Cognito user pool with the users imported"
+      },
+      "opciones_es": {
+        "A": "AWS Directory Service for Simple AD",
+        "B": "AD Connector configurado para reenviar (proxy) las solicitudes de autenticación al Active Directory local",
+        "C": "AWS Managed Microsoft AD con los usuarios recreados en AWS",
+        "D": "Un user pool de Amazon Cognito con los usuarios importados"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "no directory data stored or replicated in AWS",
+      "explicacion": "El recepcionista que solo reenvia las consultas a la casa matriz (AD Connector) deja la lista de empleados en el edificio original; WorkSpaces le pregunta ahi cada vez y no se copia nada a AWS.",
+      "distractores": {
+        "A": "Simple AD es un directorio independiente en AWS donde se crean usuarios nuevos; no usa el AD local.",
+        "C": "Recrear usuarios en AWS Managed Microsoft AD guarda datos del directorio en AWS, justo lo prohibido.",
+        "D": "Cognito es para usuarios finales de aplicaciones y almacenaria las identidades en AWS; no sirve para autenticar WorkSpaces contra el AD local."
+      },
+      "regla": "Usar el AD local sin copiar datos a AWS -> AD Connector; AD real en AWS o RDS SQL Server -> AWS Managed Microsoft AD.",
+      "fuente": "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "organizations",
+    "pregunta": "Si el holding quiere que ninguna de sus empresas pueda abrir negocios en ciertas ciudades, ni siquiera con la llave maestra de cada empresa, ¿que politica corporativa lo logra y por que no afecta a la oficina matriz?"
+  },
+  "reglas": [
+    "Deny explicito > Allow; sin Allow, niega por defecto. SCP, RCP, boundary y session policy solo filtran (interseccion), no conceden.",
+    "Misma cuenta: basta un Allow en la politica de identidad o en la basada en recursos. Entre cuentas: Allow en AMBAS.",
+    "Servicio con resource policy y conservar permisos propios -> resource policy; sin resource policy -> rol entre cuentas (al asumir un rol se dejan los permisos de origen).",
+    "Tercero que accede a varias cuentas -> rol con la cuenta del tercero como principal + sts:ExternalId; nunca access keys ni root.",
+    "Delegar la creacion de usuarios/roles con techo -> permissions boundary + condicion iam:PermissionsBoundary.",
+    "Fuerza laboral en muchas cuentas -> IAM Identity Center (permission sets); apps de clientes finales -> Cognito; una cuenta con OIDC/SAML -> federacion con IAM.",
+    "AD local sin copiar datos -> AD Connector; AD real o RDS SQL Server -> AWS Managed Microsoft AD; basico y barato -> Simple AD.",
+    "Role chaining -> sesion maxima de 1 hora; rol de EC2 (instance profile) -> credenciales que AWS renueva solo."
+  ],
+  "elementos_nuevos": {
+    "Role chaining": "Pedir un gafete usando otro gafete: el nuevo gafete dura como maximo una hora",
+    "Instance profile": "El portagafete pegado al carro: el carro lo lleva puesto y la recepcion se lo renueva sola",
+    "ExternalId": "Contrasena de visita unica para cada cliente de una empresa auditora; evita que otro cliente use a la auditora para entrar a tu oficina",
+    "Session policy": "Nota que se agrega al gafete al entregarlo para reducirlo mas todavia, solo por esa visita",
+    "Politica de confianza (trust policy)": "Lista de recepcion que dice quien puede pedir ese gafete",
+    "IAM Roles Anywhere": "Gafete temporal para una maquina que no esta en el edificio, que se identifica con su sello digital (certificado)"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies-cross-account-resource-access.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+    "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers.html",
+    "https://docs.aws.amazon.com/directoryservice/latest/admin-guide/what_is.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html"
+  ]
+}

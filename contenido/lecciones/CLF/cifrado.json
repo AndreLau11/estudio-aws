@@ -1,0 +1,356 @@
+{
+  "modulo": "cifrado",
+  "examen": "CLF",
+  "orden": 20,
+  "titulo": "Cifrado y secretos: KMS, Secrets Manager, Parameter Store, ACM",
+  "imagen": "Cerrajeria",
+  "dominios": ["CLF-2"],
+  "objetivo": "Elegir el servicio correcto para cifrar datos, guardar secretos o emitir certificados, y saber cuando basta KMS y cuando hace falta CloudHSM.",
+  "tareas_guia": [
+    "2.2: Identificar opciones de cifrado (en transito y en reposo) y beneficios de la seguridad en la nube",
+    "2.3: Entender llaves de acceso, politicas de contrasenas y almacenamiento de credenciales (por ejemplo AWS Secrets Manager, AWS Systems Manager)"
+  ],
+  "calentamiento": [
+    {
+      "id": "cifrado-c1",
+      "pregunta": "Una caja con datos duerme en un disco (en reposo). Si alguien se roba el disco, ¿que impide que lea el contenido?",
+      "opciones": {
+        "A": "Que la caja este cifrada con una llave que el ladron no tiene",
+        "B": "Que el disco sea nuevo",
+        "C": "Que la caja tenga una etiqueta con el nombre del dueno"
+      },
+      "correctas": ["A"],
+      "explicacion": "Cifrar es ponerle candado a la caja. Sin la llave, el ladron tiene una caja cerrada que no puede abrir."
+    },
+    {
+      "id": "cifrado-c2",
+      "pregunta": "Tu app necesita la contrasena de la base de datos y quieres que cambie sola cada cierto tiempo sin tocar el codigo. ¿Donde la guardas?",
+      "opciones": {
+        "A": "En una caja fuerte que cambia sola la combinacion",
+        "B": "En un archivo de texto dentro del codigo",
+        "C": "En un cajon sin llave de la oficina"
+      },
+      "correctas": ["A"],
+      "explicacion": "Esa caja fuerte con cambio automatico de combinacion es Secrets Manager (rotacion). Dejar la contrasena en el codigo es lo que se quiere evitar."
+    },
+    {
+      "id": "cifrado-c3",
+      "pregunta": "Tu sitio web necesita el candadito de HTTPS en el navegador. ¿Quien emite y renueva ese sello de autenticidad?",
+      "opciones": {
+        "A": "Un notario que emite y renueva sellos",
+        "B": "El cerrajero que guarda las llaves maestras",
+        "C": "Un cajon con llave para configuraciones"
+      },
+      "correctas": ["A"],
+      "explicacion": "El sello de autenticidad es un certificado TLS y el notario que lo emite y lo renueva es ACM. El cerrajero (KMS) guarda llaves de cifrado, no sellos."
+    },
+    {
+      "id": "cifrado-c4",
+      "pregunta": "Un auditor exige que la llave este en hardware dedicado solo para tu empresa, y que ni AWS pueda usarla. ¿Basta con pedirle al cerrajero compartido?",
+      "opciones": {
+        "A": "Si, el cerrajero compartido ya es exclusivo",
+        "B": "No, hace falta una caja fuerte propia dentro de la cerrajeria",
+        "C": "No, hay que guardar la llave en el correo"
+      },
+      "correctas": ["B"],
+      "explicacion": "El cerrajero atiende a muchos clientes. Si necesitas una caja fuerte propia con una combinacion que solo tu conoces, eso es CloudHSM."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cifrado-t1",
+      "titulo": "Cifrado en reposo y en transito",
+      "analogia": "En la cerrajeria hay dos momentos para proteger una caja: cuando duerme guardada (le pones candado) y cuando va de viaje (la sellas con precinto). Hacen falta los dos.",
+      "concepto": "Datos en reposo son los que se guardan de forma persistente (almacenamiento de bloques, de objetos, bases de datos, archivos). Datos en transito son los que viajan de un sistema a otro, por ejemplo entre usuarios y servicios. El cifrado vuelve el contenido ilegible sin la llave secreta. Cada uso de una llave KMS por un servicio de AWS queda registrado en CloudTrail.",
+      "clave_examen": "En reposo = almacenado (cifrar con llaves, KMS); en transito = viajando (TLS, certificados de ACM).",
+      "fuente": "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-at-rest.html"
+    },
+    {
+      "id": "cifrado-t2",
+      "titulo": "KMS: el cerrajero que nunca entrega la llave",
+      "analogia": "KMS es el cerrajero. Guarda las llaves maestras en su caja fuerte y nunca te las entrega: tu le pides que cierre o abra algo y el lo hace por ti.",
+      "concepto": "AWS Key Management Service (AWS KMS) es un servicio administrado para crear y controlar las llaves que cifran y firman datos. Las llaves KMS estan protegidas por modulos de seguridad de hardware (HSM) validados FIPS 140-3 Security Level 3 y nunca salen de KMS sin cifrar. Se integra con muchos servicios de AWS.",
+      "clave_examen": "Crear y controlar llaves de cifrado, integrado con S3, EBS, RDS -> KMS.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/overview.html"
+    },
+    {
+      "id": "cifrado-t3",
+      "titulo": "Quien maneja la llave: AWS o el cliente",
+      "analogia": "Hay llaves que el cerrajero maneja por su cuenta y llaves cuyo uso controlas tu. Con la tuya decides quien puede pedirle al cerrajero que la use, la desactivas cuando quieres y revisas el libro de actas cada vez que se uso.",
+      "concepto": "Hay tres tipos de llave KMS. AWS owned key: pertenece al servicio, es gratis y no puedes verla ni auditarla. AWS managed key: existe en tu cuenta, la maneja AWS (rotacion anual obligatoria), no tiene cuota mensual pero si cobro por uso. Customer managed key: la creas y controlas tu (politica, rotacion opcional, desactivarla, borrarla), tiene cargo mensual y por uso, y su uso se audita en CloudTrail.",
+      "clave_examen": "Necesito controlar o auditar la llave -> customer managed key; solo comodidad -> llave que maneja AWS.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html"
+    },
+    {
+      "id": "cifrado-t4",
+      "titulo": "Envelope encryption y key policy",
+      "analogia": "En vez de llevar la caja entera al cerrajero, le pones a la caja un candado pequeno, y ese candado lo guardas en la caja fuerte del cerrajero. La lista de quien puede pedirle usar la llave es la key policy.",
+      "concepto": "En envelope encryption los datos se cifran con una llave de datos y esa llave se protege con una llave de nivel superior (la KMS key), que nunca sale sin cifrar de KMS. Las key policies de KMS definen quien puede usar y administrar cada llave, para que solo accedan principales confiables.",
+      "clave_examen": "Llave de datos protegida por una llave maestra de KMS = envelope encryption.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/overview.html"
+    },
+    {
+      "id": "cifrado-t5",
+      "titulo": "Secrets Manager: la caja fuerte que cambia sola la combinacion",
+      "analogia": "Secrets Manager es una caja fuerte donde dejas contrasenas y claves. Tu app le pide la combinacion en el momento de usarla y la caja puede cambiarla sola cada cierto tiempo, asi nadie tiene la combinacion pegada en un papel.",
+      "concepto": "AWS Secrets Manager administra, entrega y rota credenciales de bases de datos, credenciales de aplicaciones, tokens OAuth, claves de API y otros secretos durante su ciclo de vida. Evita dejar credenciales fijas en el codigo y permite programar rotacion automatica. Se cobra por secreto por mes y por llamadas a la API.",
+      "clave_examen": "Contrasena de base de datos con rotacion automatica -> Secrets Manager.",
+      "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html"
+    },
+    {
+      "id": "cifrado-t6",
+      "titulo": "Parameter Store: el cajon con llave",
+      "analogia": "Parameter Store es el cajon con llave de la cerrajeria donde guardas configuraciones: direcciones, nombres de ambiente, valores. Cierra con llave si lo pides (SecureString), pero no cambia solo la combinacion.",
+      "concepto": "Parameter Store, parte de AWS Systems Manager, es un almacen centralizado de configuracion. Tiene parametros String, StringList y SecureString (cifrado con KMS). El nivel estandar no tiene cargo adicional. No tiene rotacion automatica de credenciales; para secretos con rotacion la documentacion recomienda Secrets Manager.",
+      "clave_examen": "Solo guardar configuracion (barato o gratis, sin rotacion) -> Parameter Store.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html"
+    },
+    {
+      "id": "cifrado-t7",
+      "titulo": "ACM: el notario de los sellos TLS",
+      "analogia": "ACM es el notario: emite el sello de autenticidad que prueba que tu sitio es tuyo, y lo renueva antes de que venza. Con ese sello la caja viaja precintada (HTTPS).",
+      "concepto": "AWS Certificate Manager (ACM) crea, almacena y renueva certificados SSL/TLS publicos y privados para tus sitios y aplicaciones en AWS. Los certificados publicos de ACM no tienen cargo adicional; pagas por los recursos que ejecutan tu sitio. Se usan con servicios integrados como balanceadores y CloudFront. Un certificado de ACM es un recurso regional; para CloudFront debe solicitarse en US East (N. Virginia).",
+      "clave_examen": "Certificado HTTPS gratis que se renueva solo -> ACM.",
+      "fuente": "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html"
+    },
+    {
+      "id": "cifrado-t8",
+      "titulo": "CloudHSM: la caja fuerte propia",
+      "analogia": "CloudHSM es una caja fuerte propia dentro de la cerrajeria. El cerrajero la mantiene encendida y con respaldos, pero solo tu tienes la combinacion: ni el puede abrirla.",
+      "concepto": "AWS CloudHSM da acceso a modulos de seguridad de hardware de un solo inquilino (validados FIPS 140-2 o 140-3 nivel 3 en modo FIPS). Tu controlas las llaves y los algoritmos, y tus datos cifrados no son visibles para AWS. A cambio asumes mas responsabilidad que con un servicio administrado. Si solo quieres un servicio administrado para llaves sin operar tus HSM, la documentacion recomienda KMS.",
+      "clave_examen": "HSM dedicado, control total de llaves, AWS no las ve -> CloudHSM; llaves administradas -> KMS.",
+      "fuente": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cifrado-p1",
+      "despues_de": "cifrado-t1",
+      "pregunta_libre": "Explica con tus palabras la diferencia entre datos en reposo y datos en transito, y da un ejemplo de cada uno.",
+      "respuesta": "En reposo son los datos guardados (por ejemplo un objeto en S3 o un volumen); en transito son los que viajan entre sistemas (por ejemplo una peticion HTTPS del usuario al servicio).",
+      "nucleo": "Reposo = almacenados; transito = viajando"
+    },
+    {
+      "id": "cifrado-p2",
+      "despues_de": "cifrado-t3",
+      "pregunta_libre": "Una empresa debe poder desactivar su llave y auditar cada uso. ¿Que tipo de llave KMS necesita?",
+      "respuesta": "Una customer managed key: la crea y controla el cliente y su uso se audita en CloudTrail.",
+      "nucleo": "Customer managed key"
+    },
+    {
+      "id": "cifrado-p3",
+      "despues_de": "cifrado-t6",
+      "pregunta_libre": "Tienes una contrasena de base de datos que debe rotar sola y una URL de configuracion que casi no cambia. ¿Que servicio usas para cada una?",
+      "respuesta": "La contrasena en Secrets Manager (rotacion automatica); la URL de configuracion en Parameter Store.",
+      "nucleo": "Secrets Manager para el secreto; Parameter Store para la configuracion"
+    },
+    {
+      "id": "cifrado-p4",
+      "despues_de": "cifrado-t8",
+      "pregunta_libre": "¿Cuando elegirias CloudHSM en lugar de KMS?",
+      "respuesta": "Cuando se exige hardware dedicado de un solo inquilino y control total de las llaves, sin que AWS pueda verlas, aceptando mas responsabilidad operativa.",
+      "nucleo": "HSM dedicado + control total de llaves"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Secrets Manager",
+      "b": "Parameter Store",
+      "a_es": "Caja fuerte que cambia sola la combinacion (rotacion, se cobra por secreto)",
+      "b_es": "Cajon con llave para configuraciones (sin rotacion, nivel estandar sin cargo)",
+      "como_distinguir": "¿Hay que rotar solo? Secrets Manager. ¿Solo guardar configuracion? Parameter Store."
+    },
+    {
+      "a": "KMS",
+      "b": "CloudHSM",
+      "a_es": "Cerrajero que guarda y usa las llaves por ti",
+      "b_es": "Caja fuerte propia dentro de la cerrajeria: solo tu tienes la combinacion",
+      "como_distinguir": "Servicio administrado de llaves = KMS; HSM dedicado con control total = CloudHSM."
+    },
+    {
+      "a": "AWS managed key",
+      "b": "Customer managed key",
+      "a_es": "Llave que maneja el cerrajero: no cambias su politica ni la rotacion",
+      "b_es": "Llave cuyo uso controlas tu: politica, desactivarla y auditarla",
+      "como_distinguir": "¿Necesito controlar o auditar la llave? Customer managed; si no, la que maneja AWS."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cifrado-m1",
+      "dominio": "CLF-2",
+      "seleccion": 1,
+      "enunciado": "A company wants a managed AWS service to create and control the encryption keys used to encrypt data in several AWS services, without operating its own hardware security modules. Which service meets this requirement?",
+      "enunciado_es": "Una empresa quiere un servicio administrado de AWS para crear y controlar las llaves de cifrado que se usan para cifrar datos en varios servicios de AWS, sin operar sus propios módulos de seguridad de hardware (HSM). ¿Qué servicio cumple este requisito?",
+      "opciones": {
+        "A": "AWS Certificate Manager (ACM)",
+        "B": "AWS Key Management Service (AWS KMS)",
+        "C": "AWS Secrets Manager",
+        "D": "AWS CloudHSM"
+      },
+      "opciones_es": {
+        "A": "AWS Certificate Manager (ACM)",
+        "B": "AWS Key Management Service (AWS KMS)",
+        "C": "AWS Secrets Manager",
+        "D": "AWS CloudHSM"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "managed ... create and control the encryption keys ... without operating its own HSMs",
+      "explicacion": "El cerrajero (KMS) crea, guarda y usa las llaves por ti y se integra con muchos servicios. No tienes que mantener ninguna caja fuerte propia.",
+      "distractores": {
+        "A": "ACM es el notario que emite sellos TLS (certificados), no administra llaves de cifrado de datos.",
+        "C": "Secrets Manager es la caja fuerte para contrasenas y claves de aplicacion con rotacion, no el servicio de llaves de cifrado.",
+        "D": "CloudHSM es justo la caja fuerte propia que la empresa dijo que no quiere operar."
+      },
+      "regla": "Llaves de cifrado administradas -> KMS; hardware dedicado propio = CloudHSM.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/overview.html"
+    },
+    {
+      "id": "cifrado-m2",
+      "dominio": "CLF-2",
+      "seleccion": 1,
+      "enunciado": "An application must retrieve a database password at runtime. The security team requires that the password be rotated automatically on a schedule without changing the application code. Which service should be used?",
+      "enunciado_es": "Una aplicación debe obtener la contraseña de una base de datos en tiempo de ejecución. El equipo de seguridad exige que la contraseña se rote automáticamente según un calendario, sin cambiar el código de la aplicación. ¿Qué servicio se debería usar?",
+      "opciones": {
+        "A": "AWS Systems Manager Parameter Store standard parameter",
+        "B": "AWS Secrets Manager",
+        "C": "Amazon S3 with default encryption",
+        "D": "AWS Certificate Manager"
+      },
+      "opciones_es": {
+        "A": "Parámetro estándar de AWS Systems Manager Parameter Store",
+        "B": "AWS Secrets Manager",
+        "C": "Amazon S3 con cifrado predeterminado",
+        "D": "AWS Certificate Manager"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "rotated automatically",
+      "explicacion": "La caja fuerte que cambia sola la combinacion es Secrets Manager: la app le pide la contrasena al usarla y la rotacion no obliga a tocar el codigo.",
+      "distractores": {
+        "A": "Parameter Store es el cajon con llave: guarda configuracion y valores cifrados, pero no rota credenciales automaticamente.",
+        "C": "Una bodega S3 cifrada guarda objetos; no administra ni rota contrasenas.",
+        "D": "ACM es el notario de certificados TLS, no guarda contrasenas de bases de datos."
+      },
+      "regla": "Credencial con rotacion automatica -> Secrets Manager; configuracion sin rotacion -> Parameter Store.",
+      "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html"
+    },
+    {
+      "id": "cifrado-m3",
+      "dominio": "CLF-2",
+      "seleccion": 2,
+      "enunciado": "Which statements about AWS Certificate Manager (ACM) are correct? (Select TWO.)",
+      "enunciado_es": "¿Qué afirmaciones sobre AWS Certificate Manager (ACM) son correctas? (Elige DOS.)",
+      "opciones": {
+        "A": "ACM public SSL/TLS certificates are available at no additional charge.",
+        "B": "ACM handles creating, storing, and renewing SSL/TLS certificates.",
+        "C": "ACM encrypts the objects stored in Amazon S3 buckets.",
+        "D": "ACM stores and automatically rotates database passwords.",
+        "E": "ACM provides a single-tenant hardware security module that only the customer can access."
+      },
+      "opciones_es": {
+        "A": "Los certificados SSL/TLS públicos de ACM están disponibles sin cargo adicional.",
+        "B": "ACM se encarga de crear, almacenar y renovar certificados SSL/TLS.",
+        "C": "ACM cifra los objetos almacenados en buckets de Amazon S3.",
+        "D": "ACM almacena y rota automáticamente contraseñas de bases de datos.",
+        "E": "ACM proporciona un módulo de seguridad de hardware de un solo inquilino (single-tenant) al que solo puede acceder el cliente."
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "certificates ... no additional charge",
+      "explicacion": "El notario (ACM) emite, guarda y renueva los sellos TLS, y los publicos no tienen cargo adicional: pagas por los recursos que los usan.",
+      "distractores": {
+        "C": "Cifrar objetos es trabajo del cerrajero (KMS) con la bodega S3; ACM solo maneja certificados.",
+        "D": "Rotar contrasenas es la caja fuerte de Secrets Manager.",
+        "E": "La caja fuerte propia con combinacion solo tuya es CloudHSM."
+      },
+      "regla": "Certificado TLS emitido y renovado, publico sin cargo -> ACM; contrasenas -> Secrets Manager; llaves -> KMS.",
+      "fuente": "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html"
+    },
+    {
+      "id": "cifrado-m4",
+      "dominio": "CLF-2",
+      "seleccion": 1,
+      "enunciado": "A financial company must use single-tenant, dedicated hardware security modules and keep full control of its cryptographic keys, with the keys not visible to AWS. Which AWS service should the company use?",
+      "enunciado_es": "Una empresa financiera debe usar módulos de seguridad de hardware dedicados y de un solo inquilino (single-tenant) y mantener el control total de sus llaves criptográficas, sin que AWS pueda verlas. ¿Qué servicio de AWS debería usar la empresa?",
+      "opciones": {
+        "A": "AWS Key Management Service (AWS KMS) with an AWS managed key",
+        "B": "AWS Secrets Manager",
+        "C": "AWS CloudHSM",
+        "D": "AWS Shield"
+      },
+      "opciones_es": {
+        "A": "AWS Key Management Service (AWS KMS) con una AWS managed key",
+        "B": "AWS Secrets Manager",
+        "C": "AWS CloudHSM",
+        "D": "AWS Shield"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "single-tenant, dedicated HSM",
+      "explicacion": "Es la caja fuerte propia dentro de la cerrajeria: hardware de un solo inquilino y combinacion que solo tu tienes. El precio es que tambien asumes mas responsabilidad.",
+      "distractores": {
+        "A": "Una llave que maneja el cerrajero es justo lo contrario: AWS la maneja, no tienes control total.",
+        "B": "Secrets Manager guarda credenciales y las rota; no ofrece HSM dedicados.",
+        "D": "Shield es la barrera anti-multitudes del cuerpo de seguridad (DDoS), otro modulo; no tiene que ver con llaves."
+      },
+      "regla": "HSM de un solo inquilino y llaves invisibles para AWS -> CloudHSM; llaves administradas -> KMS.",
+      "fuente": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html"
+    },
+    {
+      "id": "cifrado-m5",
+      "dominio": "CLF-2",
+      "seleccion": 1,
+      "enunciado": "A company must define the key policy for its encryption key, be able to disable the key, and audit every use of the key in AWS CloudTrail. Which type of AWS KMS key meets these requirements?",
+      "enunciado_es": "Una empresa debe definir la key policy de su llave de cifrado, poder deshabilitar la llave y auditar cada uso de la llave en AWS CloudTrail. ¿Qué tipo de llave de AWS KMS cumple estos requisitos?",
+      "opciones": {
+        "A": "AWS owned key",
+        "B": "AWS managed key",
+        "C": "Customer managed key",
+        "D": "A public certificate issued by ACM"
+      },
+      "opciones_es": {
+        "A": "AWS owned key",
+        "B": "AWS managed key",
+        "C": "Customer managed key",
+        "D": "Un certificado público emitido por ACM"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "define the key policy ... disable ... audit",
+      "explicacion": "Con la llave cuyo uso controlas tu, decides quien puede pedirle al cerrajero usarla, la desactivas cuando quieres y revisas el libro de actas (CloudTrail).",
+      "distractores": {
+        "A": "La llave que el servicio usa en sus propias cajas: ni la ves ni auditas su uso.",
+        "B": "La maneja AWS: puedes ver su politica, pero no cambiarla ni desactivarla.",
+        "D": "Un certificado es un sello TLS emitido por el notario, no una llave KMS."
+      },
+      "regla": "Controlar politica, desactivar y auditar -> customer managed key; solo comodidad -> la que maneja AWS (con cuota mensual solo en la tuya).",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "servicios-seguridad",
+    "pregunta": "Ya cerraste todas las cajas con llave, pero una avalancha de gente bloquea la entrada de la ciudad y otro visitante intenta colarse con un truco en la puerta: ¿que parte del cuerpo de seguridad frena la avalancha, cual revisa lo que trae cada visitante y cual solo detecta y avisa?"
+  },
+  "reglas": [
+    "Crear y controlar llaves de cifrado, integrado con muchos servicios -> KMS; hardware dedicado de un solo inquilino y control total -> CloudHSM.",
+    "Contrasena o clave de aplicacion con rotacion automatica -> Secrets Manager; solo configuracion (nivel estandar sin cargo) -> Parameter Store.",
+    "Certificado HTTPS emitido y renovado (publicos sin cargo) -> ACM.",
+    "Controlar, desactivar o auditar la llave -> customer managed key; solo comodidad -> llave que maneja AWS.",
+    "En reposo = almacenado (cifrar con llaves); en transito = viajando (TLS con certificados)."
+  ],
+  "elementos_nuevos": {
+    "Cifrado en reposo": "Candado puesto a la caja mientras duerme guardada en la bodega",
+    "Cifrado en transito (TLS)": "Precinto en la caja mientras viaja, avalado por el sello del notario",
+    "AWS owned key": "Llave que el cerrajero usa por su cuenta en sus propias cajas: ni la ves ni la pagas ni la auditas",
+    "Llave de datos (data key)": "El candado pequeno que se pone a cada caja y que luego se guarda en la caja fuerte del cerrajero",
+    "SecureString": "El cajon con llave: el valor se guarda cifrado con una llave KMS"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/kms/latest/developerguide/overview.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html",
+    "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html",
+    "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
+    "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html",
+    "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-at-rest.html",
+    "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/protecting-data-in-transit.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain2.html"
+  ]
+}

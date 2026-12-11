@@ -1,0 +1,378 @@
+{
+  "modulo": "ia-ml",
+  "examen": "DVA",
+  "orden": 22,
+  "titulo": "IA en tu aplicación: invocar Amazon Bedrock desde el SDK, permisos, cuotas y RAG básico",
+  "imagen": "Agencia de interpretes y especialistas",
+  "dominios": ["DVA-1", "DVA-2"],
+  "objetivo": "Invocar un modelo de Amazon Bedrock desde tu código con Converse o InvokeModel, darle a tu rol los permisos correctos, manejar el throttling con reintentos y usar un knowledge base para respuestas con citas.",
+  "tareas_guia": [
+    "Task 1.1 Desarrollar código para aplicaciones alojadas en AWS: integrar servicios de IA gestionados en una aplicación (Skill 1.1.10), reintentos con backoff",
+    "Task 2.3 Riesgos de seguridad de servicios de IA: pedir y gestionar acceso a los servicios de IA (permisos IAM, acceso a modelos)"
+  ],
+  "calentamiento": [
+    {
+      "id": "ia-c1",
+      "pregunta": "En la agencia de especialistas ya entrenados (Amazon Bedrock), ¿qué haces desde tu código para encargarle un trabajo a uno de ellos?",
+      "opciones": {
+        "A": "Mandas un encargo (una llamada de API del SDK) con las instrucciones y los datos",
+        "B": "Entrenas al especialista desde cero en tu escuela",
+        "C": "Vas en persona a la agencia con un USB"
+      },
+      "correctas": ["A"],
+      "explicacion": "Bedrock presta especialistas ya entrenados: tu app solo manda el encargo con una llamada al SDK y recibe la respuesta."
+    },
+    {
+      "id": "ia-c2",
+      "pregunta": "Tu app manda encargos a la agencia sin parar y un día responde 'demasiados encargos, espera'. ¿Qué haces?",
+      "opciones": {
+        "A": "Repetir de inmediato, cientos de veces por segundo",
+        "B": "Esperar un rato cada vez mayor (y distinto) antes de repetir",
+        "C": "Borrar la app"
+      },
+      "correctas": ["B"],
+      "explicacion": "Ante un límite de ritmo se reintenta con espera creciente y aleatoria (backoff con jitter), no a ráfagas."
+    },
+    {
+      "id": "ia-c3",
+      "pregunta": "Contratas un especialista que ya llega entrenado para una sola tarea (traducir texto). ¿Qué tipo de servicio es?",
+      "opciones": {
+        "A": "Un servicio de IA preentrenado que se contrata por encargo",
+        "B": "Una escuela donde tú entrenas modelos",
+        "C": "Una base de datos"
+      },
+      "correctas": ["A"],
+      "explicacion": "Un servicio de IA preentrenado es un especialista de la agencia que ya llega entrenado para una sola tarea y lo contratas por encargo."
+    },
+    {
+      "id": "ia-c4",
+      "pregunta": "Quieres que el especialista conteste usando los documentos de tu empresa y diga de cuál sacó cada dato. ¿Qué necesita?",
+      "opciones": {
+        "A": "Que alguien le lleve y le muestre los fragmentos relevantes de tus documentos (recuperar y luego generar)",
+        "B": "Nada: ya conoce tus documentos",
+        "C": "Que cambie de idioma"
+      },
+      "correctas": ["A"],
+      "explicacion": "El especialista no conoce tus documentos: primero se recuperan los fragmentos relevantes y se le pasan junto con la pregunta (RAG); así puede citar la fuente."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "ia-t1",
+      "titulo": "Bedrock Runtime y sus cuatro operaciones de inferencia",
+      "analogia": "La agencia tiene un mostrador para encargos reales (bedrock-runtime) y otra oficina para administrar la agencia. Para pedirle trabajo a un especialista usas el mostrador de encargos, con una de cuatro formas de pedirlo.",
+      "concepto": "La inferencia se hace contra el endpoint bedrock-runtime. Hay dos familias: InvokeModel (el cuerpo de la petición es específico de cada modelo) con su variante de streaming InvokeModelWithResponseStream, y Converse (mensajes en un formato común) con su variante ConverseStream. La Converse API está disponible solo en el endpoint bedrock-runtime y permite escribir el código una vez y usarlo con distintos modelos que admitan mensajes.\n```python\nimport boto3\nbr = boto3.client('bedrock-runtime')\n```",
+      "clave_examen": "'Same code must work with different foundation models' -> Converse. 'Request body is model-specific' -> InvokeModel.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html"
+    },
+    {
+      "id": "ia-t2",
+      "titulo": "Converse: messages, system e inferenceConfig",
+      "analogia": "El encargo lleva tres partes: las instrucciones permanentes de la agencia (system), la conversación hasta ahora (messages) y los ajustes comunes de trabajo (inferenceConfig).",
+      "concepto": "En Converse, el campo messages lleva el contenido y el rol de cada mensaje; system lleva los system prompts con instrucciones o contexto para el modelo; inferenceConfig lleva los parámetros de inferencia comunes a todos los modelos; additionalModelRequestFields permite pasar parámetros propios de un modelo. La conversación de varios turnos la mantiene tu código reenviando el historial en messages. Converse también permite implementar tool use y guardrails.\n```python\nr = br.converse(\n    modelId=MODEL_ID,\n    system=[{'text': 'Responde en una frase.'}],\n    messages=[{'role': 'user',\n               'content': [{'text': 'Resume este ticket'}]}],\n)\ntext = r['output']['message']['content'][0]['text']\n```",
+      "clave_examen": "'Instructions that apply to the whole conversation' -> system prompt; 'model-specific parameter' -> additionalModelRequestFields.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html"
+    },
+    {
+      "id": "ia-t3",
+      "titulo": "Streaming: ConverseStream e InvokeModelWithResponseStream",
+      "analogia": "En vez de esperar a que el especialista termine todo el informe, la agencia te lo va entregando página por página para que el cliente lo vaya leyendo.",
+      "concepto": "Para mostrar la respuesta a medida que se genera se usa ConverseStream (o InvokeModelWithResponseStream con la API de invocación). Son operaciones distintas de Converse e InvokeModel y tienen su propia acción de IAM: ConverseStream usa bedrock:InvokeModelWithResponseStream, mientras que Converse usa bedrock:InvokeModel. Si el rol solo tiene permiso para InvokeModel, la llamada de streaming falla por permisos.",
+      "clave_examen": "'Chat UI must display tokens as they are generated' -> ConverseStream, y el rol necesita bedrock:InvokeModelWithResponseStream.",
+      "fuente": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_bedrock.html"
+    },
+    {
+      "id": "ia-t4",
+      "titulo": "Permisos IAM para invocar modelos",
+      "analogia": "El gafete de tu app (el rol) debe decir que puede mandar encargos a la agencia y a cuál especialista; sin el permiso, el mostrador responde 'acceso denegado'.",
+      "concepto": "En la referencia de autorización de Bedrock, la operación Converse requiere la acción bedrock:InvokeModel y ConverseStream requiere bedrock:InvokeModelWithResponseStream; no existe una acción bedrock:Converse. Las políticas pueden restringir por modelo con el recurso arn:aws:bedrock:*::foundation-model/model-id. Denegar bedrock:InvokeModel bloquea también Converse. Sin permiso suficiente la API responde AccessDeniedException (HTTP 403). El código de tu Lambda o contenedor debe usar un rol, no claves de acceso en el código.\n```json\n{\"Effect\": \"Allow\",\n \"Action\": [\"bedrock:InvokeModel\"],\n \"Resource\": \"arn:aws:bedrock:*::foundation-model/MODEL_ID\"}\n```",
+      "clave_examen": "'AccessDeniedException when calling Converse' -> al rol le falta bedrock:InvokeModel sobre ese modelo.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/security_iam_id-based-policy-examples.html"
+    },
+    {
+      "id": "ia-t5",
+      "titulo": "Acceso al modelo: qué cambió",
+      "analogia": "Antes había que pedir la visa de cada especialista en una ventanilla aparte; ahora la agencia deja muchos listos por defecto y solo falta el permiso de tu rol. Algunos todavía piden una autorización adicional a nivel de cuenta.",
+      "concepto": "El acceso a muchos modelos fundacionales de Bedrock está habilitado por defecto cuando se cuenta con los permisos correctos de AWS Marketplace; basta elegir el modelo en el catálogo o invocarlo con InvokeModel o Converse. Algunos modelos requieren acceso adicional a nivel de cuenta: el acceso se determina por cuenta de AWS, así que cuentas de la misma organización pueden tener acceso distinto. Si cumples los requisitos de activación, el modelo existe en la Región y aun así recibes AccessDeniedException, la documentación indica contactar a AWS Sales. Verifica siempre la página vigente porque este proceso cambió respecto a material antiguo de 'solicitar acceso'.",
+      "clave_examen": "'AccessDeniedException although IAM allows InvokeModel' -> revisar permisos de Marketplace/activación del modelo y acceso a nivel de cuenta, y que el modelo exista en la Región.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html"
+    },
+    {
+      "id": "ia-t6",
+      "titulo": "Cuotas y ThrottlingException: reintentar con backoff y jitter",
+      "analogia": "La agencia atiende un número limitado de encargos por minuto; si te pasas, te dice 'espera' y tú vuelves a intentar esperando un rato cada vez mayor y distinto.",
+      "concepto": "ThrottlingException (HTTP 429) significa que la petición se denegó por superar las cuotas de Bedrock de la cuenta. La documentación sugiere reintentos con backoff exponencial y jitter aleatorio y, si el rendimiento sostenido es predecible, considerar Reserved Tier o Provisioned Throughput. Las cuotas se consultan en Service Quotas. El modo de reintentos estándar de los SDK (el predeterminado) reintenta con backoff exponencial y jitter, con retardos más largos para errores de throttling, y tiene una cuota de reintentos (un token bucket): si se agota, devuelve el error sin reintentar.\n```python\nfrom botocore.config import Config\nbr = boto3.client('bedrock-runtime',\n    config=Config(retries={'mode': 'standard', 'max_attempts': 5}))\n```",
+      "clave_examen": "'Intermittent 429 / ThrottlingException on bursts' -> reintentos con backoff exponencial y jitter; carga sostenida -> cuota mayor o capacidad reservada.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/troubleshooting-api-error-codes.html"
+    },
+    {
+      "id": "ia-t7",
+      "titulo": "RAG básico: Knowledge Bases con Retrieve y RetrieveAndGenerate",
+      "analogia": "Un archivista busca en los documentos de tu empresa los fragmentos que importan y se los pone al especialista junto con la pregunta; el especialista responde y dice de qué documento sacó cada dato.",
+      "concepto": "Amazon Bedrock Knowledge Bases permite consultar tus datos para generar respuestas. Con la operación RetrieveAndGenerate consultas un knowledge base y generas una respuesta a partir de los fragmentos recuperados; las respuestas vuelven con citas a la fuente original. Con la operación Retrieve obtienes solo los fragmentos relevantes de tus datos y armas tú el prompt. Los guardrails se aplican a la entrada y a la respuesta generada por el LLM, no a las referencias recuperadas del knowledge base en tiempo de ejecución. Elegir el diseño de RAG queda fuera del trabajo del candidato; lo que se espera es saber qué API llamar.",
+      "clave_examen": "'Answer from company documents and return citations with minimal code' -> RetrieveAndGenerate. 'Only the relevant chunks, I build the prompt' -> Retrieve.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-retrieve-generate.html"
+    },
+    {
+      "id": "ia-t8",
+      "titulo": "Amazon Bedrock AgentCore: plataforma para correr agentes",
+      "analogia": "AgentCore es el edificio de la agencia donde viven y trabajan los agentes (especialistas que actúan por su cuenta): cada uno atiende en su propia oficina y tiene memoria y cámaras de supervisión.",
+      "concepto": "Amazon Bedrock AgentCore es una plataforma agéntica para construir, desplegar y operar agentes de forma segura y a escala con cualquier framework y modelo fundacional. El agente corre sin servidores con sesiones aisladas, memoria persistente y observabilidad integrada, y un gateway puede envolver funciones Lambda o especificaciones OpenAPI como herramientas que cualquier agente compatible con MCP puede usar. Para el desarrollador: AgentCore aloja y gobierna el agente; la inferencia sigue siendo una llamada a un modelo.",
+      "clave_examen": "'Host an agent with isolated sessions and built-in observability, any framework' -> Amazon Bedrock AgentCore.",
+      "fuente": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html"
+    },
+    {
+      "id": "ia-t9",
+      "titulo": "Integrar un servicio de IA gestionado en tu código",
+      "analogia": "Un servicio de IA preentrenado es un especialista de la agencia que ya llega entrenado para una sola tarea (traducir, detectar datos personales) y lo contratas por encargo con una llamada.",
+      "concepto": "Integrar un servicio de IA gestionado es una llamada de SDK normal: arma la petición (JSON), llama a la operación y lee la respuesta, con el rol del compute y los reintentos del SDK como en cualquier otro servicio. Por ejemplo, la operación TranslateText de Amazon Translate traduce texto de un idioma a otro, y DetectPiiEntities de Amazon Comprehend inspecciona un texto y devuelve entidades con información personal identificable. Son ejemplos del patrón, no el objetivo: la guía pide saber integrar servicios de IA gestionados.\n```python\ntr = boto3.client('translate')\nr = tr.translate_text(Text='hola', SourceLanguageCode='es',\n                      TargetLanguageCode='en')\n```",
+      "clave_examen": "'Add translation or PII detection to the app with no model training' -> llamada de SDK al servicio gestionado, no entrenar un modelo.",
+      "fuente": "https://docs.aws.amazon.com/translate/latest/APIReference/API_TranslateText.html"
+    },
+    {
+      "id": "ia-t10",
+      "titulo": "AWS Quick: el asistente de IA para usuarios de negocio",
+      "analogia": "En la ciudad de la agencia hay un asistente que conversa con los empleados de la oficina y trabaja con sus datos y aplicaciones; no es el mostrador por donde tu código manda encargos a un especialista.",
+      "concepto": "La documentación de AWS Quick lo describe como un servicio impulsado por IA para automatizar tareas, analizar datos, crear aplicaciones web y hacer investigación; se interactúa con él por chat en lenguaje natural y usa agentes de IA contra fuentes de datos y aplicaciones conectadas. Incluye funciones como Quick Sight (visualización de datos), Quick Flows, Quick Automate y Quick Index. La guía DVA lo nombra como Amazon Quick y la documentación vigente lo titula AWS Quick: no lo confundas con Amazon QuickSight, que aparece como fuera de alcance. Para invocar un modelo desde tu código se usa Bedrock Runtime.",
+      "clave_examen": "'Business users chat with AI agents over their data and apps' -> Quick; 'my code calls a model' -> Bedrock Runtime (Converse).",
+      "fuente": "https://docs.aws.amazon.com/quick/latest/userguide/what-is.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "ia-p1",
+      "despues_de": "ia-t2",
+      "pregunta_libre": "Escribe qué tres campos de la llamada Converse llevan las instrucciones permanentes, la conversación y los parámetros de inferencia comunes.",
+      "respuesta": "system (instrucciones o contexto del modelo), messages (rol y contenido de cada mensaje, incluyendo el historial que reenvías) e inferenceConfig (parámetros comunes a todos los modelos).",
+      "nucleo": "system, messages, inferenceConfig"
+    },
+    {
+      "id": "ia-p2",
+      "despues_de": "ia-t4",
+      "pregunta_libre": "Tu Lambda llama a Converse y recibe AccessDeniedException. ¿Qué acción de IAM debe permitir el rol y sobre qué recurso? ¿Existe bedrock:Converse?",
+      "respuesta": "bedrock:InvokeModel sobre el recurso del modelo (arn:aws:bedrock:*::foundation-model/model-id). No existe una acción bedrock:Converse: Converse usa bedrock:InvokeModel y ConverseStream usa bedrock:InvokeModelWithResponseStream.",
+      "nucleo": "bedrock:InvokeModel sobre el ARN del modelo; no hay bedrock:Converse"
+    },
+    {
+      "id": "ia-p3",
+      "despues_de": "ia-t6",
+      "pregunta_libre": "Recibes ThrottlingException en ráfagas. ¿Qué código HTTP es y cómo reintentas?",
+      "respuesta": "HTTP 429. Reintentas con backoff exponencial y jitter aleatorio (el modo de reintentos estándar del SDK lo hace); si la carga sostenida es predecible, se considera Provisioned Throughput o una cuota mayor.",
+      "nucleo": "429; backoff exponencial con jitter"
+    },
+    {
+      "id": "ia-p4",
+      "despues_de": "ia-t7",
+      "pregunta_libre": "Quieres que tu app responda con base en los documentos de la empresa y devuelva citas. ¿Qué operación de Knowledge Bases usas y qué hace Retrieve por separado?",
+      "respuesta": "RetrieveAndGenerate: recupera fragmentos del knowledge base y genera la respuesta con citas. Retrieve solo devuelve los fragmentos relevantes y tú armas el prompt.",
+      "nucleo": "RetrieveAndGenerate; Retrieve solo devuelve fragmentos"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Converse",
+      "b": "InvokeModel",
+      "a_es": "Encargo con formato común de mensajes: el mismo código sirve para varios especialistas",
+      "b_es": "Encargo con el formato propio de cada especialista",
+      "como_distinguir": "¿Mismo código para distintos modelos con messages/system? Converse. ¿Cuerpo específico del modelo? InvokeModel."
+    },
+    {
+      "a": "Retrieve",
+      "b": "RetrieveAndGenerate",
+      "a_es": "El archivista solo te trae los fragmentos relevantes",
+      "b_es": "El archivista trae los fragmentos y el especialista redacta la respuesta con citas",
+      "como_distinguir": "¿Quieres los fragmentos y armar tú el prompt? Retrieve. ¿Respuesta ya generada con citas? RetrieveAndGenerate."
+    },
+    {
+      "a": "Servicio de IA gestionado (Translate, Comprehend)",
+      "b": "Modelo en Amazon Bedrock",
+      "a_es": "Especialista que ya llega entrenado para una sola tarea y se contrata por encargo",
+      "b_es": "Especialista fundacional prestado por la agencia, que sigue las instrucciones del prompt",
+      "como_distinguir": "¿Una tarea fija con su propia API (traducir, detectar PII)? Servicio gestionado. ¿Tareas generales guiadas por un prompt? Modelo de Bedrock."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "ia-m1",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A developer builds a chat feature in an AWS Lambda function that calls Amazon Bedrock. The team plans to test several foundation models without rewriting the request code for each model, and each request must include a system prompt and the previous turns of the conversation. Which API operation should the developer call?",
+      "enunciado_es": "Un desarrollador construye una función de chat en AWS Lambda que llama a Amazon Bedrock. El equipo planea probar varios modelos fundacionales sin reescribir el código de la petición para cada modelo, y cada petición debe incluir un system prompt y los turnos previos de la conversación. ¿Qué operación de API debe llamar el desarrollador?",
+      "opciones": {
+        "A": "Converse on the bedrock-runtime endpoint, passing system and messages",
+        "B": "InvokeModel with the request body format of each model",
+        "C": "A call to the Amazon Bedrock control plane to create a model",
+        "D": "StartAsyncInvoke with the conversation as the input"
+      },
+      "opciones_es": {
+        "A": "Converse en el endpoint bedrock-runtime, pasando system y messages",
+        "B": "InvokeModel con el formato de cuerpo de cada modelo",
+        "C": "Una llamada al plano de control de Amazon Bedrock para crear un modelo",
+        "D": "StartAsyncInvoke con la conversación como entrada"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "without rewriting the request code for each model",
+      "explicacion": "Converse es el encargo con formato común: un solo código sirve para varios especialistas, con system y messages.",
+      "distractores": {
+        "B": "InvokeModel usa un cuerpo específico de cada modelo: habría que reescribirlo.",
+        "C": "El plano de control administra recursos; la inferencia va al endpoint bedrock-runtime.",
+        "D": "StartAsyncInvoke es para generar de forma asíncrona (por ejemplo, vídeo), no para chat."
+      },
+      "regla": "Mismo código para varios modelos con system y messages -> Converse (bedrock-runtime); cuerpo específico del modelo -> InvokeModel.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html"
+    },
+    {
+      "id": "ia-m2",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "An AWS Lambda function calls the Amazon Bedrock Converse API and fails with AccessDeniedException. The function's execution role currently allows only bedrock:ListFoundationModels. The developer must follow the principle of least privilege. What should the developer do?",
+      "enunciado_es": "Una función AWS Lambda llama a la API Converse de Amazon Bedrock y falla con AccessDeniedException. El rol de ejecución de la función solo permite bedrock:ListFoundationModels. El desarrollador debe seguir el principio de mínimo privilegio. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Allow bedrock:InvokeModel on the ARN of the foundation model the function uses",
+        "B": "Allow bedrock:Converse on all resources",
+        "C": "Store IAM user access keys in environment variables of the function",
+        "D": "Attach the AdministratorAccess managed policy to the role"
+      },
+      "opciones_es": {
+        "A": "Permitir bedrock:InvokeModel sobre el ARN del modelo fundacional que usa la función",
+        "B": "Permitir bedrock:Converse sobre todos los recursos",
+        "C": "Guardar claves de acceso de un usuario IAM en variables de entorno de la función",
+        "D": "Adjuntar la política administrada AdministratorAccess al rol"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "Converse fails, least privilege",
+      "explicacion": "El gafete debe decir que puede mandar encargos al especialista concreto: Converse usa la acción bedrock:InvokeModel, limitada al ARN del modelo.",
+      "distractores": {
+        "B": "No existe una acción bedrock:Converse; la operación usa bedrock:InvokeModel.",
+        "C": "Claves en variables de entorno son una mala práctica; el rol ya entrega credenciales temporales.",
+        "D": "AdministratorAccess da mucho más de lo necesario."
+      },
+      "regla": "Converse requiere bedrock:InvokeModel (ConverseStream, bedrock:InvokeModelWithResponseStream), con el ARN del modelo como recurso; no hay bedrock:Converse.",
+      "fuente": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_bedrock.html"
+    },
+    {
+      "id": "ia-m3",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "An application calls Amazon Bedrock from many concurrent workers. During traffic bursts, some calls fail with ThrottlingException (HTTP 429), and the code retries immediately in a tight loop, which makes the errors worse. Which change should the developer make?",
+      "enunciado_es": "Una aplicación llama a Amazon Bedrock desde muchos workers concurrentes. En ráfagas de tráfico, algunas llamadas fallan con ThrottlingException (HTTP 429) y el código reintenta de inmediato en un bucle cerrado, lo que empeora los errores. ¿Qué cambio debe hacer el desarrollador?",
+      "opciones": {
+        "A": "Retry with exponential backoff and random jitter, for example by using the SDK standard retry mode",
+        "B": "Catch the exception and return an empty answer to the user",
+        "C": "Increase the Lambda function timeout only",
+        "D": "Retry with a fixed delay of zero seconds on up to 100 workers"
+      },
+      "opciones_es": {
+        "A": "Reintentar con backoff exponencial y jitter aleatorio, por ejemplo usando el modo de reintentos estándar del SDK",
+        "B": "Capturar la excepción y devolver una respuesta vacía al usuario",
+        "C": "Solo aumentar el timeout de la función Lambda",
+        "D": "Reintentar con un retardo fijo de cero segundos en hasta 100 workers"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "retries immediately in a tight loop",
+      "explicacion": "Ante 'demasiados encargos, espera', se vuelve a intentar esperando un rato cada vez mayor y distinto, no a ráfagas.",
+      "distractores": {
+        "B": "Ocultar el error no resuelve el límite y deja al usuario sin respuesta.",
+        "C": "Un timeout mayor no cambia el ritmo de las llamadas que exceden la cuota.",
+        "D": "Más reintentos sin espera aumentan la presión sobre la cuota."
+      },
+      "regla": "429/ThrottlingException -> reintentar con backoff exponencial y jitter (modo estándar del SDK); carga sostenida -> cuota mayor o capacidad reservada.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/troubleshooting-api-error-codes.html"
+    },
+    {
+      "id": "ia-m4",
+      "dominio": "DVA-1",
+      "seleccion": 2,
+      "enunciado": "A chat web app shows the model's answer only after the entire response is generated, and users complain about the wait. The developer wants the answer to appear as it is generated. The function role currently allows only bedrock:InvokeModel. Which TWO actions are required? (Select TWO.)",
+      "enunciado_es": "Una app web de chat muestra la respuesta del modelo solo cuando toda la respuesta se ha generado y los usuarios se quejan de la espera. El desarrollador quiere que la respuesta aparezca a medida que se genera. El rol de la función hoy solo permite bedrock:InvokeModel. ¿Qué DOS acciones se requieren? (Elige DOS.)",
+      "opciones": {
+        "A": "Call ConverseStream instead of Converse",
+        "B": "Allow bedrock:InvokeModelWithResponseStream for the model in the role",
+        "C": "Increase maxTokens in inferenceConfig",
+        "D": "Call StartAsyncInvoke and poll for the result",
+        "E": "Allow bedrock:ListFoundationModels in the role"
+      },
+      "opciones_es": {
+        "A": "Llamar a ConverseStream en lugar de Converse",
+        "B": "Permitir bedrock:InvokeModelWithResponseStream para el modelo en el rol",
+        "C": "Aumentar maxTokens en inferenceConfig",
+        "D": "Llamar a StartAsyncInvoke y consultar el resultado",
+        "E": "Permitir bedrock:ListFoundationModels en el rol"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "appear as it is generated",
+      "explicacion": "La agencia entrega el informe página por página (ConverseStream) y el gafete debe permitir esa vía (InvokeModelWithResponseStream).",
+      "distractores": {
+        "C": "Más tokens permitidos no cambia cuándo se entrega la respuesta.",
+        "D": "StartAsyncInvoke genera de forma asíncrona para recuperar después; no hace streaming a la interfaz.",
+        "E": "Listar modelos no da permiso de inferencia."
+      },
+      "regla": "Respuesta mientras se genera -> ConverseStream/InvokeModelWithResponseStream, con permiso bedrock:InvokeModelWithResponseStream.",
+      "fuente": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_bedrock.html"
+    },
+    {
+      "id": "ia-m5",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A developer must add a feature to a support portal so that answers are generated from the company's own documents, which are already indexed in an Amazon Bedrock knowledge base. Each answer must include citations to the source documents, with the LEAST custom code. Which API operation should the developer call?",
+      "enunciado_es": "Un desarrollador debe agregar a un portal de soporte una función que genere respuestas a partir de los documentos propios de la empresa, que ya están indexados en un knowledge base de Amazon Bedrock. Cada respuesta debe incluir citas a los documentos fuente, con el MENOR código personalizado. ¿Qué operación de API debe llamar el desarrollador?",
+      "opciones": {
+        "A": "RetrieveAndGenerate on the knowledge base",
+        "B": "Retrieve, then build the prompt and call the model manually",
+        "C": "TranslateText from Amazon Translate",
+        "D": "DetectPiiEntities from Amazon Comprehend"
+      },
+      "opciones_es": {
+        "A": "RetrieveAndGenerate sobre el knowledge base",
+        "B": "Retrieve y luego armar el prompt y llamar al modelo manualmente",
+        "C": "TranslateText de Amazon Translate",
+        "D": "DetectPiiEntities de Amazon Comprehend"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "citations, least custom code",
+      "explicacion": "El archivista busca los fragmentos y el especialista redacta la respuesta citando de dónde salió cada dato, todo en una llamada.",
+      "distractores": {
+        "B": "Retrieve solo devuelve fragmentos: tú tendrías que armar el prompt, llamar al modelo y gestionar las citas.",
+        "C": "TranslateText traduce texto; no consulta documentos.",
+        "D": "DetectPiiEntities detecta datos personales; no genera respuestas."
+      },
+      "regla": "Respuesta generada con citas desde un knowledge base -> RetrieveAndGenerate; solo los fragmentos -> Retrieve.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-retrieve-generate.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "desarrollo-asistido-ia",
+    "pregunta": "Hasta ahora tu app le pide trabajo a un especialista de IA. ¿Y si fueras tú, el programador, quien tuviera un copiloto en la cabina que te adelanta código y revisa tus pruebas? ¿Qué sigue siendo tu responsabilidad?"
+  },
+  "reglas": [
+    "Inferencia contra bedrock-runtime: InvokeModel (cuerpo del modelo) o Converse (formato común); streaming con InvokeModelWithResponseStream o ConverseStream.",
+    "Converse: system = instrucciones, messages = conversación (tu código reenvía el historial), inferenceConfig = parámetros comunes.",
+    "Permisos: Converse -> bedrock:InvokeModel; ConverseStream -> bedrock:InvokeModelWithResponseStream; no existe bedrock:Converse; recurso = ARN del modelo.",
+    "AccessDeniedException (403) -> permisos del rol o activación/acceso del modelo a nivel de cuenta; usa roles, no claves en el código.",
+    "ThrottlingException (429) -> backoff exponencial con jitter (modo estándar del SDK); carga sostenida -> cuota mayor o capacidad reservada.",
+    "Respuesta con citas desde tus documentos -> Knowledge Bases RetrieveAndGenerate; solo fragmentos -> Retrieve.",
+    "AgentCore aloja y opera agentes (sesiones aisladas, memoria, observabilidad); Amazon Quick (AWS Quick) es el asistente de IA para usuarios de negocio, no la API que llama tu código."
+  ],
+  "elementos_nuevos": {
+    "Converse y ConverseStream": "Formas de mandar el encargo a la agencia con un formato común de mensajes, completo o entregado página por página",
+    "InvokeModel": "Mandar el encargo en el formato propio de cada especialista",
+    "System prompt": "Las instrucciones permanentes de la agencia que acompañan cada encargo",
+    "bedrock:InvokeModel (permiso del rol)": "El gafete de la app que dice que puede mandar encargos al especialista indicado",
+    "ThrottlingException (429)": "La agencia responde 'demasiados encargos, espera' y se reintenta esperando un rato cada vez mayor y distinto",
+    "Knowledge Bases (RAG): Retrieve y RetrieveAndGenerate": "Un archivista que busca fragmentos en los documentos de la empresa y, si se le pide, deja al especialista redactar la respuesta citando la fuente",
+    "Amazon Bedrock AgentCore": "El edificio de la agencia donde viven y trabajan los agentes, cada uno en su oficina con memoria y cámaras de supervisión",
+    "AWS Quick (Amazon Quick)": "Asistente de la agencia que conversa con los empleados de la oficina sobre sus datos y aplicaciones; no es el mostrador por donde llama tu código"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html",
+    "https://docs.aws.amazon.com/service-authorization/latest/reference/list_bedrock.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/security_iam_id-based-policy-examples.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/troubleshooting-api-error-codes.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-retrieve-generate.html",
+    "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html",
+    "https://docs.aws.amazon.com/translate/latest/APIReference/API_TranslateText.html",
+    "https://docs.aws.amazon.com/quick/latest/userguide/what-is.html"
+  ]
+}

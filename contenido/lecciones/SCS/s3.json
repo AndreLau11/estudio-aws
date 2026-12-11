@@ -1,0 +1,383 @@
+{
+  "modulo": "s3",
+  "examen": "SCS",
+  "orden": 21,
+  "titulo": "Protección de datos en S3: políticas, cifrado e inmutabilidad",
+  "imagen": "Bodega de casilleros",
+  "dominios": ["SCS-5", "SCS-3", "SCS-4"],
+  "objetivo": "Decidir qué combinación de Block Public Access, bucket policy, cifrado, Object Lock y detección protege los datos de un bucket, y diagnosticar por qué una petición a S3 se niega, no replica o no se puede borrar.",
+  "tareas_guia": [
+    "Task 5.2 Proteger datos en reposo: integridad (S3 Object Lock, Glacier Vault Lock, versionado), ciclo de vida y retención, cifrado",
+    "Task 3.1 Servicios de borde: configurar CORS de S3",
+    "Task 4.1 Autenticación: credenciales temporales y URL prefirmadas de S3"
+  ],
+  "calentamiento": [
+    {
+      "id": "s3-c1",
+      "pregunta": "Un empleado pega en la puerta de una bodega un reglamento que dice 'cualquiera puede entrar', pero el edificio tiene un candado general contra bodegas abiertas a la calle. ¿Quién gana?",
+      "opciones": {"A": "El reglamento de la puerta", "B": "El candado general", "C": "Gana el más reciente"},
+      "correctas": ["B"],
+      "explicacion": "Block Public Access es el candado general: sus ajustes anulan las políticas y permisos que intenten dejar la bodega abierta al público."
+    },
+    {
+      "id": "s3-c2",
+      "pregunta": "Una caja queda sellada hasta una fecha y ni el dueño del edificio puede abrirla ni tirarla antes. ¿Qué tipo de sello es?",
+      "opciones": {"A": "Sello de gobernanza", "B": "Sello de cumplimiento (compliance)", "C": "Aviso de caja tirada (delete marker)"},
+      "correctas": ["B"],
+      "explicacion": "En modo compliance ningún usuario, ni siquiera root, puede sobrescribir o borrar la versión protegida durante la retención. En modo gobernanza quien tenga el permiso especial puede romper el sello."
+    },
+    {
+      "id": "s3-c3",
+      "pregunta": "Subes una caja nueva a una bodega sin pedir ningún candado. ¿Qué pasa?",
+      "opciones": {"A": "Queda sin candado hasta que alguien lo active", "B": "La bodega le pone sola su candado básico (SSE-S3)", "C": "La bodega rechaza la caja"},
+      "correctas": ["B"],
+      "explicacion": "Todos los objetos nuevos se cifran por defecto con SSE-S3 sin costo ni impacto en el desempeño; si quieres más control sobre la llave, eliges SSE-KMS."
+    },
+    {
+      "id": "s3-c4",
+      "pregunta": "¿Quién avisa si alguna caja de la bodega contiene datos personales o si una bodega quedó abierta al público?",
+      "opciones": {"A": "El perro rastreador de datos sensibles (Macie)", "B": "El libro de actas (CloudTrail) por sí solo", "C": "La sirena de CloudWatch"},
+      "correctas": ["A"],
+      "explicacion": "Macie es el perro rastreador: genera hallazgos de política (bucket expuesto) y de datos sensibles (objeto con datos personales). CloudTrail anota quién hizo qué, no lee el contenido."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "s3-t1",
+      "titulo": "Capas de acceso: Block Public Access, bucket policy y ACL",
+      "analogia": "Una bodega tiene un candado general contra la calle, un reglamento pegado en la puerta y, en las bodegas antiguas, notitas pegadas a cada caja. Si el dueño de la bodega es dueño de todas las cajas, las notitas sobran.",
+      "concepto": "Por defecto, los buckets, access points y objetos nuevos no permiten acceso público. S3 Block Public Access anula políticas y permisos que lo permitan. Object Ownership viene por defecto en Bucket owner enforced: las ACL quedan deshabilitadas, el dueño del bucket es dueño de todos los objetos y administra el acceso solo con políticas.",
+      "clave_examen": "Si el enunciado habla de ACL o de objetos subidos por otra cuenta que el dueño no puede leer -> Object Ownership con ACL deshabilitadas (Bucket owner enforced) y control con políticas.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html"
+    },
+    {
+      "id": "s3-t2",
+      "titulo": "Block Public Access: de la cuenta a la organización",
+      "analogia": "El candado general puede ponerse en una ventanilla, en una bodega, en todas las bodegas de una empresa o, desde el holding, en todas las empresas a la vez; el del holding manda sobre el de la empresa.",
+      "concepto": "S3 Block Public Access ofrece cuatro ajustes que se combinan a nivel de access point, bucket o cuenta. Los ajustes de cuenta se aplican a todas las Regiones y a todos los buckets de la cuenta. A nivel de AWS Organizations solo se activan o desactivan los cuatro juntos (todo o nada); las políticas de organización se propagan a las cuentas elegidas y anulan los ajustes de cuenta. No existe por objeto.",
+      "clave_examen": "Requisito de que ningún bucket de ninguna cuenta pueda ser público -> Block Public Access con política de organización; detectar lo ya público -> IAM Access Analyzer for S3 y reglas de Config como s3-bucket-public-read-prohibited.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html"
+    },
+    {
+      "id": "s3-t3",
+      "titulo": "Bucket policy: Deny, TLS y organización",
+      "analogia": "El reglamento de la puerta puede decir 'no se recibe ninguna caja sin precinto' o 'solo entran empleados del holding'. Un Deny escrito ahí gana sobre cualquier permiso suelto.",
+      "concepto": "AWS recomienda permitir solo conexiones HTTPS con la condición aws:SecureTransport en la bucket policy (Deny cuando es false) y vigilar con la regla de Config s3-bucket-ssl-requests-only. Con aws:PrincipalOrgID en un Allow, solo los principales de cuentas de tu organización obtienen acceso por esa instrucción, aunque por error escribas otra cuenta. Es una condición de seguridad adicional, no sustituye la política de identidad.",
+      "clave_examen": "Exigir cifrado en tránsito en S3 -> Deny con aws:SecureTransport = false. Limitar a la organización sin listar cuentas -> aws:PrincipalOrgID.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html"
+    },
+    {
+      "id": "s3-t4",
+      "titulo": "Access points: una ventanilla con su propio reglamento",
+      "analogia": "En lugar de un reglamento enorme en la puerta, cada grupo entra por su propia ventanilla con su reglamento propio; si quieres, una ventanilla solo atiende a quienes vienen desde dentro del condominio.",
+      "concepto": "Cada access point tiene permisos y controles de red propios que S3 aplica a toda solicitud que pase por él. Su política trabaja junto con la bucket policy del bucket subyacente. Puedes configurar un access point para aceptar solo solicitudes de una VPC, y fijar ajustes propios de Block Public Access por access point. Simplifica gestionar acceso de muchas aplicaciones a un mismo bucket compartido.",
+      "clave_examen": "Muchas aplicaciones o equipos con permisos distintos sobre un bucket y una bucket policy inmanejable -> access points por aplicación; acceso solo desde la red privada -> access point restringido a VPC.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points.html"
+    },
+    {
+      "id": "s3-t5",
+      "titulo": "Cifrado en reposo: SSE-S3, SSE-KMS, DSSE-KMS y SSE-C",
+      "analogia": "La bodega pone sola un candado básico a cada caja; si quieres que la llave la custodie el cerrajero y quede en su libro, pides el candado con llave del cerrajero. El candado con llave que traes tú en cada visita viene bloqueado de fábrica.",
+      "concepto": "Desde el 2023-01-05 todos los objetos nuevos se cifran por defecto con SSE-S3, sin costo. Para más control de rotación y permisos de la llave eliges SSE-KMS o DSSE-KMS (cobran cargos de KMS). SSE-C no se admite como cifrado por defecto. Desde abril de 2026, SSE-C viene deshabilitado por defecto en buckets nuevos y en buckets existentes sin objetos SSE-C; las solicitudes con SSE-C se rechazan con 403 AccessDenied hasta que pongas BlockedEncryptionTypes en NONE con PutBucketEncryption.",
+      "clave_examen": "403 al subir con SSE-C a un bucket nuevo -> SSE-C bloqueado por defecto desde abril de 2026. Control de la llave y auditoría -> SSE-KMS; que AWS nunca vea el dato en claro -> cifrado del lado del cliente.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerSideEncryptionCustomerKeys.html"
+    },
+    {
+      "id": "s3-t6",
+      "titulo": "Replicar objetos cifrados con KMS",
+      "analogia": "La cuadrilla que copia cajas a otra bodega no abre por su cuenta las cajas que cerró el cerrajero: hay que autorizarla expresamente y decirle con qué llave cerrar las copias.",
+      "concepto": "Por defecto S3 no replica objetos cifrados con SSE-KMS o DSSE-KMS. Para replicarlos se opta explícitamente agregando SourceSelectionCriteria con SseKmsEncryptedObjects en Enabled, y se indica la llave KMS que cifrará las réplicas en el destino. El rol de replicación necesita permisos para descifrar con la llave de origen y cifrar con la de destino. Las réplicas de SSE-C sí se admiten.",
+      "clave_examen": "La replicación entre buckets no copia los objetos SSE-KMS -> falta el opt-in (SseKmsEncryptedObjects) o los permisos de KMS del rol; elige la llave de destino.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html"
+    },
+    {
+      "id": "s3-t7",
+      "titulo": "Object Lock: gobernanza, compliance y legal hold",
+      "analogia": "Una caja sellada que nadie puede abrir ni tirar hasta una fecha. El sello de compliance no lo rompe ni el dueño del edificio; el de gobernanza lo rompe quien tiene un permiso especial y lo pide a propósito; el legal hold es un sello sin fecha.",
+      "concepto": "Object Lock funciona solo en buckets con versionado y protege versiones concretas con un periodo de retención, un legal hold o ambos. En modo compliance ningún usuario, ni root, puede sobrescribir o borrar la versión ni acortar el periodo ni cambiar el modo (solo borrar la cuenta). En gobernanza, para anular hace falta el permiso s3:BypassGovernanceRetention y el encabezado x-amz-bypass-governance-retention:true. El legal hold no caduca hasta que se quita. Una vez habilitado, no se puede desactivar Object Lock ni suspender el versionado.",
+      "clave_examen": "'Nadie, ni root, puede borrar durante N años' -> Object Lock modo compliance. 'Pocas personas autorizadas pueden anular' -> gobernanza. 'Sin fecha de fin por un litigio' -> legal hold.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html"
+    },
+    {
+      "id": "s3-t8",
+      "titulo": "Versionado, MFA Delete y Glacier Vault Lock",
+      "analogia": "Guardar cada versión de la caja evita perder la original; MFA Delete exige un segundo permiso para tirar versiones. La bóveda lejana de vaults con candado propio solo la ven clientes antiguos: hoy el sello moderno es Object Lock.",
+      "concepto": "S3 Versioning conserva varias versiones de cada objeto. Con MFA Delete el dueño del bucket debe incluir dos formas de autenticación en las solicitudes de borrado de versiones o de cambio del estado del versionado. Amazon Glacier Vault Lock (servicio de vaults de 2012) es solo para clientes existentes; AWS recomienda las clases de almacenamiento de Glacier en S3, donde la inmutabilidad se logra con Object Lock. Para evidencia WORM, versionado solo no basta: se puede borrar una versión con permisos.",
+      "clave_examen": "Si piden inmutabilidad real -> Object Lock (no solo versionado ni MFA Delete). Glacier Vault Lock aparece en la guía, pero el servicio de vaults es solo para clientes existentes.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiFactorAuthenticationDelete.html"
+    },
+    {
+      "id": "s3-t9",
+      "titulo": "URL prefirmadas: valen lo que valga la credencial",
+      "analogia": "Un pase temporal para un solo casillero: abre con los permisos de quien lo firmó y deja de valer cuando caduca la credencial de esa persona.",
+      "concepto": "Una URL prefirmada concede acceso limitado en el tiempo con las credenciales del principal IAM que la generó. Con un usuario IAM puede valer hasta 7 días con Signature Version 4; con credenciales temporales no puede valer más que las propias credenciales: con credenciales de un rol, expira cuando termina la sesión del rol aunque indiques más tiempo. Las solicitudes con URL prefirmada se pueden auditar e identificar el principal que la firmó.",
+      "clave_examen": "URL prefirmada que 'caduca antes de lo configurado' y fue generada por un rol (por ejemplo Lambda) -> expira con la sesión del rol. El acceso depende de los permisos del firmante en el momento del uso.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html"
+    },
+    {
+      "id": "s3-t10",
+      "titulo": "CORS: quién puede pedir cajas desde el navegador",
+      "analogia": "La lista de otros mostradores (dominios) a los que la bodega acepta atender cuando el pedido lo hace un navegador desde su propia página; no reemplaza el reglamento de la puerta.",
+      "concepto": "Cross-origin resource sharing define cómo las aplicaciones web cargadas en un dominio interactúan con recursos de otro dominio. En S3 se configura en el bucket para permitir selectivamente acceso entre orígenes. Es un control que aplica el navegador: no sustituye la autorización con políticas de bucket, IAM o URL prefirmadas.",
+      "clave_examen": "Error de CORS al leer un bucket desde una página web de otro dominio -> añadir el origen a la configuración CORS del bucket; un AccessDenied de S3 se arregla con políticas, no con CORS.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/cors.html"
+    },
+    {
+      "id": "s3-t11",
+      "titulo": "Ver qué pasa: Macie, CloudTrail y logs de acceso",
+      "analogia": "El perro rastreador (Macie) huele cajas con datos sensibles y bodegas abiertas; el libro de actas (CloudTrail) anota quién movió cada caja si lo pides; el cuaderno del portero (logs de acceso) anota cada visita.",
+      "concepto": "Amazon Macie descubre datos sensibles con aprendizaje automático y coincidencia de patrones, y genera dos categorías de hallazgos: de política (problema de seguridad o privacidad en un bucket, como quedar público) y de datos sensibles (datos detectados en un objeto). CloudTrail registra operaciones de S3 de nivel de bucket y de objeto; los eventos de datos hay que habilitarlos. Los server access logs dan registros detallados de las solicitudes a un bucket, y las dos fuentes se pueden usar juntas.",
+      "clave_examen": "'¿Qué buckets contienen datos personales?' -> Macie. '¿Quién borró este objeto?' -> eventos de datos de CloudTrail (no solo eventos de gestión). Los logs de acceso del servidor se entregan con mejor esfuerzo, sin garantía de inmediatez.",
+      "fuente": "https://docs.aws.amazon.com/macie/latest/user/findings-types.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "s3-p1",
+      "despues_de": "s3-t2",
+      "pregunta_libre": "Una bucket policy permite s3:GetObject a Principal * y la cuenta tiene Block Public Access activado. ¿Un usuario anónimo puede leer los objetos? ¿Qué debes tocar para exponer el bucket de forma deliberada?",
+      "respuesta": "No: Block Public Access anula la política que permite acceso público. Para exponerlo a propósito habría que quitar el ajuste que bloquea las políticas públicas (en la cuenta y en el bucket), pero lo seguro es no hacerlo y usar CloudFront con OAC o URL prefirmadas.",
+      "nucleo": "Block Public Access gana sobre la política; hay que desactivarlo para exponerlo (no recomendado)"
+    },
+    {
+      "id": "s3-p2",
+      "despues_de": "s3-t5",
+      "pregunta_libre": "Un equipo pregunta si debe activar algo para que los objetos nuevos de un bucket queden cifrados. ¿Qué respondes, y cuándo cambiarías a SSE-KMS?",
+      "respuesta": "No hace falta: desde enero de 2023 todo objeto nuevo se cifra con SSE-S3 sin costo. Cambias a SSE-KMS cuando se necesite controlar la llave: política, rotación, auditoría de cada uso y permisos de quién descifra.",
+      "nucleo": "SSE-S3 ya es por defecto; SSE-KMS cuando se necesita controlar y auditar la llave"
+    },
+    {
+      "id": "s3-p3",
+      "despues_de": "s3-t9",
+      "pregunta_libre": "Una función Lambda genera URL prefirmadas con 7 días de vigencia, pero a los usuarios les dejan de funcionar mucho antes. ¿Cuál es la causa más probable y cómo la confirmas?",
+      "respuesta": "Las genera el rol de ejecución, con credenciales temporales: la URL expira cuando termina la sesión del rol, aunque se pida más tiempo. Se confirma revisando el tipo de credencial del firmante y las solicitudes en los registros (CloudTrail o logs de acceso).",
+      "nucleo": "Credenciales temporales de un rol: la URL vence con la sesión"
+    },
+    {
+      "id": "s3-p4",
+      "despues_de": "s3-t11",
+      "pregunta_libre": "Debes saber quién borró un objeto concreto el mes pasado y también qué buckets tienen datos personales. ¿Qué dos fuentes usas y cuál requería habilitarse antes?",
+      "respuesta": "Eventos de datos de CloudTrail para quién borró el objeto (debían estar habilitados antes del hecho) y Macie para descubrir los datos personales en los buckets.",
+      "nucleo": "Eventos de datos de CloudTrail (habilitados antes) y Macie"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Block Public Access",
+      "b": "Bucket policy",
+      "a_es": "Candado general que impide dejar la bodega abierta a la calle, sobre todo lo demás",
+      "b_es": "Reglamento pegado en la puerta que dice quién entra y con qué condiciones",
+      "como_distinguir": "¿Prohibir lo público pase lo que pase? Block Public Access. ¿Decidir y condicionar quién accede (TLS, organización, VPC)? Bucket policy."
+    },
+    {
+      "a": "Object Lock modo compliance",
+      "b": "Object Lock modo gobernanza",
+      "a_es": "Sello que ni el dueño del edificio rompe hasta la fecha",
+      "b_es": "Sello que solo rompe quien tiene el permiso especial y lo pide a propósito",
+      "como_distinguir": "¿Ni root puede borrar? Compliance. ¿Algunos autorizados pueden anular (s3:BypassGovernanceRetention)? Gobernanza."
+    },
+    {
+      "a": "SSE-S3 / SSE-KMS",
+      "b": "SSE-C / cifrado del lado del cliente",
+      "a_es": "La bodega pone el candado: el básico, o uno con llave del cerrajero que queda auditado",
+      "b_es": "Traes tú la llave en cada visita (bloqueado de fábrica desde abril de 2026) o cierras la caja en tu taller antes de entregarla",
+      "como_distinguir": "¿Quieres control y auditoría con integración nativa? SSE-KMS. ¿Que AWS no vea nunca el dato en claro? Cifrado del lado del cliente."
+    },
+    {
+      "a": "Object Lock",
+      "b": "MFA Delete",
+      "a_es": "Caja sellada hasta una fecha, protege la versión",
+      "b_es": "Segundo permiso para tirar versiones, pero quien tenga el MFA del dueño aún puede tirarlas",
+      "como_distinguir": "¿Evidencia inmutable? Object Lock. ¿Solo dificultar el borrado accidental de versiones? MFA Delete."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "s3-m1",
+      "dominio": "SCS-5",
+      "seleccion": 2,
+      "enunciado": "A security engineer must harden an Amazon S3 bucket that holds regulated records. Requirements: every request must use TLS, and no person in the account may ever make the bucket or its objects public, even by editing a bucket policy or ACL later. The solution must not depend on developers remembering to follow guidelines. Which TWO actions meet these requirements? (Select TWO.)",
+      "enunciado_es": "Un ingeniero de seguridad debe endurecer un bucket de Amazon S3 con registros regulados. Requisitos: toda solicitud debe usar TLS y ninguna persona de la cuenta debe poder hacer público el bucket ni sus objetos, ni siquiera editando después una bucket policy o una ACL. La solución no debe depender de que los desarrolladores recuerden seguir guías. ¿Qué DOS acciones cumplen los requisitos? (Elige DOS.)",
+      "opciones": {
+        "A": "Add a bucket policy statement that denies all s3 actions when aws:SecureTransport is false",
+        "B": "Enable all four S3 Block Public Access settings for the account",
+        "C": "Enable S3 server access logging and alert on HTTP requests",
+        "D": "Enable S3 Versioning and MFA Delete on the bucket",
+        "E": "Add a bucket ACL that grants READ only to the security team"
+      },
+      "opciones_es": {
+        "A": "Agregar a la bucket policy una instrucción que niegue todas las acciones de s3 cuando aws:SecureTransport sea false",
+        "B": "Activar los cuatro ajustes de S3 Block Public Access en la cuenta",
+        "C": "Habilitar el registro de acceso del servidor de S3 y alertar sobre solicitudes HTTP",
+        "D": "Habilitar S3 Versioning y MFA Delete en el bucket",
+        "E": "Agregar una ACL del bucket que otorgue READ solo al equipo de seguridad"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "every request must use TLS + never public",
+      "explicacion": "El reglamento de la puerta con un Deny para las cajas sin precinto obliga a usar HTTPS, y el candado general (Block Public Access) anula cualquier política o ACL posterior que intente abrir la bodega a la calle. Ambos son preventivos.",
+      "distractores": {
+        "C": "Los logs y alertas son detectivos: avisan de HTTP pero no lo impiden.",
+        "D": "El versionado y MFA Delete protegen contra borrados, no exigen TLS ni impiden el acceso público.",
+        "E": "Una ACL no obliga a TLS ni bloquea lo público; además, con Bucket owner enforced las ACL están deshabilitadas por defecto."
+      },
+      "regla": "Preventivo en S3: Deny con aws:SecureTransport = false para TLS y Block Public Access para impedir lo público; los logs solo detectan.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html"
+    },
+    {
+      "id": "s3-m2",
+      "dominio": "SCS-5",
+      "seleccion": 1,
+      "enunciado": "A financial company must keep trading records in a new Amazon S3 bucket for seven years. A regulation states that no one, including the AWS account root user and administrators, may delete or overwrite the records or shorten the retention period during that time. A security engineer must meet the requirement with the least operational effort. Which solution should the engineer implement?",
+      "enunciado_es": "Una empresa financiera debe conservar registros de operaciones en un bucket nuevo de Amazon S3 durante siete años. Una regulación indica que nadie, incluidos el usuario root de la cuenta de AWS y los administradores, puede borrar ni sobrescribir los registros ni acortar el periodo de retención durante ese tiempo. Un ingeniero de seguridad debe cumplirlo con el menor esfuerzo operativo. ¿Qué solución debe implementar?",
+      "opciones": {
+        "A": "Enable S3 Object Lock in compliance mode with a seven-year default retention on a bucket with versioning",
+        "B": "Enable S3 Object Lock in governance mode and give the s3:BypassGovernanceRetention permission only to the security team",
+        "C": "Enable S3 Versioning and MFA Delete and keep the root user's MFA device in a safe",
+        "D": "Add a bucket policy that denies s3:DeleteObject for all principals"
+      },
+      "opciones_es": {
+        "A": "Habilitar S3 Object Lock en modo compliance con retención predeterminada de siete años en un bucket con versionado",
+        "B": "Habilitar S3 Object Lock en modo de gobernanza y dar el permiso s3:BypassGovernanceRetention solo al equipo de seguridad",
+        "C": "Habilitar S3 Versioning y MFA Delete y guardar el dispositivo MFA del usuario root en una caja fuerte",
+        "D": "Agregar una bucket policy que niegue s3:DeleteObject a todos los principales"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "no one, including the root user ... shorten the retention period",
+      "explicacion": "La caja sellada en modo compliance no la rompe nadie, ni el dueño del edificio, ni se acorta su plazo. El modo gobernanza deja un permiso especial para romper el sello, y los otros mecanismos no son inmutables.",
+      "distractores": {
+        "B": "En gobernanza, quien tenga s3:BypassGovernanceRetention puede anular o borrar; no cumple 'nadie'.",
+        "C": "MFA Delete se puede cumplir con el dispositivo MFA del root, y no impide borrados autorizados; no es inmutabilidad.",
+        "D": "Una política se puede editar o eliminar por un administrador o root; no garantiza la retención."
+      },
+      "regla": "Nadie, ni root, puede borrar o acortar la retención -> Object Lock en modo compliance; gobernanza permite excepciones con permiso.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html"
+    },
+    {
+      "id": "s3-m3",
+      "dominio": "SCS-5",
+      "seleccion": 1,
+      "enunciado": "A company replicates objects from a source S3 bucket in us-east-1 to a destination bucket in eu-west-1 for disaster recovery. The source bucket uses default encryption with SSE-KMS and a customer managed key. Replication is configured for the whole bucket and the replication role exists, but a security engineer finds that none of the encrypted objects appear in the destination bucket. What should the engineer do to fix this?",
+      "enunciado_es": "Una empresa replica objetos de un bucket de S3 de origen en us-east-1 a un bucket de destino en eu-west-1 para recuperación ante desastres. El bucket de origen usa cifrado predeterminado SSE-KMS con una customer managed key. La replicación está configurada para todo el bucket y el rol de replicación existe, pero el ingeniero de seguridad descubre que ningún objeto cifrado aparece en el bucket de destino. ¿Qué debe hacer para corregirlo?",
+      "opciones": {
+        "A": "Enable replication of SSE-KMS encrypted objects in the rule (SseKmsEncryptedObjects) and specify a KMS key in the destination Region, with permissions for the replication role",
+        "B": "Switch the source bucket to SSE-C so the objects can be replicated",
+        "C": "Enable S3 Transfer Acceleration on both buckets",
+        "D": "Turn off default encryption on the source bucket and re-upload the objects"
+      },
+      "opciones_es": {
+        "A": "Habilitar en la regla la replicación de objetos cifrados con SSE-KMS (SseKmsEncryptedObjects) y especificar una llave KMS en la Región de destino, con permisos para el rol de replicación",
+        "B": "Cambiar el bucket de origen a SSE-C para que los objetos puedan replicarse",
+        "C": "Habilitar S3 Transfer Acceleration en ambos buckets",
+        "D": "Desactivar el cifrado predeterminado en el bucket de origen y volver a subir los objetos"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "SSE-KMS objects do not appear in destination",
+      "explicacion": "La cuadrilla de copias no abre por su cuenta las cajas cerradas con la llave del cerrajero: hay que autorizarla en la regla y decirle con qué llave cerrar las copias en la otra bodega, además de darle permisos de uso de ambas llaves.",
+      "distractores": {
+        "B": "SSE-C quita control central de la llave y está bloqueado por defecto desde abril de 2026; no es la corrección.",
+        "C": "Transfer Acceleration acelera cargas, no habilita la replicación de objetos cifrados con KMS.",
+        "D": "Quitar el cifrado deja datos sin la protección requerida y no es necesario."
+      },
+      "regla": "SSE-KMS no se replica por defecto -> opt-in con SourceSelectionCriteria, llave KMS de destino y permisos del rol de replicación.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html"
+    },
+    {
+      "id": "s3-m4",
+      "dominio": "SCS-5",
+      "seleccion": 2,
+      "enunciado": "A bucket stores documents under S3 Object Lock in governance mode. Legal has approved the early deletion of specific object versions. A security engineer assumes an IAM role that has s3:DeleteObjectVersion on the bucket, but DeleteObjectVersion calls with a version ID fail with AccessDenied because the retention period has not expired. The engineer must delete the versions without changing the lock mode of the bucket. Which TWO actions are required? (Select TWO.)",
+      "enunciado_es": "Un bucket guarda documentos con S3 Object Lock en modo de gobernanza. El área legal aprobó el borrado anticipado de versiones específicas. Un ingeniero de seguridad asume un rol de IAM con s3:DeleteObjectVersion sobre el bucket, pero las llamadas DeleteObjectVersion con un ID de versión fallan con AccessDenied porque el periodo de retención no ha vencido. El ingeniero debe borrar las versiones sin cambiar el modo de bloqueo del bucket. ¿Qué DOS acciones se requieren? (Elige DOS.)",
+      "opciones": {
+        "A": "Grant the role the s3:BypassGovernanceRetention permission",
+        "B": "Include the x-amz-bypass-governance-retention:true header in the request (for example --bypass-governance-retention in the CLI)",
+        "C": "Switch the retention mode of the locked versions to compliance first",
+        "D": "Disable Object Lock on the bucket",
+        "E": "Delete the object without specifying a version ID so that Object Lock does not apply"
+      },
+      "opciones_es": {
+        "A": "Conceder al rol el permiso s3:BypassGovernanceRetention",
+        "B": "Incluir en la solicitud el encabezado x-amz-bypass-governance-retention:true (por ejemplo --bypass-governance-retention en la CLI)",
+        "C": "Cambiar primero el modo de retención de las versiones bloqueadas a compliance",
+        "D": "Deshabilitar Object Lock en el bucket",
+        "E": "Borrar el objeto sin especificar un ID de versión para que Object Lock no aplique"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "governance mode + delete early without changing the lock mode",
+      "explicacion": "En gobernanza el sello lo rompe quien tiene el permiso especial (s3:BypassGovernanceRetention) y además lo pide a propósito en la solicitud con el encabezado de anulación. Con solo uno de los dos, la puerta sigue sellada.",
+      "distractores": {
+        "C": "Compliance es más estricto: nadie podría borrar ni acortar; sería lo contrario de lo que se quiere.",
+        "D": "Una vez habilitado, Object Lock no se puede deshabilitar en el bucket.",
+        "E": "Borrar sin ID de versión solo agrega un delete marker; las versiones protegidas siguen intactas."
+      },
+      "regla": "Anular retención en modo gobernanza -> permiso s3:BypassGovernanceRetention y encabezado x-amz-bypass-governance-retention:true; en compliance no hay forma.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html"
+    },
+    {
+      "id": "s3-m5",
+      "dominio": "SCS-5",
+      "seleccion": 1,
+      "enunciado": "A legacy application uploads objects with server-side encryption using customer-provided keys (SSE-C) because the company's policy says it must hold the encryption keys itself. After a security engineer creates a new general purpose bucket for it, all PutObject requests fail with HTTP 403 AccessDenied even though the application role has s3:PutObject in its IAM policy and the bucket policy has no Deny statements. What is the cause and the correct fix if the company must keep using SSE-C?",
+      "enunciado_es": "Una aplicación heredada sube objetos con cifrado del lado del servidor con claves proporcionadas por el cliente (SSE-C) porque la política de la empresa exige custodiar ella misma las llaves. Después de que un ingeniero de seguridad crea un bucket nuevo de uso general para ella, todas las solicitudes PutObject fallan con HTTP 403 AccessDenied aunque el rol de la aplicación tiene s3:PutObject en su política IAM y la bucket policy no tiene instrucciones Deny. ¿Cuál es la causa y la corrección correcta si la empresa debe seguir usando SSE-C?",
+      "opciones": {
+        "A": "SSE-C is blocked by default on new general purpose buckets; set BlockedEncryptionTypes to NONE in the bucket's default encryption configuration with PutBucketEncryption",
+        "B": "The role needs s3:PutObjectAcl in addition to s3:PutObject",
+        "C": "The bucket needs S3 Object Lock enabled before it can accept encrypted uploads",
+        "D": "The application must switch to AWS owned keys because SSE-C is retired"
+      },
+      "opciones_es": {
+        "A": "SSE-C está bloqueado por defecto en buckets nuevos de uso general; configurar BlockedEncryptionTypes en NONE en la configuración de cifrado predeterminado del bucket con PutBucketEncryption",
+        "B": "El rol necesita s3:PutObjectAcl además de s3:PutObject",
+        "C": "El bucket necesita tener S3 Object Lock habilitado antes de aceptar cargas cifradas",
+        "D": "La aplicación debe cambiar a claves propiedad de AWS porque SSE-C está retirado"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "new bucket + SSE-C + 403 AccessDenied with no Deny",
+      "explicacion": "El candado con llave que traes tú viene bloqueado de fábrica en bodegas nuevas desde abril de 2026: cualquier carga que lo pida se rechaza con 403 hasta que el dueño lo desbloquee en la configuración de cifrado predeterminado. SSE-C sigue existiendo, solo ya no está habilitado por defecto.",
+      "distractores": {
+        "B": "Las ACL están deshabilitadas por defecto y el error no depende de permisos de ACL.",
+        "C": "Object Lock no tiene relación con aceptar cargas cifradas.",
+        "D": "SSE-C no está retirado: se puede habilitar explícitamente; las claves propiedad de AWS no cumplen la custodia propia de las llaves."
+      },
+      "regla": "403 al subir con SSE-C a un bucket nuevo -> SSE-C bloqueado por defecto desde abril de 2026; PutBucketEncryption con BlockedEncryptionTypes = NONE si de verdad se requiere (SSE-S3 o SSE-KMS son lo habitual).",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerSideEncryptionCustomerKeys.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "almacenamiento-archivos",
+    "pregunta": "Si una biblioteca presta libros a muchos lectores a la vez desde varios barrios, ¿cómo se garantiza que las fotocopias de seguridad de todo el acervo no puedan ser destruidas por un ladrón que se haga pasar por el bibliotecario?"
+  },
+  "reglas": [
+    "Block Public Access anula políticas y ACL que abran lo público; a nivel de organización es todo o nada y manda sobre la cuenta.",
+    "TLS obligatorio -> Deny con aws:SecureTransport = false en la bucket policy; solo mi organización -> aws:PrincipalOrgID.",
+    "Cifrado por defecto: SSE-S3 en todo objeto nuevo desde 2023-01-05; control y auditoría de la llave -> SSE-KMS; SSE-C bloqueado por defecto en buckets nuevos desde abril de 2026.",
+    "Inmutabilidad real -> Object Lock (requiere versionado; compliance = ni root; gobernanza = permiso s3:BypassGovernanceRetention + encabezado); versionado o MFA Delete solos no bastan.",
+    "SSE-KMS no se replica por defecto: hay que optar (SseKmsEncryptedObjects), elegir la llave de destino y dar permisos al rol.",
+    "URL prefirmada = permisos del firmante, y con credenciales de rol vence con la sesión del rol (usuario IAM: hasta 7 días).",
+    "CORS lo aplica el navegador; no sustituye las políticas de acceso.",
+    "Detectar: Macie (hallazgos de política y de datos sensibles), eventos de datos de CloudTrail (hay que habilitarlos) y logs de acceso del servidor."
+  ],
+  "elementos_nuevos": {
+    "SSE-KMS / DSSE-KMS": "Candado de la bodega cuya llave maestra custodia el cerrajero y queda anotada en su libro; el doble candado usa dos capas",
+    "SSE-C": "Candado con una llave que traes tú en cada visita y que la bodega no guarda; viene bloqueado de fábrica en bodegas nuevas desde abril de 2026",
+    "aws:SecureTransport": "Letra del reglamento: no se recibe ni entrega ninguna caja que llegue sin precinto de viaje (HTTP)",
+    "MFA Delete": "Para tirar versiones de una caja hace falta la llave del dueño y una segunda confirmación aparte",
+    "CORS (S3)": "Lista de otros mostradores a los que la bodega acepta atender cuando el pedido lo hace un navegador desde su propia página",
+    "Glacier Vault Lock": "Candado de la bóveda lejana de vaults antiguos, solo para clientes existentes; hoy el sello moderno es Object Lock",
+    "Block Public Access a nivel de organización": "Candado general puesto por el holding sobre las bodegas de todas las empresas, todo o nada",
+    "Replicación de objetos SSE-KMS (opt-in)": "Autorización expresa para que la cuadrilla copiadora abra con el cerrajero de ambas bodegas y cierre las copias con la llave de destino",
+    "Server access logs (S3)": "Cuaderno del portero de la bodega con cada visita; llega con retraso y de mejor esfuerzo"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerSideEncryptionCustomerKeys.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiFactorAuthenticationDelete.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/cors.html",
+    "https://docs.aws.amazon.com/macie/latest/user/findings-types.html"
+  ]
+}

@@ -1,0 +1,365 @@
+{
+  "modulo": "respuesta-incidentes",
+  "examen": "SCS",
+  "orden": 9,
+  "titulo": "Respuesta a incidentes: contener, preservar y remediar",
+  "imagen": "Sala de urgencias del hospital (triaje)",
+  "dominios": ["SCS-2"],
+  "objetivo": "Responder a un incidente en AWS en el orden correcto: validar, contener sin destruir evidencia, remediar de forma automatica, probar el plan y reconstruir la causa raiz.",
+  "tareas_guia": [
+    "2.1 Skill 2.1.1: disenar planes de respuesta y runbooks (Systems Manager OpsCenter)",
+    "2.1 Skill 2.1.2: configurar servicios para estar preparados (acceso, herramientas de seguridad, minimizar el radio de impacto, Shield Advanced)",
+    "2.1 Skill 2.1.3: probar y validar el plan (Fault Injection Service, Resilience Hub)",
+    "2.1 Skill 2.1.4: remediar automaticamente (Systems Manager, Step Functions, Application Recovery Controller, Lambda)",
+    "2.2 Skill 2.2.1 a 2.2.5: capturar logs como artefactos forenses, correlacionar, validar el alcance, contener, erradicar, recuperar y analizar la causa raiz"
+  ],
+  "calentamiento": [
+    {
+      "id": "respuesta-incidentes-c1",
+      "pregunta": "Llega un paciente a urgencias. ¿Quien decide si el caso es real y que tan grave y extendido es, antes de atenderlo?",
+      "opciones": {"A": "El triaje", "B": "El area de cobros", "C": "La ambulancia"},
+      "correctas": ["A"],
+      "explicacion": "El triaje revisa cada hallazgo, confirma si es real y mide su alcance e impacto antes de atender."
+    },
+    {
+      "id": "respuesta-incidentes-c2",
+      "pregunta": "El paciente puede contagiar a los demas. ¿Que se hace con el, sin tirar su historia clinica?",
+      "opciones": {"A": "Ponerlo en cuarentena aparte", "B": "Darlo de alta de inmediato", "C": "Quemar su expediente"},
+      "correctas": ["A"],
+      "explicacion": "Aislar al paciente es contener: se corta el contagio y se conserva la historia clinica como prueba."
+    },
+    {
+      "id": "respuesta-incidentes-c3",
+      "pregunta": "¿Como compruebas que el hospital sabra reaccionar a una emergencia antes de que ocurra una de verdad?",
+      "opciones": {"A": "Con un simulacro controlado", "B": "Esperando a que pase", "C": "Imprimiendo el protocolo en un cartel"},
+      "correctas": ["A"],
+      "explicacion": "El simulacro de emergencia (Fault Injection Service) inyecta fallas controladas para probar el plan antes de que sea real."
+    },
+    {
+      "id": "respuesta-incidentes-c4",
+      "pregunta": "Ante un tipo de caso conocido, ¿como logras que la ambulancia salga sola, sin esperar a una persona?",
+      "opciones": {"A": "Con un evento que dispara la respuesta automatica", "B": "Con una llamada por la manana", "C": "Pegando una nota en la puerta"},
+      "correctas": ["A"],
+      "explicacion": "La ambulancia automatica es un evento (EventBridge) que dispara solo la respuesta: Systems Manager Automation, Step Functions o Lambda."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "respuesta-incidentes-t1",
+      "titulo": "El recorrido del paciente: fases y triaje",
+      "analogia": "Primero se alista la sala (preparar), llega el paciente y el triaje confirma si el caso es real y cuanto alcance tiene (detectar y analizar), se aisla (contener), se cura la causa (erradicar), se da el alta (recuperar) y se revisa que aprender.",
+      "concepto": "La respuesta a incidentes sigue fases: preparar, detectar y analizar, contener, erradicar y recuperar, y revisar lo aprendido. Validar un hallazgo para medir su alcance e impacto es parte del analisis y va antes de contener. En SCS el orden importa: validar y contener primero, preservar evidencia antes de erradicar, y no destruir lo que sirve de prueba.",
+      "clave_examen": "Si la pregunta dice 'primer paso' y hay un hallazgo sin validar, la respuesta es validar y medir alcance; si dice 'evitar mas dano', es contener.",
+      "fuente": "https://docs.aws.amazon.com/aws-certification/latest/security-specialty-03/security-specialty-03-domain2.html"
+    },
+    {
+      "id": "respuesta-incidentes-t2",
+      "titulo": "Contener una instancia: security group de cuarentena y NACL",
+      "analogia": "Al paciente se le pone en un cuarto de aislamiento con la puerta casi cerrada: solo entra personal autorizado. Pero las conversaciones que ya estaban abiertas siguen hasta que alguien corte la linea desde la garita de la calle.",
+      "concepto": "Para aislar una instancia comprometida se crea un security group de aislamiento con acceso solo desde direcciones concretas (sin ninguna regla abierta a 0.0.0.0/0), se asocia a la instancia y se quitan todas las demas asociaciones de security group. Las conexiones ya rastreadas no se cortan al cambiar el security group: solo se bloquea el trafico futuro. Para cortar de inmediato las conexiones existentes se usa una NACL de la subred, que es sin estado.",
+      "clave_examen": "'Cortar conexiones activas de inmediato' -> NACL (sin estado); el security group con estado no interrumpe conexiones ya rastreadas.",
+      "fuente": "https://docs.aws.amazon.com/guardduty/latest/ug/compromised-ec2.html"
+    },
+    {
+      "id": "respuesta-incidentes-t3",
+      "titulo": "Contener credenciales: revocar sesiones del rol",
+      "analogia": "Si alguien robo un gafete temporal, no basta con cambiar la recepcion: se anulan todos los gafetes emitidos antes de cierta hora y quien lo necesite pide uno nuevo.",
+      "concepto": "Revocar sesiones activas de un rol agrega al rol una politica (AWSRevokeOlderSessions) que niega todo a quienes asumieron el rol antes de ese momento; se basa en la clave de condicion aws:TokenIssueTime. Quien asume el rol despues (aproximadamente 30 segundos tras revocar) no se ve afectado. Se puede aplicar el mismo patron por CLI o SDK con una politica Deny. Las llaves de acceso de un usuario IAM comprometido se desactivan o se rotan, y se revisa en CloudTrail que hizo la credencial.",
+      "clave_examen": "Credencial temporal robada -> 'Revoke active sessions' (Deny por aws:TokenIssueTime); reiniciar la instancia o esperar no invalida las credenciales ya emitidas.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_revoke-sessions.html"
+    },
+    {
+      "id": "respuesta-incidentes-t4",
+      "titulo": "Preservar evidencia: historia clinica y cadena de custodia",
+      "analogia": "La historia clinica no se reescribe ni se tira: se fotocopia y se guarda en un archivo aparte, y primero se anota lo que es volatil porque se borra al apagar el paciente.",
+      "concepto": "Los artefactos forenses incluyen logs, snapshots de EBS y la memoria de la instancia. Un snapshot de EBS es una copia de un volumen en un punto del tiempo y se puede crear por volumen o multi-volumen de una instancia; se crea de forma asincrona. La practica es guardar las copias en una cuenta forense aparte, con acceso restringido, y no terminar ni reinstalar la instancia antes de capturar la evidencia: la memoria se pierde al detener la instancia.",
+      "clave_examen": "'Preservar evidencia' -> snapshot de los volumenes y captura de memoria antes de contener a fondo o terminar; nunca terminar la instancia primero.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-creating-snapshot.html"
+    },
+    {
+      "id": "respuesta-incidentes-t5",
+      "titulo": "Automated Forensics Orchestrator for Amazon EC2: el equipo forense",
+      "analogia": "El equipo forense del hospital toma muestras (memoria y fotos del maletero), aisla al paciente y analiza en una sala aparte, y manda el informe.",
+      "concepto": "Automated Forensics Orchestrator for Amazon EC2 (hoy documentado como Guidance 'for Amazon EC2 and EKS') automatiza el flujo forense desde que se detecta la amenaza: aisla la instancia, captura memoria y disco hacia almacenamiento seguro y lanza herramientas de investigacion. Un flujo de memoria y uno de disco corren en paralelo con Step Functions; el aislamiento usa un nuevo security group que retira el acceso de usuarios, administradores y desarrolladores tras capturar la memoria; el snapshot de EBS se comparte con la cuenta forense; la investigacion corre con documentos de Systems Manager y se avisa por SNS. Lo activa una accion de Security Hub.",
+      "clave_examen": "'Automatizar la captura forense de memoria y disco de una instancia sospechosa' -> Automated Forensics Orchestrator for Amazon EC2.",
+      "fuente": "https://docs.aws.amazon.com/solutions/latest/automated-forensics-orchestrator-for-amazon-ec2/architecture-overview.html"
+    },
+    {
+      "id": "respuesta-incidentes-t6",
+      "titulo": "La ambulancia automatica: EventBridge + Systems Manager, Lambda o Step Functions",
+      "analogia": "Cuando llega un tipo de caso conocido, el despacho (EventBridge) manda sola a la ambulancia correcta. El protocolo de urgencias (runbook) ya esta escrito y las ordenes de trabajo (OpsItems) quedan juntas en un tablero.",
+      "concepto": "Una regla de EventBridge que coincide con un hallazgo puede tener como destino un runbook de Systems Manager Automation (que se puede iniciar como destino de un evento), una funcion Lambda o una maquina de estados de Step Functions. Security Hub CSPM tambien envia a EventBridge los hallazgos asociados a una accion personalizada, hasta 20 hallazgos a la vez, cada uno como un evento. Systems Manager OpsCenter reune en un solo lugar los elementos de trabajo operativos (OpsItems) para investigar y resolverlos, con runbooks de Automation para resolverlos. El rol de servicio del runbook o de la funcion debe tener solo los permisos necesarios.",
+      "clave_examen": "'Responder automaticamente, sin intervencion humana, a un hallazgo' -> regla de EventBridge hacia Automation, Lambda o Step Functions; 'tablero de casos operativos' -> OpsCenter.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-event-bridge.html"
+    },
+    {
+      "id": "respuesta-incidentes-t7",
+      "titulo": "Probar el plan: simulacro con Fault Injection Service y Resilience Hub",
+      "analogia": "El simulacro de emergencia inyecta fallas controladas para ver si el plan funciona; la evaluacion del hospital mide si aguanta una emergencia segun lo que prometio.",
+      "concepto": "AWS Fault Injection Service (FIS) ejecuta experimentos de inyeccion de fallas en tus cargas; un experimento se arma con una plantilla con acciones, objetivos, condiciones de parada (alarmas de CloudWatch que detienen el experimento) y un rol de experimento. FIS realiza acciones reales sobre recursos reales: se recomienda planear y probar primero en preproduccion. AWS Resilience Hub define objetivos de resiliencia con una politica de RTO y RPO, evalua la aplicacion contra ellos y permite crear y ejecutar experimentos de FIS.",
+      "clave_examen": "'Validar que el plan funciona inyectando fallas' -> FIS con condiciones de parada; 'evaluar contra RTO/RPO' -> Resilience Hub.",
+      "fuente": "https://docs.aws.amazon.com/fis/latest/userguide/experiment-templates.html"
+    },
+    {
+      "id": "respuesta-incidentes-t8",
+      "titulo": "Application Recovery Controller: desviar las ambulancias",
+      "analogia": "Cuando un barrio del hospital falla, el tablero desvia temporalmente a las ambulancias a otro barrio sano; si falla una ciudad entera, coordina el cambio a otro hospital.",
+      "concepto": "Amazon Application Recovery Controller (ARC) ofrece recuperacion multi-AZ con zonal shift y zonal autoshift (mueven temporalmente el trafico de una AZ afectada a las sanas; el zonal shift es manual y temporal, con expiracion de hasta tres dias) y recuperacion multi-Region con routing control, Region switch y readiness check. Es continuidad de la aplicacion, no sustituye a contener ni a investigar un incidente de seguridad.",
+      "clave_examen": "'Sacar trafico de una AZ con problemas' -> zonal shift; 'recuperarse tras comprometer credenciales' no es ARC.",
+      "fuente": "https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html"
+    },
+    {
+      "id": "respuesta-incidentes-t9",
+      "titulo": "Causa raiz: el especialista que reconstruye el caso",
+      "analogia": "Con el paciente estable, el especialista reconstruye el caso completo: como entro el problema, por donde se movio y que mas toco; despues se restaura desde la ultima copia sana.",
+      "concepto": "Para la causa raiz se usan Detective (grupos de hallazgos y visualizaciones sobre el behavior graph), CloudTrail para ver las llamadas de API de la credencial implicada y los logs capturados. Para recuperar, se restaura desde un respaldo de un punto anterior a la infeccion (ver recuperacion-desastres) y se corrige la brecha para que no se repita.",
+      "clave_examen": "'Como entro el atacante' o 'alcance real' -> Detective y CloudTrail; 'volver a un estado sano' -> restaurar un respaldo previo al incidente.",
+      "fuente": "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html"
+    },
+    {
+      "id": "respuesta-incidentes-t10",
+      "titulo": "Casos tipicos: credencial filtrada, instancia comprometida, bucket expuesto",
+      "analogia": "Cada tipo de caso tiene su protocolo: pulsera robada, paciente contagioso, caja de datos abierta a la calle.",
+      "concepto": "GuardDuty documenta pasos de remediacion segun el recurso: instancia EC2 potencialmente comprometida (identificar, buscar malware, aislar con security group, investigar el origen), credenciales de AWS comprometidas (identificar la entidad, revisar con CloudTrail como se pidieron y que permisos tiene, y revocar), bucket de S3 y otros. Si el comportamiento que genero el hallazgo era esperado en tu entorno, se considera una regla de supresion.",
+      "clave_examen": "Elige la remediacion segun el recurso del hallazgo; si era comportamiento esperado, supresion y no contencion.",
+      "fuente": "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_remediate.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "respuesta-incidentes-p1",
+      "despues_de": "respuesta-incidentes-t2",
+      "pregunta_libre": "Cambiaste el security group de una instancia comprometida por uno de aislamiento, pero una conexion de exfiltracion sigue activa. ¿Por que y como la cortas?",
+      "respuesta": "Porque las conexiones ya rastreadas por el security group no se interrumpen al cambiarlo; solo se bloquea el trafico nuevo. Se corta con una regla de denegacion en la NACL de la subred, que es sin estado.",
+      "nucleo": "Conexiones rastreadas siguen; NACL con Deny las corta"
+    },
+    {
+      "id": "respuesta-incidentes-p2",
+      "despues_de": "respuesta-incidentes-t3",
+      "pregunta_libre": "Las credenciales temporales de un rol se filtraron. ¿Como invalidas todas las sesiones ya emitidas sin borrar el rol?",
+      "respuesta": "Con 'Revoke active sessions', que agrega una politica de denegacion basada en aws:TokenIssueTime a las sesiones emitidas antes de ese momento.",
+      "nucleo": "Revocar sesiones activas (Deny por aws:TokenIssueTime)"
+    },
+    {
+      "id": "respuesta-incidentes-p3",
+      "despues_de": "respuesta-incidentes-t6",
+      "pregunta_libre": "Quieres que un hallazgo de cripto-mineria aisle la instancia solo, sin que nadie lo apruebe. ¿Que piezas armas?",
+      "respuesta": "Una regla de EventBridge que coincida con el hallazgo y apunte a un runbook de Systems Manager Automation, una Lambda o una Step Functions que asocie el security group de aislamiento, con un rol de servicio de minimo privilegio.",
+      "nucleo": "EventBridge hacia Automation/Lambda/Step Functions que aisla"
+    },
+    {
+      "id": "respuesta-incidentes-p4",
+      "despues_de": "respuesta-incidentes-t7",
+      "pregunta_libre": "¿Para que sirven las condiciones de parada en un experimento de FIS?",
+      "respuesta": "Son alarmas de CloudWatch que detienen el experimento si el rendimiento cae por debajo de un umbral aceptable, para que la falla inyectada no cause mas dano del previsto.",
+      "nucleo": "Alarma que detiene el experimento"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Security group de aislamiento",
+      "b": "NACL",
+      "a_es": "Cuarto de aislamiento (portero de cada casa): bloquea lo nuevo, pero no corta conversaciones ya abiertas",
+      "b_es": "Garita de la calle: sin estado, corta tambien las conexiones ya abiertas",
+      "como_distinguir": "¿Aislar la instancia? Security group. ¿Cortar de inmediato conexiones existentes? NACL."
+    },
+    {
+      "a": "Fault Injection Service",
+      "b": "Resilience Hub",
+      "a_es": "Simulacro que inyecta fallas controladas de verdad",
+      "b_es": "Evaluacion del hospital contra los tiempos de recuperacion prometidos (RTO/RPO)",
+      "como_distinguir": "¿Inyectar una falla y observar? FIS. ¿Evaluar contra una politica de RTO/RPO? Resilience Hub."
+    },
+    {
+      "a": "Revocar sesiones del rol",
+      "b": "Eliminar el rol",
+      "a_es": "Anular todas las pulseras de visita emitidas antes de una hora y mantener la puerta para pulseras nuevas",
+      "b_es": "Demoler la puerta: se rompen las cargas legitimas y se pierde contexto de investigacion",
+      "como_distinguir": "¿Contener sin romper? Revocar sesiones. Eliminar el rol solo cuando ya no se necesita."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "respuesta-incidentes-m1",
+      "dominio": "SCS-2",
+      "seleccion": 1,
+      "enunciado": "GuardDuty reports that a production EC2 instance is communicating with a known command-and-control server. The analyst replaced the instance's security groups with an isolation security group that has no rules open to 0.0.0.0/0, but the exfiltration connection to the external IP address is still active. The instance must NOT be stopped or terminated because forensic memory has not been captured yet. What should the analyst do to stop the existing connection immediately?",
+      "enunciado_es": "GuardDuty informa que una instancia EC2 de producción se comunica con un servidor de comando y control conocido. El analista reemplazó los security groups de la instancia por un security group de aislamiento sin reglas abiertas a 0.0.0.0/0, pero la conexión de exfiltración hacia la dirección IP externa sigue activa. La instancia NO debe detenerse ni terminarse porque aún no se capturó la memoria forense. ¿Qué debe hacer el analista para detener de inmediato la conexión existente?",
+      "opciones": {
+        "A": "Add a deny rule for the external IP address to the network ACL of the instance's subnet",
+        "B": "Remove all rules from the isolation security group and wait for the connection to close",
+        "C": "Stop the instance so the connection is dropped, then capture memory",
+        "D": "Detach the instance's IAM role to block the traffic"
+      },
+      "opciones_es": {
+        "A": "Agregar una regla de denegación para la dirección IP externa en la network ACL de la subred de la instancia",
+        "B": "Quitar todas las reglas del security group de aislamiento y esperar a que la conexión se cierre",
+        "C": "Detener la instancia para que la conexión se corte y luego capturar la memoria",
+        "D": "Desasociar el rol de IAM de la instancia para bloquear el tráfico"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "existing connection ... immediately",
+      "explicacion": "El cuarto de aislamiento (security group) solo frena lo nuevo; las conversaciones ya abiertas siguen. La garita de la calle (NACL, sin estado) con una regla Deny corta la linea ya abierta sin tocar al paciente.",
+      "distractores": {
+        "B": "Las conexiones rastreadas persisten hasta que expiren; esperar no es inmediato y no corta nada.",
+        "C": "Detener la instancia pierde la memoria volatil que se queria capturar.",
+        "D": "El rol de IAM controla llamadas a AWS, no el trafico de red hacia una IP externa."
+      },
+      "regla": "Cortar conexiones ya abiertas -> NACL con Deny (sin estado); el security group con estado solo bloquea trafico nuevo.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html"
+    },
+    {
+      "id": "respuesta-incidentes-m2",
+      "dominio": "SCS-2",
+      "seleccion": 1,
+      "enunciado": "Temporary credentials of an IAM role used by an application were exposed in a public repository 40 minutes ago, and CloudTrail shows calls with them from an unknown IP address. The security team must invalidate every session already issued from the role immediately, while allowing the application to obtain new credentials afterwards and keeping the role for the investigation. What should the team do?",
+      "enunciado_es": "Las credenciales temporales de un rol de IAM usado por una aplicación se expusieron en un repositorio público hace 40 minutos, y CloudTrail muestra llamadas con ellas desde una dirección IP desconocida. El equipo de seguridad debe invalidar de inmediato todas las sesiones ya emitidas por el rol, permitiendo después que la aplicación obtenga credenciales nuevas y conservando el rol para la investigación. ¿Qué debe hacer el equipo?",
+      "opciones": {
+        "A": "Use Revoke active sessions on the role, which attaches a policy that denies sessions issued before that time based on aws:TokenIssueTime",
+        "B": "Delete the role and recreate it with the same name",
+        "C": "Rotate the access keys of the IAM user that created the role",
+        "D": "Wait for the credentials to expire and add an alarm for the unknown IP address"
+      },
+      "opciones_es": {
+        "A": "Usar Revoke active sessions en el rol, que adjunta una política que niega las sesiones emitidas antes de ese momento según aws:TokenIssueTime",
+        "B": "Eliminar el rol y recrearlo con el mismo nombre",
+        "C": "Rotar las access keys del usuario de IAM que creó el rol",
+        "D": "Esperar a que las credenciales expiren y agregar una alarma para la dirección IP desconocida"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "invalidate every session already issued ... keeping the role",
+      "explicacion": "Se anulan todas las pulseras de visita emitidas antes de ahora; la puerta sigue y quien la necesite recibe pulsera nueva. Demoler la puerta o esperar deja abierto el hueco o pierde el contexto.",
+      "distractores": {
+        "B": "Se pierde el rol y su historial de investigacion y se interrumpe la aplicacion; ademas, recrearlo no es la forma de anular sesiones.",
+        "C": "Las access keys del usuario no son las credenciales temporales del rol expuesto.",
+        "D": "Mientras no expiren siguen siendo validas y un atacante las sigue usando; una alarma detecta pero no contiene."
+      },
+      "regla": "Credencial temporal expuesta -> revocar sesiones activas del rol (Deny por aws:TokenIssueTime); conservar el rol para investigar.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_revoke-sessions.html"
+    },
+    {
+      "id": "respuesta-incidentes-m3",
+      "dominio": "SCS-2",
+      "seleccion": 2,
+      "enunciado": "A security team wants a GuardDuty cryptocurrency-mining finding on an EC2 instance to automatically move the instance to an isolation security group within seconds, without waiting for an analyst, and without terminating the instance. Which TWO components should the team use? (Select TWO)",
+      "enunciado_es": "Un equipo de seguridad quiere que un hallazgo de minería de criptomonedas de GuardDuty sobre una instancia EC2 mueva automáticamente la instancia a un security group de aislamiento en segundos, sin esperar a un analista y sin terminar la instancia. ¿Qué DOS componentes debe usar el equipo? (Elige DOS)",
+      "opciones": {
+        "A": "An Amazon EventBridge rule that matches the GuardDuty finding type",
+        "B": "A Systems Manager Automation runbook or Lambda function, with a least-privilege service role, that associates the isolation security group with the instance",
+        "C": "A CloudWatch alarm on CPUUtilization that terminates the instance through an Auto Scaling policy",
+        "D": "An Amazon Inspector scan scheduled every hour that deletes the instance if vulnerable",
+        "E": "An Amazon Macie job that reads the instance's EBS volume for secrets"
+      },
+      "opciones_es": {
+        "A": "Una regla de Amazon EventBridge que coincida con el tipo de hallazgo de GuardDuty",
+        "B": "Un runbook de Systems Manager Automation o una función Lambda, con un rol de servicio de mínimo privilegio, que asocie a la instancia el security group de aislamiento",
+        "C": "Una alarma de CloudWatch sobre CPUUtilization que termine la instancia mediante una política de Auto Scaling",
+        "D": "Un escaneo de Amazon Inspector programado cada hora que elimine la instancia si es vulnerable",
+        "E": "Un trabajo de Amazon Macie que lea el volumen EBS de la instancia en busca de secretos"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "automatically ... without terminating",
+      "explicacion": "El despacho (EventBridge) detecta el tipo de caso y manda la ambulancia automatica (Automation o Lambda) que aisla al paciente, sin demoler la camilla y conservando la evidencia.",
+      "distractores": {
+        "C": "Terminar destruye evidencia, y una alarma de CPU no distingue un hallazgo de minado de una carga normal.",
+        "D": "Inspector busca vulnerabilidades, no reacciona a un hallazgo de GuardDuty ni aisla; ademas elimina evidencia.",
+        "E": "Macie descubre datos sensibles en S3, no en volumenes EBS, y no aisla nada."
+      },
+      "regla": "Remediar automaticamente un hallazgo -> EventBridge (regla sobre el hallazgo) + Automation/Lambda/Step Functions con rol de minimo privilegio; aislar, no terminar.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-event-bridge.html"
+    },
+    {
+      "id": "respuesta-incidentes-m4",
+      "dominio": "SCS-2",
+      "seleccion": 2,
+      "enunciado": "A compromised EC2 instance contains evidence needed for a legal investigation. The security team must preserve forensic artifacts and keep the chain of custody. Which TWO actions should the team take? (Select TWO)",
+      "enunciado_es": "Una instancia EC2 comprometida contiene evidencia necesaria para una investigación legal. El equipo de seguridad debe preservar los artefactos forenses y mantener la cadena de custodia. ¿Qué DOS acciones debe realizar el equipo? (Elige DOS)",
+      "opciones": {
+        "A": "Capture the volatile memory of the running instance before isolating or stopping it",
+        "B": "Create EBS snapshots of the instance's volumes and share them with a dedicated forensic account with restricted access",
+        "C": "Terminate the instance and launch a clean one from the same AMI so the investigation starts fresh",
+        "D": "Run an antivirus tool on the instance that automatically deletes the files it flags",
+        "E": "Reinstall the operating system to remove the attacker's persistence and then take a snapshot"
+      },
+      "opciones_es": {
+        "A": "Capturar la memoria volátil de la instancia en ejecución antes de aislarla o detenerla",
+        "B": "Crear snapshots de EBS de los volúmenes de la instancia y compartirlos con una cuenta forense dedicada con acceso restringido",
+        "C": "Terminar la instancia y lanzar una limpia desde la misma AMI para que la investigación empiece de cero",
+        "D": "Ejecutar en la instancia una herramienta antivirus que elimine automáticamente los archivos que marque",
+        "E": "Reinstalar el sistema operativo para eliminar la persistencia del atacante y luego tomar un snapshot"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "preserve forensic artifacts and keep the chain of custody",
+      "explicacion": "Primero se anota lo volatil (memoria) y se fotocopia la historia clinica (snapshots) a un archivo aparte con acceso restringido. Tirar al paciente o borrar archivos destruye la prueba.",
+      "distractores": {
+        "C": "Terminar la instancia elimina la memoria y puede perder datos del disco antes de capturarlos.",
+        "D": "Borrar archivos altera la evidencia.",
+        "E": "Reinstalar destruye el estado que se debe analizar; el snapshot ya no representaria el incidente."
+      },
+      "regla": "Preservar evidencia -> memoria primero, snapshots de EBS a una cuenta forense restringida; nunca terminar, reinstalar ni borrar antes de capturar.",
+      "fuente": "https://docs.aws.amazon.com/solutions/latest/automated-forensics-orchestrator-for-amazon-ec2/architecture-overview.html"
+    },
+    {
+      "id": "respuesta-incidentes-m5",
+      "dominio": "SCS-2",
+      "seleccion": 1,
+      "enunciado": "A company has an automated runbook that replaces failed instances and notifies the on-call team. The security team wants to validate in production that the runbook really works by injecting instance failures, and wants the test to stop automatically if customer-facing latency exceeds an agreed threshold. Which approach meets these requirements?",
+      "enunciado_es": "Una empresa tiene un runbook automatizado que reemplaza instancias fallidas y avisa al equipo de guardia. El equipo de seguridad quiere validar en producción que el runbook realmente funciona inyectando fallas en instancias, y que la prueba se detenga automáticamente si la latencia que ven los clientes supera un umbral acordado. ¿Qué enfoque cumple estos requisitos?",
+      "opciones": {
+        "A": "Run an AWS Fault Injection Service experiment with the instance-failure action and a CloudWatch latency alarm as a stop condition",
+        "B": "Create an AWS Resilience Hub resiliency policy with RTO and RPO targets and run an assessment",
+        "C": "Generate GuardDuty sample findings and confirm that the notification is received",
+        "D": "Stop instances manually from the console during business hours and watch the dashboards"
+      },
+      "opciones_es": {
+        "A": "Ejecutar un experimento de AWS Fault Injection Service con la acción de falla de instancias y una alarma de latencia de CloudWatch como condición de parada",
+        "B": "Crear una política de resiliencia de AWS Resilience Hub con objetivos de RTO y RPO y ejecutar una evaluación",
+        "C": "Generar hallazgos de muestra de GuardDuty y confirmar que se recibe la notificación",
+        "D": "Detener instancias manualmente desde la consola en horario laboral y observar los paneles"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "injecting instance failures ... stop automatically",
+      "explicacion": "El simulacro de emergencia (FIS) inyecta la falla de verdad y la condicion de parada es la alarma que lo frena si el paciente empeora. La evaluacion de Resilience Hub mide contra objetivos, pero no inyecta fallas.",
+      "distractores": {
+        "B": "Resilience Hub evalua la aplicacion contra RTO/RPO; no inyecta la falla que valida el runbook en produccion.",
+        "C": "Los hallazgos de muestra prueban la deteccion y las notificaciones, no la recuperacion de instancias.",
+        "D": "Es una prueba manual sin guardrails ni parada automatica."
+      },
+      "regla": "Validar un plan inyectando fallas -> FIS con condiciones de parada (alarma de CloudWatch); evaluar contra RTO/RPO -> Resilience Hub.",
+      "fuente": "https://docs.aws.amazon.com/fis/latest/userguide/experiment-templates.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "vpc",
+    "pregunta": "Para aislar a un paciente o cortar un contagio, el hospital depende de las calles del condominio. ¿Como se decide que casa habla con que casa, y que registro prueba quien paso por cada calle?"
+  },
+  "reglas": [
+    "Hallazgo sin validar -> validar y medir alcance primero; despues contener; despues erradicar y recuperar.",
+    "Aislar una instancia -> security group de aislamiento; cortar conexiones ya abiertas -> NACL con Deny.",
+    "Credencial temporal comprometida -> revocar sesiones activas del rol (aws:TokenIssueTime); llaves de usuario -> desactivar o rotar; revisar CloudTrail.",
+    "Preservar evidencia -> memoria primero, snapshots de EBS a una cuenta forense restringida; no terminar ni reinstalar antes de capturar.",
+    "Respuesta automatica -> regla de EventBridge hacia Systems Manager Automation, Lambda o Step Functions con rol de minimo privilegio.",
+    "Probar el plan -> Fault Injection Service con condiciones de parada; evaluar contra RTO/RPO -> Resilience Hub; sacar trafico de una AZ -> ARC zonal shift.",
+    "Causa raiz -> Detective y CloudTrail; recuperar -> respaldo previo al incidente."
+  ],
+  "elementos_nuevos": {
+    "Security group de aislamiento": "El cuarto de aislamiento: casi cerrado, solo entra personal autorizado, pero no corta las conversaciones que ya estaban abiertas",
+    "Revocar sesiones activas": "Anular todas las pulseras de visita emitidas antes de una hora, dejando la puerta abierta para pulseras nuevas",
+    "Condicion de parada (FIS)": "El monitor del simulacro que lo detiene solo si el paciente de prueba empeora de verdad",
+    "Zonal shift (ARC)": "Desviar temporalmente las ambulancias de un barrio con problemas a los barrios sanos",
+    "Security Hub custom action": "El boton de la central de alarmas que manda un informe elegido directo a la ambulancia automatica"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/security-specialty-03/security-specialty-03-domain2.html",
+    "https://docs.aws.amazon.com/guardduty/latest/ug/compromised-ec2.html",
+    "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_remediate.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_revoke-sessions.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-creating-snapshot.html",
+    "https://docs.aws.amazon.com/solutions/latest/automated-forensics-orchestrator-for-amazon-ec2/architecture-overview.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-event-bridge.html",
+    "https://docs.aws.amazon.com/fis/latest/userguide/experiment-templates.html",
+    "https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html",
+    "https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html"
+  ]
+}

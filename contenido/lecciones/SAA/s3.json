@@ -1,0 +1,395 @@
+{
+  "modulo": "s3",
+  "examen": "SAA",
+  "orden": 9,
+  "titulo": "Almacenamiento de objetos: S3",
+  "imagen": "Bodega de casilleros",
+  "dominios": ["SAA-1", "SAA-2", "SAA-3", "SAA-4"],
+  "objetivo": "Disenar el uso de S3 segun patron de acceso, resiliencia, seguridad y costo: elegir clase y reglas de ciclo de vida, replicar, cifrar, controlar el acceso y acelerar las cargas.",
+  "tareas_guia": [
+    "1.3 Determinar controles de seguridad de datos adecuados: cifrado en reposo, politicas de acceso, ciclo de vida y proteccion, respaldos y replicacion",
+    "2.2 Disenar arquitecturas altamente disponibles y tolerantes a fallas: opciones de almacenamiento (durabilidad, replicacion), proteger la durabilidad y disponibilidad de los datos",
+    "3.1 Determinar soluciones de almacenamiento de alto rendimiento y escalables: tipos de almacenamiento (objeto, archivo, bloque)",
+    "4.1 Disenar almacenamiento optimizado en costo: acceso (por ejemplo Requester Pays), niveles de almacenamiento, ciclos de vida de los datos, administrar ciclos de vida de objetos S3",
+    "Lista in-scope: Amazon S3, Amazon S3 Glacier"
+  ],
+  "calentamiento": [
+    {
+      "id": "s3-c1",
+      "pregunta": "Subes una caja nueva a la bodega y de inmediato la pides. ¿Que obtienes?",
+      "opciones": {"A": "La caja nueva, siempre", "B": "A veces la version anterior mientras se actualiza", "C": "Un aviso de que espere unos minutos"},
+      "correctas": ["A"],
+      "explicacion": "La bodega ofrece consistencia fuerte de lectura tras escritura: apenas confirma la subida, cualquier lectura devuelve la caja nueva."
+    },
+    {
+      "id": "s3-c2",
+      "pregunta": "Una caja se saca una vez por trimestre pero, cuando se pide, debe llegar en milisegundos. ¿Donde la guardas?",
+      "opciones": {"A": "En la boveda Glacier Deep Archive", "B": "En la boveda con mostrador rapido (Glacier Instant Retrieval)", "C": "En la bodega del centro (Standard)"},
+      "correctas": ["B"],
+      "explicacion": "Las bovedas de las afueras con mostrador rapido (Instant Retrieval) son baratas y entregan en milisegundos. Deep Archive hay que pedirla y tarda horas."
+    },
+    {
+      "id": "s3-c3",
+      "pregunta": "Quieres que cada caja nueva se copie sola a otra bodega. ¿Que debe estar activado en las dos bodegas?",
+      "opciones": {"A": "Versioning", "B": "Static website", "C": "Transfer Acceleration"},
+      "correctas": ["A"],
+      "explicacion": "La replicacion necesita guardar versiones de las cajas en la bodega de origen y en la de destino (Versioning activado en ambas)."
+    },
+    {
+      "id": "s3-c4",
+      "pregunta": "Un cliente de otra empresa retira cajas de tu bodega y quieres que el pague el transporte. ¿Que usas?",
+      "opciones": {"A": "Requester Pays", "B": "Block Public Access", "C": "Lifecycle"},
+      "correctas": ["A"],
+      "explicacion": "Con Requester Pays el costo de las solicitudes y del traslado lo asume quien retira la caja; tu solo pagas el almacenamiento."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "s3-t1",
+      "titulo": "Repaso: consistencia y lo que hay que saber del bucket",
+      "analogia": "La bodega confirma cada entrega y salida al instante: si subes una caja y la pides enseguida, te dan la nueva; si la tiras y la pides, ya no esta. Pero los reglamentos de la bodega (la configuracion del bucket) tardan un poco mas en difundirse.",
+      "concepto": "S3 ofrece consistencia fuerte de lectura despues de escritura para PUT y DELETE de objetos en todas las Regiones, incluidos los sobrescritos, y tambien para listados, ACL, etiquetas y metadatos. Las actualizaciones a una misma clave son atomicas, pero no hay bloqueo de objetos para escritores concurrentes: gana la ultima escritura. Las configuraciones del bucket son eventualmente consistentes (tras habilitar Versioning por primera vez conviene esperar unos 15 minutos antes de escribir). El nombre del bucket es unico en un espacio global por particion y los objetos no salen de su Region salvo que los repliques.",
+      "clave_examen": "'Lectura inmediata tras escribir' = consistencia fuerte (ya no hay consistencia eventual en objetos). 'Dos escritores a la misma clave' = gana el ultimo; si importa, bloqueo propio en la aplicacion.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html"
+    },
+    {
+      "id": "s3-t2",
+      "titulo": "Elegir la clase: patron de acceso y resiliencia",
+      "analogia": "Cada bodega tiene su precio de guardar y su precio de sacar. La del centro (Standard) cobra mas por guardar y nada por sacar; la de poco uso (IA) cobra menos por guardar pero cobra cada caja que sacas y exige quedarse al menos 30 dias; las bovedas piden 90 o 180 dias. Y si la bodega esta en un solo barrio, se pierde si ese barrio se apaga.",
+      "concepto": "Standard (3 o mas AZ, sin minimos). Standard-IA y One Zone-IA: acceso infrecuente con milisegundos, 30 dias minimos, 128 KB minimos facturables, cobro por GB recuperado; One Zone-IA usa una sola AZ (disponibilidad de diseno 99.5 %) y no resiste la perdida de la AZ. Glacier Instant Retrieval: acceso trimestral con milisegundos, 90 dias minimos. Glacier Flexible Retrieval: acceso anual, de minutos a horas, 90 dias minimos. Deep Archive: menos de una vez al ano, horas, 180 dias minimos. Todas, salvo One Zone-IA y Express One Zone, resisten la perdida de una AZ. Reduced Redundancy no se recomienda.",
+      "clave_examen": "'Unica copia, milisegundos, acceso mensual' = Standard-IA. 'Recreable / replica' = One Zone-IA. 'Trimestral con milisegundos' = Glacier Instant Retrieval. 'Archivo de anos, horas de espera, lo mas barato' = Deep Archive.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html"
+    },
+    {
+      "id": "s3-t3",
+      "titulo": "Intelligent-Tiering o Lifecycle: quien mueve las cajas",
+      "analogia": "Con Lifecycle escribes tu las mudanzas por edad (a los 30 dias a la bodega de poco uso). Con Intelligent-Tiering el encargado mira cuanto se usa cada caja y la mueve solo, a cambio de una pequena cuota por caja, y no cobra por sacar. Las cajas muy pequenas ni las cuenta.",
+      "concepto": "Intelligent-Tiering mueve objetos entre Frequent Access, Infrequent Access (30 dias sin acceso) y Archive Instant Access (90 dias), sin cargos de recuperacion y con una tarifa mensual de monitoreo por objeto. Hay dos niveles de archivo opcionales (Archive Access desde 90 dias y Deep Archive Access desde 180) que exigen restaurar el objeto antes de leerlo. Los objetos de menos de 128 KB no se monitorean y se quedan en Frequent Access. Con Lifecycle, por defecto los objetos de menos de 128 KB no transicionan, y hacia IA el minimo es de 30 dias.",
+      "clave_examen": "'Patron de acceso impredecible, sin cargos de recuperacion' = Intelligent-Tiering. 'Datos con edad conocida (logs a los 30, archivo a los 90)' = Lifecycle. Muchos objetos diminutos = ojo con el minimo de 128 KB.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html"
+    },
+    {
+      "id": "s3-t4",
+      "titulo": "Glacier: restaurar antes de leer y cuanto tarda",
+      "analogia": "En las bovedas lejanas la caja no sale al mostrador: hay que pedir que la traigan. Pedirla con urgencia cuesta mas y tarda menos; pedirla a granel es lo mas barato y lo mas lento. La boveda mas lejana (Deep Archive) no tiene el servicio urgente.",
+      "concepto": "En Glacier Flexible Retrieval y Deep Archive hay que restaurar el objeto con RestoreObject antes de leerlo. Tiempos tipicos en Flexible: Expedited 1 a 5 minutos (objetos de menos de 250 MB), Standard 3 a 5 horas, Bulk 5 a 12 horas. En Deep Archive: Standard hasta 12 horas, Bulk hasta 48 horas, sin Expedited. Son tiempos tipicos, no un SLA, y Expedited depende de la demanda: la capacidad aprovisionada garantiza disponibilidad. Glacier Instant Retrieval no requiere restaurar.",
+      "clave_examen": "'Necesito el archivo en minutos de forma ocasional' = Flexible Retrieval con Expedited. 'Lo mas barato, 12-48 horas esta bien' = Deep Archive Bulk. 'Milisegundos' = Instant Retrieval.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html"
+    },
+    {
+      "id": "s3-t5",
+      "titulo": "Replicacion: CRR, SRR, Batch y 15 minutos",
+      "analogia": "La copia automatica a otra bodega solo cubre las cajas que llegan despues de armar la regla; para las que ya estaban hay que mandar a una cuadrilla (Batch Replication). Tirar una caja no tira la copia por defecto, y si quieres garantia de que la copia llega en 15 minutos pagas el servicio urgente (RTC).",
+      "concepto": "La replicacion en vivo (CRR entre Regiones, SRR en la misma Region, entre cuentas o hacia varios destinos) copia de forma asincrona solo objetos nuevos o actualizados; requiere Versioning en origen y destino. Los objetos previos, los que fallaron y las replicas de replicas solo se copian con S3 Batch Replication. Por defecto no se replican los delete markers y tampoco el borrado de una version concreta (proteccion contra borrados maliciosos). S3 Replication Time Control da un SLA de 15 minutos. Con replicacion bidireccional y replica modification sync se mantienen en sincronia objetos y metadatos, y con un Multi-Region Access Point se pueden controlar los failovers.",
+      "clave_examen": "'Objetos existentes + nuevos a otra Region' = replicacion en vivo + Batch Replication. 'Cumplimiento con tiempo predecible' = RTC. 'Agregar logs de varias cuentas en un bucket de la misma Region' = SRR.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html"
+    },
+    {
+      "id": "s3-t6",
+      "titulo": "Acceso a escala: Block Public Access, access points y ACLs",
+      "analogia": "La bodega nace cerrada y con el candado general puesto. Para que muchos equipos usen la misma bodega sin un reglamento gigante en la puerta, se abren ventanillas con nombre (access points), cada una con su propio reglamento y, si hace falta, solo atendiendo a quienes vienen desde dentro del condominio. Las listas viejas por caja (ACLs) se dejan apagadas.",
+      "concepto": "Los buckets y objetos son privados por defecto, Block Public Access viene activado y las ACL estan deshabilitadas por defecto (Object Ownership con 'bucket owner enforced': el dueno del bucket es dueno de todos los objetos). Una bucket policy es una politica basada en recurso, limitada a 20 KB. Los access points son endpoints de red con nombre y politica propia para datasets compartidos a escala; se pueden restringir a una VPC y tienen su propio Block Public Access. IAM Access Analyzer para S3 evalua si las politicas dan mas acceso del previsto. Para acceso temporal a un objeto privado se usa una presigned URL.",
+      "clave_examen": "'Muchos equipos, accesos distintos al mismo bucket' = access points. 'Evitar exposicion publica accidental' = Block Public Access. 'Politica de bucket demasiado larga' = access points (limite de 20 KB).",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points.html"
+    },
+    {
+      "id": "s3-t7",
+      "titulo": "Cifrado: SSE-S3 por defecto, SSE-KMS y Bucket Keys",
+      "analogia": "Cada caja nueva ya sale con el candado que pone la propia bodega (SSE-S3). Si necesitas que las llaves las controle el cerrajero con su libro de actas (KMS), pides ese candado, pero cada vez que abres una caja el cerrajero cobra por consulta; una llave por bodega (Bucket Key) reduce las consultas.",
+      "concepto": "Desde 2023 todas las cargas nuevas se cifran con SSE-S3 (AES-256) sin costo y sin poder desactivarlo, y no cifra retroactivamente. Con SSE-KMS controlas la llave (politicas de llave y auditoria en CloudTrail), pero S3 llama a KMS en cada solicitud; un S3 Bucket Key puede reducir el costo de solicitudes a KMS hasta un 99 %. No aplica retroactivamente (se usa CopyObject para objetos existentes), no es compatible con DSSE-KMS y cambia el contexto de cifrado del ARN del objeto al del bucket, asi que las politicas que dependan del ARN del objeto deben actualizarse. SSE-C usa llaves que aporta el cliente.",
+      "clave_examen": "'Debe auditar y controlar la llave, y el costo de KMS es alto' = SSE-KMS con Bucket Key. 'Solo cifrado, sin administracion' = SSE-S3.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html"
+    },
+    {
+      "id": "s3-t8",
+      "titulo": "Proteger de borrados: Versioning y Object Lock",
+      "analogia": "Versioning deja la caja original debajo de una etiqueta de 'tirada' y se puede recuperar. Object Lock sella la caja: en modo compliance ni el dueno del edificio la abre antes de la fecha; en modo governance solo la abre quien tenga permiso especial; el legal hold es un sello sin fecha.",
+      "concepto": "Versioning guarda cada version de un objeto; un DELETE agrega un delete marker y se pueden restaurar versiones anteriores. Object Lock aplica el modelo WORM y exige Versioning. Retencion en modo compliance: nadie, ni root, puede borrar o acortar la retencion; modo governance: pueden hacerlo quienes tengan permisos especiales; legal hold no tiene fecha de vencimiento. Las versiones anteriores generan costo de almacenamiento, asi que se combina con reglas de Lifecycle para expirarlas. La replicacion no copia por defecto los delete markers ni el borrado de una version concreta.",
+      "clave_examen": "'Recuperar un objeto sobrescrito o borrado' = Versioning. 'Cumplimiento WORM, ni el root puede borrar' = Object Lock compliance.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html"
+    },
+    {
+      "id": "s3-t9",
+      "titulo": "Rendimiento: multipart, prefijos, Transfer Acceleration y Express One Zone",
+      "analogia": "Las cajas enormes se mandan en partes que viajan en paralelo y, si una se pierde, solo se repite esa. Cada pasillo (prefijo) atiende un ritmo propio de pedidos, y repartir la carga entre pasillos escala. Para clientes lejanos se entrega la caja en el kiosco mas cercano. Y para quien necesita la ventanilla mas veloz, hay una bodega de un solo barrio con atencion de milisegundos.",
+      "concepto": "Una sola operacion PUT admite hasta 5 GB; multipart (recomendado desde 100 MB) usa hasta 10,000 partes de 5 MiB a 5 GiB, en paralelo y con reintentos individuales; las partes incompletas se cobran, por lo que se agrega una regla de Lifecycle de abortar cargas multipart incompletas. S3 escala por prefijo (la documentacion vigente habla de al menos 3,500 escrituras y 11,000 lecturas por segundo por prefijo particionado; material antiguo dice 5,500 lecturas) y no limita el numero de prefijos. Transfer Acceleration usa las edge locations de CloudFront para cargas de larga distancia. S3 Express One Zone con directory buckets ofrece acceso consistente de un digito de milisegundos en una sola AZ.",
+      "clave_examen": "'Archivos muy grandes, cargas lentas' = multipart. 'Usuarios globales cargan a un bucket' = Transfer Acceleration. 'Latencia de un digito de milisegundos en una sola AZ' = Express One Zone.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html"
+    },
+    {
+      "id": "s3-t10",
+      "titulo": "Costo de acceso y visibilidad: Requester Pays, Storage Lens e Inventory",
+      "analogia": "Con Requester Pays el que retira la caja paga el transporte, pero debe identificarse: no atienden a anonimos. Para saber que cajas conviene mudar, la bodega ofrece un analisis de cuanto se usa cada tipo (Storage Class Analysis), un tablero de toda la bodega (Storage Lens) y un inventario por caja (Inventory).",
+      "concepto": "Con Requester Pays el solicitante paga solicitudes y transferencia; todas las solicitudes deben estar autenticadas y el acceso anonimo no es posible (el solicitante envia el encabezado de requester-payer). Storage Class Analysis ayuda a decidir cuando pasar datos a una clase mas barata; S3 Storage Lens da mas de 60 metricas de uso y actividad con tableros por organizacion, cuenta, Region, bucket o prefijo; S3 Inventory lista objetos y metadatos (por ejemplo estado de replicacion y cifrado).",
+      "clave_examen": "'El socio descarga y debe pagar sus propias solicitudes y transferencia' = Requester Pays. 'Decidir cuando mover a IA' = Storage Class Analysis. 'Vision de toda la organizacion' = Storage Lens.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/RequesterPaysBuckets.html"
+    },
+    {
+      "id": "s3-t11",
+      "titulo": "Eventos, Object Lambda y otros tipos de bucket",
+      "analogia": "La bodega puede avisar al apartado postal (SQS), a la circular (SNS) o al taxi (Lambda) cada vez que cambia una caja. Hay tambien bodegas especializadas: de un solo barrio ultra rapidas, de tablas y de vectores. Y un servicio que reescribia lo que sale de la bodega dejo de aceptar clientes nuevos.",
+      "concepto": "Las notificaciones de eventos de S3 activan flujos con SNS, SQS y Lambda cuando cambia un recurso. S3 admite cuatro tipos de bucket: de uso general, directory buckets (baja latencia y residencia de datos), table buckets (datos tabulares Apache Iceberg) y vector buckets. S3 Object Lambda, que permitia procesar datos en solicitudes GET, HEAD y LIST, dejo de estar abierto a clientes nuevos desde el 7 de noviembre de 2025; las alternativas que documenta AWS incluyen CloudFront con API Gateway o Lambda Function URLs. No se debe elegir Object Lambda en una arquitectura nueva.",
+      "clave_examen": "'Procesar al subir un objeto' = notificacion de evento hacia Lambda o SQS. Opciones que dependan de Object Lambda en una arquitectura nueva = revisar el estado vigente del servicio.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/amazons3-ol-change.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "s3-p1",
+      "despues_de": "s3-t2",
+      "pregunta_libre": "Una empresa guarda la unica copia de imagenes medicas que se consultan una vez al trimestre y deben abrirse en milisegundos. ¿Que clase eliges y por que no One Zone-IA ni Deep Archive?",
+      "respuesta": "S3 Glacier Instant Retrieval: acceso trimestral con milisegundos y en 3 o mas AZ. One Zone-IA usa una sola AZ y no resiste su perdida; Deep Archive necesita restaurar y tarda horas.",
+      "nucleo": "Glacier Instant Retrieval; milisegundos y multi-AZ"
+    },
+    {
+      "id": "s3-p2",
+      "despues_de": "s3-t3",
+      "pregunta_libre": "Tienes millones de objetos de 20 KB con acceso impredecible. ¿Conviene Intelligent-Tiering? ¿Y una regla de Lifecycle a Standard-IA?",
+      "respuesta": "No aportan: Intelligent-Tiering no monitorea objetos de menos de 128 KB (se quedan en Frequent Access) y por defecto Lifecycle no transiciona objetos de menos de 128 KB; ademas IA factura minimo 128 KB. Conviene agrupar los objetos o dejarlos en Standard.",
+      "nucleo": "Menos de 128 KB no se monitorea ni transiciona"
+    },
+    {
+      "id": "s3-p3",
+      "despues_de": "s3-t5",
+      "pregunta_libre": "Activas CRR hoy en un bucket que ya tiene 10 TB. ¿Se copian esos 10 TB? ¿Y si alguien borra una version concreta en el origen?",
+      "respuesta": "No: la replicacion en vivo solo copia objetos nuevos o actualizados; para los existentes se usa S3 Batch Replication. El borrado de una version concreta no se replica por defecto.",
+      "nucleo": "Existentes = Batch Replication; borrado de version no se replica"
+    },
+    {
+      "id": "s3-p4",
+      "despues_de": "s3-t9",
+      "pregunta_libre": "Los costos de S3 suben por partes de cargas multipart que fallaron y nunca se completaron. ¿Como lo evitas?",
+      "respuesta": "Una regla de Lifecycle con AbortIncompleteMultipartUpload (por ejemplo a los 7 dias), porque las partes subidas se siguen facturando hasta completar o abortar la carga.",
+      "nucleo": "Regla de Lifecycle para abortar cargas multipart incompletas"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Intelligent-Tiering",
+      "b": "Lifecycle",
+      "a_es": "Encargado que mueve cada caja segun cuanto se usa, sin cobrar por sacar",
+      "b_es": "Mudanzas programadas por edad que escribes tu",
+      "como_distinguir": "¿El patron de acceso es impredecible? Intelligent-Tiering. ¿La edad define el destino? Lifecycle."
+    },
+    {
+      "a": "Replicacion en vivo",
+      "b": "Batch Replication",
+      "a_es": "Copia automatica de cada caja nueva en otra bodega",
+      "b_es": "Cuadrilla que copia las cajas que ya estaban, las que fallaron o las que son copias",
+      "como_distinguir": "¿Solo lo nuevo? En vivo. ¿Lo existente o que fallo? Batch Replication."
+    },
+    {
+      "a": "Versioning",
+      "b": "Object Lock",
+      "a_es": "Guardar cada version debajo de una etiqueta de 'tirada'",
+      "b_es": "Sello que impide abrir o tirar la caja hasta una fecha",
+      "como_distinguir": "¿Recuperar lo borrado por error? Versioning. ¿Que nadie pueda borrar (WORM)? Object Lock, que exige Versioning."
+    },
+    {
+      "a": "Bucket policy",
+      "b": "Access point",
+      "a_es": "Un solo reglamento en la puerta de la bodega, de maximo 20 KB",
+      "b_es": "Ventanillas con nombre, cada una con su propio reglamento (y solo desde una VPC si quieres)",
+      "como_distinguir": "¿Muchos equipos con accesos distintos al mismo dataset? Access points."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "s3-m1",
+      "dominio": "SAA-4",
+      "seleccion": 1,
+      "enunciado": "A media company stores the only copy of its archived raw footage in Amazon S3. The footage is accessed roughly once per quarter, but when an editor requests a clip it must open in milliseconds. The company needs the data to survive the loss of an Availability Zone and wants the LOWEST storage cost that meets these requirements. Which storage class should a solutions architect choose?",
+      "enunciado_es": "Una empresa de medios guarda en Amazon S3 la única copia de su metraje en bruto archivado. Al metraje se accede aproximadamente una vez por trimestre, pero cuando un editor solicita un clip debe abrirse en milisegundos. La empresa necesita que los datos sobrevivan a la pérdida de una Availability Zone y quiere el MENOR costo de almacenamiento que cumpla estos requisitos. ¿Qué clase de almacenamiento debería elegir un arquitecto de soluciones?",
+      "opciones": {
+        "A": "S3 Standard-IA",
+        "B": "S3 One Zone-IA",
+        "C": "S3 Glacier Instant Retrieval",
+        "D": "S3 Glacier Flexible Retrieval"
+      },
+      "opciones_es": {
+        "A": "S3 Standard-IA",
+        "B": "S3 One Zone-IA",
+        "C": "S3 Glacier Instant Retrieval",
+        "D": "S3 Glacier Flexible Retrieval"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "once per quarter + milliseconds + only copy + lowest cost",
+      "explicacion": "La boveda con mostrador rapido (Glacier Instant Retrieval) esta pensada para acceso trimestral con milisegundos, en 3 o mas barrios, y guardar cuesta menos que en la bodega de poco uso. Como es la unica copia, un solo barrio no basta.",
+      "distractores": {
+        "A": "Standard-IA tambien da milisegundos y multi-AZ, pero esta pensada para acceso mensual y guardar cuesta mas que en la boveda con mostrador rapido.",
+        "B": "Un solo barrio (One Zone-IA) no resiste la perdida de la AZ y es la unica copia.",
+        "D": "En Flexible Retrieval hay que restaurar la caja y tarda de minutos a horas, no milisegundos."
+      },
+      "regla": "Trimestral + milisegundos + multi-AZ -> Glacier Instant Retrieval; mensual -> Standard-IA; recreable -> One Zone-IA; horas de espera -> Flexible o Deep Archive.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html"
+    },
+    {
+      "id": "s3-m2",
+      "dominio": "SAA-2",
+      "seleccion": 2,
+      "enunciado": "A company has an S3 bucket in us-east-1 with 80 TB of existing objects and receives new objects continuously. For disaster recovery, the company must keep a copy in eu-west-1, and the copy of NEW objects must be completed within 15 minutes backed by an SLA. Which TWO actions should a solutions architect take? (Select TWO)",
+      "enunciado_es": "Una empresa tiene un bucket de S3 en us-east-1 con 80 TB de objetos existentes y recibe objetos nuevos de forma continua. Para recuperación ante desastres, la empresa debe mantener una copia en eu-west-1, y la copia de los objetos NUEVOS debe completarse en 15 minutos respaldada por un SLA. ¿Cuáles DOS acciones debería tomar un arquitecto de soluciones? (Elige DOS)",
+      "opciones": {
+        "A": "Enable versioning on both buckets and configure Cross-Region Replication with S3 Replication Time Control enabled.",
+        "B": "Run an S3 Batch Replication job to copy the existing objects.",
+        "C": "Configure Same-Region Replication to the destination bucket.",
+        "D": "Rely on Cross-Region Replication alone; it automatically copies the existing objects.",
+        "E": "Add an S3 Lifecycle rule that transitions the objects to the destination bucket."
+      },
+      "opciones_es": {
+        "A": "Habilitar versioning en ambos buckets y configurar Cross-Region Replication con S3 Replication Time Control habilitado.",
+        "B": "Ejecutar un trabajo de S3 Batch Replication para copiar los objetos existentes.",
+        "C": "Configurar Same-Region Replication hacia el bucket de destino.",
+        "D": "Confiar solo en Cross-Region Replication; copia automáticamente los objetos existentes.",
+        "E": "Agregar una regla de S3 Lifecycle que transicione los objetos al bucket de destino."
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "existing objects + 15 minutes SLA + another Region",
+      "explicacion": "La copia automatica entre ciudades (CRR) necesita Versioning en las dos bodegas y, con el servicio urgente (RTC), tiene SLA de 15 minutos para lo nuevo. Pero las cajas que ya estaban solo las copia la cuadrilla (Batch Replication).",
+      "distractores": {
+        "C": "SRR copia dentro de la misma Region; el destino esta en otra ciudad.",
+        "D": "La replicacion en vivo no copia objetos que existian antes de configurarla; para eso existe Batch Replication.",
+        "E": "Lifecycle mueve objetos entre clases dentro de un bucket o los expira; no copia a otro bucket."
+      },
+      "regla": "Otra Region + SLA de 15 min -> CRR con RTC y Versioning en ambos lados; objetos existentes -> Batch Replication.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html"
+    },
+    {
+      "id": "s3-m3",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company stores sensitive data in an S3 bucket encrypted with SSE-KMS using a customer managed key. Security requires that the company keeps control of the key policy and CloudTrail audit of key usage. Millions of daily GET requests have caused AWS KMS request charges to rise sharply. Which change reduces KMS costs with the LEAST impact on the security requirements?",
+      "enunciado_es": "Una empresa almacena datos sensibles en un bucket de S3 cifrado con SSE-KMS usando una llave administrada por el cliente. Seguridad exige que la empresa conserve el control de la key policy y la auditoría en CloudTrail del uso de la llave. Millones de solicitudes GET diarias han hecho subir fuertemente los cargos de solicitudes de AWS KMS. ¿Qué cambio reduce los costos de KMS con el MENOR impacto en los requisitos de seguridad?",
+      "opciones": {
+        "A": "Switch the bucket to SSE-S3.",
+        "B": "Enable an S3 Bucket Key for the bucket, and update any key or IAM policies that depend on the object ARN encryption context.",
+        "C": "Switch to SSE-C and have the application manage the keys.",
+        "D": "Disable default encryption on the bucket."
+      },
+      "opciones_es": {
+        "A": "Cambiar el bucket a SSE-S3.",
+        "B": "Habilitar un S3 Bucket Key para el bucket y actualizar las políticas de llave o de IAM que dependan del contexto de cifrado con el ARN del objeto.",
+        "C": "Cambiar a SSE-C y que la aplicación administre las llaves.",
+        "D": "Deshabilitar el cifrado por defecto del bucket."
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "keep control of key policy and CloudTrail audit + reduce KMS request costs",
+      "explicacion": "Una llave por bodega (Bucket Key) reduce las consultas al cerrajero (hasta 99 % menos costo de solicitudes) y sigues usando tu llave del cerrajero con su libro de actas. Solo hay que ajustar las politicas que dependian del ARN de cada caja.",
+      "distractores": {
+        "A": "SSE-S3 es el candado que pone la propia bodega: pierdes el control de la key policy y la auditoria de uso de la llave.",
+        "C": "SSE-C pasa la administracion de llaves a la aplicacion, algo que no se pidio y que pierde la integracion con KMS.",
+        "D": "El cifrado por defecto con SSE-S3 ya no se puede desactivar y de todas formas no cumpliria el requisito."
+      },
+      "regla": "Costo alto de solicitudes a KMS con SSE-KMS -> S3 Bucket Key; no aplica a objetos existentes (CopyObject) ni a DSSE-KMS.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html"
+    },
+    {
+      "id": "s3-m4",
+      "dominio": "SAA-4",
+      "seleccion": 1,
+      "enunciado": "A research institute hosts a 200 TB dataset in S3 and shares it with partner universities, each of which has its own AWS account. Download requests and data transfer charges are now significant. The institute wants each partner to bear the request and transfer costs of its own downloads while the institute pays only for storage. Which solution meets this requirement?",
+      "enunciado_es": "Un instituto de investigación aloja un dataset de 200 TB en S3 y lo comparte con universidades socias, cada una con su propia cuenta de AWS. Las solicitudes de descarga y los cargos de transferencia de datos ya son significativos. El instituto quiere que cada socia asuma los costos de solicitudes y de transferencia de sus propias descargas, mientras el instituto paga solo el almacenamiento. ¿Qué solución cumple este requisito?",
+      "opciones": {
+        "A": "Enable Requester Pays on the bucket and require authenticated requests with the requester-pays header.",
+        "B": "Generate presigned URLs for each partner.",
+        "C": "Enable S3 Transfer Acceleration on the bucket.",
+        "D": "Replicate the dataset to a bucket in each partner's account with Cross-Region Replication."
+      },
+      "opciones_es": {
+        "A": "Habilitar Requester Pays en el bucket y exigir solicitudes autenticadas con el encabezado de requester-pays.",
+        "B": "Generar presigned URLs para cada socia.",
+        "C": "Habilitar S3 Transfer Acceleration en el bucket.",
+        "D": "Replicar el dataset a un bucket en la cuenta de cada socia con Cross-Region Replication."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "each partner bears request and transfer costs",
+      "explicacion": "Con Requester Pays quien retira la caja paga el transporte y las solicitudes, y tu solo el almacenamiento. Debe identificarse: no se atiende a anonimos.",
+      "distractores": {
+        "B": "Una presigned URL usa tus credenciales: tu sigues pagando las solicitudes y la transferencia.",
+        "C": "Transfer Acceleration agrega cargos y los sigue pagando el dueno del bucket; no traslada el costo a la socia.",
+        "D": "Replicar a cada socia te cuesta replicacion y transferencia a ti, y duplica el almacenamiento."
+      },
+      "regla": "Trasladar solicitudes y transferencia al que descarga (con cuenta AWS) -> Requester Pays; acceso anonimo no es compatible.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/RequesterPaysBuckets.html"
+    },
+    {
+      "id": "s3-m5",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A data platform team keeps a shared data lake in one S3 bucket. Twelve teams need different prefixes with different permissions, and the finance team's data must be reachable only from within a specific VPC. The bucket policy has become too complex and is approaching its size limit. Which solution simplifies management while meeting the VPC requirement?",
+      "enunciado_es": "Un equipo de plataforma de datos mantiene un data lake compartido en un único bucket de S3. Doce equipos necesitan prefijos distintos con permisos distintos, y los datos del equipo de finanzas deben ser accesibles solo desde dentro de una VPC específica. La bucket policy se ha vuelto demasiado compleja y se acerca a su límite de tamaño. ¿Qué solución simplifica la administración y cumple el requisito de la VPC?",
+      "opciones": {
+        "A": "Create an S3 access point per team, each with its own access point policy, and restrict the finance access point to the VPC.",
+        "B": "Create a separate bucket per team and replicate between them.",
+        "C": "Enable ACLs on every object and grant access per team.",
+        "D": "Move the data to S3 Standard-IA to reduce the policy size."
+      },
+      "opciones_es": {
+        "A": "Crear un access point de S3 por equipo, cada uno con su propia política de access point, y restringir el access point de finanzas a la VPC.",
+        "B": "Crear un bucket separado por equipo y replicar entre ellos.",
+        "C": "Habilitar ACL en cada objeto y otorgar acceso por equipo.",
+        "D": "Mover los datos a S3 Standard-IA para reducir el tamaño de la política."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "different permissions per team + only from within a VPC + policy size limit",
+      "explicacion": "Las ventanillas con nombre (access points) permiten un reglamento propio por equipo sobre la misma bodega, y una de ellas puede atender solo a quienes vienen desde dentro del condominio (VPC). El reglamento de la puerta (bucket policy) tiene un limite de 20 KB.",
+      "distractores": {
+        "B": "Duplica datos y costos y no usa la funcion pensada para esto.",
+        "C": "Las ACL estan deshabilitadas por defecto y no se recomiendan; administrarlas por objeto empeora la complejidad.",
+        "D": "Cambiar la clase de almacenamiento no cambia los permisos ni el tamano de la politica."
+      },
+      "regla": "Muchos equipos, accesos distintos y restriccion a una VPC sobre el mismo dataset -> access points; bucket policy limitada a 20 KB.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "almacenamiento-archivos",
+    "pregunta": "La bodega guarda cajas sueltas con etiqueta. ¿Y si varios carros, de varios barrios, necesitan abrir la misma carpeta a la vez, o una oficina de Windows necesita su propio sistema de prestamo?"
+  },
+  "reglas": [
+    "Unica copia, mensual, milisegundos -> Standard-IA; recreable -> One Zone-IA; trimestral con milisegundos -> Glacier Instant Retrieval; archivo de horas -> Flexible o Deep Archive (180 dias minimo).",
+    "Acceso impredecible y sin cargos de recuperacion -> Intelligent-Tiering; edad conocida -> Lifecycle; objetos de menos de 128 KB no se monitorean ni transicionan por defecto.",
+    "Flexible Retrieval y Deep Archive: restaurar antes de leer; Deep Archive no tiene Expedited.",
+    "Replicacion en vivo solo copia lo nuevo y requiere Versioning en ambos buckets; existentes o fallidos -> Batch Replication; SLA de 15 minutos -> RTC; los delete markers no se replican por defecto.",
+    "Muchos equipos con permisos distintos al mismo bucket (y acceso solo desde una VPC) -> access points; la bucket policy tiene 20 KB maximo.",
+    "SSE-KMS con muchas solicitudes -> Bucket Key (hasta 99 % menos costo de KMS); SSE-S3 es el valor por defecto y no se puede desactivar.",
+    "Que el socio pague solicitudes y transferencia -> Requester Pays (solicitudes autenticadas); cargas lentas desde lejos -> Transfer Acceleration; archivos grandes -> multipart con regla para abortar partes incompletas.",
+    "S3 Object Lambda ya no acepta clientes nuevos (desde 7 nov 2025): no es respuesta para una arquitectura nueva."
+  ],
+  "elementos_nuevos": {
+    "Consistencia fuerte lectura-tras-escritura": "Apenas el casillero confirma que recibio la caja, cualquier lectura posterior ve la caja nueva",
+    "Batch Replication": "Cuadrilla que copia en otra bodega las cajas que ya estaban, las que fallaron o las que son copias",
+    "Replication Time Control (RTC)": "Servicio urgente de copia con garantia de entrega en 15 minutos",
+    "Access point": "Ventanilla con nombre en la bodega, con su propio reglamento (y si quieres, solo para quienes vienen desde dentro del condominio)",
+    "Multi-Region Access Point": "Una sola direccion de ventanilla que manda al cliente a la bodega mas cercana entre varias ciudades",
+    "S3 Bucket Key": "Una llave por bodega que reduce las consultas al cerrajero (KMS) en cada caja que se abre",
+    "Requester Pays": "Quien retira la caja paga el traslado y las solicitudes; debe identificarse, no se atiende a anonimos",
+    "Restaurar un objeto (RestoreObject)": "Pedir que traigan la caja de la boveda lejana al mostrador antes de poder abrirla",
+    "S3 Storage Lens / Storage Class Analysis / Inventory": "Tablero de toda la bodega / analisis de uso para decidir mudanzas / inventario caja por caja",
+    "Directory bucket y S3 Express One Zone": "Bodega de un solo barrio con atencion en milisegundos, para quien tiene el carro estacionado en ese mismo barrio",
+    "Object Ownership (ACL deshabilitadas)": "El dueno de la bodega es dueno de todas las cajas, sin importar quien las dejo",
+    "Prefijo": "Pasillo de la bodega: cada pasillo atiende su propio ritmo de pedidos",
+    "Notificacion de eventos de S3": "Aviso automatico a SQS, SNS o Lambda cada vez que cambia una caja"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain2.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain3.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain4.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-abort-incomplete-mpu-lifecycle-config.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/RequesterPaysBuckets.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/amazons3-ol-change.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-encryption-faq.html"
+  ]
+}

@@ -1,0 +1,357 @@
+{
+  "modulo": "ec2",
+  "examen": "DVA",
+  "orden": 4,
+  "titulo": "EC2 para el desarrollador: credenciales de instancia, metadata, user data y almacenamiento",
+  "imagen": "Agencia de alquiler de carros",
+  "dominios": ["DVA-2", "DVA-3", "DVA-4"],
+  "objetivo": "Cuando tu aplicación corre en una instancia EC2, saber de dónde saca sus credenciales el SDK, cómo lee los datos de la instancia (IMDSv2), qué hace y qué no hace el user data y qué almacenamiento elegir para los datos de la app.",
+  "tareas_guia": [
+    "Task 2.1 Autenticación y autorización: credenciales de la instancia mediante rol (instance profile) y acceso programático",
+    "Task 3.3 Desplegar código: lanzar instancias con user data y almacenamiento de la aplicación (EBS, EFS)",
+    "Task 4.1 Solución de problemas: fallos de arranque y de credenciales en instancias"
+  ],
+  "calentamiento": [
+    {
+      "id": "ec2-c1",
+      "pregunta": "Tienes una nota en el tablero del carro con lo que hay que hacer al arrancar. ¿Cuándo se ejecuta por defecto?",
+      "opciones": {
+        "A": "Solo la primera vez que arranca el carro",
+        "B": "Cada vez que alguien enciende el motor",
+        "C": "Nunca: es solo un adorno"
+      },
+      "correctas": ["A"],
+      "explicacion": "El user data es la nota del tablero: por defecto corre solo en el primer arranque de la instancia."
+    },
+    {
+      "id": "ec2-c2",
+      "pregunta": "El maletero (EBS) va pegado al carro. ¿Con qué otro lugar tiene que coincidir para conectarse?",
+      "opciones": {
+        "A": "Con el mismo barrio (Availability Zone) del carro",
+        "B": "Con cualquier otra ciudad del país",
+        "C": "Con el color del carro"
+      },
+      "correctas": ["A"],
+      "explicacion": "Un volumen EBS se conecta a instancias de su misma AZ; para mover los datos de barrio se usan snapshots."
+    },
+    {
+      "id": "ec2-c3",
+      "pregunta": "Varios carros y otros vehículos necesitan abrir a la vez los mismos casilleros de una bodega compartida. ¿Cuál es?",
+      "opciones": {
+        "A": "EFS, la bodega de archivos compartida",
+        "B": "La guantera de cada carro",
+        "C": "El maletero de un solo carro"
+      },
+      "correctas": ["A"],
+      "explicacion": "EFS es el sistema de archivos compartido (NFS) al que muchos clientes se conectan al mismo tiempo."
+    },
+    {
+      "id": "ec2-c4",
+      "pregunta": "El carro lleva un portagafete con el gafete temporal de la empresa. ¿Qué tiene que escribir el código para usarlo?",
+      "opciones": {
+        "A": "La llave secreta en una variable",
+        "B": "Nada: el SDK toma las credenciales del rol solo",
+        "C": "El número de licencia del carro"
+      },
+      "correctas": ["B"],
+      "explicacion": "El instance profile entrega credenciales temporales a la instancia y el SDK las encuentra solo; no hay llaves en el código."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "ec2-t1",
+      "titulo": "El portagafete: credenciales sin llaves en la instancia",
+      "analogia": "El carro lleva puesto su portagafete con el gafete temporal; el código no ve ni guarda ninguna llave.",
+      "concepto": "EC2 usa un instance profile como contenedor de un rol de IAM. Las aplicaciones en la instancia firman sus solicitudes con credenciales temporales del rol, y los SDK las obtienen solos; así no distribuyes ni rotas llaves en cada instancia. Si creas el rol por consola, se crea un instance profile con el mismo nombre; con CLI o API se crea y se asocia aparte.",
+      "clave_examen": "'Application on EC2 needs AWS API access without managing credentials' -> rol en un instance profile; el código crea el cliente sin llaves.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html"
+    },
+    {
+      "id": "ec2-t2",
+      "titulo": "Ficha del carro: instance metadata y datos de usuario",
+      "analogia": "La ficha del carro (id, zona, rol) solo la puede consultar el propio carro desde su ventanilla interna.",
+      "concepto": "Una instancia puede leer sus propios metadatos desde el Instance Metadata Service, en la dirección link-local http://169.254.169.254/latest/meta-data/ (válida solo desde la instancia). También hay una dirección IPv6 equivalente en instancias Nitro en subredes con IPv6. El user data se consulta en la misma ficha: lo que entregas es lo que recibes, y la instancia decide cómo interpretarlo.",
+      "clave_examen": "La instancia obtiene su id, zona o rol consultando la dirección 169.254.169.254 desde dentro; no se pregunta a una API externa.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html"
+    },
+    {
+      "id": "ec2-t3",
+      "titulo": "IMDSv2: la ventanilla ahora pide boleto de sesión",
+      "analogia": "Antes bastaba preguntar en la ventanilla; ahora primero se pide un boleto de sesión y se muestra en cada consulta.",
+      "concepto": "IMDSv2 usa solicitudes orientadas a sesión: haces una solicitud PUT para crear un token de sesión con duración de 1 segundo a 6 horas y lo incluyes en las solicitudes GET siguientes. IMDSv1 es de solicitud y respuesta sin token. Por defecto se aceptan ambos; puedes configurar la instancia para aceptar solo IMDSv2, y entonces las solicitudes sin token válido reciben el error 401 Unauthorized. El token solo vale en la instancia que lo creó. Los SDK de AWS actuales usan IMDSv2.",
+      "clave_examen": "'After requiring IMDSv2, a script gets 401' -> el script debe pedir primero el token (PUT) y enviarlo en la cabecera de cada GET; un SDK actualizado lo hace solo.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html"
+    },
+    {
+      "id": "ec2-t4",
+      "titulo": "User data: la nota del tablero",
+      "analogia": "La nota del tablero dice qué hacer al arrancar por primera vez; no es un reglamento que se relea en cada encendido.",
+      "concepto": "Por defecto, los scripts de user data y las directivas cloud-init se ejecutan solo durante el ciclo de arranque cuando lanzas la instancia por primera vez. El user data debe estar codificado en base64 (la consola puede hacerlo), está limitado a 16 KB antes de codificar y se trata como datos opacos. Se puede cambiar la configuración para que corra en cada reinicio; en Windows se agrega <persist>true</persist>.",
+      "clave_examen": "'I edited user data and rebooted, the script did not run again' -> por defecto solo corre en el primer arranque; hay que configurar la ejecución en cada arranque.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html"
+    },
+    {
+      "id": "ec2-t5",
+      "titulo": "EBS: el maletero y sus fotos (snapshots)",
+      "analogia": "El maletero va pegado al carro y al barrio; las fotos del maletero se guardan aparte para reconstruirlo en otro lugar.",
+      "concepto": "Un volumen EBS se usa como un disco local: guardas archivos o instalas aplicaciones. Los snapshots son respaldos de un momento dado que persisten independientes del volumen y sirven para restaurar o para migrar datos entre cuentas, regiones o zonas de disponibilidad. EBS Multi-Attach permite conectar un volumen Provisioned IOPS SSD (io1 e io2) a varias instancias de la misma zona. El cifrado de EBS usa claves de AWS KMS para volúmenes y snapshots.",
+      "clave_examen": "Mover datos de un volumen a otra AZ o región -> snapshot y restaurar. Multi-Attach: solo io1/io2 y solo la misma AZ.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html"
+    },
+    {
+      "id": "ec2-t6",
+      "titulo": "EBS: cifrado con claves de KMS",
+      "analogia": "Cerradura del maletero: se aplica sin que tengas que fabricar tu propia cerrajería.",
+      "concepto": "EBS usa claves de AWS KMS para crear volúmenes y snapshots cifrados, sin que construyas ni protejas tu propia infraestructura de claves. El cifrado ocurre en los servidores que alojan las instancias y protege los datos en reposo y en tránsito entre la instancia y el volumen. Puedes adjuntar volúmenes cifrados y no cifrados a la misma instancia. Al copiar un snapshot puedes asociar otra clave de KMS.",
+      "clave_examen": "'Encrypt data at rest on the volume without managing key infrastructure' -> cifrado de EBS con KMS.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-encryption.html"
+    },
+    {
+      "id": "ec2-t7",
+      "titulo": "EFS: la bodega compartida",
+      "analogia": "Casilleros compartidos que muchos carros y otros vehículos abren a la vez, estén donde estén.",
+      "concepto": "Amazon EFS ofrece almacenamiento de archivos elástico y sin servidores que se comparte sin aprovisionar capacidad. Soporta NFS v4.1 y v4.0 y es accesible desde EC2, ECS, EKS, Lambda y Fargate. El cifrado en reposo se activa al crear el sistema de archivos y el de tránsito al montarlo. El acceso de clientes NFS se controla con políticas de IAM y con security groups. No se admite con instancias EC2 de Windows.",
+      "clave_examen": "'Multiple instances (and containers or functions) must read and write the same files concurrently, Linux' -> EFS, no EBS.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html"
+    },
+    {
+      "id": "ec2-t8",
+      "titulo": "Pasar el rol a la instancia: iam:PassRole",
+      "analogia": "Para colocar el portagafete en un carro, quien lo hace necesita permiso de la recepción para entregar ese gafete.",
+      "concepto": "Para configurar muchos servicios hay que pasarles un rol de IAM. Cuando alguien lanza una instancia con un instance profile (por ejemplo --iam-instance-profile en run-instances), necesita permiso de EC2 y además iam:PassRole sobre el rol que contiene el perfil. Sin PassRole, la llamada se rechaza aunque el desarrollador pueda lanzar instancias.",
+      "clave_examen": "'RunInstances with an instance profile fails: not authorized to perform iam:PassRole' -> conceder iam:PassRole sobre el ARN del rol.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "ec2-p1",
+      "despues_de": "ec2-t1",
+      "pregunta_libre": "Tu código en EC2 crea el cliente del SDK sin pasar llaves y falla por falta de credenciales. ¿Qué falta en la instancia?",
+      "respuesta": "Un instance profile con un rol de IAM asociado a la instancia, con los permisos que la aplicación necesita.",
+      "nucleo": "Instance profile con rol asociado"
+    },
+    {
+      "id": "ec2-p2",
+      "despues_de": "ec2-t3",
+      "pregunta_libre": "Un script con curl a 169.254.169.254 recibe 401 después de exigir IMDSv2. ¿Qué cambias?",
+      "respuesta": "Primero una solicitud PUT para obtener el token de sesión y luego enviar ese token en las cabeceras de cada GET a los metadatos.",
+      "nucleo": "PUT para el token y GET con el token"
+    },
+    {
+      "id": "ec2-p3",
+      "despues_de": "ec2-t4",
+      "pregunta_libre": "Editaste el user data de una instancia ya creada y la reiniciaste, pero el script no se ejecutó de nuevo. ¿Por qué?",
+      "respuesta": "Por defecto el user data solo corre en el primer arranque. Hay que configurar la instancia para que lo ejecute en cada reinicio.",
+      "nucleo": "Corre solo en el primer arranque por defecto"
+    },
+    {
+      "id": "ec2-p4",
+      "despues_de": "ec2-t7",
+      "pregunta_libre": "Tareas de ECS, funciones Lambda e instancias Linux deben compartir los mismos archivos al mismo tiempo. ¿EBS o EFS?",
+      "respuesta": "EFS: es un sistema de archivos NFS compartido accesible desde EC2, ECS, EKS, Lambda y Fargate. Un volumen EBS se conecta a instancias de una AZ y no sirve a Lambda.",
+      "nucleo": "EFS"
+    }
+  ],
+  "pares": [
+    {
+      "a": "EBS",
+      "b": "EFS",
+      "a_es": "Maletero pegado al carro y a su barrio (disco para una instancia)",
+      "b_es": "Casilleros compartidos que abren muchos clientes a la vez",
+      "como_distinguir": "¿Un solo carro y su disco? EBS. ¿Muchos clientes (EC2, contenedores, Lambda) leen y escriben los mismos archivos? EFS."
+    },
+    {
+      "a": "IMDSv1",
+      "b": "IMDSv2",
+      "a_es": "Preguntar en la ventanilla sin boleto",
+      "b_es": "Pedir primero un boleto de sesión y mostrarlo en cada consulta",
+      "como_distinguir": "¿Hay un token en la solicitud? IMDSv2. Exigir IMDSv2 hace fallar con 401 a quien no lo envíe."
+    },
+    {
+      "a": "User data",
+      "b": "Instance metadata",
+      "a_es": "Nota del tablero con lo que hay que hacer al arrancar",
+      "b_es": "Ficha del carro que el propio carro consulta (id, zona, rol)",
+      "como_distinguir": "¿Algo que tú entregas para que la instancia lo ejecute? User data. ¿Datos de la instancia que ella consulta? Metadata."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "ec2-m1",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "A security team requires that all instances accept only IMDSv2. After the change, an older shell script on an instance that runs curl http://169.254.169.254/latest/meta-data/instance-id returns 401 Unauthorized. How should the developer fix the script?",
+      "enunciado_es": "Un equipo de seguridad exige que todas las instancias acepten solo IMDSv2. Tras el cambio, un script de shell antiguo en una instancia que ejecuta curl http://169.254.169.254/latest/meta-data/instance-id devuelve 401 Unauthorized. ¿Cómo debe corregir el script el desarrollador?",
+      "opciones": {
+        "A": "Request a session token with a PUT request first and include the token in the header of the GET request",
+        "B": "Switch the script to use the IPv6 metadata address",
+        "C": "Attach the AWSLambdaVPCAccessExecutionRole policy to the instance profile",
+        "D": "Re-enable IMDSv1 on the instance"
+      },
+      "opciones_es": {
+        "A": "Solicitar primero un token de sesión con una solicitud PUT e incluir el token en la cabecera de la solicitud GET",
+        "B": "Cambiar el script para usar la dirección de metadatos IPv6",
+        "C": "Adjuntar la política AWSLambdaVPCAccessExecutionRole al instance profile",
+        "D": "Volver a habilitar IMDSv1 en la instancia"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "accept only IMDSv2 -> 401",
+      "explicacion": "Con IMDSv2 exigido, la ventanilla pide el boleto de sesión: primero lo pides (PUT) y lo muestras en cada consulta (GET con el token).",
+      "distractores": {
+        "B": "Cambiar la dirección no cambia el requisito: con IMDSv2 exigido, falta el token.",
+        "C": "Esa política es para funciones Lambda en VPC y no tiene relación con metadatos.",
+        "D": "Contradice el requisito de seguridad de aceptar solo IMDSv2."
+      },
+      "regla": "IMDSv2 exigido y la consulta devuelve 401 -> PUT para el token y GET con el token; un SDK actualizado lo hace solo.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html"
+    },
+    {
+      "id": "ec2-m2",
+      "dominio": "DVA-3",
+      "seleccion": 1,
+      "enunciado": "A developer added commands to the user data of an existing Linux instance and rebooted it. The commands did not run. The developer wants them to run on every reboot. What is the cause and the solution?",
+      "enunciado_es": "Un desarrollador agregó comandos al user data de una instancia Linux existente y la reinició. Los comandos no se ejecutaron. Quiere que se ejecuten en cada reinicio. ¿Cuál es la causa y la solución?",
+      "opciones": {
+        "A": "By default user data runs only when the instance is first launched; update the configuration so it runs on every boot",
+        "B": "User data larger than 1 KB is ignored; shorten the script",
+        "C": "The instance needs an IAM role with ec2:RunInstances to run user data",
+        "D": "User data only runs when the instance is in an Auto Scaling group"
+      },
+      "opciones_es": {
+        "A": "Por defecto el user data solo se ejecuta cuando la instancia se lanza por primera vez; hay que actualizar la configuración para que corra en cada arranque",
+        "B": "El user data mayor de 1 KB se ignora; hay que acortar el script",
+        "C": "La instancia necesita un rol de IAM con ec2:RunInstances para ejecutar el user data",
+        "D": "El user data solo se ejecuta cuando la instancia está en un grupo de Auto Scaling"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "existing instance, rebooted, did not run",
+      "explicacion": "La nota del tablero se lee en el primer arranque. Para que se relea en cada encendido hay que cambiar cómo está configurado el carro.",
+      "distractores": {
+        "B": "El límite es de 16 KB antes de codificar, no 1 KB.",
+        "C": "Ejecutar el user data no requiere un permiso de IAM de la instancia.",
+        "D": "El user data funciona en cualquier instancia, con o sin Auto Scaling."
+      },
+      "regla": "User data = solo primer arranque por defecto; límite de 16 KB; para cada reinicio hay que configurarlo explícitamente.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html"
+    },
+    {
+      "id": "ec2-m3",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "Several Linux EC2 instances and AWS Lambda functions must read and write the same set of files concurrently. Which storage should the developer use?",
+      "enunciado_es": "Varias instancias EC2 Linux y funciones AWS Lambda deben leer y escribir el mismo conjunto de archivos al mismo tiempo. ¿Qué almacenamiento debe usar el desarrollador?",
+      "opciones": {
+        "A": "Amazon EFS mounted over NFS",
+        "B": "An Amazon EBS gp3 volume with Multi-Attach enabled",
+        "C": "The instance store of one instance",
+        "D": "An EBS snapshot restored on every instance"
+      },
+      "opciones_es": {
+        "A": "Amazon EFS montado por NFS",
+        "B": "Un volumen Amazon EBS gp3 con Multi-Attach habilitado",
+        "C": "El instance store de una instancia",
+        "D": "Un snapshot de EBS restaurado en cada instancia"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "same files concurrently, instances and Lambda",
+      "explicacion": "Los casilleros compartidos (EFS) los abren a la vez carros y otros vehículos. El maletero (EBS) es de un barrio y no sirve a los taxis.",
+      "distractores": {
+        "B": "Multi-Attach es para volúmenes io1 e io2 y solo para instancias de la misma AZ; no sirve a Lambda.",
+        "C": "El instance store es la guantera de un solo carro y se vacía al devolverlo.",
+        "D": "Cada restauración crea una copia independiente; los cambios no se comparten."
+      },
+      "regla": "Archivos compartidos entre EC2, contenedores y Lambda -> EFS; EBS es disco de una instancia (Multi-Attach: io1/io2, misma AZ).",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html"
+    },
+    {
+      "id": "ec2-m4",
+      "dominio": "DVA-3",
+      "seleccion": 2,
+      "enunciado": "A developer needs to back up the data of an Amazon EBS volume and to make sure the data at rest is encrypted, without building a key management infrastructure. Which TWO actions meet the requirements? (Select TWO.)",
+      "enunciado_es": "Un desarrollador necesita respaldar los datos de un volumen de Amazon EBS y asegurarse de que los datos en reposo estén cifrados, sin construir una infraestructura de administración de claves. ¿Qué DOS acciones cumplen los requisitos? (Elige DOS.)",
+      "opciones": {
+        "A": "Create EBS snapshots of the volume",
+        "B": "Use Amazon EBS encryption, which uses AWS KMS keys",
+        "C": "Copy the data to an instance store volume",
+        "D": "Enable Multi-Attach on the volume",
+        "E": "Build a custom key management server and encrypt files in the application"
+      },
+      "opciones_es": {
+        "A": "Crear snapshots de EBS del volumen",
+        "B": "Usar el cifrado de Amazon EBS, que usa claves de AWS KMS",
+        "C": "Copiar los datos a un volumen de instance store",
+        "D": "Habilitar Multi-Attach en el volumen",
+        "E": "Construir un servidor propio de administración de claves y cifrar archivos en la aplicación"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "back up + encrypted + without building key management",
+      "explicacion": "Las fotos del maletero (snapshots) son el respaldo y la cerradura del maletero (cifrado con KMS) protege los datos sin fabricar cerrajería propia.",
+      "distractores": {
+        "C": "El instance store se pierde al devolver el carro; no es un respaldo.",
+        "D": "Multi-Attach comparte el volumen entre instancias; no respalda ni cifra.",
+        "E": "Contradice 'sin construir una infraestructura de claves'."
+      },
+      "regla": "Respaldo de EBS -> snapshots; cifrado en reposo sin administrar claves -> cifrado de EBS con KMS.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-encryption.html"
+    },
+    {
+      "id": "ec2-m5",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "A developer with permission to call ec2:RunInstances runs aws ec2 run-instances --iam-instance-profile Name=app-profile and receives an authorization error for the action iam:PassRole. What should be added to the developer's permissions?",
+      "enunciado_es": "Un desarrollador con permiso para llamar a ec2:RunInstances ejecuta aws ec2 run-instances --iam-instance-profile Name=app-profile y recibe un error de autorización para la acción iam:PassRole. ¿Qué se debe agregar a los permisos del desarrollador?",
+      "opciones": {
+        "A": "iam:PassRole on the ARN of the role contained in the instance profile",
+        "B": "ec2:AttachVolume on all resources",
+        "C": "sts:AssumeRole on any role",
+        "D": "An access key for the instance profile"
+      },
+      "opciones_es": {
+        "A": "iam:PassRole sobre el ARN del rol contenido en el instance profile",
+        "B": "ec2:AttachVolume sobre todos los recursos",
+        "C": "sts:AssumeRole sobre cualquier rol",
+        "D": "Una access key para el instance profile"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "iam:PassRole",
+      "explicacion": "Entregar el gafete a un carro exige permiso de la recepción para pasar ese gafete concreto.",
+      "distractores": {
+        "B": "Adjuntar volúmenes no tiene relación con pasar un rol.",
+        "C": "Asumir roles no es lo que pide el error; falta el permiso de pasar el rol.",
+        "D": "Los instance profiles no usan access keys; entregan credenciales temporales."
+      },
+      "regla": "Lanzar o configurar un servicio con un rol -> permiso del servicio + iam:PassRole sobre el ARN del rol.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "escalado-balanceo",
+    "pregunta": "En hora pico el anfitrión del restaurante manda clientes a varios meseros. ¿Cómo se entera de que uno ya no está disponible y deja de mandarle clientes, y qué tiene que responder tu app para decir que sigue sana?"
+  },
+  "reglas": [
+    "App en EC2 sin llaves -> rol en un instance profile; el código crea el cliente sin credenciales y el SDK las encuentra solo.",
+    "Metadata de la instancia -> http://169.254.169.254/latest/meta-data/ (solo desde dentro). IMDSv2: PUT para el token (1 s a 6 h) y GET con el token.",
+    "IMDSv2 exigido + 401 -> el cliente debe enviar el token; un SDK actualizado lo hace solo.",
+    "User data: base64, máximo 16 KB, solo en el primer arranque por defecto; para cada reinicio hay que configurarlo.",
+    "EBS = disco de una instancia en una AZ; snapshots para respaldar y mover datos entre AZ, regiones y cuentas; cifrado con KMS.",
+    "Archivos compartidos entre EC2, ECS, EKS, Lambda y Fargate -> EFS (NFS; no Windows). Multi-Attach solo io1/io2 en la misma AZ.",
+    "Lanzar una instancia con un instance profile -> iam:PassRole sobre el ARN del rol, además de ec2:RunInstances."
+  ],
+  "elementos_nuevos": {
+    "Metadata de la instancia": "La ficha del carro (id, zona, rol) que solo el propio carro puede consultar en su ventanilla interna",
+    "IMDSv2": "La ventanilla interna ahora pide primero un boleto de sesión y que se muestre en cada consulta",
+    "EFS": "Casilleros compartidos que abren a la vez muchos carros y otros vehículos, estén en el barrio que estén"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain3.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-encryption.html",
+    "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html"
+  ]
+}

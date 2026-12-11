@@ -1,0 +1,387 @@
+{
+  "modulo": "cicd",
+  "examen": "SAA",
+  "orden": 23,
+  "titulo": "Despliegues y entrega continua: estrategias, infraestructura inmutable y X-Ray",
+  "imagen": "Fabrica de muebles",
+  "dominios": [
+    "SAA-2"
+  ],
+  "objetivo": "Elegir la estrategia para instalar una version nueva sin cortes (rolling, blue/green, canary) con servicios dentro del alcance del examen, y saber que herramientas Code* no se evaluan.",
+  "tareas_guia": [
+    "2.2 Determinar estrategias de automatizacion para garantizar la integridad de la infraestructura",
+    "2.2 Conocimiento de infraestructura inmutable y de visibilidad de la carga de trabajo (por ejemplo, AWS X-Ray)",
+    "In-scope Developer Tools: solo AWS X-Ray (y AWS CLI en Management and Governance); CodeBuild, CodeCommit, CodeDeploy, CodeArtifact y CDK figuran como fuera de alcance"
+  ],
+  "calentamiento": [
+    {
+      "id": "cicd-c1",
+      "pregunta": "En la fabrica, cada diseno nuevo se arma y se revisa apenas llega para detectar fallas pronto. ¿Como se llama esa practica?",
+      "opciones": {
+        "A": "Integracion continua (CI)",
+        "B": "Rollback",
+        "C": "Drift"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "Armar y revisar cada diseno nuevo apenas llega, para detectar fallas pronto, es la integracion continua."
+    },
+    {
+      "id": "cicd-c2",
+      "pregunta": "Quieres cambiar los muebles de una oficina sin que la gente se quede sin sillas ni un minuto. ¿Que haces?",
+      "opciones": {
+        "A": "Cambiar todos los muebles a la vez",
+        "B": "Amueblar una casa gemela y mudarse de golpe",
+        "C": "Quitar los muebles y esperar a que lleguen los nuevos"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "Amueblar una casa gemela y mudarse de golpe es blue/green: la oficina vieja sigue funcionando hasta el momento de la mudanza."
+    },
+    {
+      "id": "cicd-c3",
+      "pregunta": "Quieres probar un mueble nuevo con unas pocas personas antes de ponerlo para todos. ¿Que estrategia es?",
+      "opciones": {
+        "A": "All-at-once",
+        "B": "Canary",
+        "C": "Rolling con un solo lote"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "Probar el mueble nuevo con unos pocos antes que con todos es canary (o linear si el porcentaje sube poco a poco)."
+    },
+    {
+      "id": "cicd-c4",
+      "pregunta": "¿Cual de estas herramientas es la que el examen de arquitecto SI evalua dentro de las herramientas para desarrolladores?",
+      "opciones": {
+        "A": "CodeBuild",
+        "B": "CodeDeploy",
+        "C": "X-Ray"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "La guia SAA-C03 lista solo X-Ray dentro de Developer Tools; CodeBuild y CodeDeploy figuran como fuera de alcance."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cicd-t1",
+      "titulo": "Repaso: la linea de produccion y lo que el examen mide",
+      "analogia": "La fabrica de muebles arma cada diseno apenas llega (CI), lo hace avanzar por la linea de produccion hasta la entrega (CD) y lo instala en la casa del cliente. Un arquitecto no escribe el instructivo del taller: decide como se instala sin dejar a nadie sin sillas.",
+      "concepto": "CI/CD automatiza construir, probar y desplegar. En la guia SAA-C03 la categoria Developer Tools incluye solo AWS X-Ray; AWS CodeBuild, CodeCommit, CodeDeploy, CodeArtifact y CDK figuran como fuera de alcance, y CodePipeline no aparece en ninguna de las dos listas. Lo que si se evalua es el diseno: infraestructura inmutable, estrategias de despliegue, automatizacion (CloudFormation, CLI) y visibilidad.",
+      "clave_examen": "Si la respuesta correcta depende de escribir un buildspec o un appspec, probablemente es un distractor; el examen pregunta por la estrategia, no por la herramienta de CI.",
+      "fuente": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-out-of-scope-services.html"
+    },
+    {
+      "id": "cicd-t2",
+      "titulo": "Las estrategias: all-at-once, rolling, blue/green, canary y linear",
+      "analogia": "All-at-once cambia todos los muebles a la vez (rapido, con corte). Rolling cambia cuarto por cuarto (menos capacidad mientras tanto). Blue/green amuebla una casa gemela y se muda de golpe. Canary prueba el mueble nuevo con unos pocos antes que con todos, y linear sube ese grupo poco a poco.",
+      "concepto": "All-at-once: despliega en todas las instancias a la vez y causa un corte corto. Rolling: actualiza por lotes y baja la capacidad durante el despliegue (rolling con lote adicional la mantiene). Blue/green: un ambiente nuevo completo; el cambio de trafico es instantaneo y el rollback consiste en volver al ambiente anterior, a costa de duplicar temporalmente la capacidad. Canary / linear: envian un porcentaje del trafico a la version nueva (de una vez o en incrementos) y la promueven si las metricas y verificaciones de salud estan bien.",
+      "clave_examen": "'Zero downtime + instant rollback' = blue/green. 'Test with a small percentage of real traffic' = canary. 'Lowest cost, downtime acceptable' = all-at-once. 'Keep full capacity' = rolling con lote adicional o blue/green.",
+      "fuente": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html"
+    },
+    {
+      "id": "cicd-t3",
+      "titulo": "Blue/green y canary: donde se mueven los pesos",
+      "analogia": "La mudanza a la casa gemela puede controlarse en la entrada de la fabrica (el anfitrion del balanceador reparte los clientes) o en la guia telefonica (Route 53, DNS). En la entrada el cambio es inmediato; en la guia, la gente puede seguir yendo a la casa vieja un rato porque guardo la direccion anotada.",
+      "concepto": "Con un Application Load Balancer se puede enviar el trafico a dos target groups con pesos distintos (por ejemplo 90/10), lo que permite canary y blue/green sin depender del DNS. Con registros ponderados de Route 53 el reparto tambien funciona, pero los resolvedores y clientes pueden conservar en cache el DNS segun el TTL, de modo que el cambio no es instantaneo; si se usa DNS, conviene bajar el TTL antes del cambio. Un alias de Lambda puede repartir el trafico entre dos versiones de una funcion segun pesos configurados.",
+      "clave_examen": "'Shift traffic gradually between two versions' = pesos en ALB / Route 53 ponderado / alias de Lambda. 'Immediate cutover without DNS caching' = cambiar pesos en el ALB, no en DNS.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/rule-action-types.html"
+    },
+    {
+      "id": "cicd-t4",
+      "titulo": "Infraestructura inmutable con AMI de oro",
+      "analogia": "En vez de entrar a cada casa a reparar un mueble, la fabrica manda una remesa nueva ya armada y retira la vieja. Nunca se parcha a mano un mueble en uso: el instructivo de fabrica es lo unico que cambia.",
+      "concepto": "Con infraestructura inmutable los servidores no se modifican en uso: se reemplazan por instancias nuevas lanzadas desde una AMI ya configurada (golden AMI) y una nueva version de la plantilla de lanzamiento. En un Auto Scaling group, instance refresh reemplaza las instancias de forma gradual cuando cambian la AMI, el user data o el tipo de instancia, y permite definir un porcentaje minimo de instancias sanas durante el reemplazo; ademas admite checkpoints y reversion. Evita la deriva de configuracion causada por parches manuales y simplifica la recuperacion.",
+      "clave_examen": "'Avoid configuration drift / replace instead of patching in place / roll out a new AMI without downtime' = instancias nuevas desde AMI + instance refresh (o politica Immutable de Beanstalk).",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-instance-refresh.html"
+    },
+    {
+      "id": "cicd-t5",
+      "titulo": "X-Ray: seguir el pedido para ver donde se atrasa",
+      "analogia": "X-Ray es el GPS que sigue un pedido por todas las oficinas y muestra donde se atraso. En la fabrica, te dice cual estacion de la linea de produccion demora la entrega.",
+      "concepto": "AWS X-Ray recopila datos de las solicitudes que sirve tu aplicacion y de sus llamadas a recursos de AWS, microservicios, bases de datos y APIs, y genera un mapa de traza (trace map) para identificar cuellos de botella y picos de latencia. Los SDK envian segmentos a un daemon que los sube por lotes a X-Ray; el daemon viene incluido en las plataformas de Elastic Beanstalk y Lambda. Es la herramienta de 'visibilidad de la carga de trabajo' de la guia.",
+      "clave_examen": "'Find which downstream service is adding latency in a microservices request path' = X-Ray (CloudTrail registra llamadas de API, CloudWatch mide metricas).",
+      "fuente": "https://docs.aws.amazon.com/xray/latest/devguide/aws-xray.html"
+    },
+    {
+      "id": "cicd-t6",
+      "titulo": "CLI y consola: tarea puntual vs proceso repetible",
+      "analogia": "La consola de administracion es el tablero de la fabrica con botones para tareas puntuales. La AWS CLI es la radio con ordenes escritas que se guardan en un guion y se repiten siempre igual.",
+      "concepto": "La AWS CLI controla muchos servicios desde la linea de comandos y permite automatizarlos con scripts, lo que la hace repetible; la consola sirve para exploracion y tareas unicas, pero cada clic es un paso manual y propenso a error. Para infraestructura completa y auditable el paso siguiente es la plantilla de CloudFormation (modulo anterior). Dentro de un pipeline, los pasos de CLI o de CloudFormation reemplazan los clics.",
+      "clave_examen": "'Repeatable, scriptable, no manual steps' = CLI o IaC; 'one-time exploration' = consola.",
+      "fuente": "https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-welcome.html"
+    },
+    {
+      "id": "cicd-t7",
+      "titulo": "Elegir la estrategia segun el requisito",
+      "analogia": "Segun cuanto cuente el costo, el tiempo de mudanza y el miedo a equivocarse, la fabrica elige entre cambiar todo de golpe, cuarto por cuarto, casa gemela o prueba con unos pocos.",
+      "concepto": "Sin corte y con reversion inmediata: blue/green (cuesta capacidad doble temporal). Sin corte, menor costo y reversion lenta: rolling con lote adicional. Reducir el riesgo con trafico real: canary o linear, con un alarma o verificacion de salud que decida promover o revertir. Cargas no criticas con corte aceptable y minimo costo: all-at-once. Cambios de plataforma incompatibles o de base de datos: ambiente nuevo (blue/green) con la base fuera del ambiente.",
+      "clave_examen": "Lee el requisito dominante: disponibilidad (blue/green, canary), costo (all-at-once, rolling), velocidad de rollback (blue/green).",
+      "fuente": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.CNAMESwap.html"
+    },
+    {
+      "id": "cicd-t8",
+      "titulo": "Sin perder clientes durante el cambio: drenar y calentar",
+      "analogia": "Al retirar un mueble viejo de la linea, la fabrica espera a que terminen de usarlo los clientes que ya lo tenian en la mano (el anfitrion del balanceador drena) y al poner uno nuevo le manda poco a poco mas clientes en vez de toda la fila de golpe.",
+      "concepto": "En los target groups de un Application Load Balancer, al dar de baja un destino este pasa al estado draining hasta que terminen las solicitudes en curso; el tiempo de espera (deregistration delay) es de 300 segundos por defecto y se puede ajustar de 0 a 3600. Con slow start, un destino recien registrado recibe una parte creciente del trafico durante un periodo de 30 a 900 segundos (desactivado por defecto). Ambas opciones reducen errores durante despliegues rolling, canary e instance refresh.",
+      "clave_examen": "'Users get errors while instances are replaced' = ajustar el deregistration delay (draining); 'new instances get overloaded as soon as they register' = slow start.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cicd-p1",
+      "despues_de": "cicd-t2",
+      "pregunta_libre": "Una aplicacion critica necesita cero tiempo de inactividad y volver a la version anterior en segundos. ¿Que estrategia eliges y que costo tiene?",
+      "respuesta": "Blue/green: ambiente completo nuevo y cambio de trafico instantaneo; el rollback es volver al ambiente anterior. El costo es duplicar temporalmente la capacidad.",
+      "nucleo": "Blue/green; capacidad doble temporal"
+    },
+    {
+      "id": "cicd-p2",
+      "despues_de": "cicd-t3",
+      "pregunta_libre": "Cambiaste los pesos de registros ponderados de Route 53 para mandar todo el trafico al ambiente nuevo, pero algunos usuarios siguen llegando al viejo. ¿Por que y como se evita?",
+      "respuesta": "Por el cache de DNS (TTL) en resolvedores y clientes. Se evita bajando el TTL antes del cambio o moviendo los pesos en el balanceador (ALB) en vez de en DNS.",
+      "nucleo": "Cache de DNS/TTL; usar pesos en el ALB o bajar el TTL antes"
+    },
+    {
+      "id": "cicd-p3",
+      "despues_de": "cicd-t4",
+      "pregunta_libre": "Hay que actualizar la AMI de un Auto Scaling group sin interrumpir el servicio. ¿Que funcion usas y que parametro protege la disponibilidad?",
+      "respuesta": "Instance refresh con una nueva version de la plantilla de lanzamiento; se define el porcentaje minimo de instancias sanas durante el reemplazo.",
+      "nucleo": "Instance refresh; porcentaje minimo de instancias sanas"
+    },
+    {
+      "id": "cicd-p4",
+      "despues_de": "cicd-t5",
+      "pregunta_libre": "Una peticion pasa por cinco microservicios y a veces tarda varios segundos. ¿Que servicio muestra cual de ellos causa el atraso?",
+      "respuesta": "AWS X-Ray: genera el mapa de traza de la peticion y muestra la latencia de cada servicio y llamada descendente.",
+      "nucleo": "X-Ray (mapa de traza)"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Rolling",
+      "b": "Blue/green",
+      "a_es": "Cambiar los muebles cuarto por cuarto en la misma casa",
+      "b_es": "Amueblar una casa gemela y mudarse de golpe",
+      "como_distinguir": "¿Se actualiza el mismo ambiente por lotes (rolling) o se prepara un ambiente completo aparte y se cambia el trafico (blue/green)?"
+    },
+    {
+      "a": "Canary",
+      "b": "Blue/green",
+      "a_es": "Probar el mueble nuevo con unos pocos antes que con todos",
+      "b_es": "Mudarse de golpe a la casa gemela",
+      "como_distinguir": "¿Se quiere validar con un porcentaje del trafico real (canary) o cortar todo el trafico de una vez con reversion inmediata (blue/green)?"
+    },
+    {
+      "a": "Parchar en el lugar",
+      "b": "Infraestructura inmutable",
+      "a_es": "Entrar a cada casa a reparar el mueble en uso",
+      "b_es": "Mandar una remesa nueva ya armada y retirar la vieja",
+      "como_distinguir": "¿Se modifica el servidor que esta funcionando (deriva de configuracion) o se reemplaza por uno nuevo desde una AMI?"
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cicd-m1",
+      "dominio": "SAA-2",
+      "seleccion": 2,
+      "enunciado": "A company runs a web application on Amazon EC2 instances in an Auto Scaling group behind an Application Load Balancer. The team wants to release a new version to 10 percent of the production traffic first and then increase the share if error rates stay low. Which TWO approaches can implement this canary release? (Select TWO)",
+      "enunciado_es": "Una empresa ejecuta una aplicación web en instancias de Amazon EC2 de un Auto Scaling group detrás de un Application Load Balancer. El equipo quiere liberar una versión nueva primero al 10 por ciento del tráfico de producción y luego aumentar la proporción si las tasas de error se mantienen bajas. ¿Cuáles DOS enfoques pueden implementar esta liberación canary? (Elige DOS)",
+      "opciones": {
+        "A": "Register the new version in a second target group and configure the listener rule to forward traffic to both target groups with weights of 90 and 10.",
+        "B": "Create weighted Route 53 alias records pointing to the existing load balancer and to a second load balancer for the new version, with a 90/10 weight split.",
+        "C": "Increase the minimum size of the Auto Scaling group and deploy the new version to all instances at once.",
+        "D": "Enable sticky sessions on the load balancer to keep users on the version they started with.",
+        "E": "Create a second Amazon S3 bucket for the new version and enable cross-Region replication."
+      },
+      "opciones_es": {
+        "A": "Registrar la versión nueva en un segundo target group y configurar la regla del listener para reenviar el tráfico a ambos target groups con pesos de 90 y 10.",
+        "B": "Crear registros alias ponderados de Route 53 que apunten al balanceador existente y a un segundo balanceador para la versión nueva, con una división de pesos 90/10.",
+        "C": "Aumentar el tamaño mínimo del Auto Scaling group y desplegar la versión nueva en todas las instancias a la vez.",
+        "D": "Habilitar sticky sessions en el balanceador para mantener a los usuarios en la versión con la que empezaron.",
+        "E": "Crear un segundo bucket de Amazon S3 para la versión nueva y habilitar la replicación entre Regiones."
+      },
+      "correctas": [
+        "A",
+        "B"
+      ],
+      "palabra_decisiva": "10 percent of the production traffic / increase the share",
+      "explicacion": "Probar el mueble nuevo con unos pocos se logra repartiendo el trafico con pesos, ya sea en la entrada de la fabrica (el anfitrion reparte con pesos entre dos grupos de destinos) o en la guia telefonica (registros ponderados de Route 53). Ambas permiten subir el porcentaje poco a poco.",
+      "distractores": {
+        "C": "Desplegar en todas las instancias a la vez es all-at-once: cambia todo de golpe, no es canary.",
+        "D": "Sticky sessions fija a cada cliente a un mesero, no reparte un porcentaje entre versiones.",
+        "E": "Replicar un bucket no tiene relacion con repartir el trafico de la aplicacion entre dos versiones."
+      },
+      "regla": "Canary en EC2 con balanceador -> pesos entre target groups o Route 53 ponderado; contraste: all-at-once cambia todo de golpe.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/rule-action-types.html"
+    },
+    {
+      "id": "cicd-m2",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A company patches its Amazon Linux fleet every month by connecting to each EC2 instance and running update commands, which has caused inconsistent configurations across instances. The fleet runs in an Auto Scaling group across three Availability Zones. A solutions architect must redesign the process so that every instance is identical and updates cause no downtime. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa aplica parches a su flota de Amazon Linux cada mes conectándose a cada instancia EC2 y ejecutando comandos de actualización, lo que ha causado configuraciones inconsistentes entre las instancias. La flota se ejecuta en un Auto Scaling group en tres zonas de disponibilidad. Un arquitecto de soluciones debe rediseñar el proceso para que todas las instancias sean idénticas y las actualizaciones no causen tiempo de inactividad. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Build a new AMI with the patches, create a new launch template version, and start an instance refresh on the Auto Scaling group with a minimum healthy percentage.",
+        "B": "Keep patching in place but run the commands through a cron job on each instance.",
+        "C": "Suspend the Auto Scaling processes and replace instances manually in each Availability Zone.",
+        "D": "Increase the maximum size of the Auto Scaling group and terminate the old instances immediately."
+      },
+      "opciones_es": {
+        "A": "Crear una AMI nueva con los parches, crear una nueva versión de la plantilla de lanzamiento e iniciar un instance refresh en el Auto Scaling group con un porcentaje mínimo de instancias sanas.",
+        "B": "Seguir aplicando parches en el lugar, pero ejecutar los comandos con un trabajo cron en cada instancia.",
+        "C": "Suspender los procesos de Auto Scaling y reemplazar las instancias manualmente en cada zona de disponibilidad.",
+        "D": "Aumentar el tamaño máximo del Auto Scaling group y terminar de inmediato las instancias antiguas."
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "every instance is identical / no downtime",
+      "explicacion": "Una remesa nueva ya armada reemplaza a la vieja: una AMI parchada y una version nueva de la plantilla de lanzamiento garantizan que todas sean iguales, y el instance refresh las reemplaza por lotes manteniendo un minimo de instancias sanas para que nadie se quede sin servicio.",
+      "distractores": {
+        "B": "Seguir reparando cada mueble en uso mantiene el problema: la deriva de configuracion entre instancias.",
+        "C": "Reemplazar a mano es lento, propenso a error y no es un proceso repetible.",
+        "D": "Terminar las instancias antiguas de inmediato puede dejar al grupo sin capacidad y causar un corte."
+      },
+      "regla": "Instancias identicas y actualizaciones sin corte -> AMI nueva + plantilla de lanzamiento + instance refresh con minimo de instancias sanas; contraste: parchar en el lugar causa deriva.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-instance-refresh.html"
+    },
+    {
+      "id": "cicd-m3",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "An e-commerce application is built from several microservices running on Amazon ECS and AWS Lambda. Customers report that some checkout requests take several seconds, but the CPU metrics of every service look normal. The operations team must identify which downstream call is adding latency. Which service should a solutions architect use?",
+      "enunciado_es": "Una aplicación de comercio electrónico está formada por varios microservicios que se ejecutan en Amazon ECS y AWS Lambda. Los clientes reportan que algunas solicitudes de pago tardan varios segundos, pero las métricas de CPU de todos los servicios parecen normales. El equipo de operaciones debe identificar qué llamada descendente agrega latencia. ¿Qué servicio debería usar un arquitecto de soluciones?",
+      "opciones": {
+        "A": "AWS CloudTrail",
+        "B": "AWS X-Ray",
+        "C": "AWS Config",
+        "D": "Amazon VPC Flow Logs"
+      },
+      "opciones_es": {
+        "A": "AWS CloudTrail",
+        "B": "AWS X-Ray",
+        "C": "AWS Config",
+        "D": "Amazon VPC Flow Logs"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "which downstream call is adding latency",
+      "explicacion": "El GPS que sigue un pedido por todas las oficinas (X-Ray) muestra por que estaciones pasa cada peticion y cuanto tarda en cada una, justo lo que se necesita para ver cual llamada descendente se atrasa.",
+      "distractores": {
+        "A": "CloudTrail es el libro de actas de llamadas de API (quien hizo que); no mide latencia de las peticiones de la aplicacion.",
+        "C": "Config es el inventario con historial de configuracion; no sigue peticiones.",
+        "D": "Los Flow Logs registran quien paso por cada calle de la red (IPs y puertos), pero no muestran la latencia de cada llamada entre servicios."
+      },
+      "regla": "Latencia dentro de una cadena de microservicios -> X-Ray (mapa de traza); contraste: CloudTrail = quien hizo que, Config = como esta configurado.",
+      "fuente": "https://docs.aws.amazon.com/xray/latest/devguide/aws-xray.html"
+    },
+    {
+      "id": "cicd-m4",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A company runs a critical API on AWS Lambda behind a function alias. A new version of the function must first receive 10 percent of the invocations for 30 minutes before a full release, with the least operational overhead and without creating a second function or any DNS records. What should a solutions architect do?",
+      "enunciado_es": "Una empresa ejecuta una API crítica en AWS Lambda detrás de un alias de función. Una nueva versión de la función debe recibir primero el 10 por ciento de las invocaciones durante 30 minutos antes de un lanzamiento completo, con la menor carga operativa y sin crear una segunda función ni registros DNS. ¿Qué debería hacer un arquitecto de soluciones?",
+      "opciones": {
+        "A": "Publish the new version and configure the alias to route 10 percent of traffic to the new version and 90 percent to the current one.",
+        "B": "Create a new function and use weighted Route 53 records to split the traffic.",
+        "C": "Configure provisioned concurrency equal to 10 percent of the account limit.",
+        "D": "Set reserved concurrency to 10 on the existing function."
+      },
+      "opciones_es": {
+        "A": "Publicar la nueva versión y configurar el alias para enviar el 10 por ciento del tráfico a la nueva versión y el 90 por ciento a la actual.",
+        "B": "Crear una función nueva y usar registros ponderados de Route 53 para dividir el tráfico.",
+        "C": "Configurar concurrencia aprovisionada igual al 10 por ciento del límite de la cuenta.",
+        "D": "Establecer concurrencia reservada de 10 en la función existente."
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "10 percent of the invocations / without creating a second function or any DNS records",
+      "explicacion": "Probar el mueble nuevo con unos pocos se hace con los pesos del alias: una parte de las invocaciones va a la version nueva y el resto a la actual, sin duplicar nada.",
+      "distractores": {
+        "B": "Exige crear una segunda funcion y administrar DNS, justo lo que el enunciado excluye.",
+        "C": "La concurrencia aprovisionada mantiene entornos listos (menos arranques en frio); no reparte trafico entre versiones.",
+        "D": "La concurrencia reservada limita cuantas ejecuciones simultaneas tiene la funcion; no divide el trafico por version."
+      },
+      "regla": "Canary de una funcion Lambda -> pesos en el alias entre dos versiones; contraste: provisioned o reserved concurrency no reparten trafico.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-aliases.html"
+    },
+    {
+      "id": "cicd-m5",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A company performs blue/green deployments by changing the weights of two Route 53 weighted records. After each cutover, a portion of users keep reaching the old environment for several minutes, which causes errors because the old environment is shut down immediately. The company wants the traffic shift to take effect immediately and to be able to revert quickly. What should a solutions architect change?",
+      "enunciado_es": "Una empresa realiza despliegues blue/green cambiando los pesos de dos registros ponderados de Route 53. Después de cada cambio, una parte de los usuarios sigue llegando al entorno antiguo durante varios minutos, lo que causa errores porque el entorno antiguo se apaga de inmediato. La empresa quiere que el cambio de tráfico surta efecto de inmediato y poder revertir con rapidez. ¿Qué debería cambiar un arquitecto de soluciones?",
+      "opciones": {
+        "A": "Shift traffic by changing the weights of two target groups on an Application Load Balancer listener, and keep the old environment running until the shift is verified.",
+        "B": "Increase the TTL of the Route 53 records to one day.",
+        "C": "Replace the weighted records with simple routing records and edit them manually.",
+        "D": "Enable Route 53 health checks on the old environment so that it is removed from DNS sooner."
+      },
+      "opciones_es": {
+        "A": "Cambiar el tráfico modificando los pesos de dos target groups en el listener de un Application Load Balancer y mantener el entorno antiguo en ejecución hasta verificar el cambio.",
+        "B": "Aumentar el TTL de los registros de Route 53 a un día.",
+        "C": "Reemplazar los registros ponderados por registros de enrutamiento simple y editarlos manualmente.",
+        "D": "Habilitar verificaciones de estado de Route 53 en el entorno antiguo para que se retire antes del DNS."
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "keep reaching the old environment for several minutes / immediately",
+      "explicacion": "Los usuarios llegan a la casa vieja porque tienen la direccion anotada (cache de DNS). Mover los pesos en la entrada de la fabrica (el balanceador) hace que el cambio sea inmediato, y dejar la casa vieja encendida hasta verificar permite volver atras.",
+      "distractores": {
+        "B": "Un TTL mas largo empeora el problema: el cache dura mas tiempo.",
+        "C": "Los registros simples siguen dependiendo del DNS y del cache; ademas se editan a mano.",
+        "D": "Las verificaciones de estado retiran un destino enfermo del DNS, no resuelven el cache de un cambio de pesos planeado."
+      },
+      "regla": "Cambio de trafico inmediato en blue/green -> pesos en el balanceador (sin depender del DNS); si se usa DNS, bajar el TTL antes y mantener el ambiente viejo encendido.",
+      "fuente": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.CNAMESwap.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "analitica",
+    "pregunta": "Si por una cinta transportadora pasan piezas sin parar, ¿como se revisa lo que pasa en tiempo real y como se consulta despues lo que ya quedo guardado en la bodega?"
+  },
+  "reglas": [
+    "Cero corte y rollback inmediato -> blue/green; contraste: rolling baja capacidad y all-at-once causa un corte corto.",
+    "Probar con un porcentaje de trafico real -> canary o linear (pesos en ALB, Route 53 ponderado o alias de Lambda).",
+    "Cambio de trafico instantaneo -> pesos en el balanceador; en DNS manda el TTL: bajarlo antes del cambio y no apagar el ambiente viejo hasta verificar.",
+    "Servidores identicos y sin deriva de configuracion -> infraestructura inmutable: AMI nueva + plantilla de lanzamiento + instance refresh con minimo de instancias sanas.",
+    "Latencia entre microservicios -> X-Ray (mapa de traza); CloudTrail = quien hizo que, Config = como esta configurado.",
+    "En SAA-C03 solo X-Ray figura en Developer Tools; CodeBuild, CodeCommit, CodeDeploy, CodeArtifact y CDK estan fuera de alcance y CodePipeline no aparece en las listas."
+  ],
+  "elementos_nuevos": {
+    "Infraestructura inmutable": "Nunca se repara un mueble en uso: se manda una remesa nueva ya armada desde la fabrica y se retira la vieja",
+    "AMI de oro (golden AMI)": "El molde de fabrica del que salen todas las remesas, ya con el mueble listo y probado",
+    "Instance refresh": "El supervisor cambia las remesas por tandas, dejando siempre un minimo de muebles buenos en uso",
+    "Pesos entre dos target groups (blue/green o canary en el ALB)": "En la entrada de la fabrica se decide que porcentaje de clientes va a la casa vieja y cual a la gemela",
+    "Alias de Lambda con pesos": "El rotulo de la ruta reparte las invocaciones entre dos versiones del mueble segun un porcentaje",
+    "TTL de DNS en un cambio de trafico": "La direccion anotada en la libreta del cliente: mientras no caduque, sigue yendo a la casa vieja",
+    "Reversion (rollback) de un despliegue": "Volver a poner los muebles anteriores si el cambio sale mal",
+    "Mapa de traza (trace map) de X-Ray": "El plano de la fabrica con el recorrido de un pedido, marcando cual estacion lo demora",
+    "Deregistration delay / slow start": "El anfitrion espera a que terminen las mesas en curso antes de retirar un mesero y manda clientes poco a poco al mesero nuevo"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain2.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-in-scope-services.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-out-of-scope-services.html",
+    "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html",
+    "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.CNAMESwap.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/rule-action-types.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-weighted.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-aliases.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-instance-refresh.html",
+    "https://docs.aws.amazon.com/xray/latest/devguide/aws-xray.html",
+    "https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-welcome.html",
+    "https://docs.aws.amazon.com/whitepapers/latest/overview-deployment-options/deployment-strategies.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html"
+  ]
+}

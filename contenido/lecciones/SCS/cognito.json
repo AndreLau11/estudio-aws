@@ -1,0 +1,361 @@
+{
+  "modulo": "cognito",
+  "examen": "SCS",
+  "orden": 2,
+  "titulo": "Cognito: autenticar y autorizar a los usuarios de tu aplicacion",
+  "imagen": "Club de socios",
+  "dominios": ["SCS-4"],
+  "objetivo": "Decidir con criterio de seguridad como autenticar a los usuarios finales (MFA, federacion, tokens), que credenciales de AWS reciben y como diagnosticar un fallo de autenticacion.",
+  "tareas_guia": [
+    "Skill 4.1.1 Disenar y evaluar la autenticacion de humanos, aplicaciones y sistemas: Amazon Cognito, MFA, integracion con proveedores de identidad",
+    "Skill 4.1.3 Troubleshooting de autenticacion (CloudTrail, Cognito)",
+    "Task 4.2 Autorizacion: roles asignados a identidades federadas y Amazon Verified Permissions (mencion)"
+  ],
+  "calentamiento": [
+    {
+      "id": "cognito-c1",
+      "pregunta": "En el club necesitas saber quien es cada persona que entra (login, tokens). ¿Que parte del club lo hace?",
+      "opciones": {"A": "El registro de socios (user pool)", "B": "El mostrador que cambia carnets por credenciales de AWS (identity pool)", "C": "La cuota mensual por socio activo"},
+      "correctas": ["A"],
+      "explicacion": "El registro de socios verifica quien eres y te entrega el carnet (tokens). El mostrador solo cambia carnets por credenciales temporales de AWS."
+    },
+    {
+      "id": "cognito-c2",
+      "pregunta": "Tu aplicacion recibe un carnet que dice ser de un socio. ¿Que haces antes de confiar en el?",
+      "opciones": {"A": "Leer el nombre que trae escrito y confiar", "B": "Comprobar el sello (firma), la vigencia y que lo emitio tu club", "C": "Pedirle al socio que lo escriba de nuevo"},
+      "correctas": ["B"],
+      "explicacion": "El carnet se puede leer por cualquiera; lo que lo hace confiable es el sello (firma) que solo el club puede poner, mas su vigencia y su emisor."
+    },
+    {
+      "id": "cognito-c3",
+      "pregunta": "Un socio entra al club con el carnet de otro club aliado (federacion). ¿Quien le pide la huella o el codigo extra?",
+      "opciones": {"A": "El club aliado que emitio su carnet", "B": "Siempre el registro de socios de tu club", "C": "Nadie, no se puede pedir"},
+      "correctas": ["A"],
+      "explicacion": "Con un carnet de otro club, tu club le delega toda la autenticacion al aliado y no agrega factores propios: el segundo factor se exige alli."
+    },
+    {
+      "id": "cognito-c4",
+      "pregunta": "El pase de visita (acceso de invitado) abre areas con permisos demasiado amplios. ¿Que corriges?",
+      "opciones": {"A": "Dejarlo igual, es solo un pase de visita", "B": "Reducir lo que ese pase puede abrir al minimo necesario, o apagarlo si no hace falta", "C": "Darle a todos los visitantes la llave maestra"},
+      "correctas": ["B"],
+      "explicacion": "El pase de invitado debe abrir lo minimo; si el club no necesita visitantes, se apaga."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cognito-t1",
+      "titulo": "User pool o identity pool: quien eres frente a que credencial de AWS recibes",
+      "analogia": "El registro de socios responde '¿quien eres?': verifica a la persona y le entrega un carnet. El mostrador responde '¿que credencial de AWS te toca?': cambia el carnet por credenciales temporales. Pueden funcionar juntos o por separado.",
+      "concepto": "Un user pool es un directorio de usuarios y servidor de autenticacion basado en OIDC que emite JWT para tu aplicacion o API; los usuarios entran directamente, con proveedores sociales o con IdP empresariales SAML y OIDC. Un identity pool entrega credenciales temporales de AWS a usuarios autenticados y a invitados para acceder a recursos de AWS. Desde seguridad: el user pool controla la autenticacion y los tokens; el identity pool controla que rol IAM, y por tanto que permisos, recibe cada identidad.",
+      "clave_examen": "'Users must sign in to the app' -> user pool. 'App must call S3 or DynamoDB directly with AWS credentials' -> identity pool.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+    },
+    {
+      "id": "cognito-t2",
+      "titulo": "Validar un token: la firma es lo que importa",
+      "analogia": "Cualquiera puede leer lo que dice un carnet, y un falsificador puede escribir otro nombre. Lo que no puede copiar es el sello del club. Antes de dejar pasar al socio, la puerta comprueba el sello, la vigencia y que el carnet lo emitio este club para esta puerta.",
+      "concepto": "Los tokens del user pool indican su validez con la expiracion, el emisor y la firma digital. La firma (tercer segmento del JWT) es el componente clave: un usuario malicioso puede modificar el token, pero si tu aplicacion obtiene la clave publica y compara la firma, no coincidira. Hay que verificar que los tokens no esten mal formados ni vencidos, que tengan firma valida, que provengan del user pool y del app client correctos (iss y client_id), que el access token traiga los scopes OAuth 2.0 correctos y que la clave que firmo coincida con un kid del JWKS URI del user pool. El encabezado y el payload son base64url legibles; no son secretos.",
+      "clave_examen": "Decodificar el JWT y leer sus claims NO es validarlo. Validar = firma contra el JWKS + exp + iss + client_id/aud + token_use.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html"
+    },
+    {
+      "id": "cognito-t3",
+      "titulo": "ID token, access token y scopes: cual va a que puerta",
+      "analogia": "El carnet con tu nombre y datos (ID token) sirve para saber quien eres. El carnet con la lista de areas autorizadas (access token con scopes, como 'sala de lectura') sirve para entrar a las areas. El tercero (refresh token) es el comprobante para renovarlo.",
+      "concepto": "El ID token contiene claims sobre la identidad (usuario, correo). El access token contiene claims como scope para acceder a APIs de terceros, a las operaciones de autoservicio de Cognito y al endpoint userInfo. Ambos incluyen cognito:groups. El refresh token es cifrado y opaco: solo el user pool lo puede leer. En API Gateway, un autorizador de user pool acepta el ID token para autorizar segun claims de identidad, o el access token para autorizar segun scopes personalizados de un resource server. Un Application Load Balancer tambien puede autenticar usuarios con user pools de Cognito o con un IdP OIDC.",
+      "clave_examen": "'Authorize API methods by custom scope' -> access token + resource server con scopes. 'Authorize by who the user is' -> ID token.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-integrate-with-cognito.html"
+    },
+    {
+      "id": "cognito-t4",
+      "titulo": "MFA: que factores hay y a quien aplica",
+      "analogia": "Al carnet del club se le suma un codigo en el telefono para las areas protegidas. Pero si el socio entra con el carnet de otro club, la huella o el codigo se piden alli, no en tu recepcion.",
+      "concepto": "En un user pool se puede exigir como factor adicional un mensaje SMS, un mensaje de correo o una contrasena de un solo uso basada en tiempo (TOTP) a los usuarios con contrasena como factor primario. El MFA del user pool aumenta la seguridad de los usuarios locales; con usuarios federados, Cognito delega toda la autenticacion al IdP y no ofrece factores adicionales. Los passkeys con verificacion de usuario pueden cumplir el MFA como primer factor, pero no se pueden usar como segundo factor de un inicio de sesion con contrasena. Con MFA requerido no se pueden permitir contrasenas de un solo uso como primer factor. Email MFA esta en el plan Essentials; los passkeys no estan en el plan Lite.",
+      "clave_examen": "'Federated users are not prompted for MFA' -> exigir MFA en el IdP; el MFA del user pool es para usuarios locales.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-settings-mfa.html"
+    },
+    {
+      "id": "cognito-t5",
+      "titulo": "Politica de contrasenas y como se guardan",
+      "analogia": "El reglamento de claves del club exige largo y complejidad y se aplica a quien se registra directamente en el club. Quien entra con el carnet de otro club no tiene clave en tu registro: la tiene en el club aliado.",
+      "concepto": "Todos los usuarios de un user pool, incluso los federados, tienen una contrasena asignada en su perfil, pero solo los usuarios locales y vinculados la proporcionan al iniciar sesion; los federados usan su IdP. Se pueden configurar la complejidad y el historial de contrasenas y el restablecimiento por el propio usuario o por un administrador. Cognito no guarda las contrasenas en texto plano: guarda un hash con sal propia de cada usuario, por eso no se pueden recuperar.",
+      "clave_examen": "Los requisitos de contrasena del user pool aplican a usuarios locales; para federados manda la politica del IdP.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/managing-users-passwords.html"
+    },
+    {
+      "id": "cognito-t6",
+      "titulo": "Federacion con un IdP: tu user pool como puente",
+      "analogia": "El club acepta carnets de otros clubes aliados (Google, Apple, la empresa del socio) y, a cambio, le entrega al socio un carnet del propio club. Asi tus puertas solo aprenden a leer un tipo de carnet.",
+      "concepto": "Un user pool acepta inicio de sesion de proveedores sociales (Facebook, Google, Amazon, Apple) y de IdP OIDC y SAML. Para el IdP, Cognito es el proveedor de servicio (SP): el IdP entrega un ID token OIDC o una asercion SAML, Cognito lee los claims del usuario y emite tokens del user pool. Asi tu backend se estandariza en un solo conjunto de tokens. Los mapeos de atributos deciden que claims del IdP llegan al perfil, y cada IdP agregado crea un grupo de usuarios en el user pool.",
+      "clave_examen": "'Employees sign in with the corporate SAML IdP to our app' -> IdP SAML en el user pool; el backend valida solo tokens de Cognito.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-identity-federation.html"
+    },
+    {
+      "id": "cognito-t7",
+      "titulo": "Proteccion contra amenazas y planes de funciones",
+      "analogia": "El club con membresia premium vigila: avisa si un carnet se usa desde un lugar raro y si la clave aparece en una lista de claves robadas. Las membresias basica y completa no incluyen esa vigilancia reforzada.",
+      "concepto": "Los planes de funciones del user pool son Lite, Essentials (por defecto en pools nuevos) y Plus. Plus agrega proteccion avanzada: detecta intentos de inicio de sesion desde ubicaciones inesperadas o con contrasenas que formaron parte de filtraciones publicas, y genera registros de actividad y evaluaciones de riesgo que se pueden exportar. La deteccion de credenciales comprometidas compara las credenciales de los usuarios con listas de credenciales filtradas y tambien revisa contrasenas comunes; no la hace en flujos SRP ni de autenticacion personalizada. La autenticacion adaptativa revisa ubicacion y dispositivo y aplica una respuesta automatica.",
+      "clave_examen": "'Block sign-ins that use leaked passwords' -> plan Plus con deteccion de credenciales comprometidas; revisa que el flujo sea usuario y contrasena (no SRP).",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pool-settings-threat-protection.html"
+    },
+    {
+      "id": "cognito-t8",
+      "titulo": "Identity pool: roles para autenticados e invitados",
+      "analogia": "El mostrador cambia el carnet por un gafete temporal de AWS. Los socios reciben el gafete de socio; los visitantes, uno muy limitado. Puede elegir el gafete segun las etiquetas que traiga el carnet.",
+      "concepto": "Un identity pool entrega credenciales temporales con permisos limitados controladas por roles IAM que tu creas. Puedes definir reglas para elegir el rol segun los claims del ID token del usuario, un rol por defecto para autenticados y un rol aparte con permisos limitados para invitados (no autenticados). El acceso de invitado se puede activar o desactivar. En el ID token, cognito:preferred_role es el ARN del rol y cognito:roles lista los roles permitidos; preferred_role se fija con el rol del grupo de menor valor de precedencia.",
+      "clave_examen": "El rol de invitados debe tener el minimo privilegio, o el acceso de invitados debe apagarse si la aplicacion no lo necesita.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/role-based-access-control.html"
+    },
+    {
+      "id": "cognito-t9",
+      "titulo": "Grupos del user pool y roles IAM",
+      "analogia": "Los socios se agrupan en secciones (lectores, colaboradores, editores) y cada seccion tiene su gafete. Si un socio esta en varias secciones, gana la de mayor jerarquia (menor numero de precedencia).",
+      "concepto": "Los grupos de un user pool permiten crear colecciones de usuarios y asociar a cada grupo un rol IAM, de modo que solo los colaboradores puedan escribir en S3 y solo los editores publiquen contenido en una API de API Gateway. El rol tiene una trust policy (quien puede usarlo) y politicas de permisos, y su trust policy debe permitir a tu identity pool asumirlo. Los tokens incluyen cognito:groups, que tambien sirve para autorizar en API Gateway. Se asignan valores de precedencia a los grupos para decidir el rol preferido.",
+      "clave_examen": "'Users in group X must get a different IAM role' -> grupo del user pool con rol IAM + precedencia, o regla de mapeo del identity pool por claims.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-user-groups.html"
+    },
+    {
+      "id": "cognito-t10",
+      "titulo": "Cortar sesiones y diagnosticar fallos de autenticacion",
+      "analogia": "Si un carnet cae en malas manos, el club anula el comprobante de renovacion y con el todos los carnets que salieron de el. Y cuando un socio legitimo no entra, se revisa si el carnet esta vencido, si es de otro club o si la puerta valida el sello equivocado.",
+      "concepto": "Revocar un refresh token invalida todos los access tokens emitidos a partir de el, sin afectar a los otros refresh tokens del usuario. RevokeToken y el endpoint de revocacion revocan un refresh token; GlobalSignOut (autoservicio) revoca todos los tokens del usuario y AdminUserGlobalSignOut lo hace como administrador. Para diagnosticar: comprueba exp, iss y client_id del token frente a tu user pool y app client; el tipo de token que envia el cliente (ID o access) frente al que espera el autorizador; si el usuario es local o federado y donde se exige el MFA; y los eventos de la API en CloudTrail.",
+      "clave_examen": "'Sessions of a compromised user must end now' -> revocar el refresh token o AdminUserGlobalSignOut; los access tokens ya emitidos de otros refresh tokens no se ven afectados por RevokeToken.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/token-revocation.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cognito-p1",
+      "despues_de": "cognito-t2",
+      "pregunta_libre": "Tu API recibe un access token de Cognito. Menciona al menos tres comprobaciones para validarlo y por que decodificarlo no basta.",
+      "respuesta": "Verificar la firma contra la clave del JWKS del user pool, que no este vencido, y que iss y client_id correspondan a tu user pool y app client (y los scopes). Decodificar solo muestra el contenido, que cualquiera puede alterar; la firma es lo que prueba que lo emitio Cognito.",
+      "nucleo": "Firma contra JWKS + vigencia + emisor/client_id"
+    },
+    {
+      "id": "cognito-p2",
+      "despues_de": "cognito-t4",
+      "pregunta_libre": "Los usuarios federados con el IdP SAML de la empresa no reciben solicitud de MFA aunque el user pool lo exige. ¿Por que y donde se corrige?",
+      "respuesta": "Porque con usuarios federados Cognito delega toda la autenticacion al IdP y no agrega factores propios. El MFA del user pool aplica a usuarios locales; para los federados se exige en el IdP.",
+      "nucleo": "Cognito delega al IdP; exigir MFA en el IdP"
+    },
+    {
+      "id": "cognito-p3",
+      "despues_de": "cognito-t8",
+      "pregunta_libre": "Una auditoria encuentra que el rol de usuarios no autenticados de un identity pool tiene s3:* sobre todos los buckets, pero los invitados solo leen un catalogo publico. ¿Que haces?",
+      "respuesta": "Reducir el rol de invitados a s3:GetObject sobre ese prefijo concreto (minimo privilegio), o desactivar el acceso de invitados si la aplicacion no lo necesita.",
+      "nucleo": "Minimo privilegio en el rol de invitados o apagar el acceso"
+    },
+    {
+      "id": "cognito-p4",
+      "despues_de": "cognito-t10",
+      "pregunta_libre": "Un usuario reporta que le robaron el telefono. ¿Que haces con sus sesiones activas y que operacion usas?",
+      "respuesta": "Terminar sus sesiones con revocacion de tokens: AdminUserGlobalSignOut (o GlobalSignOut / RevokeToken del refresh token) para que sus tokens dejen de ser validos; los access tokens ya emitidos del refresh revocado se invalidan.",
+      "nucleo": "Revocar refresh token / sign-out global"
+    }
+  ],
+  "pares": [
+    {
+      "a": "User pool",
+      "b": "Identity pool",
+      "a_es": "Registro de socios: verifica quien eres y entrega el carnet (tokens)",
+      "b_es": "Mostrador que cambia el carnet por credenciales temporales de AWS",
+      "como_distinguir": "¿Autenticar usuarios y emitir JWT? User pool. ¿Dar credenciales de AWS a una identidad ya autenticada o invitada? Identity pool."
+    },
+    {
+      "a": "ID token",
+      "b": "Access token",
+      "a_es": "Carnet con tus datos: sirve para saber quien eres",
+      "b_es": "Carnet con la lista de areas autorizadas (scopes): sirve para entrar",
+      "como_distinguir": "¿Autorizar por identidad del usuario? ID token. ¿Autorizar por scopes de un resource server? Access token."
+    },
+    {
+      "a": "Cognito (clientes de tu app)",
+      "b": "IAM Identity Center (empleados)",
+      "a_es": "Club de socios para los clientes de la aplicacion",
+      "b_es": "Torniquete unico del edificio de oficinas para los empleados (modulo iam)",
+      "como_distinguir": "¿Usuarios finales de tu aplicacion? Cognito. ¿Fuerza laboral que entra a cuentas de AWS? Identity Center."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cognito-m1",
+      "dominio": "SCS-4",
+      "seleccion": 2,
+      "enunciado": "A company exposes an internal API through an AWS Lambda function. The mobile app signs users in to an Amazon Cognito user pool and sends the access token to the API. A security engineer is reviewing the function, which currently base64url-decodes the token and trusts the username and group claims without further checks. The engineer must make the function validate the token correctly. Which TWO checks must the function implement? (Select TWO.)",
+      "enunciado_es": "Una empresa expone una API interna mediante una función de AWS Lambda. La app móvil inicia sesión de los usuarios en un user pool de Amazon Cognito y envía el access token a la API. Un ingeniero de seguridad revisa la función, que actualmente decodifica el token en base64url y confía en los claims de usuario y grupo sin más comprobaciones. El ingeniero debe lograr que la función valide el token correctamente. ¿Qué DOS comprobaciones debe implementar la función? (Elige DOS.)",
+      "opciones": {
+        "A": "Verify the token signature using the public key from the JWKS URI of the user pool, matching the kid in the token header",
+        "B": "Verify that the token is not expired and that its issuer and client_id match the expected user pool and app client",
+        "C": "Verify that the username claim matches the user's email address",
+        "D": "Call the Cognito identity pool to exchange the token for AWS credentials and check that the call succeeds",
+        "E": "Verify that the token is longer than a minimum number of characters"
+      },
+      "opciones_es": {
+        "A": "Verificar la firma del token con la clave pública del JWKS URI del user pool, haciendo coincidir el kid del encabezado del token",
+        "B": "Verificar que el token no esté vencido y que su emisor y su client_id coincidan con el user pool y el app client esperados",
+        "C": "Verificar que el claim del nombre de usuario coincida con el correo electrónico del usuario",
+        "D": "Llamar al identity pool de Cognito para canjear el token por credenciales de AWS y comprobar que la llamada tenga éxito",
+        "E": "Verificar que el token tenga más de un número mínimo de caracteres"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "base64url-decodes and trusts claims",
+      "explicacion": "Leer el carnet no prueba nada: cualquiera puede escribir otro nombre. Lo que lo hace confiable es el sello (firma contra la clave del club), que no este vencido y que lo haya emitido este club para esta puerta (iss y client_id).",
+      "distractores": {
+        "C": "Comparar claims entre si no prueba autenticidad; un token alterado puede traer claims coherentes.",
+        "D": "El identity pool entrega credenciales de AWS; no es un metodo para validar tokens del user pool en tu API.",
+        "E": "La longitud no dice nada de la validez de un token."
+      },
+      "regla": "Validar un JWT de Cognito -> firma contra el JWKS + vigencia + iss + client_id; decodificar no es validar.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html"
+    },
+    {
+      "id": "cognito-m2",
+      "dominio": "SCS-4",
+      "seleccion": 1,
+      "enunciado": "A mobile game uses an Amazon Cognito identity pool with guest access so that players can download a free level pack from a specific prefix of an Amazon S3 bucket before they register. A security review finds that the IAM role assigned to unauthenticated identities allows s3:* on all buckets in the account. The company wants to keep guest downloads working while following the principle of least privilege. What should a security engineer do?",
+      "enunciado_es": "Un juego móvil usa un identity pool de Amazon Cognito con acceso de invitado para que los jugadores puedan descargar un paquete gratuito de niveles desde un prefijo concreto de un bucket de Amazon S3 antes de registrarse. Una revisión de seguridad encuentra que el rol IAM asignado a las identidades no autenticadas permite s3:* sobre todos los buckets de la cuenta. La empresa quiere mantener las descargas de invitados y seguir el principio de mínimo privilegio. ¿Qué debe hacer un ingeniero de seguridad?",
+      "opciones": {
+        "A": "Replace the guest role's permissions with s3:GetObject on the specific bucket prefix only",
+        "B": "Delete the identity pool and distribute the files through public S3 ACLs",
+        "C": "Require MFA for all unauthenticated identities",
+        "D": "Move the guest identities to the role of authenticated users"
+      },
+      "opciones_es": {
+        "A": "Reemplazar los permisos del rol de invitados por s3:GetObject solo sobre el prefijo concreto del bucket",
+        "B": "Eliminar el identity pool y distribuir los archivos mediante ACL públicas de S3",
+        "C": "Exigir MFA a todas las identidades no autenticadas",
+        "D": "Mover las identidades de invitado al rol de los usuarios autenticados"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "unauthenticated role allows s3:* on all buckets",
+      "explicacion": "El pase de visita debe abrir solo la sala del catalogo. Se reduce el gafete de invitado a leer ese prefijo; las descargas siguen funcionando y se elimina el riesgo de que cualquier visitante toque otros buckets.",
+      "distractores": {
+        "B": "Las ACL publicas amplian la exposicion en vez de reducirla.",
+        "C": "Un invitado no tiene un segundo factor: es anonimo por definicion.",
+        "D": "Dar a los invitados el rol de los autenticados les concede mas permisos, no menos."
+      },
+      "regla": "Rol de identidades no autenticadas -> minimo privilegio (solo lo que el invitado necesita) o desactivar el acceso de invitados.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/role-based-access-control.html"
+    },
+    {
+      "id": "cognito-m3",
+      "dominio": "SCS-4",
+      "seleccion": 1,
+      "enunciado": "A company's web application uses an Amazon Cognito user pool with a corporate SAML identity provider. Users from the finance department, who belong to the user pool group 'Finance', must receive temporary AWS credentials that allow read access to a finance Amazon S3 bucket through an identity pool. All other users must receive a role with no access to that bucket. The solution must not require code changes in the application. What should a security engineer configure?",
+      "enunciado_es": "La aplicación web de una empresa usa un user pool de Amazon Cognito con un proveedor de identidad SAML corporativo. Los usuarios del departamento de finanzas, que pertenecen al grupo 'Finance' del user pool, deben recibir credenciales temporales de AWS que permitan acceso de lectura a un bucket de Amazon S3 de finanzas mediante un identity pool. Todos los demás usuarios deben recibir un rol sin acceso a ese bucket. La solución no debe requerir cambios de código en la aplicación. ¿Qué debe configurar el ingeniero de seguridad?",
+      "opciones": {
+        "A": "Associate an IAM role that grants the S3 read access with the 'Finance' group, set a precedence value, and use the token-based role selection in the identity pool with a default role without access for everyone else",
+        "B": "Create one IAM user for each finance employee and share the access keys with the application",
+        "C": "Add every finance employee's email address to the bucket policy as a Principal",
+        "D": "Create a second identity pool for finance and ask finance users to sign in through a different URL"
+      },
+      "opciones_es": {
+        "A": "Asociar al grupo 'Finance' un rol IAM que otorgue la lectura de S3, definir un valor de precedencia y usar la selección de rol basada en el token del identity pool con un rol por defecto sin acceso para todos los demás",
+        "B": "Crear un usuario IAM por cada empleado de finanzas y compartir las access keys con la aplicación",
+        "C": "Agregar el correo electrónico de cada empleado de finanzas a la bucket policy como Principal",
+        "D": "Crear un segundo identity pool para finanzas y pedir a los usuarios de finanzas que inicien sesión por otra URL"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "group 'Finance' + identity pool + no code changes",
+      "explicacion": "Cada seccion del club tiene su gafete: el grupo Finance lleva el rol con la lectura del bucket y el mostrador (identity pool) lo elige a partir del carnet (cognito:preferred_role). Los demas reciben el gafete por defecto, sin acceso.",
+      "distractores": {
+        "B": "Los usuarios IAM con access keys compartidas son credenciales permanentes y no escalan.",
+        "C": "Una bucket policy no admite correos como Principal.",
+        "D": "Obliga a cambiar el flujo de los usuarios y duplica la configuracion; el mapeo por grupos lo resuelve sin cambios."
+      },
+      "regla": "Roles diferentes por grupo -> grupo del user pool con rol IAM y precedencia (o regla de mapeo por claims) en el identity pool; rol por defecto con el minimo.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-user-groups.html"
+    },
+    {
+      "id": "cognito-m4",
+      "dominio": "SCS-4",
+      "seleccion": 1,
+      "enunciado": "A company runs an application whose users are of two kinds: customers who register directly in an Amazon Cognito user pool, and employees who sign in through the corporate SAML identity provider federated to the same user pool. The user pool is configured to require MFA. An audit finds that employees are never prompted for a second factor. The security policy requires MFA for all employees. What should a security engineer do?",
+      "enunciado_es": "Una empresa ejecuta una aplicación cuyos usuarios son de dos tipos: clientes que se registran directamente en un user pool de Amazon Cognito, y empleados que inician sesión mediante el proveedor de identidad SAML corporativo federado al mismo user pool. El user pool está configurado para exigir MFA. Una auditoría encuentra que a los empleados nunca se les pide un segundo factor. La política de seguridad exige MFA para todos los empleados. ¿Qué debe hacer un ingeniero de seguridad?",
+      "opciones": {
+        "A": "Enforce MFA in the corporate identity provider, because Cognito delegates authentication of federated users to it",
+        "B": "Change the user pool MFA setting from required to optional and ask employees to enroll",
+        "C": "Enable email message MFA in the user pool for the employees' app client",
+        "D": "Upgrade the user pool to the Plus feature plan so that MFA applies to federated users"
+      },
+      "opciones_es": {
+        "A": "Exigir MFA en el proveedor de identidad corporativo, porque Cognito le delega la autenticación de los usuarios federados",
+        "B": "Cambiar la configuración de MFA del user pool de obligatorio a opcional y pedir a los empleados que se inscriban",
+        "C": "Habilitar MFA por mensaje de correo en el user pool para el app client de los empleados",
+        "D": "Actualizar el user pool al plan de funciones Plus para que el MFA aplique a los usuarios federados"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "federated users never prompted for MFA",
+      "explicacion": "El empleado entra con el carnet de otro club (su IdP). Tu club le delega toda la autenticacion y no agrega factores propios, asi que el segundo factor se exige en el club aliado.",
+      "distractores": {
+        "B": "Hacerlo opcional baja la seguridad y tampoco afecta a los federados.",
+        "C": "Los factores del user pool aplican a usuarios locales, no a los federados.",
+        "D": "El plan Plus agrega proteccion contra amenazas, no un segundo factor para federados."
+      },
+      "regla": "MFA de usuarios federados -> se exige en el IdP; el MFA del user pool aplica a los usuarios locales.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-settings-mfa.html"
+    },
+    {
+      "id": "cognito-m5",
+      "dominio": "SCS-4",
+      "seleccion": 2,
+      "enunciado": "A company protects an Amazon API Gateway REST API with an Amazon Cognito user pool authorizer. The GET /reports method must be callable only by clients that were granted the custom scope 'reports/read'; users without that scope must receive a 401 or 403 response. The security engineer wants the lowest operational effort and no custom authorization code. Which TWO actions should the engineer take? (Select TWO.)",
+      "enunciado_es": "Una empresa protege una API REST de Amazon API Gateway con un autorizador de user pool de Amazon Cognito. El método GET /reports solo debe poder ser invocado por clientes a los que se les concedió el scope personalizado 'reports/read'; los usuarios sin ese scope deben recibir una respuesta 401 o 403. El ingeniero de seguridad quiere el menor esfuerzo operativo y ningún código de autorización personalizado. ¿Qué DOS acciones debe realizar el ingeniero? (Elige DOS.)",
+      "opciones": {
+        "A": "Define a resource server with the custom scope 'reports/read' in the user pool and set it as a required authorization scope on the method",
+        "B": "Have the client send the access token that contains the scope in the Authorization header",
+        "C": "Have the client send the ID token, which carries the scopes of the user",
+        "D": "Require an API key on the method and distribute keys only to authorized users",
+        "E": "Replace the authorizer with an AWS Lambda authorizer that decodes the token without verifying its signature"
+      },
+      "opciones_es": {
+        "A": "Definir un resource server con el scope personalizado 'reports/read' en el user pool y establecerlo como scope de autorización requerido en el método",
+        "B": "Hacer que el cliente envíe en el encabezado Authorization el access token que contiene el scope",
+        "C": "Hacer que el cliente envíe el ID token, que lleva los scopes del usuario",
+        "D": "Exigir una API key en el método y distribuir las llaves solo a los usuarios autorizados",
+        "E": "Reemplazar el autorizador por un autorizador de AWS Lambda que decodifique el token sin verificar su firma"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "custom scope + no custom code",
+      "explicacion": "La puerta de la sala de reportes pide un carnet con esa area escrita. Se define el area en el club (resource server con scope), se exige en el metodo y el cliente presenta el carnet de areas autorizadas (access token), no el que solo dice quien eres.",
+      "distractores": {
+        "C": "El ID token trae claims de identidad; la autorizacion por scopes personalizados usa el access token.",
+        "D": "Las API keys no autentican ni autorizan usuarios; sirven para planes de uso.",
+        "E": "Decodificar sin verificar la firma deja pasar tokens falsificados y agrega codigo personalizado."
+      },
+      "regla": "Autorizar por scope personalizado en API Gateway -> resource server + scope requerido en el metodo + access token; ID token para claims de identidad.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-integrate-with-cognito.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "organizations",
+    "pregunta": "Si el holding quiere que ninguna de sus empresas pueda usar ciertos servicios, ni siquiera con la llave maestra de cada empresa, ¿que politica corporativa lo logra y a quien no afecta?"
+  },
+  "reglas": [
+    "User pool = quien eres (JWT); identity pool = que credencial de AWS recibes (rol IAM); no se confunden.",
+    "Validar un token = firma contra el JWKS + exp + iss + client_id; decodificarlo no es validarlo.",
+    "MFA de federados -> en el IdP; el MFA del user pool aplica a usuarios locales; passkeys no sirven como segundo factor.",
+    "Rol de invitados del identity pool -> minimo privilegio o acceso de invitados apagado.",
+    "Roles distintos por grupo -> grupo del user pool con rol IAM y precedencia, o reglas de mapeo por claims.",
+    "Autorizar por scope en API Gateway -> access token + resource server; por identidad -> ID token.",
+    "Cortar sesiones -> revocar refresh token o GlobalSignOut / AdminUserGlobalSignOut; amenazas y credenciales filtradas -> plan Plus."
+  ],
+  "elementos_nuevos": {
+    "Validacion de token (firma, emisor, vigencia)": "El portero comprueba el sello del club, que el carnet no este vencido y que lo haya emitido este club para esta puerta; leer el nombre no basta",
+    "JWKS (claves publicas del user pool)": "Muestrario oficial del sello del club que cualquier puerta consulta para comparar sellos",
+    "Revocar tokens / GlobalSignOut": "Anular el comprobante de renovacion y con el todos los carnets que salieron de el, o cerrar todas las sesiones del socio",
+    "Proteccion contra amenazas (plan Plus)": "Vigilancia premium del club: avisa de carnets usados desde lugares raros y de claves que aparecen en listas robadas"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-verifying-a-jwt.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-integrate-with-cognito.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-settings-mfa.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/managing-users-passwords.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-identity-federation.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pool-settings-threat-protection.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/role-based-access-control.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-user-groups.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/token-revocation.html"
+  ]
+}

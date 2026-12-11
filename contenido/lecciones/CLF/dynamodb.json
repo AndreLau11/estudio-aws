@@ -1,0 +1,364 @@
+{
+  "modulo": "dynamodb",
+  "examen": "CLF",
+  "orden": 13,
+  "titulo": "NoSQL: DynamoDB",
+  "imagen": "Pared de casilleros numerados",
+  "dominios": ["CLF-3"],
+  "objetivo": "Reconocer cuando una carga pide DynamoDB (clave exacta, escala enorme, sin administrar servidores) y distinguirla de RDS, DAX, DocumentDB y Neptune.",
+  "tareas_guia": [
+    "3.4 Identificar servicios de bases de datos de AWS: bases NoSQL (por ejemplo, DynamoDB)",
+    "3.4 Decidir cuando usar bases alojadas en EC2 o bases administradas de AWS",
+    "In-scope AWS services (Database): Amazon DynamoDB, Amazon DocumentDB, Amazon Neptune"
+  ],
+  "calentamiento": [
+    {
+      "id": "dynamodb-c1",
+      "pregunta": "Tienes una pared enorme de casilleros numerados. Quien llega con el numero de pasillo exacto va directo a su casillero. ¿Que tipo de busqueda es esa?",
+      "opciones": {"A": "Por clave exacta", "B": "Recorriendo toda la pared hasta encontrar algo parecido", "C": "Armando relaciones entre muchas fichas"},
+      "correctas": ["A"],
+      "explicacion": "La pared de casilleros se usa yendo directo al pasillo y la posicion exacta. Relacionar muchas fichas entre si es el trabajo del archivero (RDS)."
+    },
+    {
+      "id": "dynamodb-c2",
+      "pregunta": "El dueno de la bodega te presta una pared de casilleros y se encarga de ampliarla, repararla y mantenerla sin que tu levantes un dedo. ¿Que significa eso para ti?",
+      "opciones": {"A": "Tienes que instalar y parchar el motor de la base de datos", "B": "No administras servidores: solo usas los casilleros", "C": "Debes decidir cuantos barrios necesita la pared"},
+      "correctas": ["B"],
+      "explicacion": "DynamoDB es un servicio administrado y sin servidores: no aprovisionas ni parchas nada. Tu solo guardas y lees en los casilleros."
+    },
+    {
+      "id": "dynamodb-c3",
+      "pregunta": "Quieres tener la misma pared copiada en dos ciudades para que los clientes de cada una lean y escriban cerca de ellos. ¿Como se llama esa copia?",
+      "opciones": {"A": "Global Tables", "B": "Un casillero que se vacia solo", "C": "Un mostrador de respuestas rapidas"},
+      "correctas": ["A"],
+      "explicacion": "Global Tables es la misma pared copiada en varias ciudades (Regiones), y cualquier copia puede recibir lecturas y escrituras."
+    },
+    {
+      "id": "dynamodb-c4",
+      "pregunta": "Algunas fichas solo sirven por unos dias y no quieres borrarlas a mano. ¿Que ayuda a esto?",
+      "opciones": {"A": "Un casillero que se vacia solo en una fecha", "B": "Una ventanilla extra", "C": "Una pared mas grande"},
+      "correctas": ["A"],
+      "explicacion": "Es el TTL: cada casillero lleva su fecha de vencimiento y DynamoDB lo vacia sin que lo pidas."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "dynamodb-t1",
+      "titulo": "Que es DynamoDB: la pared de casilleros",
+      "analogia": "DynamoDB es una pared de casilleros numerados que alguien mas construye y mantiene. Tu solo llegas con el numero y guardas o sacas lo tuyo, sea una pared chica o una gigantesca.",
+      "concepto": "Amazon DynamoDB es una base de datos NoSQL distribuida, sin servidores y totalmente administrada, con rendimiento de milisegundos de un digito a cualquier escala. Soporta los modelos clave-valor y de documento. No soporta JOIN: se recomienda desnormalizar los datos. No aprovisionas servidores ni instalas ni parchas software, y no tiene ventanas de mantenimiento.",
+      "clave_examen": "'Key-value / single-digit millisecond / serverless / any scale / shopping cart, gaming, session data' = DynamoDB. 'Complex joins, SQL relationships' = RDS o Aurora.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+    },
+    {
+      "id": "dynamodb-t2",
+      "titulo": "Tabla, partition key y sort key: pasillo y posicion",
+      "analogia": "La tabla es la pared. La partition key es el numero de pasillo; la sort key es la posicion dentro del pasillo. Con pasillo solo, cada pasillo tiene un casillero; con pasillo y posicion, un mismo pasillo guarda varios casilleros en orden.",
+      "concepto": "Una tabla es una coleccion de items y cada item es un grupo de atributos. Cada item se identifica con una clave primaria: solo partition key, o partition key mas sort key (clave compuesta). Fuera de la clave primaria, la tabla no tiene esquema fijo: cada item puede tener sus propios atributos. Si das solo la partition key, DynamoDB trae todos los items de esa clave; con la sort key puedes pedir un rango.",
+      "clave_examen": "'Primary key = partition key (+ optional sort key)'. 'Schemaless apart from the key' = DynamoDB.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html"
+    },
+    {
+      "id": "dynamodb-t3",
+      "titulo": "GSI y LSI: otros pasillos para buscar",
+      "analogia": "A veces necesitas encontrar un casillero por algo que no es su numero de pasillo. Un GSI es otro indice de la pared con otro numero de pasillo; un LSI es otro orden dentro del mismo pasillo.",
+      "concepto": "Un indice secundario te deja consultar la tabla con una clave alternativa. Un indice secundario global (GSI) tiene una partition key y una sort key que pueden ser distintas de las de la tabla. Un indice secundario local (LSI) tiene la misma partition key que la tabla pero otra sort key. DynamoDB mantiene los indices automaticamente cuando agregas, cambias o borras items.",
+      "clave_examen": "'Query by an attribute that is not the primary key' = secondary index (GSI: different partition key; LSI: same partition key).",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html"
+    },
+    {
+      "id": "dynamodb-t4",
+      "titulo": "On-demand y provisioned: las ventanillas",
+      "analogia": "Las ventanillas son las que atienden la fila para leer (RCU) y escribir (WCU). En on-demand se abren solas segun la fila y pagas por lo que se atiende. En provisioned tu dices cuantas ventanillas abres y las pagas, haya fila o no.",
+      "concepto": "DynamoDB tiene dos modos de capacidad. On-demand: sin planificar capacidad, con cobro por solicitud de lectura y escritura; es el modo por defecto y recomendado para la mayoria de las cargas segun la guia. Provisioned: especificas las lecturas y escrituras por segundo que necesitas y pagas la capacidad aprovisionada por hora, no lo que consumas; conviene con cargas estables y predecibles.",
+      "clave_examen": "'Unpredictable or spiky traffic, no capacity planning' = on-demand. 'Steady, predictable workload, cost predictability' = provisioned.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html"
+    },
+    {
+      "id": "dynamodb-t5",
+      "titulo": "DAX: el mostrador delante de la pared",
+      "analogia": "DAX es un mostrador de respuestas rapidas delante de la pared. Si la respuesta ya esta ahi, te la dan al instante sin caminar hasta el pasillo. Quien llega con su pregunta de siempre no cambia nada: sigue preguntando como antes.",
+      "concepto": "DynamoDB Accelerator (DAX) es un servicio de cache en memoria, administrado y compatible con la API de DynamoDB. Reduce el tiempo de lectura de milisegundos de un digito a microsegundos para lecturas eventualmente consistentes, con cambios minimos en la aplicacion. No es ideal para lecturas fuertemente consistentes ni para cargas de muchas escrituras.",
+      "clave_examen": "'Microsecond response time for DynamoDB reads, minimal code changes' = DAX. 'Cache for a relational DB or general key-value' = ElastiCache.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html"
+    },
+    {
+      "id": "dynamodb-t6",
+      "titulo": "Streams: la cinta que avisa cada cambio",
+      "analogia": "Streams es una cinta que avisa cada vez que algo cambia en un casillero: quien lo abrio, que habia antes y que hay ahora. Alguien al final de la cinta puede reaccionar.",
+      "concepto": "DynamoDB Streams captura en orden, casi en tiempo real, cada cambio a nivel de item (crear, actualizar, borrar) y guarda esos registros hasta 24 horas. Se combina con AWS Lambda para crear disparadores (triggers): codigo que se ejecuta solo cuando aparece un cambio, por ejemplo para mandar un correo de bienvenida al agregar un cliente.",
+      "clave_examen": "'React to item changes in a table / event-driven / trigger Lambda' = DynamoDB Streams.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html"
+    },
+    {
+      "id": "dynamodb-t7",
+      "titulo": "TTL: el casillero que se vacia solo",
+      "analogia": "Con TTL cada casillero lleva su fecha de vencimiento. Pasada esa fecha, la pared lo vacia sola, sin que nadie pase por ahi a hacerlo y sin ocupar ventanilla de escritura.",
+      "concepto": "Time to Live (TTL) permite definir en cada item una marca de tiempo de expiracion. DynamoDB borra automaticamente los items vencidos, normalmente dentro de unos dias despues de la expiracion, sin consumir capacidad de escritura. Es una forma economica de eliminar datos que ya no sirven (sesiones, registros temporales).",
+      "clave_examen": "'Automatically delete old items / expire session data at no extra write cost' = TTL.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html"
+    },
+    {
+      "id": "dynamodb-t8",
+      "titulo": "Global Tables y copias en barrios",
+      "analogia": "Por defecto, la pared se guarda en tres barrios de la ciudad, asi que si un barrio se apaga, los casilleros siguen ahi. Global Tables va mas lejos: la misma pared copiada en varias ciudades, y en cualquier copia se puede dejar y sacar.",
+      "concepto": "Por defecto DynamoDB replica los datos entre tres Zonas de disponibilidad de la Region, con un SLA de disponibilidad de 99.99 %. Las tablas globales (Global Tables) replican la tabla entre Regiones elegidas de forma multi-activa: cualquier replica atiende lecturas y escrituras, sin tabla primaria ni failover complicado, con un SLA de 99.999 %. Tambien ofrece respaldos continuos con recuperacion a un punto en el tiempo (hasta 35 dias) y respaldos bajo demanda.",
+      "clave_examen": "'Multi-Region, active-active, local low latency for global users' = Global Tables. 'Survive an AZ failure' ya viene incluido por defecto.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+    },
+    {
+      "id": "dynamodb-t9",
+      "titulo": "DocumentDB: pared de carpetas",
+      "analogia": "DocumentDB es otra pared especializada: cada casillero guarda una carpeta completa (un documento) en vez de datos sueltos. Esta hecha para quien ya trabaja con la forma de archivar de MongoDB.",
+      "concepto": "Amazon DocumentDB (con compatibilidad con MongoDB) es una base de datos de documentos rapida, confiable y totalmente administrada. Permite usar el mismo codigo de aplicacion, drivers y herramientas de MongoDB. Su almacenamiento guarda seis copias de los datos en tres Zonas de disponibilidad, crece solo y admite hasta 15 replicas de lectura.",
+      "clave_examen": "'MongoDB-compatible / document database, migrate MongoDB workloads' = DocumentDB.",
+      "fuente": "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html"
+    },
+    {
+      "id": "dynamodb-t10",
+      "titulo": "Neptune: pared con hilos entre casilleros",
+      "analogia": "Neptune es otra pared especializada, pero lo importante no son los casilleros sino los hilos que unen unos con otros: quien conoce a quien, que esta conectado con que.",
+      "concepto": "Amazon Neptune es una base de datos de grafos rapida, confiable y totalmente administrada, hecha para datos muy conectados. Soporta los lenguajes de consulta Gremlin, openCypher y SPARQL. Se usa en motores de recomendacion, deteccion de fraude, grafos de conocimiento y seguridad de redes.",
+      "clave_examen": "'Graph, relationships between entities, fraud detection, recommendations, knowledge graph' = Neptune.",
+      "fuente": "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "dynamodb-p1",
+      "despues_de": "dynamodb-t2",
+      "pregunta_libre": "¿Que identifica de forma unica un casillero en la pared y de cuantas partes puede constar?",
+      "respuesta": "La clave primaria. Puede ser solo la partition key (numero de pasillo) o partition key mas sort key (pasillo y posicion).",
+      "nucleo": "Clave primaria: partition key, o partition key + sort key"
+    },
+    {
+      "id": "dynamodb-p2",
+      "despues_de": "dynamodb-t4",
+      "pregunta_libre": "Tu fila de clientes sube y baja sin avisar. ¿Que modo de capacidad conviene y por que?",
+      "respuesta": "On-demand: las ventanillas se abren solas segun la fila y pagas por cada solicitud, sin planificar capacidad.",
+      "nucleo": "On-demand; sin planificar, pago por solicitud"
+    },
+    {
+      "id": "dynamodb-p3",
+      "despues_de": "dynamodb-t5",
+      "pregunta_libre": "¿Que agrega DAX delante de la pared y que gana la aplicacion?",
+      "respuesta": "Una cache en memoria que responde lecturas en microsegundos en vez de milisegundos, con cambios minimos al codigo.",
+      "nucleo": "Cache en memoria; microsegundos; compatible con DynamoDB"
+    },
+    {
+      "id": "dynamodb-p4",
+      "despues_de": "dynamodb-t8",
+      "pregunta_libre": "Necesitas la misma tabla en dos Regiones y que ambas reciban escrituras. ¿Que usas?",
+      "respuesta": "Global Tables: replicacion multi-Region y multi-activa; cualquier replica atiende lecturas y escrituras.",
+      "nucleo": "Global Tables; multi-Region y multi-activa"
+    }
+  ],
+  "pares": [
+    {
+      "a": "DynamoDB",
+      "b": "RDS",
+      "a_es": "Pared de casilleros: se busca por numero exacto, sin relaciones entre fichas",
+      "b_es": "Archivero con secretaria: fichas relacionadas que se cruzan con SQL",
+      "como_distinguir": "¿Busco por clave exacta a gran escala (DynamoDB) o relaciono muchas fichas con joins (RDS)?"
+    },
+    {
+      "a": "On-demand",
+      "b": "Provisioned",
+      "a_es": "Ventanillas que se abren solas segun la fila; pagas por atencion",
+      "b_es": "Ventanillas fijas que tu decides abrir; pagas por cada una abierta, haya fila o no",
+      "como_distinguir": "¿Trafico impredecible, sin planificar (on-demand) o estable y predecible (provisioned)?"
+    },
+    {
+      "a": "DocumentDB",
+      "b": "Neptune",
+      "a_es": "Pared de carpetas completas (documentos, compatible con MongoDB)",
+      "b_es": "Pared con hilos entre casilleros (grafo de relaciones)",
+      "como_distinguir": "¿Guardo documentos tipo MongoDB (DocumentDB) o me importan las conexiones entre entidades (Neptune)?"
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "dynamodb-m1",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "A gaming company needs a fully managed, serverless NoSQL database that delivers single-digit millisecond performance for player data, and that scales automatically when traffic suddenly spikes. Which AWS service should the company use?",
+      "enunciado_es": "Una empresa de videojuegos necesita una base de datos NoSQL totalmente administrada y sin servidores (serverless) que ofrezca rendimiento de milisegundos de un solo dígito para los datos de los jugadores y que escale automáticamente cuando el tráfico aumente de repente. ¿Qué servicio de AWS debería usar la empresa?",
+      "opciones": {
+        "A": "Amazon RDS for MySQL",
+        "B": "Amazon DynamoDB",
+        "C": "Amazon Redshift",
+        "D": "Amazon Neptune"
+      },
+      "opciones_es": {
+        "A": "Amazon RDS for MySQL",
+        "B": "Amazon DynamoDB",
+        "C": "Amazon Redshift",
+        "D": "Amazon Neptune"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "serverless NoSQL / single-digit millisecond",
+      "explicacion": "Es la pared de casilleros: busqueda por clave exacta, sin servidores que administrar y con ventanillas que se abren solas (on-demand) cuando la fila crece de golpe.",
+      "distractores": {
+        "A": "RDS es el archivero con secretaria: relacional y con instancias que tu dimensionas; no es NoSQL ni sin servidores.",
+        "C": "Redshift es un almacen para analitica de grandes volumenes, no para lecturas y escrituras de baja latencia de una aplicacion.",
+        "D": "Neptune es la pared de hilos para datos muy conectados (grafos), no para datos de jugador por clave."
+      },
+      "regla": "NoSQL clave-valor, sin servidores y milisegundos de un digito -> DynamoDB; relaciones y SQL -> RDS/Aurora.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+    },
+    {
+      "id": "dynamodb-m2",
+      "dominio": "CLF-3",
+      "seleccion": 2,
+      "enunciado": "Which TWO statements about Amazon DynamoDB are correct? (Select TWO)",
+      "enunciado_es": "¿Qué DOS afirmaciones sobre Amazon DynamoDB son correctas? (Elige DOS)",
+      "opciones": {
+        "A": "By default, DynamoDB replicates data across three Availability Zones in a Region.",
+        "B": "DynamoDB supports JOIN operations between tables.",
+        "C": "Every attribute of every item must be defined in a fixed schema before data is stored.",
+        "D": "DynamoDB encrypts all customer data at rest by default.",
+        "E": "Customers must schedule maintenance windows to patch the database engine."
+      },
+      "opciones_es": {
+        "A": "De forma predeterminada, DynamoDB replica los datos en tres Availability Zones de una Región.",
+        "B": "DynamoDB soporta operaciones JOIN entre tablas.",
+        "C": "Cada atributo de cada ítem debe definirse en un esquema fijo antes de almacenar los datos.",
+        "D": "DynamoDB cifra todos los datos de los clientes en reposo de forma predeterminada.",
+        "E": "Los clientes deben programar ventanas de mantenimiento para aplicar parches al motor de la base de datos."
+      },
+      "correctas": ["A", "D"],
+      "palabra_decisiva": "by default",
+      "explicacion": "La pared se guarda en tres barrios por defecto y todo lo que dejas en los casilleros queda cifrado en reposo sin que lo pidas. El dueno de la bodega se encarga del resto.",
+      "distractores": {
+        "B": "La pared no cruza casilleros entre si: DynamoDB no tiene JOIN; eso es del archivero (RDS).",
+        "C": "Fuera de la clave primaria (pasillo y posicion), cada casillero guarda lo que necesite; no hay esquema fijo.",
+        "E": "No hay versiones ni ventanas de mantenimiento: el dueno de la bodega mantiene la pared."
+      },
+      "regla": "DynamoDB: replica en 3 AZ y cifra en reposo por defecto, sin esquema fijo ni ventanas de mantenimiento; sin JOIN.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html"
+    },
+    {
+      "id": "dynamodb-m3",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "A read-heavy application uses Amazon DynamoDB and now needs response times in microseconds for repeated reads, with minimal changes to the application code. Which AWS service meets this requirement?",
+      "enunciado_es": "Una aplicación con muchas lecturas usa Amazon DynamoDB y ahora necesita tiempos de respuesta de microsegundos para lecturas repetidas, con cambios mínimos en el código de la aplicación. ¿Qué servicio de AWS cumple este requisito?",
+      "opciones": {
+        "A": "DynamoDB Accelerator (DAX)",
+        "B": "DynamoDB global tables",
+        "C": "Amazon S3 Transfer Acceleration",
+        "D": "Amazon RDS Multi-AZ"
+      },
+      "opciones_es": {
+        "A": "DynamoDB Accelerator (DAX)",
+        "B": "Tablas globales (global tables) de DynamoDB",
+        "C": "Amazon S3 Transfer Acceleration",
+        "D": "Amazon RDS Multi-AZ"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "microseconds / minimal code changes",
+      "explicacion": "El mostrador de respuestas rapidas (DAX) se pone delante de la pared, habla el mismo idioma que DynamoDB y responde en microsegundos lo que ya tiene a mano.",
+      "distractores": {
+        "B": "Global Tables es la misma pared copiada en otras ciudades: ayuda con latencia regional y disponibilidad, no con microsegundos.",
+        "C": "Transfer Acceleration es de la bodega S3 (el kiosco mas cercano), no de DynamoDB.",
+        "D": "Multi-AZ es la secretaria suplente del archivero RDS; es un servicio de otro modulo y no acelera lecturas de DynamoDB."
+      },
+      "regla": "Lecturas en microsegundos sobre DynamoDB con cambios minimos -> DAX; copias en varias Regiones -> Global Tables.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html"
+    },
+    {
+      "id": "dynamodb-m4",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "A company wants to migrate an existing MongoDB workload to AWS and keep using its current MongoDB drivers and tools, with a fully managed database service. Which AWS service should the company choose?",
+      "enunciado_es": "Una empresa quiere migrar una carga de trabajo existente de MongoDB a AWS y seguir usando sus controladores (drivers) y herramientas actuales de MongoDB, con un servicio de base de datos totalmente administrado. ¿Qué servicio de AWS debería elegir la empresa?",
+      "opciones": {
+        "A": "Amazon DynamoDB",
+        "B": "Amazon Neptune",
+        "C": "Amazon ElastiCache",
+        "D": "Amazon DocumentDB (with MongoDB compatibility)"
+      },
+      "opciones_es": {
+        "A": "Amazon DynamoDB",
+        "B": "Amazon Neptune",
+        "C": "Amazon ElastiCache",
+        "D": "Amazon DocumentDB (with MongoDB compatibility)"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "MongoDB drivers and tools",
+      "explicacion": "DocumentDB es la pared de carpetas hecha para quien archiva a la manera de MongoDB: llegas con tus mismos drivers y herramientas y la pared la mantiene AWS.",
+      "distractores": {
+        "A": "DynamoDB es la pared de casilleros con su propia API; no habla MongoDB.",
+        "B": "Neptune es la pared de hilos para grafos, no para documentos de MongoDB.",
+        "C": "ElastiCache son los post-its en memoria; es un cache, no la base principal."
+      },
+      "regla": "Compatibilidad con MongoDB -> DocumentDB; clave-valor propio de AWS -> DynamoDB; grafos -> Neptune.",
+      "fuente": "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html"
+    },
+    {
+      "id": "dynamodb-m5",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "A social network wants to build a recommendation engine and detect fraud by analyzing highly connected data about users and the relationships between them. Which AWS database service is purpose-built for this use case?",
+      "enunciado_es": "Una red social quiere construir un motor de recomendaciones y detectar fraude analizando datos altamente conectados sobre los usuarios y las relaciones entre ellos. ¿Qué servicio de base de datos de AWS está diseñado específicamente para este caso de uso?",
+      "opciones": {
+        "A": "Amazon RDS",
+        "B": "Amazon DocumentDB",
+        "C": "Amazon Neptune",
+        "D": "Amazon DynamoDB"
+      },
+      "opciones_es": {
+        "A": "Amazon RDS",
+        "B": "Amazon DocumentDB",
+        "C": "Amazon Neptune",
+        "D": "Amazon DynamoDB"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "relationships / highly connected data",
+      "explicacion": "Cuando lo que importa son los hilos entre casilleros (quien esta conectado con quien), la pared indicada es Neptune, la base de datos de grafos.",
+      "distractores": {
+        "A": "El archivero (RDS) relaciona fichas con SQL, pero no esta hecho para recorrer millones de conexiones.",
+        "B": "DocumentDB guarda carpetas completas, no se especializa en conexiones.",
+        "D": "DynamoDB busca por clave exacta; seguir cadenas de relaciones entre casilleros no es su fuerte."
+      },
+      "regla": "Datos muy conectados (recomendaciones, fraude, grafo de conocimiento) -> Neptune; documentos -> DocumentDB.",
+      "fuente": "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cache",
+    "pregunta": "Si diez mil personas te piden la misma respuesta en un dia, ¿que pegarias en tu escritorio para no tener que ir al archivero cada vez?"
+  },
+  "reglas": [
+    "NoSQL clave-valor, sin servidores y milisegundos de un digito -> DynamoDB; contraste: relaciones y SQL -> RDS/Aurora.",
+    "Trafico impredecible, sin planificar capacidad -> on-demand; estable y predecible -> provisioned.",
+    "Lecturas en microsegundos sobre DynamoDB con cambios minimos -> DAX; contraste: cache general -> ElastiCache.",
+    "Misma tabla en varias Regiones, multi-activa -> Global Tables; contraste: sobrevivir a una AZ ya viene por defecto (3 AZ).",
+    "Reaccionar a cambios de items -> Streams (24 horas); borrar items vencidos sin costo de escritura -> TTL.",
+    "Compatible con MongoDB -> DocumentDB; datos muy conectados (grafo) -> Neptune."
+  ],
+  "elementos_nuevos": {
+    "Item y atributo": "El casillero y cada dato escrito en su etiqueta; cada casillero puede traer etiquetas distintas",
+    "Sin esquema fijo (schemaless)": "No hay formulario obligatorio: solo el numero de pasillo (y la posicion) son obligatorios",
+    "Serverless / totalmente administrado": "El dueno de la bodega pone las paredes, las repara y las amplia; tu solo usas los casilleros",
+    "Modo provisioned": "Tu decides cuantas ventanillas abres y las pagas, haya fila o no",
+    "Transacciones ACID": "Cambiar varios casilleros a la vez: o se cambian todos o ninguno",
+    "Respaldo continuo / PITR": "Fotos continuas de la pared: puedes volver a como estaba en cualquier segundo de los ultimos dias",
+    "Replica en 3 AZ": "La pared se guarda en tres barrios a la vez",
+    "DocumentDB": "Otra pared especializada: cada casillero guarda una carpeta completa (documento), al estilo MongoDB",
+    "Neptune": "Otra pared especializada: lo importante son los hilos que unen casilleros (grafo de relaciones)"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain3.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GlobalTables.html",
+    "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html",
+    "https://docs.aws.amazon.com/neptune/latest/userguide/intro.html"
+  ]
+}

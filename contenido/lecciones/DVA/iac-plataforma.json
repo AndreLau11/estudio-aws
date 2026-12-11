@@ -1,0 +1,396 @@
+{
+  "modulo": "iac-plataforma",
+  "examen": "DVA",
+  "orden": 20,
+  "titulo": "IaC y plataformas para el desarrollador: CloudFormation, SAM, CDK, Elastic Beanstalk y Amplify",
+  "imagen": "Constructora con planos",
+  "dominios": ["DVA-3"],
+  "objetivo": "Desplegar tu código con plantillas (CloudFormation, SAM, CDK) sabiendo previsualizar cambios, qué pasa cuando un stack falla y cómo probar en local antes de desplegar; y distinguir las políticas de despliegue de Elastic Beanstalk.",
+  "tareas_guia": [
+    "Task 3.2 Probar aplicaciones: validar con SAM, CDK y CloudFormation; ambientes (ramas de Amplify)",
+    "Task 3.3 Desplegar código: plantillas de infraestructura como código, estrategias de despliegue y rollback"
+  ],
+  "calentamiento": [
+    {
+      "id": "iac-c1",
+      "pregunta": "Tu equipo quiere levantar la misma casa idéntica en tres ciudades sin ir a la obra a pedir cada cosa a mano. ¿Qué necesitan tener escrito y guardado?",
+      "opciones": {
+        "A": "El plano (la plantilla) que describe cada parte de la casa",
+        "B": "Una lista de clics que se hacen en la consola",
+        "C": "Una foto de la casa terminada"
+      },
+      "correctas": ["A"],
+      "explicacion": "Infraestructura como código: el plano guardado permite que la constructora levante siempre la misma casa; los clics a mano no se repiten igual."
+    },
+    {
+      "id": "iac-c2",
+      "pregunta": "Antes de aprobar una remodelación grande, ¿qué te conviene pedirle a la constructora?",
+      "opciones": {
+        "A": "Que remodele y luego te cuente qué cambió",
+        "B": "Que te muestre qué va a cambiar en la obra antes de aprobarla",
+        "C": "Que demuela y empiece de cero"
+      },
+      "correctas": ["B"],
+      "explicacion": "Un change set es ver qué va a cambiar en la obra antes de aprobarla; solo se ejecuta si tú dices que sí."
+    },
+    {
+      "id": "iac-c3",
+      "pregunta": "Una remodelación sale mal a la mitad. ¿Qué hace por defecto la constructora con una casa nueva que no se pudo terminar?",
+      "opciones": {
+        "A": "Deja la obra a medias para que la arregles tú",
+        "B": "Vuelve al estado anterior (rollback): deshace lo que alcanzó a construir",
+        "C": "Construye otra casa encima"
+      },
+      "correctas": ["B"],
+      "explicacion": "Si el stack falla, CloudFormation hace rollback y vuelve al último plano que funcionaba; también se puede pedir que deje la obra a medias para investigar."
+    },
+    {
+      "id": "iac-c4",
+      "pregunta": "Alguien movió una pared de la casa sin avisar y sin tocar el plano. ¿Cómo se llama eso?",
+      "opciones": {
+        "A": "Drift: la casa real ya no coincide con el plano",
+        "B": "Rollback",
+        "C": "Change set"
+      },
+      "correctas": ["A"],
+      "explicacion": "Drift es cuando alguien remodela la casa por fuera del plano; CloudFormation lo detecta comparando la casa real con lo que dice la plantilla."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "iac-t1",
+      "titulo": "La plantilla de CloudFormation y sus secciones",
+      "analogia": "El plano de la casa es un archivo de texto. Lo único obligatorio es la lista de cuartos (Resources); las casillas en blanco (Parameters), las tablas de equivalencias (Mappings) y los datos que la obra devuelve al terminar (Outputs) son opcionales.",
+      "concepto": "Toda plantilla de CloudFormation tiene una sección Resources obligatoria: cada recurso lleva un ID lógico, un tipo y su configuración. Parameters permite pasar valores al crear o actualizar el stack sin cambiar la plantilla; Outputs devuelve valores del stack (IDs, URLs) para operar o enlazar con otros stacks; Mappings son tablas de búsqueda que se leen con Fn::FindInMap. Si la plantilla crea recursos IAM, al desplegar hay que reconocerlo con la capacidad CAPABILITY_IAM, o CAPABILITY_NAMED_IAM si los recursos IAM tienen nombres personalizados.\n```yaml\nParameters:\n  Env: {Type: String, Default: dev}\nResources:\n  Bucket:\n    Type: AWS::S3::Bucket\nOutputs:\n  BucketName: {Value: !Ref Bucket}\n```",
+      "clave_examen": "'Template that creates IAM roles fails to deploy from the CLI' -> falta --capabilities CAPABILITY_IAM (o CAPABILITY_NAMED_IAM si el rol tiene nombre propio).",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/template-anatomy.html"
+    },
+    {
+      "id": "iac-t2",
+      "titulo": "Funciones intrínsecas y referencias entre stacks",
+      "analogia": "Dentro del plano, las instrucciones como 'usa el número del lote de este cuarto' son funciones intrínsecas. Si otra casa del mismo terreno necesita ese número, la primera lo publica (Export) y la segunda lo pide prestado (ImportValue).",
+      "concepto": "Las funciones intrínsecas de CloudFormation incluyen Ref, Fn::GetAtt, Fn::Sub, Fn::Join, Fn::FindInMap e Fn::ImportValue. Para compartir un valor entre stacks, el stack productor lo declara en Outputs con Export y el consumidor usa Fn::ImportValue. Restricciones: el nombre de un Export debe ser único por cuenta y Región, y las referencias con Export/ImportValue se limitan a la misma cuenta y Región; para otra cuenta o Región se usa Fn::GetStackOutput.\n```yaml\n# Stack A\nOutputs:\n  VpcId:\n    Value: !Ref Vpc\n    Export: {Name: net-VpcId}\n# Stack B\nSubnetVpc: !ImportValue net-VpcId\n```",
+      "clave_examen": "'Second stack needs a value created by the first stack' -> Export en Outputs + Fn::ImportValue (misma cuenta y Región).",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/intrinsic-function-reference-importvalue.html"
+    },
+    {
+      "id": "iac-t3",
+      "titulo": "Change sets: ver los cambios antes de aplicarlos",
+      "analogia": "Antes de que la constructora toque la casa, te entrega la lista de lo que va a cambiar y si va a demoler o reemplazar un cuarto. La obra solo avanza cuando tú firmas.",
+      "concepto": "Un change set es la vista previa de una actualización de stack: muestra el impacto en propiedades y atributos de los recursos, incluso si alguno se eliminará o se reemplazará. CloudFormation aplica los cambios solo cuando ejecutas el change set. Se crea con la consola, la AWS CLI (create-change-set) o la API. Un change set no garantiza que la actualización vaya a tener éxito: valida causas comunes de fallo, pero la ejecución aún puede fallar.\n```bash\naws cloudformation create-change-set --stack-name MyStack \\\n  --change-set-name cs1 --use-previous-template \\\n  --parameters ParameterKey=Env,ParameterValue=prod\n```",
+      "clave_examen": "'Preview which resources will be replaced or deleted before updating the production stack' -> change set; 'detect manual changes' -> drift, no change set.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html"
+    },
+    {
+      "id": "iac-t4",
+      "titulo": "Rollback del stack, UPDATE_ROLLBACK_FAILED y rollback triggers",
+      "analogia": "Si la remodelación sale mal, la constructora vuelve al plano anterior. A veces ni eso se puede, porque alguien tiró un cuarto por fuera: la obra queda trabada hasta que arreglas la causa y le dices que continúe. Además puedes dejar un vigilante (alarma) que ordene volver atrás si la casa se ve mal durante la obra.",
+      "concepto": "Cuando falla una actualización, CloudFormation revierte el stack al estado anterior. A veces no puede revertir todos los cambios y el stack queda en UPDATE_ROLLBACK_FAILED (por ejemplo, la base de datos a la que intenta volver fue borrada fuera de CloudFormation); se corrige la causa y se continúa el rollback. Con rollback triggers, CloudFormation vigila alarmas de CloudWatch durante la creación o actualización y revierte la operación si la aplicación supera el umbral de esas alarmas. También se puede desactivar el rollback para investigar los recursos en CREATE_FAILED o UPDATE_FAILED y reanudar desde ahí.",
+      "clave_examen": "'Stack stuck in UPDATE_ROLLBACK_FAILED because a resource was deleted manually' -> corregir la causa y continuar el rollback (ContinueUpdateRollback). 'Auto-revert if the application misbehaves during the update' -> rollback triggers con alarmas.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html"
+    },
+    {
+      "id": "iac-t5",
+      "titulo": "CreationPolicy y DeletionPolicy",
+      "analogia": "CreationPolicy es el aviso por radio del capataz de que un cuarto ya está listo por dentro: la constructora espera ese aviso (o un tiempo límite). DeletionPolicy es la instrucción del plano para cuando se demuele el cuarto: tirarlo, dejarlo en pie o fotografiarlo antes.",
+      "concepto": "Con CreationPolicy, CloudFormation no marca el recurso como creado hasta recibir el número de señales de éxito esperado o hasta que se agote el tiempo; se señala con el helper cfn-signal o la API SignalResource, y solo se invoca cuando CloudFormation crea el recurso. DeletionPolicy decide qué pasa con un recurso al borrar el stack (o al reemplazarlo): Delete, Retain (conservarlo; sirve para cualquier recurso) o Snapshot en los recursos que lo admiten. Excepción: el valor por defecto es Snapshot para AWS::RDS::DBCluster y para AWS::RDS::DBInstance sin DBClusterIdentifier.",
+      "clave_examen": "'Keep the database/bucket when the stack is deleted' -> DeletionPolicy: Retain (o Snapshot). 'Stack must wait until the instance finishes its bootstrap script' -> CreationPolicy + cfn-signal.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-deletionpolicy.html"
+    },
+    {
+      "id": "iac-t6",
+      "titulo": "Detección de drift",
+      "analogia": "Drift es cuando alguien remodeló la casa por fuera del plano. CloudFormation revisa la casa real y la compara con lo que dice el plano; solo puede comparar lo que el plano dice explícitamente.",
+      "concepto": "La detección de drift indica si la configuración real de un stack o de un recurso difiere de la esperada según la plantilla, porque alguien lo cambió fuera de CloudFormation (por ejemplo, desde la consola del servicio). Se puede ejecutar en un stack entero o en recursos individuales. Para que CloudFormation vigile una propiedad hay que fijarla explícitamente en la plantilla, aun con su valor por defecto. En un stack con stacks anidados, el drift de los anidados no se detecta desde el padre: se inicia directamente en el anidado.",
+      "clave_examen": "'A teammate changed a security group rule in the console; how do you find which resources no longer match the template?' -> drift detection.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html"
+    },
+    {
+      "id": "iac-t7",
+      "titulo": "AWS SAM: la plantilla simplificada para serverless",
+      "analogia": "SAM es el plano simplificado para obras serverless: escribes pocas líneas ('aquí va un taxi con este disparador') y la constructora lo expande al plano completo de CloudFormation.",
+      "concepto": "AWS SAM es un framework de código abierto para construir aplicaciones serverless con infraestructura como código. La declaración Transform: AWS::Serverless-2016-10-31 es obligatoria en una plantilla SAM e identifica la plantilla de CloudFormation como plantilla SAM; los recursos serverless (AWS::Serverless::Function, ::Api, ::HttpApi, ::SimpleTable, ::LayerVersion, ::StateMachine, etc.) se transforman en recursos de CloudFormation durante el despliegue.\n```yaml\nTransform: AWS::Serverless-2016-10-31\nResources:\n  Fn:\n    Type: AWS::Serverless::Function\n    Properties:\n      Handler: app.handler\n      Runtime: python3.13\n      CodeUri: src/\n```",
+      "clave_examen": "'Template starts with Transform: AWS::Serverless-2016-10-31' -> es una plantilla SAM, y se despliega como un stack de CloudFormation.",
+      "fuente": "https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-specification-template-anatomy.html"
+    },
+    {
+      "id": "iac-t8",
+      "titulo": "Flujo de SAM CLI: build, probar en local y deploy",
+      "analogia": "Primero se arma el paquete en el taller (build), se prueba en una maqueta local con un pedido de ejemplo (local invoke con un evento JSON) y solo entonces se manda a la obra real (deploy).",
+      "concepto": "sam build prepara la aplicación para los pasos siguientes y deja los artefactos en el directorio .aws-sam. sam local invoke hace una invocación única de una función Lambda en local (usa un contenedor Docker) y recibe un evento JSON de prueba; sam local generate-event produce eventos de ejemplo de distintos servicios. sam deploy publica la aplicación en la nube y, con --guided, te hace preguntas para configurar el despliegue. Una plantilla puede definir roles IAM y otros recursos que sam deploy crea con tus credenciales: revisa las plantillas de otros antes de desplegarlas.\n```bash\nsam build\nsam local generate-event s3 put > event.json\nsam local invoke Fn --event event.json\nsam deploy --guided\n```",
+      "clave_examen": "'Test the Lambda code with a sample S3 event before deploying' -> sam local invoke con un evento JSON (sam local generate-event lo genera).",
+      "fuente": "https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-cli-command-reference-sam-deploy.html"
+    },
+    {
+      "id": "iac-t9",
+      "titulo": "SAM: despliegue gradual con alias (canary) y alarmas",
+      "analogia": "El taxi nuevo sale con unos pocos pasajeros primero (10 %); si el vigilante (alarma) ve problemas, la central devuelve a todos al taxi anterior.",
+      "concepto": "En una función SAM, AutoPublishAlias detecta que hay código nuevo, publica una versión nueva y apunta el alias a ella. DeploymentPreference define cómo se mueve el tráfico: por ejemplo Type: Canary10Percent10Minutes, con Alarms (alarmas de CloudWatch que se vigilan durante el despliegue) y Hooks PreTraffic y PostTraffic (funciones Lambda de validación que se ejecutan antes y después del cambio de tráfico). SAM usa CodeDeploy para este desplazamiento de tráfico.\n```yaml\nAutoPublishAlias: live\nDeploymentPreference:\n  Type: Canary10Percent10Minutes\n  Alarms: [!Ref ErrorsAlarm]\n  Hooks: {PreTraffic: !Ref PreFn}\n```",
+      "clave_examen": "'Shift 10% of traffic to the new Lambda version, roll back automatically if errors rise' -> AutoPublishAlias + DeploymentPreference (Canary...) con Alarms.",
+      "fuente": "https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/automating-updates-to-serverless-apps.html"
+    },
+    {
+      "id": "iac-t10",
+      "titulo": "AWS CDK: synth, bootstrap, diff y deploy",
+      "analogia": "El CDK es un plano escrito en un lenguaje de programación que genera el plano normal. Antes de construir en una ciudad nueva, hay que preparar el terreno una vez (bootstrap).",
+      "concepto": "Con el CDK defines la infraestructura en código con constructs: los L1 (recursos CFN) se corresponden uno a uno con un recurso de CloudFormation y no ofrecen abstracción; los de mayor nivel agregan abstracción. La app se sintetiza (cdk synth) a plantillas de CloudFormation. cdk diff compara el stack definido con el ya desplegado; cdk deploy ejecuta la app, sintetiza plantillas frescas y despliega los stacks. Antes de desplegar en un entorno (cuenta y Región) este debe estar preparado con bootstrapping, que aprovisiona los recursos que usa el CDK.\n```bash\ncdk bootstrap aws://123456789012/us-east-1\ncdk diff\ncdk deploy MyStack\n```",
+      "clave_examen": "'First CDK deployment into a new account or Region fails' -> falta cdk bootstrap en ese entorno. 'Review what a CDK change will do' -> cdk diff.",
+      "fuente": "https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping.html"
+    },
+    {
+      "id": "iac-t11",
+      "titulo": "Elastic Beanstalk: políticas de despliegue y .ebextensions",
+      "analogia": "La casa prefabricada se remodela de varias formas: todos los cuartos a la vez, por tandas, o construyendo una casa gemela y mudándose. Las notas para ajustar la casa viajan dentro del paquete, en una carpeta .ebextensions.",
+      "concepto": "Elastic Beanstalk ofrece las políticas de despliegue All at once, Rolling, Rolling with additional batch, Immutable y Traffic splitting. All at once despliega a todas las instancias a la vez y quedan fuera de servicio un tiempo corto. Rolling despliega por lotes. Immutable lanza un conjunto completo de instancias nuevas en un grupo de Auto Scaling aparte y evita problemas de despliegues rolling a medias; si las instancias nuevas no pasan los health checks, Beanstalk las termina. Por defecto, un entorno usa all-at-once (los entornos escalables creados con la EB CLI usan rolling). Los archivos .ebextensions (YAML o JSON con extensión .config, en una carpeta .ebextensions del código) personalizan el entorno.",
+      "clave_examen": "'Avoid reduced capacity and partially completed rolling deployments' -> Immutable. 'Fastest deployment, brief downtime is acceptable (dev)' -> All at once.",
+      "fuente": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html"
+    },
+    {
+      "id": "iac-t12",
+      "titulo": "AWS Amplify: ramas como ambientes y vigencia",
+      "analogia": "La casa prefabricada para sitios web: conectas el repositorio y cada rama se vuelve una casa con su propia dirección de prueba, sin tocar a los usuarios de producción.",
+      "concepto": "Amplify Hosting ofrece un flujo basado en Git para alojar aplicaciones web full-stack serverless con despliegue continuo, y está pensado para flujos con ramas de funcionalidad (feature branch): cada rama conectada genera un despliegue propio con su dominio, típicamente main como producción y develop como integración. También ofrece web previews para pull requests. Vigencia: las guías indican que para apps nuevas se recomienda el AWS Amplify más reciente, que organiza sus entornos como preview (cada push a una rama que no es main) y producción (la rama main por defecto). Confirma en la guía vigente cuál modelo aplica a tu caso.",
+      "clave_examen": "'Each feature branch needs its own test URL without affecting production users' -> Amplify con ramas/entornos de vista previa (preview).",
+      "fuente": "https://docs.aws.amazon.com/amplify/hosting/userguide/multi-environments.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "iac-p1",
+      "despues_de": "iac-t3",
+      "pregunta_libre": "Vas a actualizar un stack de producción y quieres saber si algún recurso será reemplazado o eliminado antes de que pase. ¿Qué haces y cuándo se aplican los cambios?",
+      "respuesta": "Creas un change set del stack, lo revisas (muestra el impacto, incluidos reemplazos y eliminaciones) y los cambios solo se aplican cuando ejecutas el change set. Aun así, no garantiza que la actualización tenga éxito.",
+      "nucleo": "Change set; los cambios se aplican solo al ejecutarlo"
+    },
+    {
+      "id": "iac-p2",
+      "despues_de": "iac-t5",
+      "pregunta_libre": "Quieres que al borrar un stack se conserve su base de datos RDS. ¿Qué atributo usas y cuál es el valor por defecto en una instancia RDS?",
+      "respuesta": "DeletionPolicy en el recurso: Retain para conservarla (o Snapshot para guardar una instantánea). Para AWS::RDS::DBInstance sin DBClusterIdentifier (y para DBCluster) el valor por defecto ya es Snapshot.",
+      "nucleo": "DeletionPolicy Retain/Snapshot; por defecto Snapshot en DBInstance"
+    },
+    {
+      "id": "iac-p3",
+      "despues_de": "iac-t8",
+      "pregunta_libre": "Escribe los tres comandos SAM, en orden, para probar en local una función con un evento de ejemplo de S3 y luego desplegarla.",
+      "respuesta": "sam build; sam local generate-event s3 put > event.json y sam local invoke <función> --event event.json; sam deploy --guided.",
+      "nucleo": "sam build, sam local invoke con evento JSON, sam deploy"
+    },
+    {
+      "id": "iac-p4",
+      "despues_de": "iac-t10",
+      "pregunta_libre": "Tu app del CDK se despliega bien en la cuenta de desarrollo pero falla la primera vez en una cuenta y Región nuevas. ¿Qué falta y qué comando lo resuelve?",
+      "respuesta": "El entorno (cuenta y Región) no está preparado: hay que ejecutar cdk bootstrap en ese entorno antes de cdk deploy.",
+      "nucleo": "cdk bootstrap del entorno nuevo"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Change set",
+      "b": "Drift detection",
+      "a_es": "Ver qué va a cambiar en la obra antes de aprobarla",
+      "b_es": "Descubrir que alguien remodeló la casa sin cambiar el plano",
+      "como_distinguir": "¿Quieres previsualizar una actualización que aún no haces? Change set. ¿Quieres saber si alguien cambió recursos por fuera de CloudFormation? Drift."
+    },
+    {
+      "a": "AWS SAM",
+      "b": "AWS CDK",
+      "a_es": "Plano simplificado para obras serverless, escrito en YAML con Transform",
+      "b_es": "Plano escrito en un lenguaje de programación que genera el plano normal",
+      "como_distinguir": "¿Plantilla YAML con Transform: AWS::Serverless-2016-10-31 y sam deploy? SAM. ¿Código en un lenguaje de programación con cdk synth y cdk deploy? CDK. Ambos acaban en CloudFormation."
+    },
+    {
+      "a": "Elastic Beanstalk Rolling",
+      "b": "Elastic Beanstalk Immutable",
+      "a_es": "Remodelar la casa prefabricada cuarto por cuarto, con la casa habitada",
+      "b_es": "Construir una casa gemela en un grupo aparte y mudarse; si falla, se demuele la gemela",
+      "como_distinguir": "¿Despliegue por lotes sobre las instancias existentes? Rolling. ¿Instancias nuevas en un grupo de Auto Scaling aparte, sin lotes a medias? Immutable."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "iac-m1",
+      "dominio": "DVA-3",
+      "seleccion": 1,
+      "enunciado": "A developer must update a production AWS CloudFormation stack that contains an Amazon RDS database. The team is afraid the change will replace the database and lose data. The developer wants to see exactly which resources will be modified, replaced, or deleted BEFORE anything changes. What should the developer do?",
+      "enunciado_es": "Un desarrollador debe actualizar un stack de producción de AWS CloudFormation que contiene una base de datos Amazon RDS. El equipo teme que el cambio reemplace la base de datos y se pierdan datos. El desarrollador quiere ver exactamente qué recursos se modificarán, reemplazarán o eliminarán ANTES de que cambie algo. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Create a change set for the updated template and review it before executing it",
+        "B": "Run drift detection on the stack and update it if no drift is found",
+        "C": "Run update-stack directly and monitor the stack events for replacements",
+        "D": "Enable termination protection on the stack"
+      },
+      "opciones_es": {
+        "A": "Crear un change set con la plantilla actualizada y revisarlo antes de ejecutarlo",
+        "B": "Ejecutar la detección de drift en el stack y actualizarlo si no se encuentra drift",
+        "C": "Ejecutar update-stack directamente y vigilar los eventos del stack para ver reemplazos",
+        "D": "Habilitar la protección contra terminación del stack"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "see which resources will be replaced BEFORE anything changes",
+      "explicacion": "El change set es ver qué va a cambiar en la obra antes de aprobarla: muestra reemplazos y eliminaciones y solo se aplica al ejecutarlo.",
+      "distractores": {
+        "B": "El drift compara la casa real con el plano actual; no previsualiza la actualización nueva.",
+        "C": "update-stack aplica los cambios: cuando veas el reemplazo, ya ocurrió.",
+        "D": "La protección contra terminación impide borrar el stack, no previsualiza actualizaciones."
+      },
+      "regla": "Previsualizar una actualización de stack -> change set; detectar cambios manuales -> drift detection.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html"
+    },
+    {
+      "id": "iac-m2",
+      "dominio": "DVA-3",
+      "seleccion": 1,
+      "enunciado": "A developer deploys an AWS Lambda function with an AWS SAM template. The team wants each new version to receive 10 percent of the traffic for 10 minutes, and to roll back automatically if an Amazon CloudWatch alarm on function errors goes into ALARM during that time. Which SAM configuration meets this requirement?",
+      "enunciado_es": "Un desarrollador despliega una función AWS Lambda con una plantilla de AWS SAM. El equipo quiere que cada versión nueva reciba el 10 % del tráfico durante 10 minutos y que se revierta automáticamente si una alarma de Amazon CloudWatch sobre errores de la función pasa a ALARM en ese tiempo. ¿Qué configuración de SAM cumple el requisito?",
+      "opciones": {
+        "A": "AutoPublishAlias with DeploymentPreference Type Canary10Percent10Minutes and an Alarms list",
+        "B": "A DeletionPolicy of Retain on the function resource",
+        "C": "ReservedConcurrentExecutions set to 10",
+        "D": "sam local invoke with a test event before every deployment"
+      },
+      "opciones_es": {
+        "A": "AutoPublishAlias con DeploymentPreference Type Canary10Percent10Minutes y una lista Alarms",
+        "B": "Una DeletionPolicy de Retain en el recurso de la función",
+        "C": "ReservedConcurrentExecutions igual a 10",
+        "D": "sam local invoke con un evento de prueba antes de cada despliegue"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "10 percent for 10 minutes, roll back on alarm",
+      "explicacion": "El taxi nuevo sale con el 10 % de los pasajeros y un vigilante (la alarma) manda volver al taxi anterior si algo falla: eso lo define DeploymentPreference sobre un alias publicado automáticamente.",
+      "distractores": {
+        "B": "Retain controla qué pasa con un recurso al borrar el stack; no reparte tráfico.",
+        "C": "La concurrencia reservada limita ejecuciones simultáneas, no reparte versiones.",
+        "D": "La prueba local ocurre antes del despliegue y no reparte tráfico ni revierte por alarma."
+      },
+      "regla": "Canary/linear con rollback por alarma en Lambda con SAM -> AutoPublishAlias + DeploymentPreference + Alarms.",
+      "fuente": "https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/automating-updates-to-serverless-apps.html"
+    },
+    {
+      "id": "iac-m3",
+      "dominio": "DVA-3",
+      "seleccion": 2,
+      "enunciado": "A team keeps network resources in one AWS CloudFormation stack and application resources in a second stack, both in the same account and Region. The application stack needs the VPC ID created by the network stack. Which TWO actions are required? (Select TWO.)",
+      "enunciado_es": "Un equipo mantiene los recursos de red en un stack de AWS CloudFormation y los recursos de la aplicación en un segundo stack, ambos en la misma cuenta y Región. El stack de la aplicación necesita el ID de la VPC creada por el stack de red. ¿Qué DOS acciones se requieren? (Elige DOS.)",
+      "opciones": {
+        "A": "In the network stack, declare the VPC ID in Outputs with an Export name",
+        "B": "In the application stack, use Fn::ImportValue with the export name",
+        "C": "In the application stack, use Ref with the logical ID of the VPC from the other template",
+        "D": "Copy the VPC ID into a Mappings section of the application stack by hand",
+        "E": "Declare the VPC ID in the Parameters section of the network stack and delete the Outputs"
+      },
+      "opciones_es": {
+        "A": "En el stack de red, declarar el ID de la VPC en Outputs con un nombre de Export",
+        "B": "En el stack de la aplicación, usar Fn::ImportValue con el nombre del export",
+        "C": "En el stack de la aplicación, usar Ref con el ID lógico de la VPC de la otra plantilla",
+        "D": "Copiar a mano el ID de la VPC en una sección Mappings del stack de la aplicación",
+        "E": "Declarar el ID de la VPC en Parameters del stack de red y borrar los Outputs"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "value created by the other stack, same account and Region",
+      "explicacion": "Una casa publica el número del lote (Export en Outputs) y la otra lo pide prestado (ImportValue); el nombre del export debe ser único en la cuenta y Región.",
+      "distractores": {
+        "C": "Ref resuelve nombres lógicos dentro de la misma plantilla; no cruza stacks.",
+        "D": "Copiar el valor a mano se rompe si la VPC cambia y no usa la referencia entre stacks.",
+        "E": "Parameters recibe valores de entrada; no publica valores para otros stacks."
+      },
+      "regla": "Compartir un valor entre stacks (misma cuenta y Región) -> Export en Outputs + Fn::ImportValue; otra cuenta o Región -> Fn::GetStackOutput.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/intrinsic-function-reference-importvalue.html"
+    },
+    {
+      "id": "iac-m4",
+      "dominio": "DVA-3",
+      "seleccion": 1,
+      "enunciado": "A web application runs on AWS Elastic Beanstalk. During rolling deployments, failures sometimes leave the environment with a mix of old and new application versions and reduced capacity. The team wants new versions launched on a full set of new instances in a separate Auto Scaling group, and terminated automatically if they fail health checks. Which deployment policy should the developer choose?",
+      "enunciado_es": "Una aplicación web corre en AWS Elastic Beanstalk. En los despliegues rolling, a veces las fallas dejan el entorno con una mezcla de versiones antiguas y nuevas y con capacidad reducida. El equipo quiere lanzar las versiones nuevas en un conjunto completo de instancias nuevas en un grupo de Auto Scaling aparte y que se terminen solas si fallan los health checks. ¿Qué política de despliegue debe elegir el desarrollador?",
+      "opciones": {
+        "A": "Immutable",
+        "B": "All at once",
+        "C": "Rolling",
+        "D": "Rolling with additional batch"
+      },
+      "opciones_es": {
+        "A": "Immutable",
+        "B": "All at once",
+        "C": "Rolling",
+        "D": "Rolling with additional batch"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "full set of new instances in a separate Auto Scaling group",
+      "explicacion": "Immutable es construir una casa gemela en un grupo aparte: si no pasa los health checks se demuele la gemela y la casa habitada nunca se tocó.",
+      "distractores": {
+        "B": "All at once despliega en todas las instancias a la vez y quedan fuera de servicio un tiempo.",
+        "C": "Rolling despliega por lotes sobre las instancias existentes: es la fuente del problema descrito.",
+        "D": "Rolling with additional batch añade un lote extra pero sigue actualizando instancias existentes, sin un grupo de Auto Scaling aparte."
+      },
+      "regla": "Beanstalk sin despliegues a medias, con instancias nuevas en un ASG aparte -> Immutable; más rápido y con pausa breve aceptada -> All at once.",
+      "fuente": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html"
+    },
+    {
+      "id": "iac-m5",
+      "dominio": "DVA-3",
+      "seleccion": 1,
+      "enunciado": "A developer deploys an AWS CDK application to a development account without problems. When the developer runs cdk deploy for the first time against a new account and Region, the deployment cannot start because the environment has not been prepared. What should the developer run first?",
+      "enunciado_es": "Un desarrollador despliega una aplicación de AWS CDK en una cuenta de desarrollo sin problemas. Al ejecutar cdk deploy por primera vez contra una cuenta y Región nuevas, el despliegue no puede empezar porque el entorno no se ha preparado. ¿Qué debe ejecutar primero el desarrollador?",
+      "opciones": {
+        "A": "cdk bootstrap for the new account and Region",
+        "B": "cdk synth to regenerate the CloudFormation template",
+        "C": "cdk diff to compare the stack with the deployed version",
+        "D": "sam build to package the application"
+      },
+      "opciones_es": {
+        "A": "cdk bootstrap para la cuenta y Región nuevas",
+        "B": "cdk synth para regenerar la plantilla de CloudFormation",
+        "C": "cdk diff para comparar el stack con la versión desplegada",
+        "D": "sam build para empaquetar la aplicación"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "new account and Region, environment not prepared",
+      "explicacion": "Antes de construir en una ciudad nueva hay que preparar el terreno una vez: cdk bootstrap aprovisiona los recursos que el CDK usa en ese entorno.",
+      "distractores": {
+        "B": "synth solo genera la plantilla; no prepara el entorno.",
+        "C": "diff solo compara; no crea los recursos de apoyo del CDK.",
+        "D": "sam build es de SAM, no del CDK."
+      },
+      "regla": "Primer despliegue CDK en una cuenta o Región nueva -> cdk bootstrap; luego cdk diff y cdk deploy.",
+      "fuente": "https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cicd",
+    "pregunta": "Ya sabes escribir el plano. ¿Quién lo recoge cada vez que alguien guarda un cambio, arma el mueble en el taller, lo prueba y lo instala en la casa sin que nadie lo cargue a mano?"
+  },
+  "reglas": [
+    "Resources es la única sección obligatoria de una plantilla de CloudFormation; Parameters entra valores, Outputs devuelve valores, Mappings son tablas de búsqueda.",
+    "Plantilla con recursos IAM -> --capabilities CAPABILITY_IAM (o CAPABILITY_NAMED_IAM si tienen nombre propio).",
+    "Valor compartido entre stacks (misma cuenta y Región) -> Export en Outputs + Fn::ImportValue; el nombre del export es único por cuenta y Región.",
+    "Previsualizar una actualización -> change set; cambios hechos por fuera de CloudFormation -> drift detection.",
+    "Stack en UPDATE_ROLLBACK_FAILED -> corregir la causa y continuar el rollback; revertir según alarmas -> rollback triggers.",
+    "Conservar un recurso al borrar el stack -> DeletionPolicy Retain o Snapshot; esperar a que una instancia termine de configurarse -> CreationPolicy + cfn-signal.",
+    "SAM: Transform AWS::Serverless-2016-10-31; sam build -> sam local invoke con evento JSON -> sam deploy; canary con alarmas -> AutoPublishAlias + DeploymentPreference.",
+    "CDK: cdk bootstrap (una vez por cuenta y Región) -> cdk diff -> cdk deploy; Beanstalk sin lotes a medias -> Immutable."
+  ],
+  "elementos_nuevos": {
+    "Amplify (hosting con ramas)": "Casa prefabricada para sitios web: cada rama del repositorio levanta su propia casa de prueba con su dirección, sin tocar la casa de producción",
+    "Transform de SAM": "Cabecera del plano simplificado que le dice a la constructora que lo expanda al plano completo antes de construir",
+    "sam local invoke": "Probar el paquete en una maqueta local con un pedido de ejemplo (evento JSON) antes de mandarlo a la obra",
+    "cdk bootstrap": "Preparar el terreno una sola vez en una ciudad (cuenta y Región) antes de que el CDK pueda construir ahí",
+    "DeploymentPreference con alarmas (SAM)": "El taxi nuevo sale primero con una parte de los pasajeros y un vigilante manda volver al anterior si suena la alarma",
+    "CAPABILITY_IAM": "Firma de que sabes que el plano incluye llaves y permisos (recursos IAM) antes de que la constructora los cree"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain3.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/template-anatomy.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/intrinsic-function-reference-importvalue.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-deletionpolicy.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+    "https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-specification-template-anatomy.html",
+    "https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-cli-command-reference-sam-deploy.html",
+    "https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/automating-updates-to-serverless-apps.html",
+    "https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping.html",
+    "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html",
+    "https://docs.aws.amazon.com/amplify/hosting/userguide/multi-environments.html"
+  ]
+}

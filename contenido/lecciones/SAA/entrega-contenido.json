@@ -1,0 +1,369 @@
+{
+  "modulo": "entrega-contenido",
+  "examen": "SAA",
+  "orden": 17,
+  "titulo": "DNS y entrega de contenido: Route 53, CloudFront, Global Accelerator",
+  "imagen": "Cadena de franquicias",
+  "dominios": ["SAA-1", "SAA-2", "SAA-3"],
+  "objetivo": "Elegir la politica de enrutamiento de Route 53, la configuracion de CloudFront (origen privado, contenido firmado, failover, cache) y decidir cuando usar Global Accelerator en lugar de CloudFront.",
+  "tareas_guia": [
+    "1.2 / 1.3 Disenar contenido privado y proteger datos en transito (CloudFront con origenes privados, contenido firmado)",
+    "2.2 Disenar arquitecturas altamente disponibles y tolerantes a fallas (failover de Route 53, origin groups, Global Accelerator)",
+    "3.4 Determinar soluciones de red de alto rendimiento (CloudFront, Global Accelerator, politicas de enrutamiento)"
+  ],
+  "calentamiento": [
+    {
+      "id": "entrega-contenido-c1",
+      "pregunta": "En la cadena de franquicias, ¿quien traduce el nombre de la marca (miweb.com) a la direccion de la sucursal?",
+      "opciones": {"A": "La guia telefonica (Route 53)", "B": "La fabrica central", "C": "La autopista express"},
+      "correctas": ["A"],
+      "explicacion": "Route 53 es la guia telefonica: traduce nombres a direcciones y puede decidir a cual sucursal te manda."
+    },
+    {
+      "id": "entrega-contenido-c2",
+      "pregunta": "Una franquicia cercana ya tiene el producto en el estante y lo entrega sin ir a la fabrica. ¿Como se llama eso en CloudFront?",
+      "opciones": {"A": "Cache miss", "B": "Cache hit", "C": "Invalidation"},
+      "correctas": ["B"],
+      "explicacion": "Cache hit: el producto estaba en el estante de la franquicia. Si no estuviera, seria cache miss y se pide a la fabrica."
+    },
+    {
+      "id": "entrega-contenido-c3",
+      "pregunta": "Quieres que el producto nuevo reemplace de inmediato al viejo en todos los estantes. ¿Que haces?",
+      "opciones": {"A": "Esperar a que se agote todo el stock", "B": "Retirar el viejo (invalidation) o ponerle un nombre nuevo al producto", "C": "Cerrar todas las franquicias"},
+      "correctas": ["B"],
+      "explicacion": "Se retira el producto del estante (invalidacion) o, mejor, se le pone un nombre nuevo para que nadie pida el viejo."
+    },
+    {
+      "id": "entrega-contenido-c4",
+      "pregunta": "Una autopista express lleva al cliente hasta la fabrica por un camino rapido, con un numero de entrada fijo y sin estantes de producto. ¿Que servicio es?",
+      "opciones": {"A": "CloudFront", "B": "Global Accelerator", "C": "Route 53"},
+      "correctas": ["B"],
+      "explicacion": "Global Accelerator es la autopista express: IP estaticas de entrada y la red global de AWS hasta la fabrica, sin cache."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "entrega-contenido-t1",
+      "titulo": "Repaso: guia telefonica, franquicias y autopista express",
+      "analogia": "Route 53 es la guia telefonica que traduce el nombre a la direccion y decide a cual sucursal mandarte. CloudFront son las franquicias cerca del cliente con el producto ya en el estante. Global Accelerator es la autopista express hasta la fabrica, con un numero de entrada fijo y sin estantes.",
+      "concepto": "Route 53 es DNS (resuelve nombres, aplica politicas de enrutamiento y chequeos de salud). CloudFront es una red de entrega de contenido (CDN) que guarda copias en cache en ubicaciones cercanas al usuario. Global Accelerator crea aceleradores con direcciones IP estaticas anycast que enrutan el trafico por la red global de AWS hacia el endpoint sano mas cercano.",
+      "clave_examen": "'Lower latency for static/cacheable content' = CloudFront. 'Static IP addresses + fast regional failover' = Global Accelerator. 'Route by user location / health' = Route 53.",
+      "fuente": "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html"
+    },
+    {
+      "id": "entrega-contenido-t2",
+      "titulo": "Politicas de enrutamiento de Route 53: que operador eliges",
+      "analogia": "El operador de la guia telefonica puede mandarte a una sola sucursal (simple), repartir por porcentajes (weighted), mandarte a la mas rapida (latency), a la de tu region legal (geolocation), a la mas cercana con un empujon que tu ajustas (geoproximity) o dejar una sucursal de respaldo para cuando la principal cierre (failover).",
+      "concepto": "Simple: un solo recurso. Failover: activo-pasivo. Geolocation: segun la ubicacion de los usuarios (por ejemplo, requisitos legales o de idioma). Geoproximity: segun la ubicacion de los recursos y, opcionalmente, desplazar trafico de una ubicacion a otra. Latency: recursos en varias Regiones; envia a la Region con mejor latencia. IP-based: segun las direcciones IP de origen del trafico. Multivalue answer: responde hasta ocho registros sanos elegidos al azar. Weighted: proporciones que tu defines (por ejemplo, pruebas A/B). AZ-affinity: dirige al recurso de la misma AZ, grupo de zonas o Region de la consulta, con retroceso automatico.",
+      "clave_examen": "'Fastest response for users worldwide' = latency. 'Users in country X must reach resources in Region Y' = geolocation. 'Shift 10% of traffic to a new version' = weighted. 'Primary/secondary' = failover.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html"
+    },
+    {
+      "id": "entrega-contenido-t3",
+      "titulo": "Registro alias vs CNAME",
+      "analogia": "La entrada alias de la guia apunta directo a una franquicia o a una bodega de la cadena y hasta se puede poner en la portada de la guia (el apex del dominio). La entrada CNAME es un 'ver tambien': no cabe en la portada y cada consulta se cobra.",
+      "concepto": "Los registros alias permiten apuntar a recursos de AWS como distribuciones de CloudFront, load balancers, aceleradores de Global Accelerator, APIs de API Gateway, entornos de Elastic Beanstalk, buckets de S3 configurados como sitio web u otro registro de la misma zona alojada. Se pueden crear en el apex de la zona (example.com), cosa que un CNAME no permite. Route 53 no cobra las consultas alias a recursos de AWS, pero si las de CNAME. Con un alias a un recurso de AWS no puedes fijar el TTL: se usa el predeterminado del recurso.",
+      "clave_examen": "'Map the root domain (example.com) to an ALB or CloudFront' = alias record, no CNAME.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html"
+    },
+    {
+      "id": "entrega-contenido-t4",
+      "titulo": "CloudFront: cache, TTL e invalidacion",
+      "analogia": "La franquicia guarda el producto en el estante por cierto tiempo (TTL). Si cambia en la fabrica, puedes retirarlo del estante antes (invalidacion), pero es mejor ponerle un nombre nuevo al producto nuevo (archivos con version) para que ningun cliente pida el viejo.",
+      "concepto": "Si no usas una cache policy, el TTL por defecto es 24 horas; puedes ajustar TTL minimo, maximo y por defecto, y el origen puede enviar Cache-Control max-age o s-maxage (CloudFront usa el menor entre ese valor y el TTL maximo, y respeta el minimo si es mayor que 0). Los objetos ya cacheados conservan su duracion aunque cambies la configuracion; para sacarlos antes se crea una invalidacion. Aumentar el TTL mejora el rendimiento y reduce la carga del origen. Las directivas stale-while-revalidate y stale-if-error permiten servir contenido vencido mientras se actualiza o si el origen falla.",
+      "clave_examen": "'Users see old content after an update' = invalidation o nombres de archivo con version; 'reduce origin load' = TTL mas largo / mas cache hits.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html"
+    },
+    {
+      "id": "entrega-contenido-t5",
+      "titulo": "Que solo la franquicia pueda pedirle a la fabrica: OAC",
+      "analogia": "Para que el publico no entre directo a la bodega (S3) sino solo a traves de la franquicia, la bodega le da a la franquicia un pase firmado (OAC). El reglamento de la puerta de la bodega (bucket policy) dice: solo la franquicia con este contrato (la distribucion) puede sacar cajas.",
+      "concepto": "Para S3 como origen, AWS recomienda origin access control (OAC) en lugar de origin access identity (OAI) porque OAC soporta todos los buckets de todas las Regiones, cifrado SSE-KMS y solicitudes dinamicas (PUT y DELETE). Se configura con una bucket policy que permite al principal de servicio cloudfront.amazonaws.com con una condicion sobre el ARN de la distribucion; si los objetos usan SSE-KMS, la key policy de KMS tambien debe permitir a esa distribucion. Un bucket configurado como sitio web (website endpoint) se usa como origen personalizado y no admite OAC ni OAI.",
+      "clave_examen": "'Only CloudFront can read the bucket' = OAC + bucket policy; 'SSE-KMS objects' = OAC (OAI no soporta SSE-KMS); 'S3 website endpoint' = no OAC.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html"
+    },
+    {
+      "id": "entrega-contenido-t6",
+      "titulo": "Contenido privado: URL firmada vs cookie firmada",
+      "analogia": "Para que solo los socios con pase reciban el producto de la franquicia hay dos pases: un cupon para un solo producto (URL firmada) o un brazalete que abre toda el area de socios sin cambiar la direccion de cada producto (cookie firmada).",
+      "concepto": "Usa URLs firmadas para restringir archivos individuales (por ejemplo, una descarga de instalador) o cuando el cliente no soporta cookies. Usa cookies firmadas para dar acceso a varios archivos restringidos (todos los segmentos de un video HLS o el area de suscriptores de un sitio) o cuando no quieres cambiar tus URL actuales. Si se usan ambas para los mismos archivos, la URL firmada tiene prioridad.",
+      "clave_examen": "'One file / client without cookies' = signed URL. 'Many files, keep existing URLs' = signed cookies.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html"
+    },
+    {
+      "id": "entrega-contenido-t7",
+      "titulo": "Origin failover: una fabrica de respaldo",
+      "analogia": "La franquicia tiene dos fabricas: la principal y la de respaldo. Si la principal no contesta o devuelve ciertos errores, la franquicia pide el producto a la de respaldo sin que el cliente se entere.",
+      "concepto": "Se crea un origin group con un origen primario y uno secundario y se usa en un cache behavior. Si el primario no esta disponible o responde con codigos HTTP configurados para failover (cualquier combinacion de 400, 403, 404, 416, 429, 500, 502, 503 o 504), CloudFront cambia al secundario. Solo hace failover cuando el metodo de la solicitud es GET, HEAD u OPTIONS. Por defecto CloudFront intenta conectar al primario hasta 30 segundos (3 intentos de 10 s) antes de pasar al secundario; se puede acortar.",
+      "clave_examen": "'Automatic failover between two S3 buckets/origins behind CloudFront' = origin group. POST/PUT no hacen failover.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html"
+    },
+    {
+      "id": "entrega-contenido-t8",
+      "titulo": "Codigo en el borde: CloudFront Functions y Lambda@Edge",
+      "analogia": "La franquicia puede tener un empleado rapidisimo para tareas simples en el mostrador (CloudFront Functions) o un especialista que viene de la central para tareas mas complejas (Lambda@Edge).",
+      "concepto": "CloudFront Functions: funciones ligeras en JavaScript para personalizaciones CDN de alta escala y sensibles a la latencia, con arranque de menos de un milisegundo y capacidad de manejar millones de solicitudes por segundo. Lambda@Edge: extension de Lambda para logica mas compleja, con runtime Node.js o Python; se publica en una Region y se replica por todo el mundo al asociarla a la distribucion. Ambas pueden reescribir solicitudes y respuestas, hacer autenticacion basica y generar respuestas HTTP en el borde.",
+      "clave_examen": "'Simple header manipulation / URL rewrite at massive scale' = CloudFront Functions. 'Complex logic at the edge' = Lambda@Edge.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions.html"
+    },
+    {
+      "id": "entrega-contenido-t9",
+      "titulo": "Global Accelerator: la autopista express",
+      "analogia": "La autopista express te da un numero de entrada fijo (dos IP estaticas anycast) y te lleva por el camino privado de la cadena hasta la fabrica mas cercana y sana. No guarda producto en estantes: solo mejora el camino y reacciona si una fabrica se cae.",
+      "concepto": "Global Accelerator crea aceleradores con dos direcciones IPv4 estaticas anycast desde el borde de AWS (cuatro con doble pila IPv4 e IPv6); puedes traer tus propias IP (BYOIP). En un acelerador estandar, dirige el trafico por la red global de AWS al endpoint regional optimo segun salud, ubicacion del cliente y politicas; los endpoints pueden ser Network Load Balancers, Application Load Balancers, instancias EC2 o Elastic IP, en una o varias Regiones. Reacciona de inmediato a cambios de salud. Un acelerador de enrutamiento personalizado mapea usuarios concretos a destinos concretos en subredes de VPC. Las IP se pierden si eliminas el acelerador.",
+      "clave_examen": "'Static IPs for allowlisting + multi-Region failover for non-cacheable traffic' = Global Accelerator.",
+      "fuente": "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html"
+    },
+    {
+      "id": "entrega-contenido-t10",
+      "titulo": "Decidir: DNS, cache o autopista",
+      "analogia": "Si el reto es 'a cual sucursal te mando' es la guia (Route 53); si es 'tener el producto cerca para no ir a la fabrica' son las franquicias (CloudFront); si es 'llegar mas rapido y con entrada fija a una fabrica que cambia' es la autopista (Global Accelerator). Se combinan: el alias de la guia apunta a la franquicia o a la autopista.",
+      "concepto": "Route 53 decide por DNS y depende de resolutores y TTL; un alias puede apuntar a una distribucion de CloudFront o a un acelerador. CloudFront reduce latencia y carga del origen al cachear. Global Accelerator no cachea: ofrece IP fijas y enruta por la red de AWS con respuesta inmediata a cambios de salud. Para contenido estatico o cacheable gana CloudFront; para trafico dinamico que necesita IP fijas y failover entre Regiones, Global Accelerator.",
+      "clave_examen": "Palabras clave: 'cache / static content / signed URLs' = CloudFront; 'static IP / anycast / failover between Regions' = Global Accelerator; 'route by geography or weight' = Route 53.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "entrega-contenido-p1",
+      "despues_de": "entrega-contenido-t2",
+      "pregunta_libre": "Tienes la aplicacion en dos Regiones y quieres que cada usuario llegue a la que le responde mas rapido. ¿Que politica de Route 53 usas? ¿Y si una ley obliga a que los usuarios de un pais lleguen a una Region concreta?",
+      "respuesta": "Latency para la respuesta mas rapida; geolocation si el requisito es por ubicacion del usuario (legal o idioma).",
+      "nucleo": "Latency por rapidez; geolocation por ubicacion/ley"
+    },
+    {
+      "id": "entrega-contenido-p2",
+      "despues_de": "entrega-contenido-t3",
+      "pregunta_libre": "Quieres que example.com (el apex del dominio) apunte a un Application Load Balancer. ¿Alias o CNAME y por que?",
+      "respuesta": "Registro alias: un CNAME no puede crearse en el apex de la zona y el alias tampoco cobra consultas a recursos de AWS.",
+      "nucleo": "Alias; CNAME no sirve en el apex"
+    },
+    {
+      "id": "entrega-contenido-p3",
+      "despues_de": "entrega-contenido-t5",
+      "pregunta_libre": "Un bucket de S3 con objetos cifrados con SSE-KMS debe ser accesible solo a traves de CloudFront. ¿OAC u OAI y que mas hay que permitir?",
+      "respuesta": "OAC, porque OAI no soporta SSE-KMS; la bucket policy permite al servicio cloudfront.amazonaws.com con condicion sobre el ARN de la distribucion y la key policy de KMS tambien debe permitirla.",
+      "nucleo": "OAC; bucket policy y key policy de KMS para la distribucion"
+    },
+    {
+      "id": "entrega-contenido-p4",
+      "despues_de": "entrega-contenido-t7",
+      "pregunta_libre": "¿Con que metodos HTTP hace failover un origin group de CloudFront y como se configura?",
+      "respuesta": "Solo con GET, HEAD u OPTIONS; se crea un origin group con origen primario y secundario y los codigos de estado que activan el failover, y se asigna al cache behavior.",
+      "nucleo": "GET/HEAD/OPTIONS; origin group con codigos de estado"
+    }
+  ],
+  "pares": [
+    {
+      "a": "CloudFront",
+      "b": "Global Accelerator",
+      "a_es": "Franquicias con producto en estante (cache) cerca del cliente",
+      "b_es": "Autopista express con IP fijas hasta la fabrica, sin estantes",
+      "como_distinguir": "¿Se puede cachear y quiero menos carga en el origen? CloudFront. ¿Necesito IP estaticas y failover entre Regiones? Global Accelerator."
+    },
+    {
+      "a": "Latency routing",
+      "b": "Geolocation routing",
+      "a_es": "El operador te manda a la sucursal que responde mas rapido",
+      "b_es": "El operador te manda segun tu pais o region, aunque no sea la mas rapida",
+      "como_distinguir": "¿El requisito es velocidad? Latency. ¿Es ley, idioma o contenido por pais? Geolocation."
+    },
+    {
+      "a": "URL firmada",
+      "b": "Cookie firmada",
+      "a_es": "Cupon para un solo producto",
+      "b_es": "Brazalete que abre toda el area de socios sin cambiar las direcciones",
+      "como_distinguir": "¿Un archivo o cliente sin cookies? URL firmada. ¿Muchos archivos o URLs que no puedo cambiar? Cookie firmada."
+    },
+    {
+      "a": "OAC",
+      "b": "OAI",
+      "a_es": "Pase firmado actual de la franquicia a la bodega: soporta SSE-KMS y todas las Regiones",
+      "b_es": "Pase antiguo: no soporta SSE-KMS ni solicitudes dinamicas como PUT/DELETE",
+      "como_distinguir": "Origen S3 privado nuevo o con SSE-KMS: OAC (AWS lo recomienda)."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "entrega-contenido-m1",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A company runs its web application in us-east-1 and eu-west-1 behind Application Load Balancers. Users are located around the world. The company wants Amazon Route 53 to send each user to the Region that provides the lowest network latency. Which routing policy should the company use?",
+      "enunciado_es": "Una empresa ejecuta su aplicación web en us-east-1 y eu-west-1 detrás de Application Load Balancers. Los usuarios están en todo el mundo. La empresa quiere que Amazon Route 53 envíe a cada usuario a la Región que ofrezca la menor latencia de red. ¿Qué política de enrutamiento debe usar la empresa?",
+      "opciones": {
+        "A": "Weighted routing with equal weights",
+        "B": "Geolocation routing with a default record",
+        "C": "Latency routing with alias records to each ALB",
+        "D": "Failover routing with us-east-1 as primary"
+      },
+      "opciones_es": {
+        "A": "Enrutamiento ponderado (weighted) con pesos iguales",
+        "B": "Enrutamiento por geolocalización con un registro predeterminado",
+        "C": "Enrutamiento por latencia con registros alias a cada ALB",
+        "D": "Enrutamiento failover con us-east-1 como primario"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "lowest network latency, resources in multiple Regions",
+      "explicacion": "El operador de la guia (Route 53) manda a cada cliente a la sucursal de la Region con mejor latencia. Los registros alias apuntan directo a cada ALB.",
+      "distractores": {
+        "A": "Weighted reparte por porcentajes, sin importar quien esta mas cerca ni quien responde mas rapido.",
+        "B": "Geolocation decide por pais o region del usuario, no por velocidad; sirve para requisitos legales o de contenido.",
+        "D": "Failover es activo-pasivo: toda la gente iria a una sola Region mientras esta sana."
+      },
+      "regla": "Recursos en varias Regiones y quiero la menor latencia -> latency; por ubicacion o ley -> geolocation.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html"
+    },
+    {
+      "id": "entrega-contenido-m2",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company hosts a static website in an Amazon S3 bucket whose objects are encrypted with SSE-KMS. The website is delivered through an Amazon CloudFront distribution. Security requires that the bucket be reachable only through CloudFront and not directly through S3 URLs. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa aloja un sitio web estático en un bucket de Amazon S3 cuyos objetos están cifrados con SSE-KMS. El sitio se entrega mediante una distribución de Amazon CloudFront. Seguridad exige que el bucket sea accesible solo a través de CloudFront y no directamente por URLs de S3. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "Create an origin access identity (OAI) and update the bucket policy to allow the OAI",
+        "B": "Create an origin access control (OAC), allow cloudfront.amazonaws.com with the distribution ARN as a condition in the bucket policy, and allow the distribution in the KMS key policy",
+        "C": "Enable S3 static website hosting and use the website endpoint as the origin with an OAC",
+        "D": "Make the bucket public and restrict access with a CloudFront signed URL"
+      },
+      "opciones_es": {
+        "A": "Crear una origin access identity (OAI) y actualizar la bucket policy para permitir la OAI",
+        "B": "Crear un origin access control (OAC), permitir a cloudfront.amazonaws.com con el ARN de la distribución como condición en la bucket policy y permitir la distribución en la key policy de KMS",
+        "C": "Habilitar el alojamiento de sitio web estático en S3 y usar el website endpoint como origen con un OAC",
+        "D": "Hacer público el bucket y restringir el acceso con una URL firmada de CloudFront"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "only through CloudFront + SSE-KMS",
+      "explicacion": "El pase firmado actual (OAC) soporta SSE-KMS. La puerta de la bodega solo deja entrar a la franquicia con ese contrato, y el cerrajero (KMS) tambien debe permitirle usar la llave.",
+      "distractores": {
+        "A": "El pase antiguo (OAI) no soporta objetos cifrados con SSE-KMS.",
+        "C": "Un bucket configurado como sitio web se usa como origen personalizado y no admite OAC.",
+        "D": "Un bucket publico sigue accesible directamente por S3; la URL firmada protege el acceso por CloudFront, no cierra la bodega."
+      },
+      "regla": "Origen S3 privado, sobre todo con SSE-KMS -> OAC + bucket policy (+ key policy de KMS); website endpoint -> sin OAC.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html"
+    },
+    {
+      "id": "entrega-contenido-m3",
+      "dominio": "SAA-1",
+      "seleccion": 2,
+      "enunciado": "A video company serves content through Amazon CloudFront. Requirement 1: paying subscribers must be able to watch any video in the subscribers' area (each video is delivered as many HLS segment files) without the application changing its existing URLs. Requirement 2: a one-time installer download for a customer whose custom HTTP client does not support cookies must be restricted to that single file. Which TWO actions meet these requirements? (Select TWO)",
+      "enunciado_es": "Una empresa de video sirve contenido mediante Amazon CloudFront. Requisito 1: los suscriptores de pago deben poder ver cualquier video del área de suscriptores (cada video se entrega como muchos archivos de segmentos HLS) sin que la aplicación cambie sus URL actuales. Requisito 2: la descarga única de un instalador para un cliente cuyo cliente HTTP personalizado no soporta cookies debe restringirse a ese único archivo. ¿Qué DOS acciones cumplen los requisitos? (Elige DOS)",
+      "opciones": {
+        "A": "Use signed cookies for the subscribers' area",
+        "B": "Use a signed URL for the installer download",
+        "C": "Use signed cookies for the installer download",
+        "D": "Use signed URLs for each HLS segment of the subscribers' area",
+        "E": "Use an origin access control (OAC) to authenticate each viewer"
+      },
+      "opciones_es": {
+        "A": "Usar cookies firmadas para el área de suscriptores",
+        "B": "Usar una URL firmada para la descarga del instalador",
+        "C": "Usar cookies firmadas para la descarga del instalador",
+        "D": "Usar URLs firmadas para cada segmento HLS del área de suscriptores",
+        "E": "Usar un origin access control (OAC) para autenticar a cada espectador"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "many files + keep URLs / single file + no cookies",
+      "explicacion": "El brazalete (cookie firmada) abre toda el area de socios sin tocar las direcciones; el cupon (URL firmada) sirve para un solo producto y para quien no puede llevar brazalete (cliente sin cookies).",
+      "distractores": {
+        "C": "El cliente del instalador no soporta cookies, asi que las cookies firmadas no funcionan para el.",
+        "D": "Firmar cada segmento obligaria a cambiar las URL, justo lo que se quiere evitar.",
+        "E": "OAC protege el acceso de CloudFront al origen S3; no identifica ni autoriza a cada espectador."
+      },
+      "regla": "Muchos archivos y URL intactas -> cookies firmadas; un archivo o cliente sin cookies -> URL firmada; OAC protege el origen, no al espectador.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html"
+    },
+    {
+      "id": "entrega-contenido-m4",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A static website is delivered by Amazon CloudFront from an S3 bucket in us-east-1. The company replicates the content to a second S3 bucket in us-west-2. If the primary bucket becomes unavailable or returns 5xx errors, viewers' GET requests must automatically be served from the second bucket without any DNS change. Which solution meets these requirements?",
+      "enunciado_es": "Un sitio web estático se entrega con Amazon CloudFront desde un bucket de S3 en us-east-1. La empresa replica el contenido a un segundo bucket de S3 en us-west-2. Si el bucket principal deja de estar disponible o devuelve errores 5xx, las solicitudes GET de los espectadores deben servirse automáticamente desde el segundo bucket sin ningún cambio de DNS. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "Configure a CloudFront origin group with the us-east-1 bucket as primary and the us-west-2 bucket as secondary, with failover status codes selected",
+        "B": "Create Route 53 weighted records for the two buckets with a 50/50 split",
+        "C": "Place AWS Global Accelerator in front of the two S3 buckets",
+        "D": "Add a Lambda@Edge function that retries every request twice against the primary bucket"
+      },
+      "opciones_es": {
+        "A": "Configurar un origin group de CloudFront con el bucket de us-east-1 como primario y el de us-west-2 como secundario, con los códigos de estado de failover seleccionados",
+        "B": "Crear registros ponderados de Route 53 para los dos buckets con reparto 50/50",
+        "C": "Colocar AWS Global Accelerator delante de los dos buckets de S3",
+        "D": "Agregar una función Lambda@Edge que reintente dos veces cada solicitud contra el bucket primario"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "automatic failover, no DNS change, GET requests",
+      "explicacion": "La franquicia con dos fabricas (origin group) pide el producto a la de respaldo cuando la principal falla o devuelve los errores configurados, sin que el cliente note nada ni haya que tocar la guia telefonica.",
+      "distractores": {
+        "B": "Weighted reparte siempre 50/50 aunque uno falle, a menos que se sume un chequeo de salud, y exige un cambio de DNS.",
+        "C": "Global Accelerator envia a NLB, ALB, EC2 o Elastic IP; un bucket S3 no es un endpoint valido.",
+        "D": "Reintentar contra el mismo primario no cambia de origen; no resuelve la indisponibilidad."
+      },
+      "regla": "Failover automatico entre dos origenes detras de CloudFront -> origin group (solo GET, HEAD, OPTIONS).",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html"
+    },
+    {
+      "id": "entrega-contenido-m5",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A company runs a TCP-based application behind Network Load Balancers in two AWS Regions. Enterprise customers allowlist the application's IP addresses in their firewalls and require that the addresses never change, even if the company shifts traffic between Regions. The company also wants traffic routed to the nearest healthy Region over the AWS global network. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa ejecuta una aplicación basada en TCP detrás de Network Load Balancers en dos Regiones de AWS. Los clientes empresariales ponen en lista de permitidos las direcciones IP de la aplicación en sus firewalls y exigen que esas direcciones nunca cambien, aun si la empresa mueve tráfico entre Regiones. La empresa también quiere que el tráfico se enrute a la Región sana más cercana por la red global de AWS. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "Amazon Route 53 latency routing with alias records to each NLB",
+        "B": "An Amazon CloudFront distribution with both NLBs as origins",
+        "C": "AWS Global Accelerator with the two NLBs as endpoints in separate endpoint groups",
+        "D": "An Elastic IP address on each NLB and a failover script"
+      },
+      "opciones_es": {
+        "A": "Enrutamiento por latencia de Amazon Route 53 con registros alias a cada NLB",
+        "B": "Una distribución de Amazon CloudFront con ambos NLB como orígenes",
+        "C": "AWS Global Accelerator con los dos NLB como endpoints en grupos de endpoints separados",
+        "D": "Una dirección Elastic IP en cada NLB y un script de failover"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "addresses never change + nearest healthy Region + AWS global network",
+      "explicacion": "La autopista express (Global Accelerator) da dos IP estaticas anycast de entrada, las mismas aunque cambies de fabrica, y enruta por la red global de AWS al endpoint sano mas cercano.",
+      "distractores": {
+        "A": "Route 53 devuelve las direcciones de cada NLB: cambian segun la Region y el cliente no tiene una IP unica; el enrutamiento depende de DNS.",
+        "B": "CloudFront es una franquicia para cachear contenido; no es la herramienta para ofrecer IP fijas de entrada a una aplicacion TCP.",
+        "D": "Dos direcciones distintas, una por Region, mas un script propio: la IP cambiaria al mover trafico entre Regiones."
+      },
+      "regla": "IP estaticas de entrada + failover entre Regiones sin cache -> Global Accelerator; contenido cacheable -> CloudFront.",
+      "fuente": "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cognito",
+    "pregunta": "Cuando un cliente se registra en tu app movil, ¿quien lleva el registro de socios y le da un carnet, y quien cambia ese carnet por una credencial temporal de AWS?"
+  },
+  "reglas": [
+    "Menor latencia entre Regiones -> latency; por pais o ley -> geolocation; porcentajes -> weighted; activo-pasivo -> failover; hasta 8 registros sanos al azar -> multivalue.",
+    "Apex del dominio (example.com) hacia un recurso de AWS -> registro alias; un CNAME no puede ir en el apex y se cobra.",
+    "Origen S3 privado detras de CloudFront -> OAC + bucket policy (y key policy de KMS si hay SSE-KMS); OAI no soporta SSE-KMS; el website endpoint no admite OAC.",
+    "Un archivo o cliente sin cookies -> URL firmada; muchos archivos o URL intactas -> cookie firmada.",
+    "Failover entre dos origenes en CloudFront -> origin group (solo GET, HEAD y OPTIONS; por defecto intenta hasta 30 s el primario).",
+    "Contenido viejo en el borde -> invalidacion o nombres de archivo con version; mas TTL = mas cache hits y menos carga del origen.",
+    "IP estaticas anycast y failover entre Regiones sin cache -> Global Accelerator; contenido cacheable -> CloudFront."
+  ],
+  "elementos_nuevos": {
+    "Origin group": "Dos fabricas para la misma franquicia: la principal y la de respaldo; si la principal falla, se pide a la de respaldo",
+    "Cookie firmada / URL firmada": "Brazalete que abre toda el area de socios / cupon para un solo producto",
+    "Cache policy": "El reglamento de la franquicia que dice cuanto dura el producto en estante y por cuales datos del pedido se distingue una copia de otra",
+    "CloudFront Functions / Lambda@Edge": "Empleado ultra rapido del mostrador de la franquicia / especialista que viene de la central para tareas mas complejas",
+    "Geoproximity / Geolocation": "El operador ajusta cuanto trafico manda a cada sucursal segun la cercania fisica (con un empujon que tu defines) / segun el pais del cliente",
+    "Endpoint group (Global Accelerator)": "Grupo de fabricas de una misma ciudad al que la autopista express puede enviar clientes, con su propio porcentaje de trafico",
+    "Multivalue answer": "El operador da hasta ocho direcciones sanas elegidas al azar y el cliente prueba con ellas"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-in-scope-services.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions.html",
+    "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html"
+  ]
+}

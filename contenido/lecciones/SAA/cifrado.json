@@ -1,0 +1,359 @@
+{
+  "modulo": "cifrado",
+  "examen": "SAA",
+  "orden": 19,
+  "titulo": "Cifrado y secretos: KMS, Secrets Manager, Parameter Store, ACM, CloudHSM",
+  "imagen": "Cerrajeria",
+  "dominios": ["SAA-1"],
+  "objetivo": "Elegir la llave, el servicio de secretos, el certificado o el HSM correcto segun quien debe controlar la llave, si hace falta rotacion automatica, el alcance regional y el cumplimiento.",
+  "tareas_guia": [
+    "1.3 Determinar controles de seguridad de datos apropiados (cifrado en reposo y en transito, gestion de llaves, rotacion)",
+    "1.3 Disenar la gestion de secretos y certificados (KMS, Secrets Manager, Parameter Store, ACM, CloudHSM)"
+  ],
+  "calentamiento": [
+    {
+      "id": "cifrado-c1",
+      "pregunta": "En la cerrajeria hay un cerrajero que guarda las llaves maestras y nunca las entrega. ¿Que servicio es?",
+      "opciones": {"A": "AWS KMS", "B": "AWS WAF", "C": "Amazon SQS"},
+      "correctas": ["A"],
+      "explicacion": "KMS es el cerrajero: crea y guarda las llaves maestras y hace el cifrado sin entregarlas nunca."
+    },
+    {
+      "id": "cifrado-c2",
+      "pregunta": "Necesitas una caja fuerte que cambie sola la combinacion cada cierto tiempo. ¿Cual eliges?",
+      "opciones": {"A": "Secrets Manager", "B": "Cajon con llave sin cambio automatico (Parameter Store)", "C": "Un candado sin registro"},
+      "correctas": ["A"],
+      "explicacion": "Secrets Manager es la caja fuerte que rota la combinacion sola; el cajon de configuraciones no la cambia automaticamente."
+    },
+    {
+      "id": "cifrado-c3",
+      "pregunta": "Un sello de autenticidad que el notario emite y renueva para que el navegador confie en tu sitio. ¿Que es?",
+      "opciones": {"A": "Un certificado TLS de ACM", "B": "Una llave de datos", "C": "Un snapshot"},
+      "correctas": ["A"],
+      "explicacion": "ACM es el notario: emite y renueva los certificados TLS que sellan el trafico en transito."
+    },
+    {
+      "id": "cifrado-c4",
+      "pregunta": "Quieres una caja fuerte propia dentro de la cerrajeria de la que solo tu tienes la combinacion. ¿Cual?",
+      "opciones": {"A": "CloudHSM", "B": "Llave AWS owned", "C": "Parameter Store"},
+      "correctas": ["A"],
+      "explicacion": "CloudHSM es la caja fuerte propia: HSM dedicado donde tu controlas las llaves y AWS no ve el contenido."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cifrado-t1",
+      "titulo": "Repaso: el cerrajero y las llaves de datos",
+      "analogia": "El cerrajero (KMS) guarda la llave maestra y nunca la entrega. Para cada caja se hace un candado pequeno (llave de datos) y ese candado se guarda cifrado con la llave maestra: eso es el cifrado por sobres. La llave maestra casi nunca trabaja, solo guarda candados.",
+      "concepto": "Las KMS keys se usan sobre todo como llaves de envoltura (wrapping keys): cifran las llaves de datos que cifran los datos. Las llaves de datos deben usarse una vez o pocas veces; las KMS keys se usan mucho menos y casi nunca se agotan. Las claves nunca salen de KMS sin cifrar.",
+      "clave_examen": "'Encrypt large data' = envelope encryption (data key + KMS key). KMS no cifra grandes volumenes directamente: cifra las llaves de datos.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
+    },
+    {
+      "id": "cifrado-t2",
+      "titulo": "Tres tipos de llave: quien la controla",
+      "analogia": "Hay llaves que el cerrajero usa por su cuenta en sus propias cajas (AWS owned: ni la ves ni la auditas), llaves que el cerrajero crea en tu nombre para un servicio pero que no puedes ajustar (AWS managed) y llaves cuyo uso controlas tu con tu propia lista de permisos (customer managed).",
+      "concepto": "KMS ofrece llaves propiedad de AWS, administradas por AWS y administradas por el cliente. La rotacion es opcional y configurable solo en las llaves del cliente. En las AWS managed, KMS rota siempre el material cada ano (aprox. 365 dias) y no se puede activar ni desactivar; en las AWS owned la estrategia la decide el servicio que las crea. Si el requisito es controlar la politica de la llave, auditarla o elegir el periodo de rotacion, la respuesta es una llave administrada por el cliente.",
+      "clave_examen": "'Need to control key policy / rotation / audit usage' = customer managed key. 'No management at all' = AWS managed u owned.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
+    },
+    {
+      "id": "cifrado-t3",
+      "titulo": "Rotacion de llaves KMS: que cambia y que no",
+      "analogia": "Rotar es que el cerrajero cambie el interior de la cerradura maestra, pero la llave sigue teniendo el mismo nombre. Las cajas viejas se abren igual, porque el cerrajero sabe con que version del interior se cerraron. Pero las cajas ya cerradas no se vuelven a cerrar con el interior nuevo, y los candados pequenos ya hechos tampoco cambian.",
+      "concepto": "En llaves del cliente simetricas con material generado por KMS, la rotacion automatica es opcional; por defecto se rota cada ano (365 dias) y el periodo se puede fijar con un valor personalizado; ademas existe la rotacion bajo demanda. KMS conserva todas las versiones del material, descifra con la correcta de forma transparente, el ID de la llave no cambia y no hay que modificar aplicaciones. La rotacion no re-cifra los datos ya protegidos ni rota las llaves de datos, asi que no mitiga una llave de datos comprometida. Las llaves asimetricas, HMAC y las de un almacen de llaves personalizado no admiten rotacion automatica ni bajo demanda: se rota manualmente creando una llave nueva.",
+      "clave_examen": "'Rotate annually with no application change' = rotacion automatica en CMK simetrica. 'Asymmetric key' = rotacion manual.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
+    },
+    {
+      "id": "cifrado-t4",
+      "titulo": "Key policy: la lista de quien puede pedirle al cerrajero",
+      "analogia": "La lista pegada en la puerta del cerrajero (key policy) manda. Aunque un empleado tenga permiso en su reglamento del edificio (IAM), si la lista del cerrajero no lo permite, no pasa. Y cada cerrajeria de cada ciudad tiene su propia lista.",
+      "concepto": "La key policy es la forma principal de controlar el acceso a una KMS key y toda llave debe tener una. Ninguna entidad (ni el usuario root ni quien creo la llave) tiene permisos a menos que se permitan explicitamente y nunca se nieguen en una key policy, politica IAM o grant. Una politica IAM que permite no tiene efecto si la key policy no lo habilita; la politica por defecto habilita las politicas IAM (declaracion que da acceso a la cuenta). Una politica IAM si puede negar sin permiso de la key policy. Las key policies son regionales: solo controlan llaves de la misma Region.",
+      "clave_examen": "'AccessDenied on kms:Decrypt even though IAM allows it' = revisar la key policy (debe permitirlo o habilitar IAM).",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html"
+    },
+    {
+      "id": "cifrado-t5",
+      "titulo": "Llaves multi-Region: la misma llave en varias ciudades",
+      "analogia": "Una llave multi-Region es como tener copias de la misma llave maestra en cerrajerias de varias ciudades, con el mismo numero de serie. Lo cifrado en una ciudad se abre en otra sin viajar. Pero cada copia tiene su propia lista de permisos y su propio estado: no son una sola llave global.",
+      "concepto": "Un conjunto de llaves multi-Region comparte ID de llave y material, por lo que se puede cifrar en una Region y descifrar en otra sin re-cifrar ni llamadas entre Regiones. Hay una llave primaria y replicas. Cada una es un recurso independiente: la key policy, los grants, los alias, las etiquetas y su habilitacion no se sincronizan. No se puede convertir una llave de una Region en multi-Region (hay que re-cifrar con una nueva). Casos de uso: recuperacion ante desastres, datos globales, aplicaciones activo-activo y cifrado del lado del cliente. La mayoria de los servicios de AWS tratan estas llaves como si fueran de una sola Region; por ejemplo la replicacion entre Regiones de S3 re-cifra las llaves de datos.",
+      "clave_examen": "'Encrypt in one Region, decrypt in another without cross-Region KMS call' = multi-Region keys; no son globales y su policy se configura por Region.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html"
+    },
+    {
+      "id": "cifrado-t6",
+      "titulo": "Secrets Manager: la caja fuerte con rotacion",
+      "analogia": "La caja fuerte guarda credenciales y cambia sola la combinacion en el calendario que le fijes, actualizando tanto la caja como la puerta que protege (la base de datos). A veces el propio cerrajero se encarga; en otros casos viene un ayudante (funcion Lambda).",
+      "concepto": "La rotacion actualiza las credenciales en el secreto y en la base de datos o servicio. Hay tres formas: rotacion administrada (para la mayoria de los secretos administrados por el servicio, sin funcion Lambda), rotacion de secretos externos administrados de socios (sin Lambda) y rotacion con una funcion Lambda para los demas tipos de secretos. Cuando el requisito dice 'rotar automaticamente las credenciales de la base de datos con el menor esfuerzo', es Secrets Manager.",
+      "clave_examen": "'Automatically rotate DB credentials' = Secrets Manager. KMS rotation rota el material de la llave, no la contrasena de la base de datos.",
+      "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html"
+    },
+    {
+      "id": "cifrado-t7",
+      "titulo": "Parameter Store: el cajon de configuraciones y sus niveles",
+      "analogia": "El cajon con llave guarda configuraciones. El cajon estandar cabe poco y es gratis; el avanzado es mas grande, admite reglas pegadas a cada papel (politicas de parametro) y cuesta. Puedes ampliar el cajon, pero no volverlo a achicar.",
+      "concepto": "Parameter Store tiene dos niveles: Standard (hasta 10,000 parametros por cuenta y Region, valores de hasta 4 KB, sin politicas de parametro, sin cargo adicional) y Advanced (hasta 100,000 parametros, valores de hasta 8 KB, con politicas de parametro, se pueden compartir entre cuentas y tiene cargo). Se puede subir un parametro de Standard a Advanced, pero no bajarlo. Tambien existe el rendimiento (throughput), que es una configuracion distinta de la del nivel.",
+      "clave_examen": "'Store config values cheaply, hierarchical' = Parameter Store; 'values > 4 KB or parameter policies' = nivel Advanced; 'auto-rotation' = Secrets Manager.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html"
+    },
+    {
+      "id": "cifrado-t8",
+      "titulo": "ACM: el notario y su alcance regional",
+      "analogia": "El notario emite y renueva los sellos de autenticidad (certificados TLS) para tus sitios. Cada sello vale solo en la ciudad donde se emitio: para usar el mismo nombre en otra ciudad hay que pedir otro sello y volver a validar el dominio. La excepcion: las franquicias (CloudFront) siempre piden el sello en la ciudad de Virginia.",
+      "concepto": "ACM crea, guarda y renueva certificados SSL/TLS publicos y privados para servicios integrados, o importa certificados de terceros. Los certificados son recursos regionales: para usar uno con Elastic Load Balancing en mas de una Region hay que solicitar o importar uno por Region (y revalidar el dominio); no se copian entre Regiones. Para usarlo con CloudFront debe solicitarse o importarse en US East (N. Virginia). Los certificados publicos de ACM no tienen costo adicional. Los certificados comodin protegen un numero ilimitado de subdominios.",
+      "clave_examen": "'HTTPS on CloudFront' = certificado en us-east-1; 'HTTPS on ALB in another Region' = certificado propio en esa Region.",
+      "fuente": "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html"
+    },
+    {
+      "id": "cifrado-t9",
+      "titulo": "CloudHSM vs KMS: la caja fuerte propia",
+      "analogia": "KMS es el cerrajero que maneja las llaves por ti. CloudHSM es una caja fuerte propia dentro de la cerrajeria: solo tu tienes la combinacion y el cerrajero ni ve lo que hay dentro. A cambio, la responsabilidad de administrar los usuarios de la caja es tuya.",
+      "concepto": "CloudHSM da HSM de proposito general, de un solo inquilino (single-tenant), con validacion FIPS 140-2 nivel 3 o FIPS 140-3 nivel 3 en clusters en modo FIPS. Tu controlas las llaves, los algoritmos y la administracion de usuarios (fuera de IAM); el plano de datos esta cifrado de extremo a extremo y no es visible para AWS. Facilita migrar cargas con PKCS #11, JCE, CNG o KSP. Si solo quieres un servicio administrado para crear y controlar llaves sin operar HSM, la documentacion recomienda KMS.",
+      "clave_examen": "'Single-tenant HSM / FIPS 140-3 level 3 / customer exclusive control of keys' = CloudHSM. 'Managed key service' = KMS.",
+      "fuente": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cifrado-p1",
+      "despues_de": "cifrado-t3",
+      "pregunta_libre": "La rotacion automatica de una llave KMS del cliente se activa. ¿Que pasa con los datos ya cifrados y con la aplicacion?",
+      "respuesta": "Nada: los datos viejos se descifran con la version del material con que se cifraron, el ID de la llave no cambia y la aplicacion no requiere cambios; los datos no se re-cifran.",
+      "nucleo": "Transparente; no re-cifra datos; mismo ID de llave"
+    },
+    {
+      "id": "cifrado-p2",
+      "despues_de": "cifrado-t4",
+      "pregunta_libre": "Una politica IAM permite kms:Decrypt pero la llamada da AccessDenied. ¿Que revisas primero?",
+      "respuesta": "La key policy de la llave: una politica IAM que permite no tiene efecto si la key policy no lo permite o no habilita las politicas IAM.",
+      "nucleo": "Key policy debe permitirlo o habilitar IAM"
+    },
+    {
+      "id": "cifrado-p3",
+      "despues_de": "cifrado-t6",
+      "pregunta_libre": "Debes rotar cada 30 dias la contrasena de una base de datos sin escribir la logica de cambio. ¿Que servicio usas y por que no la rotacion de una llave KMS?",
+      "respuesta": "Secrets Manager con rotacion; la rotacion de KMS cambia el material de la llave de cifrado, no la contrasena de la base de datos.",
+      "nucleo": "Secrets Manager; KMS rota material, no contrasenas"
+    },
+    {
+      "id": "cifrado-p4",
+      "despues_de": "cifrado-t8",
+      "pregunta_libre": "Tienes HTTPS en una distribucion de CloudFront y en un ALB de eu-west-1 con el mismo dominio. ¿Donde se solicita cada certificado de ACM?",
+      "respuesta": "El de CloudFront en us-east-1 (N. Virginia) y otro para el ALB en eu-west-1; los certificados son regionales y no se copian.",
+      "nucleo": "us-east-1 para CloudFront; uno por Region para el ALB"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Secrets Manager",
+      "b": "Parameter Store",
+      "a_es": "Caja fuerte que rota sola las credenciales",
+      "b_es": "Cajon con llave para configuraciones, con niveles Standard y Advanced",
+      "como_distinguir": "¿Hay que rotar credenciales automaticamente? Secrets Manager. ¿Solo guardar configuracion barata y jerarquica? Parameter Store."
+    },
+    {
+      "a": "KMS",
+      "b": "CloudHSM",
+      "a_es": "Cerrajero administrado que guarda y usa las llaves por ti",
+      "b_es": "Caja fuerte propia de un solo inquilino (FIPS 140 nivel 3) cuya combinacion solo tienes tu",
+      "como_distinguir": "¿Servicio administrado con integracion a servicios de AWS? KMS. ¿HSM dedicado con control exclusivo de las llaves? CloudHSM."
+    },
+    {
+      "a": "Llave AWS managed",
+      "b": "Llave customer managed",
+      "a_es": "Llave que el cerrajero crea y maneja en tu nombre; rota cada ano sin que lo decidas",
+      "b_es": "Llave cuyo uso, politica y rotacion controlas tu",
+      "como_distinguir": "¿Necesito controlar la key policy o el periodo de rotacion? Customer managed."
+    },
+    {
+      "a": "Llave KMS de una Region",
+      "b": "Llave multi-Region",
+      "a_es": "Llave de la cerrajeria de una sola ciudad",
+      "b_es": "Copias con el mismo numero de serie en varias ciudades, cada una con su propia lista de permisos",
+      "como_distinguir": "¿Cifrar en una Region y descifrar en otra sin llamada entre Regiones? Multi-Region."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cifrado-m1",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company stores sensitive data in Amazon S3 with server-side encryption using AWS KMS. A compliance rule requires that the key material be rotated every year, that the company control who can use the key, and that key usage be auditable, all with no application changes. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa guarda datos sensibles en Amazon S3 con cifrado del lado del servidor usando AWS KMS. Una regla de cumplimiento exige que el material de la llave se rote cada año, que la empresa controle quién puede usar la llave y que el uso de la llave sea auditable, todo sin cambios en la aplicación. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "Use the AWS managed key for Amazon S3 and rely on its yearly rotation",
+        "B": "Create a symmetric customer managed key, enable automatic key rotation and set the key policy to allow only the required principals",
+        "C": "Use SSE-S3 and rotate the bucket manually every year",
+        "D": "Create an asymmetric customer managed key and enable automatic key rotation"
+      },
+      "opciones_es": {
+        "A": "Usar la llave administrada por AWS para Amazon S3 y confiar en su rotación anual",
+        "B": "Crear una llave simétrica administrada por el cliente, habilitar la rotación automática y configurar la key policy para permitir solo a los principales necesarios",
+        "C": "Usar SSE-S3 y rotar el bucket manualmente cada año",
+        "D": "Crear una llave asimétrica administrada por el cliente y habilitar la rotación automática"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "control who can use the key + rotate yearly + no application changes",
+      "explicacion": "Solo la llave cuyo uso controlas tu (customer managed) te deja decidir la lista de permisos del cerrajero; con rotacion automatica el cerrajero cambia el interior de la cerradura sin tocar el nombre de la llave ni la aplicacion.",
+      "distractores": {
+        "A": "La llave administrada por AWS rota sola cada ano, pero no puedes editar su politica ni controlarla como pide el requisito.",
+        "C": "SSE-S3 es el candado que pone la bodega por su cuenta: no hay llave del cliente ni control de uso por KMS.",
+        "D": "Las llaves asimetricas no admiten rotacion automatica; se rotarian manualmente."
+      },
+      "regla": "Controlar la politica y rotar sin cambios en la app -> customer managed key simetrica con rotacion automatica; asimetrica -> rotacion manual.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
+    },
+    {
+      "id": "cifrado-m2",
+      "dominio": "SAA-2",
+      "seleccion": 2,
+      "enunciado": "A company encrypts data client-side in us-east-1 and needs to decrypt the same ciphertext in eu-west-1 during a Regional outage, without calling AWS KMS across Regions and without re-encrypting the data. Which TWO actions should a solutions architect take? (Select TWO)",
+      "enunciado_es": "Una empresa cifra datos del lado del cliente en us-east-1 y necesita descifrar el mismo texto cifrado en eu-west-1 durante una caída regional, sin llamar a AWS KMS entre Regiones y sin volver a cifrar los datos. ¿Qué DOS acciones debe tomar un arquitecto de soluciones? (Elige DOS)",
+      "opciones": {
+        "A": "Create a multi-Region primary KMS key and replicate it to eu-west-1",
+        "B": "Configure the key policy of the replica key in eu-west-1 so that the required principals can use it",
+        "C": "Convert the existing single-Region KMS key into a multi-Region key",
+        "D": "Rely on AWS KMS to automatically synchronize the key policy to the replica",
+        "E": "Copy the key material of the existing KMS key manually to eu-west-1"
+      },
+      "opciones_es": {
+        "A": "Crear una llave KMS primaria multi-Region y replicarla a eu-west-1",
+        "B": "Configurar la key policy de la llave réplica en eu-west-1 para que los principales necesarios puedan usarla",
+        "C": "Convertir la llave KMS existente de una sola Región en una llave multi-Region",
+        "D": "Confiar en que AWS KMS sincronice automáticamente la key policy a la réplica",
+        "E": "Copiar manualmente el material de la llave KMS existente a eu-west-1"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "decrypt in another Region without cross-Region KMS call",
+      "explicacion": "Las copias con el mismo numero de serie (multi-Region) permiten abrir en otra ciudad lo cerrado en la primera. Pero cada copia tiene su propia lista de permisos: hay que configurarla en la replica.",
+      "distractores": {
+        "C": "No se puede convertir una llave de una sola Region en multi-Region; habria que crear una nueva y re-cifrar los datos.",
+        "D": "La key policy es una propiedad independiente y no se sincroniza entre llaves relacionadas.",
+        "E": "El material nunca sale de KMS sin cifrar y no se copia a mano; la replicacion de una llave multi-Region lo hace internamente."
+      },
+      "regla": "Descifrar en otra Region sin llamada entre Regiones -> llave multi-Region primaria + replica, con su key policy configurada por separado; no se convierte una llave existente.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html"
+    },
+    {
+      "id": "cifrado-m3",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "An application connects to an Amazon RDS database by using a password stored in AWS. Security policy requires the password to be rotated automatically every 30 days with the least operational effort and no application downtime caused by manual updates. Which solution meets these requirements?",
+      "enunciado_es": "Una aplicación se conecta a una base de datos de Amazon RDS usando una contraseña guardada en AWS. La política de seguridad exige rotar la contraseña automáticamente cada 30 días con el menor esfuerzo operativo y sin tiempo de inactividad causado por actualizaciones manuales. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "Store the password in AWS Secrets Manager and configure automatic rotation every 30 days",
+        "B": "Store the password as a SecureString in Systems Manager Parameter Store and enable automatic key rotation on its KMS key",
+        "C": "Store the password in an encrypted Amazon S3 object and replace it monthly with a script",
+        "D": "Encrypt the password with an AWS KMS key and enable automatic key rotation"
+      },
+      "opciones_es": {
+        "A": "Guardar la contraseña en AWS Secrets Manager y configurar la rotación automática cada 30 días",
+        "B": "Guardar la contraseña como SecureString en Systems Manager Parameter Store y habilitar la rotación automática de su llave KMS",
+        "C": "Guardar la contraseña en un objeto cifrado de Amazon S3 y reemplazarla cada mes con un script",
+        "D": "Cifrar la contraseña con una llave de AWS KMS y habilitar la rotación automática de la llave"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "rotate the password automatically",
+      "explicacion": "La caja fuerte que cambia sola la combinacion (Secrets Manager) actualiza a la vez el secreto y la base de datos en el calendario que fijes.",
+      "distractores": {
+        "B": "Rotar la llave KMS del cajon cambia el material de cifrado, no la contrasena de la base de datos.",
+        "C": "Un script propio mensual es justo el esfuerzo operativo que se quiere evitar y no actualiza la base de datos.",
+        "D": "Rotar la llave de cifrado no cambia la contrasena: el valor secreto sigue siendo el mismo."
+      },
+      "regla": "Rotar credenciales de base de datos automaticamente -> Secrets Manager; rotar una llave KMS no cambia contrasenas.",
+      "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html"
+    },
+    {
+      "id": "cifrado-m4",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company serves its website at www.example.com through an Amazon CloudFront distribution and also exposes api.example.com through an Application Load Balancer in eu-west-1. Both must use HTTPS with certificates issued by AWS Certificate Manager (ACM). Which approach meets these requirements?",
+      "enunciado_es": "Una empresa sirve su sitio www.example.com mediante una distribución de Amazon CloudFront y también expone api.example.com mediante un Application Load Balancer en eu-west-1. Ambos deben usar HTTPS con certificados emitidos por AWS Certificate Manager (ACM). ¿Qué enfoque cumple los requisitos?",
+      "opciones": {
+        "A": "Request one certificate in eu-west-1 and use it for both CloudFront and the ALB",
+        "B": "Request one certificate in us-east-1 and use it for both CloudFront and the ALB",
+        "C": "Request a certificate in us-east-1 for CloudFront and a separate certificate in eu-west-1 for the ALB",
+        "D": "Request a certificate in eu-west-1 and copy it to us-east-1 for CloudFront"
+      },
+      "opciones_es": {
+        "A": "Solicitar un certificado en eu-west-1 y usarlo para CloudFront y para el ALB",
+        "B": "Solicitar un certificado en us-east-1 y usarlo para CloudFront y para el ALB",
+        "C": "Solicitar un certificado en us-east-1 para CloudFront y otro certificado en eu-west-1 para el ALB",
+        "D": "Solicitar un certificado en eu-west-1 y copiarlo a us-east-1 para CloudFront"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "CloudFront + ALB in eu-west-1",
+      "explicacion": "El sello del notario vale solo en la ciudad donde se emitio: la franquicia (CloudFront) lo exige emitido en Virginia y el ALB lo necesita en su propia ciudad (eu-west-1).",
+      "distractores": {
+        "A": "CloudFront solo usa certificados de ACM solicitados o importados en us-east-1.",
+        "B": "Un certificado de us-east-1 no puede usarse en un ALB de eu-west-1: los certificados son regionales.",
+        "D": "Los certificados no se copian entre Regiones; hay que solicitar o importar uno por Region."
+      },
+      "regla": "CloudFront -> certificado ACM en us-east-1; ALB u otros recursos regionales -> un certificado por Region (no se copian).",
+      "fuente": "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html"
+    },
+    {
+      "id": "cifrado-m5",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A payments company must store its cryptographic keys in a single-tenant, FIPS 140-3 Level 3 validated hardware security module. The company must have exclusive control of the keys and user management, with no visibility of the key operations for AWS. Which service should the company use?",
+      "enunciado_es": "Una empresa de pagos debe guardar sus llaves criptográficas en un módulo de seguridad de hardware de un solo inquilino con validación FIPS 140-3 nivel 3. La empresa debe tener control exclusivo de las llaves y de la administración de usuarios, sin visibilidad de AWS sobre las operaciones de las llaves. ¿Qué servicio debe usar la empresa?",
+      "opciones": {
+        "A": "AWS KMS with a customer managed key",
+        "B": "AWS Secrets Manager",
+        "C": "AWS CloudHSM",
+        "D": "AWS Certificate Manager"
+      },
+      "opciones_es": {
+        "A": "AWS KMS con una llave administrada por el cliente",
+        "B": "AWS Secrets Manager",
+        "C": "AWS CloudHSM",
+        "D": "AWS Certificate Manager"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "single-tenant HSM + exclusive control + FIPS 140-3 Level 3",
+      "explicacion": "La caja fuerte propia dentro de la cerrajeria (CloudHSM) es de un solo inquilino, validada FIPS 140-3 nivel 3 en modo FIPS y la combinacion solo la tienes tu; AWS no ve el contenido.",
+      "distractores": {
+        "A": "KMS es el cerrajero administrado que guarda y usa las llaves por ti; no es un HSM de un solo inquilino bajo tu control exclusivo.",
+        "B": "Secrets Manager guarda y rota secretos, no es un HSM para llaves criptograficas.",
+        "D": "ACM emite y renueva certificados TLS; no es un HSM."
+      },
+      "regla": "HSM dedicado, single-tenant, FIPS 140 nivel 3 y control exclusivo -> CloudHSM; servicio de llaves administrado -> KMS.",
+      "fuente": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "servicios-seguridad",
+    "pregunta": "Cuando una avalancha de visitantes intenta tumbar la puerta, o un visitante trae algo sospechoso, ¿quien frena la multitud, quien revisa lo que trae cada uno y quien junta los reportes de todos los agentes?"
+  },
+  "reglas": [
+    "Controlar la politica de la llave, auditarla o elegir la rotacion -> customer managed key; AWS managed rota cada ano sin control; AWS owned es opaca.",
+    "Rotacion automatica de KMS: solo CMK simetrica con material de KMS; por defecto 365 dias; no re-cifra datos ni cambia el ID; asimetricas -> manual.",
+    "La key policy manda: una politica IAM que permite no basta si la key policy no lo permite o no habilita IAM; es regional.",
+    "Cifrar en una Region y descifrar en otra sin llamada entre Regiones -> llave multi-Region; policy y grants se configuran por Region; no se convierte una existente.",
+    "Rotar credenciales automaticamente -> Secrets Manager; configuracion barata y jerarquica -> Parameter Store (Standard 4 KB y 10,000; Advanced 8 KB y 100,000).",
+    "Certificados ACM son regionales y no se copian; para CloudFront van en us-east-1; los certificados publicos de ACM no tienen cargo.",
+    "HSM dedicado, single-tenant, FIPS 140 nivel 3, control exclusivo -> CloudHSM; llaves administradas -> KMS."
+  ],
+  "elementos_nuevos": {
+    "Llave multi-Region (primaria y replica)": "Copias de la misma llave maestra, con el mismo numero de serie, en cerrajerias de varias ciudades; cada copia tiene su propia lista de permisos",
+    "Rotacion bajo demanda": "Pedirle al cerrajero que cambie ahora mismo el interior de la cerradura maestra, sin esperar al calendario",
+    "Rotacion administrada vs con Lambda (Secrets Manager)": "La caja fuerte cambia sola la combinacion con su propio mecanismo / con un ayudante contratado que cambia la combinacion y la puerta",
+    "Parametros Standard vs Advanced": "Cajon basico, gratis y pequeno / cajon grande con reglas pegadas a cada papel y con costo",
+    "Certificado regional (ACM)": "El sello del notario que solo vale en la ciudad donde se emitio",
+    "Grant (KMS)": "Permiso temporal y especifico que el cerrajero entrega a alguien para usar la llave, sin cambiar la lista de permisos",
+    "Llave asimetrica": "Par de llaves: una publica que cierra y otra privada que abre, que el cerrajero no rota solo"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-in-scope-services.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+    "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html",
+    "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html",
+    "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html"
+  ]
+}

@@ -1,0 +1,368 @@
+{
+  "modulo": "mensajeria",
+  "examen": "SAA",
+  "orden": 14,
+  "titulo": "Mensajeria: SQS, SNS, EventBridge",
+  "imagen": "Oficina de correos",
+  "dominios": ["SAA-2", "SAA-3"],
+  "objetivo": "Desacoplar aplicaciones con SQS, SNS, EventBridge y Amazon MQ: elegir el servicio, configurar colas (visibilidad, DLQ, FIFO), escalar consumidores y disenar fan-out y enrutamiento por eventos.",
+  "tareas_guia": [
+    "2.1 Disenar arquitecturas escalables y desacopladas: arquitecturas orientadas a eventos, conceptos de colas y mensajeria (publish/subscribe), determinar los servicios necesarios para el desacoplamiento, servicios administrados (por ejemplo Amazon SQS)",
+    "3.2 Disenar computo de alto rendimiento y elastico: conceptos de colas y mensajeria, desacoplar cargas para que los componentes escalen de forma independiente, identificar metricas y condiciones para escalar",
+    "Lista in-scope (Application Integration): Amazon EventBridge, Amazon MQ, Amazon SNS, Amazon SQS (AWS Step Functions se estudia en su propio modulo)"
+  ],
+  "calentamiento": [
+    {
+      "id": "mensajeria-c1",
+      "pregunta": "Las cartas esperan en un apartado postal hasta que alguien las retira. ¿Que servicio es?",
+      "opciones": {"A": "SQS", "B": "SNS", "C": "EventBridge"},
+      "correctas": ["A"],
+      "explicacion": "El apartado postal donde las cartas esperan hasta que alguien las retira es SQS (modelo pull)."
+    },
+    {
+      "id": "mensajeria-c2",
+      "pregunta": "Una carta debe llegar como copia a muchos suscritos sin que ellos vayan a buscarla. ¿Que usas?",
+      "opciones": {"A": "SNS", "B": "Una cola FIFO", "C": "Long polling"},
+      "correctas": ["A"],
+      "explicacion": "La circular masiva (SNS) entrega una copia a cada suscrito: el correo lleva la carta a la puerta (push)."
+    },
+    {
+      "id": "mensajeria-c3",
+      "pregunta": "Una carta fallo muchas veces al retirarse. ¿A donde deberia ir para no atascar el apartado?",
+      "opciones": {"A": "Al cajon de cartas no entregadas (DLQ)", "B": "Al buzon de la circular", "C": "Al reloj de visibilidad"},
+      "correctas": ["A"],
+      "explicacion": "Tras un numero de retiros fallidos, la carta pasa al cajon de cartas que no se pudieron entregar (DLQ)."
+    },
+    {
+      "id": "mensajeria-c4",
+      "pregunta": "Necesitas que cada carta se reenvie a un destino distinto segun su remitente y su tipo. ¿Que servicio es?",
+      "opciones": {"A": "EventBridge", "B": "SQS estandar", "C": "Un apartado postal unico"},
+      "correctas": ["A"],
+      "explicacion": "El clasificador que reenvia cada carta segun su remitente y tipo por reglas es EventBridge."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "mensajeria-t1",
+      "titulo": "Repaso: pull, push y reglas",
+      "analogia": "Con SQS el destinatario va a retirar la carta al apartado postal (pull). Con SNS el correo reparte una copia a cada suscrito (push). Con EventBridge un clasificador lee cada carta y la manda al destino que corresponde segun reglas.",
+      "concepto": "SQS es una cola administrada que desacopla productores y consumidores y conserva los mensajes hasta que se procesan. SNS publica a un topic y entrega a todos los suscriptores. EventBridge recibe eventos de servicios de AWS, de tus aplicaciones y de socios SaaS, y enruta con reglas. Ninguno de los tres exige administrar servidores. Desacoplar permite que cada componente escale y falle de forma independiente.",
+      "clave_examen": "Un consumidor que procesa a su ritmo = SQS. Muchos consumidores reciben lo mismo = SNS. Enrutar por contenido del evento = EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html"
+    },
+    {
+      "id": "mensajeria-t2",
+      "titulo": "SQS: los limites que deciden",
+      "analogia": "El apartado tiene reglas de tamano y de tiempo: hasta que tamano puede ser la carta, cuanto espera antes de destruirse, cuanto tiempo la tiene en la mano quien la retiro y si puede quedar en espera unos minutos antes de que alguien pueda retirarla.",
+      "concepto": "El tamano maximo de un mensaje es 1 MiB (el valor por defecto; se puede configurar entre 1 KiB y 1 MiB, no mas). Para cargas mayores, el Extended Client Library guarda el contenido en S3 y envia una referencia (hasta 2 GB). El visibility timeout es de 30 segundos por defecto y va de 0 segundos a 12 horas. El long polling espera hasta 20 segundos y reduce llamadas vacias. Una delay queue retrasa la entrega de 0 segundos a 15 minutos. La retencion va de 1 minuto a 14 dias y es de 4 dias por defecto.",
+      "clave_examen": "'Mensajes de mas de 1 MiB' = Extended Client + S3. 'Reducir llamadas vacias y costo' = long polling. 'Retrasar el procesamiento unos minutos' = delay queue.",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html"
+    },
+    {
+      "id": "mensajeria-t3",
+      "titulo": "Visibility timeout y DLQ: carta en la mano y cajon de no entregadas",
+      "analogia": "Mientras alguien tiene la carta en la mano, nadie mas la ve. Si no termina a tiempo, la carta vuelve al apartado y otro la retira. Si la misma carta falla demasiadas veces, pasa al cajon de no entregadas para revisarla despues, y desde ahi se puede devolver al apartado original.",
+      "concepto": "Si el consumidor no borra el mensaje antes de que venza el visibility timeout, el mensaje vuelve a ser visible. Con Lambda como consumidor, la funcion debe tener un timeout no mayor al de la cola y AWS recomienda un visibility timeout de al menos seis veces el de la funcion. La redrive policy envia el mensaje a la dead-letter queue cuando supera maxReceiveCount (10 por defecto); la DLQ debe ser del mismo tipo que la cola origen (FIFO con FIFO, estandar con estandar). Una tarea de DLQ redrive devuelve los mensajes a la cola origen o a otra; solo funciona con DLQ de colas SQS, no de Lambda ni de SNS.",
+      "clave_examen": "'Mensajes veneno que se reintentan sin fin' = DLQ con maxReceiveCount. 'Mensajes que se procesan dos veces porque tardan' = subir el visibility timeout. 'Reprocesar los mensajes fallidos ya corregidos' = DLQ redrive.",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html"
+    },
+    {
+      "id": "mensajeria-t4",
+      "titulo": "Estandar o FIFO: duplicados, orden y grupos",
+      "analogia": "El apartado estandar recibe una cantidad casi ilimitada y a veces una carta llega dos veces. El apartado con numero de turno (FIFO) entrega en orden y sin duplicados, pero el orden se respeta dentro de cada grupo de remitentes: grupos distintos se atienden en paralelo.",
+      "concepto": "Las colas estandar ofrecen entrega al menos una vez (puede haber duplicados) y escalan a un volumen casi ilimitado. Las colas FIFO procesan exactamente una vez, con una ventana de deduplicacion de 5 minutos, y respetan el orden dentro de cada message group ID; mensajes de grupos distintos pueden procesarse en paralelo y fuera de orden entre si. Sin lotes, FIFO admite hasta 300 llamadas por segundo por accion de API (hasta 3,000 mensajes por segundo con lotes); el modo de alto rendimiento de FIFO, con deduplicacion y limite por message group ID, aumenta el limite.",
+      "clave_examen": "'Sin duplicados y en orden por cliente o entidad' = FIFO con message group ID por cliente. 'Maximo rendimiento y se tolera duplicado' = estandar (consumidor idempotente).",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/best-practices-message-deduplication.html"
+    },
+    {
+      "id": "mensajeria-t5",
+      "titulo": "Escalar a los consumidores segun la cola",
+      "analogia": "Se llaman mas empleados no cuando uno se cansa sino cuando crece la pila de cartas por empleado. Y el taxi (Lambda) tiene un despachador que retira lotes de cartas del apartado y lanza mas taxis mientras haya cartas.",
+      "concepto": "Para instancias EC2, el escalado ideal sigue el backlog por instancia: mensajes visibles de la cola divididos entre las instancias en servicio, con un target de latencia aceptable dividida entre el tiempo de procesar un mensaje; se puede calcular con metric math (ApproximateNumberOfMessagesVisible dividido entre GroupInServiceInstances) sin publicar metricas propias. Escalar solo por el largo de la cola ignora cuantas instancias hay. Con Lambda como consumidor de una cola estandar, el event source mapping lee lotes de hasta 10 mensajes por defecto (ventana de hasta 300 s), arranca con 5 invocaciones concurrentes y suma hasta 300 por minuto, hasta 1,250 por defecto, y se puede limitar con maximum concurrency (2 a 1,000). Con ReportBatchItemFailures, solo los mensajes fallidos vuelven a la cola.",
+      "clave_examen": "'Workers EC2 que consumen una cola' = target tracking sobre backlog por instancia. 'Un mensaje malo repite todo el lote en Lambda' = respuesta parcial de lote (ReportBatchItemFailures).",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-using-sqs-queue.html"
+    },
+    {
+      "id": "mensajeria-t6",
+      "titulo": "SNS: circular, filtros y fan-out con SQS",
+      "analogia": "La circular masiva deja copia a cada suscrito, y cada suscrito puede pedir solo cierto tipo de circular. Si cada copia va a un apartado postal propio (fan-out SNS a SQS), ningun suscrito pierde la carta aunque este cerrado y cada uno la retira a su ritmo.",
+      "concepto": "SNS entrega por push a todos los suscriptores de un topic; sin filter policy cada suscriptor recibe todos los mensajes. Cada suscripcion puede tener su propia filter policy (por defecto sobre los atributos del mensaje; tambien se puede filtrar el cuerpo). Un topic FIFO entrega a colas SQS (FIFO o estandar) y admite filtros, aunque con filtros solo hay entrega como maximo una vez. SNS y EventBridge no guardan los mensajes para consumirlos despues, SQS si; por eso el patron fan-out coloca una cola SQS por consumidor.",
+      "clave_examen": "'Varios sistemas independientes reciben el mismo evento y no deben perderlo' = SNS + una SQS por consumidor. 'Cada consumidor solo quiere un subconjunto' = filter policy por suscripcion.",
+      "fuente": "https://docs.aws.amazon.com/sns/latest/dg/fifo-message-filtering.html"
+    },
+    {
+      "id": "mensajeria-t7",
+      "titulo": "EventBridge: bus, archivo, Scheduler y Pipes",
+      "analogia": "El cuarto de clasificacion recibe cartas de muchos remitentes y las reparte por reglas de contenido. Puede archivar cada carta para volver a repartirla despues de arreglar un error. La carta programada sale a una hora, con margen opcional para no saturar. Y una ventanilla directa conecta un remitente con un destinatario, con revision en medio.",
+      "concepto": "Un event bus recibe eventos de servicios de AWS, aplicaciones y socios SaaS; las reglas con patrones de evento filtran por contenido y los envian a targets, incluso en otras cuentas. EventBridge no garantiza el orden y puede agregar latencia. Un archive guarda eventos que coinciden con un patron (por defecto indefinidamente, o los dias que configures) y un replay solo puede enviarlos de vuelta al bus de origen, sin garantia de orden. EventBridge Scheduler admite expresiones cron o rate y ventanas flexibles para dispersar las invocaciones. EventBridge Pipes conecta una fuente con un destino (punto a punto) con filtro, enriquecimiento opcional y transformacion.",
+      "clave_examen": "'Enrutar eventos de SaaS y de AWS por contenido, con reproduccion posterior' = EventBridge con archive y replay. 'Orden estricto' = no es EventBridge (SQS FIFO o SNS FIFO).",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html"
+    },
+    {
+      "id": "mensajeria-t8",
+      "titulo": "Amazon MQ: la oficina de correos con el reglamento antiguo",
+      "analogia": "Si tu empresa ya trabaja con una oficina de correos con su propio reglamento (ActiveMQ o RabbitMQ con JMS, AMQP, MQTT), puedes mudarla tal cual a la ciudad. Pero para una oficina nueva, el correo estandar (SQS y SNS) es mas barato y mas simple.",
+      "concepto": "Amazon MQ es un broker de mensajes administrado para Apache ActiveMQ y RabbitMQ que admite protocolos como JMS, AMQP, MQTT, STOMP y OpenWire, y permite migrar cargas existentes sin reescribir el codigo. AWS recomienda SQS y SNS para aplicaciones nuevas en la nube, que suelen ser mas economicas con cobro por uso en volumenes altos. Amazon MQ ofrece cargas utiles mas grandes y retencion ilimitada, pero no tiene replay.",
+      "clave_examen": "'Migrar un broker existente con JMS/AMQP/MQTT sin cambiar el codigo' = Amazon MQ. 'Aplicacion nueva' = SQS y SNS.",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-difference-from-amazon-mq-sns.html"
+    },
+    {
+      "id": "mensajeria-t9",
+      "titulo": "Elegir el servicio: SQS, SNS, EventBridge o MQ",
+      "analogia": "La pregunta es quien va a buscar y que tan inteligente es el reparto. Si un empleado retira a su ritmo, apartado (SQS). Si todos reciben copia, circular (SNS). Si cada carta va a un lugar segun su contenido, clasificador (EventBridge). Si ya traes el reglamento antiguo, oficina propia (MQ).",
+      "concepto": "SNS se recomienda cuando hay mucho fan-out (miles o millones de endpoints) o tipos de suscriptor que EventBridge no soporta de forma nativa, como correo o SMS, y cada suscriptor puede definir su filtro. EventBridge es ideal para arquitecturas orientadas a eventos, procesamiento en tiempo real y comparticion de eventos entre cuentas, con filtrado avanzado por contenido. SQS conserva los mensajes y permite desacoplar y absorber picos (queue-based load leveling) con consumidores que escalan por separado. Para orden estricto, SQS FIFO o SNS FIFO.",
+      "clave_examen": "'Absorber picos y que no se pierdan mensajes si el consumidor cae' = SQS. 'Notificar a personas por correo o SMS' = SNS. 'Enrutar por contenido entre servicios y cuentas' = EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "mensajeria-p1",
+      "despues_de": "mensajeria-t3",
+      "pregunta_libre": "Un mensaje defectuoso hace fallar al consumidor una y otra vez y atasca la cola. ¿Como lo aislas sin perderlo y que debe cumplir la DLQ?",
+      "respuesta": "Una dead-letter queue con una redrive policy y un maxReceiveCount razonable. La DLQ debe ser del mismo tipo que la cola origen (FIFO con FIFO, estandar con estandar), y despues se puede devolver con DLQ redrive.",
+      "nucleo": "DLQ con maxReceiveCount, del mismo tipo que la cola"
+    },
+    {
+      "id": "mensajeria-p2",
+      "despues_de": "mensajeria-t4",
+      "pregunta_libre": "Los pedidos de cada cliente deben procesarse en orden y sin duplicados, pero los de clientes distintos pueden ir en paralelo. ¿Que configuras?",
+      "respuesta": "Una cola FIFO con el ID del cliente como message group ID: el orden se respeta dentro de cada grupo y los grupos se procesan en paralelo.",
+      "nucleo": "FIFO con message group ID por cliente"
+    },
+    {
+      "id": "mensajeria-p3",
+      "despues_de": "mensajeria-t5",
+      "pregunta_libre": "Un Auto Scaling group de workers consume una cola SQS. ¿Por que escalar solo por el numero de mensajes en la cola no es lo mejor y que metrica usas?",
+      "respuesta": "Porque ignora cuantas instancias hay y puede agregar mas de las necesarias. Se usa el backlog por instancia: mensajes visibles divididos entre las instancias en servicio, con target tracking.",
+      "nucleo": "Backlog por instancia (mensajes visibles / instancias)"
+    },
+    {
+      "id": "mensajeria-p4",
+      "despues_de": "mensajeria-t7",
+      "pregunta_libre": "Tras corregir un error, quieres reprocesar los eventos de la ultima semana de un bus de EventBridge. ¿Que debiste habilitar y a donde se reenvian?",
+      "respuesta": "Un archive en el bus (guarda los eventos que coinciden con un patron) y despues un replay; los eventos solo se reenvian al bus de origen, sin garantia de orden.",
+      "nucleo": "Archive y replay al bus de origen"
+    }
+  ],
+  "pares": [
+    {
+      "a": "SQS",
+      "b": "SNS",
+      "a_es": "Apartado postal: las cartas esperan y alguien las retira (pull)",
+      "b_es": "Circular masiva: una copia a cada suscrito, sin guardarla (push)",
+      "como_distinguir": "¿Un consumidor procesa a su ritmo y no se debe perder nada? SQS. ¿Muchos reciben lo mismo? SNS (con una SQS por consumidor si no se debe perder)."
+    },
+    {
+      "a": "SNS con filtros",
+      "b": "EventBridge",
+      "a_es": "Circular donde cada suscrito pide cierto tipo, con correo, SMS y mucho fan-out",
+      "b_es": "Clasificador con reglas de contenido entre servicios, SaaS y cuentas, con archivo y replay",
+      "como_distinguir": "¿Notificar personas o millones de endpoints? SNS. ¿Enrutar eventos de aplicacion por contenido? EventBridge."
+    },
+    {
+      "a": "Cola estandar",
+      "b": "Cola FIFO",
+      "a_es": "Casi ilimitada, puede duplicar y no garantiza orden",
+      "b_es": "Cartas con numero de turno: orden por grupo y sin duplicados",
+      "como_distinguir": "¿Orden y no duplicados? FIFO. ¿Maximo volumen? Estandar."
+    },
+    {
+      "a": "Amazon MQ",
+      "b": "SQS y SNS",
+      "a_es": "Oficina propia con el reglamento antiguo (JMS, AMQP, MQTT)",
+      "b_es": "Correo estandar de la ciudad para oficinas nuevas",
+      "como_distinguir": "¿Migro un broker existente sin cambiar codigo? Amazon MQ. ¿Aplicacion nueva? SQS y SNS."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "mensajeria-m1",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "An e-commerce company processes order events with a fleet of workers. Events for the same customer must be processed in the order they were created and without duplicates, while events from different customers can be processed in parallel to maximize throughput. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa de comercio electrónico procesa eventos de pedidos con una flota de workers. Los eventos del mismo cliente deben procesarse en el orden en que se crearon y sin duplicados, mientras que los eventos de clientes distintos pueden procesarse en paralelo para maximizar el rendimiento. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "An Amazon SQS FIFO queue using the customer ID as the message group ID.",
+        "B": "An Amazon SQS standard queue with a timestamp attribute that workers sort on.",
+        "C": "An Amazon SQS FIFO queue where all messages use the same message group ID.",
+        "D": "An Amazon SNS standard topic with one subscriber per customer."
+      },
+      "opciones_es": {
+        "A": "Una cola FIFO de Amazon SQS usando el ID del cliente como message group ID.",
+        "B": "Una cola estándar de Amazon SQS con un atributo de marca de tiempo por el que los workers ordenan.",
+        "C": "Una cola FIFO de Amazon SQS donde todos los mensajes usan el mismo message group ID.",
+        "D": "Un topic estándar de Amazon SNS con un suscriptor por cliente."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "order per customer + no duplicates + parallel across customers",
+      "explicacion": "Las cartas con numero de turno (FIFO) salen en orden dentro de cada grupo de remitentes y sin duplicados; con un grupo por cliente, los clientes distintos se atienden en paralelo.",
+      "distractores": {
+        "B": "La cola estandar puede entregar duplicados y no garantiza el orden; ordenarlas en los workers agrega complejidad.",
+        "C": "Un solo grupo para todos obliga a procesar todo en serie y limita el paralelismo.",
+        "D": "SNS estandar no garantiza orden ni evita duplicados, y un suscriptor por cliente no escala."
+      },
+      "regla": "Orden y sin duplicados por entidad con paralelismo entre entidades -> SQS FIFO con message group ID por entidad.",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/best-practices-message-deduplication.html"
+    },
+    {
+      "id": "mensajeria-m2",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A company processes jobs from an Amazon SQS standard queue. Occasionally a malformed message causes the consumer to fail every time, so the message returns to the queue repeatedly and delays other work. The company wants to isolate a message after five failed attempts, keep it for troubleshooting, and later be able to send the messages back to the original queue after the bug is fixed. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa procesa trabajos desde una cola estándar de Amazon SQS. De vez en cuando un mensaje mal formado hace fallar al consumidor cada vez, por lo que el mensaje vuelve a la cola repetidamente y retrasa otro trabajo. La empresa quiere aislar un mensaje tras cinco intentos fallidos, conservarlo para diagnosticar el problema y, después de corregir el error, poder devolver los mensajes a la cola original. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Configure a standard dead-letter queue with maxReceiveCount set to 5, and use a DLQ redrive task to send the messages back to the source queue.",
+        "B": "Increase the visibility timeout to 12 hours.",
+        "C": "Configure a FIFO dead-letter queue for the standard source queue.",
+        "D": "Set the message retention period of the queue to 1 minute."
+      },
+      "opciones_es": {
+        "A": "Configurar una dead-letter queue estándar con maxReceiveCount igual a 5 y usar una tarea de DLQ redrive para devolver los mensajes a la cola origen.",
+        "B": "Aumentar el visibility timeout a 12 horas.",
+        "C": "Configurar una dead-letter queue FIFO para la cola origen estándar.",
+        "D": "Establecer el periodo de retención de mensajes de la cola en 1 minuto."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "isolate after five attempts + send back to the original queue",
+      "explicacion": "El cajon de cartas no entregadas (DLQ) recibe la carta despues de 5 retiros fallidos, queda a la vista para revisarla y, una vez arreglado el error, la tarea de redrive la devuelve al apartado original.",
+      "distractores": {
+        "B": "Un visibility timeout largo solo retrasa el reintento: el mensaje sigue volviendo a la cola.",
+        "C": "La DLQ debe ser del mismo tipo que la cola origen: una cola estandar necesita una DLQ estandar.",
+        "D": "Con retencion de 1 minuto el correo destruye las cartas: se pierden en vez de aislarse."
+      },
+      "regla": "Mensajes que fallan reiteradamente -> DLQ del mismo tipo con redrive policy (maxReceiveCount); reprocesar -> DLQ redrive.",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html"
+    },
+    {
+      "id": "mensajeria-m3",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A company receives events from a SaaS partner and from several AWS services. The events must be routed by their content to different targets, including AWS Lambda functions and workflows in another AWS account. After fixing a bug in a downstream function, the company must also be able to reprocess the events from the previous 48 hours. The company wants to avoid custom routing code. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa recibe eventos de un socio SaaS y de varios servicios de AWS. Los eventos deben enrutarse según su contenido a distintos destinos, incluidas funciones de AWS Lambda y flujos de trabajo en otra cuenta de AWS. Después de corregir un error en una función posterior, la empresa también debe poder reprocesar los eventos de las 48 horas anteriores. La empresa quiere evitar código de enrutamiento personalizado. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Amazon EventBridge event bus with content-based rules, cross-account targets, and an event archive with replay.",
+        "B": "An Amazon SNS standard topic with filter policies for every consumer.",
+        "C": "A single Amazon SQS standard queue read by a Lambda router function.",
+        "D": "Amazon MQ with an ActiveMQ broker and selectors."
+      },
+      "opciones_es": {
+        "A": "Un event bus de Amazon EventBridge con reglas basadas en contenido, destinos entre cuentas y un archivo de eventos (archive) con replay.",
+        "B": "Un topic estándar de Amazon SNS con filter policies para cada consumidor.",
+        "C": "Una única cola estándar de Amazon SQS leída por una función Lambda enrutadora.",
+        "D": "Amazon MQ con un broker ActiveMQ y selectores."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "content-based routing + SaaS partner + cross-account + replay past events",
+      "explicacion": "El clasificador por reglas (EventBridge) recibe cartas de socios SaaS y de AWS, las reenvia por contenido incluso a otras cuentas y, con el archivo, puede volver a repartirlas tras arreglar el error.",
+      "distractores": {
+        "B": "SNS no guarda los mensajes para volver a entregarlos y no tiene un archivo con replay.",
+        "C": "Una cola con un router propio es justo el codigo de enrutamiento personalizado que se quiere evitar.",
+        "D": "Amazon MQ sirve para migrar brokers existentes y no ofrece replay."
+      },
+      "regla": "Enrutar eventos por contenido (SaaS, AWS, entre cuentas) con reproduccion posterior -> EventBridge con archive y replay; SNS y SQS no reproducen.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html"
+    },
+    {
+      "id": "mensajeria-m4",
+      "dominio": "SAA-2",
+      "seleccion": 2,
+      "enunciado": "An order service must publish each new order so that the inventory, billing, and email services each receive every order independently and process it at their own pace. If one service is down for a while, its orders must not be lost. The billing service only needs orders above 1,000 USD. Which TWO actions should a solutions architect take? (Select TWO)",
+      "enunciado_es": "Un servicio de pedidos debe publicar cada pedido nuevo de modo que los servicios de inventario, facturación y correo reciban cada pedido de forma independiente y lo procesen a su propio ritmo. Si un servicio está caído un tiempo, sus pedidos no deben perderse. El servicio de facturación solo necesita los pedidos de más de 1,000 USD. ¿Qué DOS acciones debería tomar un arquitecto de soluciones? (Elige DOS)",
+      "opciones": {
+        "A": "Publish orders to an Amazon SNS topic and subscribe a dedicated Amazon SQS queue for each service.",
+        "B": "Add a subscription filter policy on the billing queue's subscription that matches orders above 1,000 USD.",
+        "C": "Have all three services read from one shared SQS queue.",
+        "D": "Subscribe each service's HTTP endpoint directly to the topic with no queue.",
+        "E": "Use a delay queue so that each service receives the order later."
+      },
+      "opciones_es": {
+        "A": "Publicar los pedidos en un topic de Amazon SNS y suscribir una cola de Amazon SQS dedicada para cada servicio.",
+        "B": "Agregar una filter policy en la suscripción de la cola de facturación que coincida con los pedidos de más de 1,000 USD.",
+        "C": "Hacer que los tres servicios lean de una misma cola SQS compartida.",
+        "D": "Suscribir el endpoint HTTP de cada servicio directamente al topic sin cola.",
+        "E": "Usar una delay queue para que cada servicio reciba el pedido más tarde."
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "each service receives every order + no loss if down + billing only needs a subset",
+      "explicacion": "La circular masiva deja copia en un apartado postal propio por servicio (fan-out): ninguno pierde cartas si esta cerrado. Y la suscripcion de facturacion pide solo cierto tipo de circular con su filtro.",
+      "distractores": {
+        "C": "Una cola compartida reparte cada mensaje a un solo consumidor: los servicios se quitarian pedidos entre si.",
+        "D": "Sin cola, si un endpoint esta caido el pedido puede perderse; SNS no guarda mensajes para consumirlos despues.",
+        "E": "Una delay queue solo retrasa; no entrega copias a varios consumidores ni filtra."
+      },
+      "regla": "Mismo evento a varios consumidores sin perdida -> SNS con una SQS por consumidor; subconjuntos -> filter policy por suscripcion.",
+      "fuente": "https://docs.aws.amazon.com/sns/latest/dg/fifo-message-filtering.html"
+    },
+    {
+      "id": "mensajeria-m5",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A company runs an on-premises RabbitMQ message broker used by many applications that communicate over the AMQP protocol. The company is migrating the applications to AWS and wants to avoid rewriting the messaging code and to stop managing broker servers. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa ejecuta un broker de mensajes RabbitMQ local usado por muchas aplicaciones que se comunican mediante el protocolo AMQP. La empresa migra las aplicaciones a AWS y quiere evitar reescribir el código de mensajería y dejar de administrar los servidores del broker. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Amazon SQS standard queues with the AWS SDK.",
+        "B": "Amazon MQ for RabbitMQ.",
+        "C": "Amazon SNS topics with HTTP subscriptions.",
+        "D": "Amazon EventBridge custom event buses."
+      },
+      "opciones_es": {
+        "A": "Colas estándar de Amazon SQS con el AWS SDK.",
+        "B": "Amazon MQ for RabbitMQ.",
+        "C": "Topics de Amazon SNS con suscripciones HTTP.",
+        "D": "Buses de eventos personalizados de Amazon EventBridge."
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "existing RabbitMQ + AMQP + no rewrite + no servers to manage",
+      "explicacion": "La oficina propia con el reglamento antiguo (Amazon MQ) acepta tal cual las aplicaciones que ya hablan AMQP, y AWS administra los servidores. Las otras opciones obligarian a reescribir la mensajeria.",
+      "distractores": {
+        "A": "SQS usa su propia API: habria que reescribir el codigo de mensajeria.",
+        "C": "SNS es una circular por push con otros protocolos; no sustituye a un broker AMQP.",
+        "D": "EventBridge enruta eventos por reglas con su propia API; no es un broker AMQP."
+      },
+      "regla": "Migrar un broker existente (ActiveMQ o RabbitMQ; JMS, AMQP, MQTT) sin reescribir -> Amazon MQ; aplicaciones nuevas -> SQS y SNS.",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-difference-from-amazon-mq-sns.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "orquestacion",
+    "pregunta": "Las cartas se entregan, pero ¿quien se asegura de que cinco trabajos distintos ocurran en el orden correcto, con plan B si uno falla y esperando una aprobacion humana? ¿Lo hara el maestro de obra con su cronograma?"
+  },
+  "reglas": [
+    "Consumidor que procesa a su ritmo y no se pierde nada -> SQS; todos reciben copia -> SNS; enrutar por contenido (SaaS, AWS, entre cuentas, con replay) -> EventBridge; migrar un broker con JMS o AMQP -> Amazon MQ.",
+    "SQS: 1 MiB maximo por mensaje (Extended Client + S3 para mas), visibility timeout 30 s por defecto (0 a 12 h), long polling hasta 20 s, delay hasta 15 min, retencion 4 dias por defecto (1 min a 14 dias).",
+    "Mensajes veneno -> DLQ del mismo tipo con maxReceiveCount; reprocesar -> DLQ redrive; con Lambda, visibility timeout de al menos 6 veces el timeout de la funcion.",
+    "Orden y sin duplicados por entidad -> SQS FIFO con message group ID por entidad; maximo volumen y consumidor idempotente -> cola estandar.",
+    "Workers de una cola -> escalar por backlog por instancia (mensajes visibles / instancias en servicio); con Lambda, respuesta parcial de lote (ReportBatchItemFailures).",
+    "Fan-out sin perdida -> SNS + una SQS por consumidor, con filter policy por suscripcion; SNS y EventBridge no guardan mensajes para consumirlos despues.",
+    "EventBridge no garantiza el orden y puede agregar latencia; archive guarda eventos y replay solo los reenvia al bus de origen; Scheduler tiene ventanas flexibles y Pipes es punto a punto."
+  ],
+  "elementos_nuevos": {
+    "Amazon MQ": "Oficina de correos propia con el reglamento antiguo (ActiveMQ o RabbitMQ con JMS, AMQP, MQTT) que se muda tal cual a la ciudad, con los empleados del correo administrando los buzones",
+    "Message group ID (SQS FIFO)": "El grupo de remitentes dentro del cual las cartas con numero de turno se atienden en orden; grupos distintos se atienden en paralelo",
+    "Delay queue / delay seconds": "Carta que espera unos minutos en el apartado antes de que alguien pueda retirarla",
+    "Extended Client Library (carga grande en S3)": "Carta con un aviso en el sobre y la caja grande guardada en la bodega de casilleros (S3)",
+    "Filter policy de SNS": "Pedido de cada suscrito de la circular para recibir solo cierto tipo de circular",
+    "DLQ redrive": "Devolver las cartas del cajon de no entregadas al apartado original una vez arreglado el problema",
+    "Archive y replay de EventBridge": "Archivo del cuarto de clasificacion con copia de las cartas, que se pueden volver a repartir (solo al mismo cuarto de origen)",
+    "Ventana flexible de Scheduler": "Margen de tiempo para que las cartas programadas no salgan todas a la misma hora",
+    "Backlog por instancia": "Cartas pendientes en el apartado repartidas entre los empleados que hay trabajando: la metrica para llamar mas empleados",
+    "Respuesta parcial de lote (ReportBatchItemFailures)": "El despachador del taxi devuelve al apartado solo las cartas del lote que fallaron, no todo el lote",
+    "Topic FIFO de SNS": "Circular con numero de turno que deja copias en apartados con numero de turno"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain2.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain3.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-in-scope-services.html",
+    "https://docs.aws.amazon.com/decision-guides/latest/decision-guides/sns-or-sqs-or-eventbridge.html",
+    "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
+    "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+    "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/best-practices-message-deduplication.html",
+    "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-difference-from-amazon-mq-sns.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-using-sqs-queue.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+    "https://docs.aws.amazon.com/sns/latest/dg/fifo-message-filtering.html",
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html"
+  ]
+}

@@ -1,0 +1,360 @@
+{
+  "modulo": "vpc",
+  "examen": "DVA",
+  "orden": 3,
+  "titulo": "VPC para el código: Lambda en VPC, NAT y endpoints",
+  "imagen": "Condominio cerrado",
+  "dominios": ["DVA-1", "DVA-2"],
+  "objetivo": "Cuando una función o una app necesita llegar a recursos privados o a servicios de AWS desde dentro de una VPC, saber qué configurar (subredes, security group, NAT o endpoint) y distinguir un problema de red de uno de permisos.",
+  "tareas_guia": [
+    "Task 1.2 Desarrollar código para AWS Lambda: acceso a VPC y configuración",
+    "Task 2.1 Autenticación y autorización: llamadas a servicios de AWS desde recursos en una VPC (endpoints y políticas)"
+  ],
+  "calentamiento": [
+    {
+      "id": "vpc-c1",
+      "pregunta": "Tu taxi (una función Lambda) recibe un pase para entrar al condominio privado. ¿Qué acceso deja de tener por defecto?",
+      "opciones": {
+        "A": "Llegar a las casas del condominio",
+        "B": "Llegar a internet por la calle",
+        "C": "Usar su gafete de la empresa de taxis"
+      },
+      "correctas": ["B"],
+      "explicacion": "Un taxi con pase al condominio solo llega a lo que hay dentro. Para salir a la calle, el condominio necesita una salida (NAT) o un túnel privado (endpoint)."
+    },
+    {
+      "id": "vpc-c2",
+      "pregunta": "Los de adentro del condominio necesitan salir a la calle, pero nadie de afuera debe poder entrar por ahí. ¿Qué usas?",
+      "opciones": {
+        "A": "Una salida de solo ida (NAT Gateway)",
+        "B": "El portón principal abierto en ambos sentidos para las casas interiores",
+        "C": "Una puerta directa a otro condominio"
+      },
+      "correctas": ["A"],
+      "explicacion": "El NAT Gateway es la salida de solo ida: los de adentro salen y nadie entra por ahí."
+    },
+    {
+      "id": "vpc-c3",
+      "pregunta": "Quieres un túnel privado del condominio a la bodega de casilleros (S3) sin salir a la calle y sin costo extra. ¿Cuál?",
+      "opciones": {
+        "A": "Gateway endpoint",
+        "B": "Un tubo hasta la calle principal",
+        "C": "Direct Connect"
+      },
+      "correctas": ["A"],
+      "explicacion": "Los gateway endpoints existen para S3 y DynamoDB: un túnel directo desde las calles internas, sin pasar por el portón."
+    },
+    {
+      "id": "vpc-c4",
+      "pregunta": "El taxi llama a una dirección y se queda esperando sin respuesta hasta que vence el viaje. ¿Qué revisas primero?",
+      "opciones": {
+        "A": "El reglamento de permisos de su gafete",
+        "B": "Si hay camino: calles, salida o túnel hasta el destino",
+        "C": "El nombre del taxi"
+      },
+      "correctas": ["B"],
+      "explicacion": "Primero '¿llega o no llega?' (red) y después '¿tiene permiso?' (IAM). Un permiso negado responde con rapidez; un camino inexistente se queda esperando."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "vpc-t1",
+      "titulo": "Lambda en una VPC: el pase al condominio",
+      "analogia": "El taxi con pase para entrar al condominio: dentro llega a las casas privadas (la base de datos, el caché), pero la salida a la calle ya no es automática.",
+      "concepto": "Para que una función llegue a recursos en una VPC (por ejemplo RDS o ElastiCache) se adjunta a las subredes privadas que los contienen, indicando subredes y grupos de seguridad (--vpc-config SubnetIds=...,SecurityGroupIds=... en create-function o update-function-configuration). Lambda crea interfaces de red Hyperplane compartidas entre funciones que usan la misma combinación de subred y security group. Mientras se crea la interfaz de una función nueva, queda en estado Pending y no se puede invocar.",
+      "clave_examen": "'Lambda must reach a database in private subnets' -> configurar la función con VpcConfig (subredes privadas + security group), no abrir la base al público.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html"
+    },
+    {
+      "id": "vpc-t2",
+      "titulo": "El permiso que pide el pase: interfaces de red",
+      "analogia": "Para emitir el pase, la central necesita que el gafete del taxi permita crear y borrar puertas de servicio en el condominio.",
+      "concepto": "El rol de ejecución necesita permisos de EC2 para crear y administrar las interfaces de red (ec2:CreateNetworkInterface, DescribeNetworkInterfaces, DescribeSubnets, DeleteNetworkInterface, AssignPrivateIpAddresses, UnassignPrivateIpAddresses). La política administrada AWSLambdaVPCAccessExecutionRole los incluye; la consola la agrega sola. Esos permisos también quedan disponibles para el código de la función; la guía sugiere un Deny con la clave lambda:SourceFunctionArn para que solo el servicio los use.",
+      "clave_examen": "Error al adjuntar a la VPC por falta de permisos sobre CreateNetworkInterface -> agregar AWSLambdaVPCAccessExecutionRole (o esos permisos) al rol de ejecución.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html"
+    },
+    {
+      "id": "vpc-t3",
+      "titulo": "Una función en VPC no tiene internet por defecto",
+      "analogia": "Con pase al condominio, el taxi solo anda por las calles internas. Ponerlo en una casa con puerta a la calle no le abre la salida: necesita una salida de solo ida.",
+      "concepto": "Al adjuntar una función a una VPC solo accede a los recursos de esa VPC. Conectarla a una subred pública no le da acceso a internet ni una IP pública. Para llegar a internet, se adjunta a subredes privadas y se configura la VPC con un NAT gateway (en una subred pública) y las rutas de las subredes privadas hacia él. Para servicios de AWS se pueden usar VPC endpoints en lugar de internet.",
+      "clave_examen": "'Function in a VPC times out calling an external API' -> subred privada + NAT gateway con ruta. Poner la función en subred pública no arregla nada.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-internet.html"
+    },
+    {
+      "id": "vpc-t4",
+      "titulo": "NAT Gateway: salida de solo ida",
+      "analogia": "Los de adentro salen por la salida de solo ida; los de afuera no pueden iniciar una conversación por ahí.",
+      "concepto": "Un NAT gateway permite que las instancias de una subred privada se conecten a servicios fuera de la VPC, pero los servicios externos no pueden iniciar conexiones con ellas. Un NAT gateway público se crea en una subred pública, lleva una Elastic IP, y su tráfico sale por el internet gateway de la VPC; las tablas de ruta de las subredes privadas apuntan a él.",
+      "clave_examen": "NAT = salida de solo ida (private -> internet). Internet gateway = puerta en ambos sentidos para subredes públicas.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html"
+    },
+    {
+      "id": "vpc-t5",
+      "titulo": "Gateway endpoint: S3 y DynamoDB sin salir a la calle",
+      "analogia": "Un túnel privado directo desde las calles internas a la bodega de casilleros (S3) y a la pared de casilleros (DynamoDB).",
+      "concepto": "Un gateway endpoint envía tráfico a Amazon S3 o DynamoDB sin internet gateway ni NAT. Al crearlo eliges las tablas de ruta; se agrega una ruta cuyo destino es la lista de prefijos del servicio y cuyo destino final es el endpoint. Para S3 no tiene costo adicional. No permite el acceso desde redes locales, desde VPC emparejadas de otra región ni a través de un transit gateway.",
+      "clave_examen": "'Private subnet function reads S3 or DynamoDB, no internet, lowest cost' -> gateway endpoint (entrada en la tabla de rutas), no NAT.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
+    },
+    {
+      "id": "vpc-t6",
+      "titulo": "Interface endpoint (PrivateLink): una puerta propia en tu condominio",
+      "analogia": "Un túnel privado a un servicio concreto, con una puerta propia dentro de tu condominio que se resuelve por nombre.",
+      "concepto": "Un interface endpoint envía tráfico TCP o UDP a un servicio de punto final (endpoint service); el tráfico se resuelve por DNS y llega mediante interfaces de red del endpoint, con IP privadas, dentro de tus subredes. Sirve para muchos servicios de AWS y de terceros. Los gateway endpoints (S3 y DynamoDB) no usan AWS PrivateLink; los demás tipos sí.",
+      "clave_examen": "Servicio de AWS que no es S3 ni DynamoDB y debe alcanzarse sin internet -> interface endpoint (PrivateLink). S3 y DynamoDB -> gateway endpoint.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/concepts.html"
+    },
+    {
+      "id": "vpc-t7",
+      "titulo": "Política del endpoint: otro filtro más",
+      "analogia": "Un cartel en la entrada del túnel dice qué credenciales pueden usarlo y para qué; no reemplaza el reglamento de cada gafete ni el letrero de la bodega.",
+      "concepto": "Una política de endpoint es una política basada en recursos que se adjunta a un endpoint para controlar qué principals de AWS pueden usarlo para acceder al servicio. No anula ni reemplaza las políticas de identidad ni las políticas basadas en recursos del servicio: para que la llamada se permita, el endpoint, la identidad y el recurso deben permitirla.",
+      "clave_examen": "Acceso negado solo por el endpoint aunque el rol y la bucket policy lo permiten -> revisar la política del endpoint.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html"
+    },
+    {
+      "id": "vpc-t8",
+      "titulo": "Security group de la función",
+      "analogia": "Cada casa tiene su portero que recuerda quién salió y lo deja volver; la función lleva el suyo y las casas de destino abren su puerta a ese portero.",
+      "concepto": "Al configurar la VPC de una función se selecciona un security group que permita el tráfico de salida necesario. Los security groups son stateful y solo permiten: la respuesta a una conexión de salida vuelve sola. El security group del recurso destino (por ejemplo una base de datos) debe permitir la entrada desde el security group de la función en el puerto correspondiente.",
+      "clave_examen": "Si la función llega a la red del destino pero no conecta, revisa que el security group del destino permita entrada desde el de la función.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
+    },
+    {
+      "id": "vpc-t9",
+      "titulo": "Timeout o AccessDenied: red antes que permisos",
+      "analogia": "Primero ¿llega o no llega? (hay camino), después ¿tiene permiso? (el gafete). Una puerta sin permiso responde que no; un camino que no existe no responde.",
+      "concepto": "Cuando el código en una VPC se queda esperando hasta el timeout al llamar a un servicio, sospecha de red: falta NAT, endpoint o ruta, o un security group. Cuando la respuesta llega rápido como AccessDenied, la red funciona y falta o sobra una política (identidad, recurso o endpoint). Distinguirlo evita tocar IAM cuando el problema es de rutas.",
+      "clave_examen": "Timeout = camino. AccessDenied = permiso. Aplica a Lambda, EC2 y contenedores dentro de una VPC.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "vpc-p1",
+      "despues_de": "vpc-t2",
+      "pregunta_libre": "Al ejecutar update-function-configuration con --vpc-config la llamada falla porque el rol no puede crear interfaces de red. ¿Qué agregas?",
+      "respuesta": "Los permisos de EC2 para interfaces de red al rol de ejecución, por ejemplo adjuntando la política administrada AWSLambdaVPCAccessExecutionRole.",
+      "nucleo": "AWSLambdaVPCAccessExecutionRole en el rol de ejecución"
+    },
+    {
+      "id": "vpc-p2",
+      "despues_de": "vpc-t3",
+      "pregunta_libre": "Tu función está en una subred pública y no llega a una API de internet. ¿Por qué y cómo lo arreglas?",
+      "respuesta": "Una función adjunta a la VPC no recibe IP pública ni acceso a internet aunque la subred sea pública. Se adjunta a subredes privadas con ruta hacia un NAT gateway que está en una subred pública.",
+      "nucleo": "Subredes privadas + NAT gateway con ruta"
+    },
+    {
+      "id": "vpc-p3",
+      "despues_de": "vpc-t5",
+      "pregunta_libre": "Una función en subred privada solo necesita leer DynamoDB, sin internet. ¿Qué creas?",
+      "respuesta": "Un gateway endpoint para DynamoDB asociado a las tablas de ruta de sus subredes.",
+      "nucleo": "Gateway endpoint de DynamoDB en las tablas de ruta"
+    },
+    {
+      "id": "vpc-p4",
+      "despues_de": "vpc-t9",
+      "pregunta_libre": "Dos fallos al llamar a S3 desde una función en VPC: uno vence por timeout y el otro responde AccessDenied. ¿Qué sospechas de cada uno?",
+      "respuesta": "El timeout apunta a la red (falta NAT, gateway endpoint o ruta). El AccessDenied indica que sí llega y falta o sobra una política (rol, bucket policy o política del endpoint).",
+      "nucleo": "Timeout = red; AccessDenied = política"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Gateway endpoint",
+      "b": "Interface endpoint (PrivateLink)",
+      "a_es": "Túnel por la tabla de rutas, solo para S3 y DynamoDB",
+      "b_es": "Puerta propia con IP privada en tu subred, para muchos otros servicios",
+      "como_distinguir": "¿S3 o DynamoDB? Gateway. ¿Otro servicio de AWS o de terceros? Interface."
+    },
+    {
+      "a": "NAT Gateway",
+      "b": "Internet Gateway",
+      "a_es": "Salida de solo ida para los de adentro (subredes privadas)",
+      "b_es": "Portón principal en ambos sentidos para casas con puerta a la calle (subredes públicas)",
+      "como_distinguir": "¿Los de adentro solo salen? NAT. ¿También deben recibir desde internet? Internet gateway con subred pública."
+    },
+    {
+      "a": "Función en subred pública",
+      "b": "Función en subred privada con NAT",
+      "a_es": "El taxi vive en una casa con puerta a la calle, pero su pase no le abre salida",
+      "b_es": "El taxi sale por la salida de solo ida del condominio",
+      "como_distinguir": "Una función en VPC nunca recibe IP pública: para internet necesita siempre NAT."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "vpc-m1",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "An AWS Lambda function is attached to private subnets of a VPC so it can query an Amazon RDS database. After the change, calls from the function to a third-party HTTPS API time out. Previously the calls worked. What should the developer do?",
+      "enunciado_es": "Una función AWS Lambda se adjuntó a subredes privadas de una VPC para consultar una base de datos de Amazon RDS. Tras el cambio, las llamadas de la función a una API HTTPS de un tercero vencen por timeout. Antes funcionaban. ¿Qué debe hacer el desarrollador?",
+      "opciones": {
+        "A": "Add a NAT gateway in a public subnet and route the private subnets' internet-bound traffic to it",
+        "B": "Attach the function to a public subnet so it receives a public IP address",
+        "C": "Increase the function timeout to the maximum allowed value",
+        "D": "Add the AWSLambdaVPCAccessExecutionRole policy to the execution role"
+      },
+      "opciones_es": {
+        "A": "Agregar un NAT gateway en una subred pública y enrutar hacia él el tráfico de las subredes privadas con destino a internet",
+        "B": "Adjuntar la función a una subred pública para que reciba una dirección IP pública",
+        "C": "Aumentar el timeout de la función al valor máximo permitido",
+        "D": "Agregar la política AWSLambdaVPCAccessExecutionRole al rol de ejecución"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "attached to private subnets, third-party API times out",
+      "explicacion": "Al entrar al condominio, el taxi perdió la salida a la calle. Hace falta la salida de solo ida (NAT) y que las calles privadas apunten hacia ella.",
+      "distractores": {
+        "B": "Una función adjunta a una subred pública no recibe IP pública ni acceso a internet.",
+        "C": "Un timeout mayor solo hace esperar más a una conexión que nunca saldrá.",
+        "D": "Esa política sirve para crear las interfaces de red, que ya funcionaron (llegó a RDS)."
+      },
+      "regla": "Función en VPC sin salida a internet -> subredes privadas + NAT gateway (en subred pública) con ruta; la subred pública sola no sirve.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-internet.html"
+    },
+    {
+      "id": "vpc-m2",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A Lambda function in private subnets only needs to read objects from Amazon S3 and items from Amazon DynamoDB. There must be no route to the internet, and the solution should add no extra charge. What should the developer configure?",
+      "enunciado_es": "Una función Lambda en subredes privadas solo necesita leer objetos de Amazon S3 e ítems de Amazon DynamoDB. No debe haber ruta a internet y la solución no debe añadir cargos adicionales. ¿Qué debe configurar el desarrollador?",
+      "opciones": {
+        "A": "Gateway VPC endpoints for S3 and DynamoDB associated with the subnets' route tables",
+        "B": "A NAT gateway in a public subnet and a route to it",
+        "C": "An internet gateway attached to the VPC with a route from the private subnets",
+        "D": "An AWS Client VPN endpoint for the function"
+      },
+      "opciones_es": {
+        "A": "Gateway VPC endpoints para S3 y DynamoDB asociados a las tablas de ruta de las subredes",
+        "B": "Un NAT gateway en una subred pública y una ruta hacia él",
+        "C": "Un internet gateway adjunto a la VPC con una ruta desde las subredes privadas",
+        "D": "Un endpoint de AWS Client VPN para la función"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "no route to the internet, no extra charge, S3 and DynamoDB",
+      "explicacion": "Los túneles del condominio hacia la bodega (S3) y la pared de casilleros (DynamoDB) son los gateway endpoints: sin portón ni salida a la calle, y sin cargo adicional.",
+      "distractores": {
+        "B": "El tráfico saldría hacia el internet gateway, lo que contradice 'no route to the internet'.",
+        "C": "Es abrir la salida a internet, justo lo que se quiere evitar.",
+        "D": "Client VPN conecta a personas a la VPC; no es para que una función llegue a servicios de AWS."
+      },
+      "regla": "S3 o DynamoDB desde subred privada sin internet -> gateway endpoint (entrada en la tabla de rutas), sin NAT.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
+    },
+    {
+      "id": "vpc-m3",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A developer runs aws lambda update-function-configuration with --vpc-config for an existing function and receives an error: the provided execution role does not have permissions to call CreateNetworkInterface on EC2. What is the solution?",
+      "enunciado_es": "Un desarrollador ejecuta aws lambda update-function-configuration con --vpc-config para una función existente y recibe un error: el rol de ejecución proporcionado no tiene permisos para llamar a CreateNetworkInterface en EC2. ¿Cuál es la solución?",
+      "opciones": {
+        "A": "Attach the AWSLambdaVPCAccessExecutionRole managed policy to the function's execution role",
+        "B": "Add an inbound rule to the VPC's security group",
+        "C": "Create a NAT gateway in the VPC",
+        "D": "Increase the function's memory"
+      },
+      "opciones_es": {
+        "A": "Adjuntar la política administrada AWSLambdaVPCAccessExecutionRole al rol de ejecución de la función",
+        "B": "Agregar una regla de entrada al security group de la VPC",
+        "C": "Crear un NAT gateway en la VPC",
+        "D": "Aumentar la memoria de la función"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "execution role does not have permissions ... CreateNetworkInterface",
+      "explicacion": "Para emitir el pase, la central necesita permiso de crear puertas de servicio (interfaces de red) en el condominio: eso lo da la política administrada.",
+      "distractores": {
+        "B": "Un security group controla tráfico, no el permiso del rol para crear interfaces.",
+        "C": "Un NAT da salida a internet; no concede permisos de IAM.",
+        "D": "La memoria no tiene relación con permisos de red."
+      },
+      "regla": "Adjuntar Lambda a una VPC falla por permisos -> AWSLambdaVPCAccessExecutionRole (o los permisos ec2 de interfaces de red) en el rol de ejecución.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html"
+    },
+    {
+      "id": "vpc-m4",
+      "dominio": "DVA-1",
+      "seleccion": 2,
+      "enunciado": "A Lambda function attached to private subnets must call a third-party API on the internet. Which TWO configurations are required for the calls to succeed? (Select TWO.)",
+      "enunciado_es": "Una función Lambda adjunta a subredes privadas debe llamar a una API de un tercero en internet. ¿Qué DOS configuraciones son necesarias para que las llamadas funcionen? (Elige DOS.)",
+      "opciones": {
+        "A": "A NAT gateway in a public subnet of the VPC",
+        "B": "A route in the private subnets' route table that sends internet-bound traffic to the NAT gateway",
+        "C": "Attach the function to a public subnet instead",
+        "D": "Assign a public IP address to the function in its configuration",
+        "E": "A gateway endpoint for Amazon S3"
+      },
+      "opciones_es": {
+        "A": "Un NAT gateway en una subred pública de la VPC",
+        "B": "Una ruta en la tabla de rutas de las subredes privadas que envíe al NAT gateway el tráfico con destino a internet",
+        "C": "Adjuntar la función a una subred pública en su lugar",
+        "D": "Asignar una dirección IP pública a la función en su configuración",
+        "E": "Un gateway endpoint para Amazon S3"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "third-party API on the internet",
+      "explicacion": "La salida de solo ida (NAT) tiene que existir en una calle con puerta a la calle (subred pública), y las calles privadas deben señalar hacia ella.",
+      "distractores": {
+        "C": "Conectar a una subred pública no da internet ni IP pública a la función.",
+        "D": "La configuración de una función en VPC no permite asignarle IP pública.",
+        "E": "El endpoint de S3 solo ayuda a llegar a S3; no abre el camino a una API de terceros."
+      },
+      "regla": "Internet desde Lambda en VPC -> NAT gateway en subred pública + ruta desde las subredes privadas; ambas piezas.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-internet.html"
+    },
+    {
+      "id": "vpc-m5",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "A function in a VPC reads objects from two S3 buckets through a gateway endpoint. After a custom endpoint policy is attached that lists only bucket-a, reads from bucket-b return Access Denied, although the function's role and the bucket policy of bucket-b allow them. What is the cause?",
+      "enunciado_es": "Una función en una VPC lee objetos de dos buckets de S3 mediante un gateway endpoint. Después de adjuntar una política de endpoint personalizada que solo incluye bucket-a, las lecturas de bucket-b devuelven Access Denied, aunque el rol de la función y la bucket policy de bucket-b las permiten. ¿Cuál es la causa?",
+      "opciones": {
+        "A": "The endpoint policy also has to allow bucket-b; the endpoint policy is an additional filter on requests that use the endpoint",
+        "B": "Identity-based policies override endpoint policies, so the role is misconfigured",
+        "C": "Gateway endpoints only work with one bucket at a time",
+        "D": "A NAT gateway is required for the second bucket"
+      },
+      "opciones_es": {
+        "A": "La política del endpoint también debe permitir bucket-b; es un filtro adicional para las solicitudes que usan el endpoint",
+        "B": "Las políticas de identidad anulan las políticas de endpoint, por lo que el rol está mal configurado",
+        "C": "Los gateway endpoints solo funcionan con un bucket a la vez",
+        "D": "Se requiere un NAT gateway para el segundo bucket"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "custom endpoint policy lists only bucket-a",
+      "explicacion": "El cartel a la entrada del túnel solo deja pasar a bucket-a. El gafete y el letrero de la bodega no bastan: el túnel también tiene que permitirlo.",
+      "distractores": {
+        "B": "Una política de endpoint no se anula con la de identidad; tampoco las reemplaza: todas deben permitir.",
+        "C": "Un gateway endpoint sirve para S3 en general, no por bucket.",
+        "D": "El NAT no cambia lo que permite la política del endpoint."
+      },
+      "regla": "Acceso por endpoint -> deben permitir la política de identidad, la del recurso y la del endpoint; una política de endpoint no anula las demás.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "ec2",
+    "pregunta": "Un carro alquilado de la agencia necesita llamar a S3 con el SDK, y nadie escribe llaves en el código. ¿De dónde saca el carro su gafete temporal y cómo lo ve el código?"
+  },
+  "reglas": [
+    "Lambda a recursos privados -> adjuntar a subredes privadas con security group (VpcConfig); el rol necesita permisos de interfaces de red (AWSLambdaVPCAccessExecutionRole).",
+    "Función en VPC no tiene internet por defecto; la subred pública no se lo da -> subredes privadas + NAT gateway en subred pública + ruta.",
+    "S3 o DynamoDB desde subred privada sin internet -> gateway endpoint (tabla de rutas, sin cargo adicional en S3).",
+    "Otro servicio de AWS sin internet -> interface endpoint (PrivateLink): IP privada en tu subred, resuelto por DNS.",
+    "La política del endpoint es un filtro más: identidad, recurso y endpoint deben permitir; no se anulan entre sí.",
+    "Timeout = red (ruta, NAT, endpoint, security group); AccessDenied = política. Revisa la red antes que IAM."
+  ],
+  "elementos_nuevos": {
+    "Política del endpoint": "Cartel a la entrada del túnel privado que dice qué credenciales lo pueden usar y para qué; no reemplaza el reglamento de cada gafete ni el letrero de la bodega"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-internet.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+    "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+    "https://docs.aws.amazon.com/vpc/latest/privatelink/concepts.html",
+    "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
+  ]
+}

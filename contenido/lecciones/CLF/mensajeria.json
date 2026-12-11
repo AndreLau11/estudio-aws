@@ -1,0 +1,346 @@
+{
+  "modulo": "mensajeria",
+  "examen": "CLF",
+  "orden": 15,
+  "titulo": "Mensajeria: SQS, SNS y EventBridge",
+  "imagen": "Oficina de correos",
+  "dominios": ["CLF-3"],
+  "objetivo": "Al terminar sabras elegir entre SQS, SNS y EventBridge segun quien recibe el mensaje y como se reparte.",
+  "tareas_guia": [
+    "3.8 Knowledge of: application integration services of Amazon EventBridge, Amazon SNS and Amazon SQS",
+    "3.8 Skills in: choosing the appropriate service to deliver messages and to send alerts and notifications"
+  ],
+  "calentamiento": [
+    {
+      "id": "mensajeria-c1",
+      "pregunta": "Una tienda en linea recibe miles de pedidos por minuto, pero la bodega solo puede preparar algunos a la vez. ¿Que conviene poner en medio para que ningun pedido se pierda?",
+      "opciones": {"A": "Una cola donde los pedidos esperan su turno", "B": "Mas pedidos directo a la bodega", "C": "Borrar los pedidos viejos"},
+      "correctas": ["A"],
+      "explicacion": "Es el apartado postal: las cartas esperan hasta que alguien las retira. El remitente no necesita que el destinatario este libre en ese momento."
+    },
+    {
+      "id": "mensajeria-c2",
+      "pregunta": "Cuando se publica una oferta, hay que avisar a la vez por correo, por SMS y a otro sistema. ¿Se manda una sola carta a una persona o una copia a muchos?",
+      "opciones": {"A": "Una sola carta a una persona", "B": "Una copia a cada suscrito", "C": "Ninguna, que cada uno pregunte"},
+      "correctas": ["B"],
+      "explicacion": "Eso es una circular masiva: se escribe una vez y llega una copia a cada suscrito."
+    },
+    {
+      "id": "mensajeria-c3",
+      "pregunta": "Si cada carta que llega debe ir a un lugar distinto segun quien la envio y de que trata, ¿quien hace ese trabajo de clasificar?",
+      "opciones": {"A": "Un clasificador con reglas", "B": "El cartero al azar", "C": "Nadie, todas van al mismo buzon"},
+      "correctas": ["A"],
+      "explicacion": "El clasificador mira el remitente y el tipo de cada carta y la reenvia segun las reglas que le dejaste."
+    },
+    {
+      "id": "mensajeria-c4",
+      "pregunta": "Una carta importante no se pudo entregar despues de varios intentos. ¿Que se hace con ella para revisarla despues?",
+      "opciones": {"A": "Se tira a la basura", "B": "Se guarda en un cajon aparte", "C": "Se sigue intentando para siempre"},
+      "correctas": ["B"],
+      "explicacion": "Es el cajon de cartas que no se pudieron entregar: ahi se aparta lo que falla para analizar que paso."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "mensajeria-t1",
+      "titulo": "Por que existe la mensajeria: desacoplar",
+      "analogia": "En una oficina de correos, quien manda la carta no tiene que esperar a que el destinatario este en casa. Deja la carta y se va; el correo se encarga del resto.",
+      "concepto": "SQS, SNS y EventBridge son los servicios de integracion de aplicaciones de la guia CLF-C02 (Task 3.8). Permiten que las partes de una aplicacion se comuniquen sin depender unas de otras (desacoplar): si una parte se atrasa o cae, el mensaje no se pierde.",
+      "clave_examen": "Si la pregunta dice decouple, loosely coupled, asynchronous o 'distributed components', piensa en SQS, SNS o EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html"
+    },
+    {
+      "id": "mensajeria-t2",
+      "titulo": "SQS: el apartado postal",
+      "analogia": "SQS es el apartado postal: las cartas esperan ahi hasta que alguien las retira. Quien retira la carta va a buscarla; el correo no se la lleva a la puerta.",
+      "concepto": "Amazon SQS es una cola administrada, segura, durable y disponible que desacopla componentes. Los productores envian mensajes y los consumidores los retiran (modelo de jalar, pull). Por defecto un mensaje se conserva 4 dias y se puede configurar de 60 segundos a 14 dias. Se cobra por solicitud, sin cargo minimo, y hay 1 millon de solicitudes gratis al mes.",
+      "clave_examen": "'Queue', 'buffer', 'decouple', 'workers pull messages' -> SQS.",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html"
+    },
+    {
+      "id": "mensajeria-t3",
+      "titulo": "Visibility timeout y cajon de cartas no entregadas (DLQ)",
+      "analogia": "Cuando alguien retira una carta, la tiene en la mano y nadie mas puede tomarla mientras tanto (visibility timeout). Si la devuelve sin resolverla muchas veces, la carta va al cajon de cartas que no se pudieron entregar (DLQ).",
+      "concepto": "Al recibir un mensaje, SQS lo deja en la cola pero invisible para otros consumidores durante el visibility timeout (30 segundos por defecto). Si el consumidor no lo borra a tiempo, vuelve a verse. Una dead-letter queue (DLQ) recibe los mensajes que no se procesaron bien despues de un numero de intentos (maxReceiveCount) para poder analizarlos. La DLQ debe estar en la misma cuenta y Region que la cola origen.",
+      "clave_examen": "'Messages that fail repeatedly', 'isolate unprocessed messages' -> dead-letter queue.",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html"
+    },
+    {
+      "id": "mensajeria-t4",
+      "titulo": "Cola estandar vs FIFO",
+      "analogia": "La cola estandar es el apartado normal: entra muchisimo correo, casi siempre sale en orden, y a veces una carta puede llegar dos veces. La FIFO son cartas con numero de turno: salen en orden y sin duplicados.",
+      "concepto": "Cola estandar: rendimiento casi ilimitado, entrega al menos una vez (puede haber duplicados) y orden de mejor esfuerzo. Cola FIFO: entrega en el orden en que se enviaron dentro de cada grupo de mensajes y procesamiento exactamente una vez (con deduplicacion). Sin lotes, FIFO soporta hasta 300 llamadas por segundo por metodo de API.",
+      "clave_examen": "'Order is important' o 'no duplicates' -> FIFO; 'maximum throughput' o 'nearly unlimited' -> estandar.",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-queue-types.html"
+    },
+    {
+      "id": "mensajeria-t5",
+      "titulo": "SNS: la circular masiva",
+      "analogia": "SNS es la circular masiva: escribes una vez y el correo entrega una copia a cada suscrito, sin que nadie tenga que ir a retirarla. Aqui el correo lleva la carta a cada puerta.",
+      "concepto": "Amazon SNS es un servicio de publicacion y suscripcion: los publicadores envian mensajes a un topic y SNS los empuja (push) a todos los suscriptores. Los suscriptores pueden ser SQS, Lambda, endpoints HTTP(S), correo, notificaciones push moviles, SMS y Amazon Data Firehose. Sirve entre aplicaciones (A2A) y de aplicacion a personas (A2P). Se paga por mensajes publicados y notificaciones entregadas; el costo de entrega varia segun el tipo de endpoint.",
+      "clave_examen": "'Send notifications to many subscribers', 'email or SMS alerts', 'pub/sub', 'push' -> SNS.",
+      "fuente": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html"
+    },
+    {
+      "id": "mensajeria-t6",
+      "titulo": "Fan-out: SNS hacia varios SQS",
+      "analogia": "La circular deja una copia en varios apartados postales a la vez. Cada oficina retira la suya a su ritmo y ninguna pierde la carta si esta cerrada.",
+      "concepto": "En el patron fan-out, un mensaje publicado en un topic de SNS se replica a varios endpoints, por ejemplo varias colas SQS, para procesamiento paralelo y asincrono. La documentacion de SQS recomienda combinar SNS con SQS para que, si un suscriptor esta fuera de linea, no se pierdan mensajes.",
+      "clave_examen": "'One message, multiple independent consumers, none can lose it' -> SNS + SQS (fan-out).",
+      "fuente": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html"
+    },
+    {
+      "id": "mensajeria-t7",
+      "titulo": "EventBridge: el clasificador por reglas",
+      "analogia": "EventBridge es el clasificador que reenvia cada carta segun su remitente y su tipo. Tu escribes las reglas; el clasificador manda cada carta al destino correcto, y una carta puede ir hasta a cinco destinos.",
+      "concepto": "Amazon EventBridge es un servicio serverless que conecta componentes con eventos. Un bus de eventos recibe eventos de servicios de AWS, de tus aplicaciones y de socios SaaS; las reglas (rules) filtran por patron y envian a targets. El bus por defecto recibe automaticamente los eventos de servicios de AWS. EventBridge es el nuevo nombre y evolucion de CloudWatch Events: mismo servicio y API, y las funciones nuevas solo llegan a EventBridge.",
+      "clave_examen": "'React to events from AWS services or SaaS apps' o 'route events based on rules' -> EventBridge. 'CloudWatch Events' hoy es EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_findings_eventbridge.html"
+    },
+    {
+      "id": "mensajeria-t8",
+      "titulo": "Cartas programadas y ventanilla directa",
+      "analogia": "El scheduler de EventBridge es la carta programada para salir a una hora, una sola vez o cada cierto tiempo. Las Pipes son una ventanilla directa de un remitente a un destinatario, con revision en medio.",
+      "concepto": "EventBridge Scheduler crea tareas con expresiones cron o rate (recurrentes) o invocaciones de una sola vez, y reemplaza a las reglas programadas, que son una funcion heredada. EventBridge Pipes conecta punto a punto una fuente (por ejemplo SQS, Kinesis o DynamoDB) con un destino, con filtro y enriquecimiento opcionales, sin necesitar un bus.",
+      "clave_examen": "'Run a task every night / at a specific time without servers' -> EventBridge Scheduler.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html"
+    },
+    {
+      "id": "mensajeria-t9",
+      "titulo": "Cobro y responsabilidad compartida",
+      "analogia": "En la oficina de correos pagas por lo que se manda, no por tener el edificio. El correo mantiene el edificio y los buzones; tu decides quien puede dejar y retirar cartas y si las cartas van selladas.",
+      "concepto": "Los tres servicios son administrados y de pago por uso: SQS por solicitud (cada 64 KB de carga cuenta como una solicitud), SNS por mensajes publicados y notificaciones entregadas, y EventBridge por eventos publicados al bus. AWS opera la infraestructura; tu controlas quien envia y recibe (IAM y politicas) y puedes cifrar los mensajes en SQS con SSE administrada o con llaves de KMS.",
+      "clave_examen": "No hay servidores que parchar: es un servicio administrado y serverless.",
+      "fuente": "https://aws.amazon.com/sqs/pricing/"
+    }
+  ],
+  "practica": [
+    {
+      "id": "mensajeria-p1",
+      "despues_de": "mensajeria-t2",
+      "pregunta_libre": "¿Cual es la diferencia entre como recibe el mensaje un consumidor de SQS y un suscriptor de SNS?",
+      "respuesta": "En SQS el consumidor va a retirar el mensaje de la cola (pull); en SNS el servicio empuja una copia a cada suscriptor (push).",
+      "nucleo": "SQS: el consumidor retira (pull). SNS: el servicio entrega a todos (push)."
+    },
+    {
+      "id": "mensajeria-p2",
+      "despues_de": "mensajeria-t4",
+      "pregunta_libre": "Un sistema de cobros debe procesar cada operacion en el orden en que se envio y sin repetirla. ¿Que tipo de cola usas y por que?",
+      "respuesta": "Una cola FIFO: entrega en orden dentro de cada grupo y procesa cada mensaje exactamente una vez.",
+      "nucleo": "FIFO (orden y sin duplicados)."
+    },
+    {
+      "id": "mensajeria-p3",
+      "despues_de": "mensajeria-t6",
+      "pregunta_libre": "Quieres que un pedido nuevo llegue a tres equipos distintos, cada uno a su ritmo y sin perder nada si uno esta caido. ¿Que combinacion usas?",
+      "respuesta": "Un topic de SNS con una cola SQS por equipo suscrita (fan-out).",
+      "nucleo": "SNS + SQS (fan-out)."
+    },
+    {
+      "id": "mensajeria-p4",
+      "despues_de": "mensajeria-t8",
+      "pregunta_libre": "¿Que servicio usas para lanzar una tarea todos los dias a las 2 AM sin servidores, y como se llamaba antes la parte de eventos de ese servicio?",
+      "respuesta": "EventBridge (Scheduler); antes se llamaba CloudWatch Events.",
+      "nucleo": "EventBridge Scheduler; antes CloudWatch Events."
+    }
+  ],
+  "pares": [
+    {
+      "a": "Amazon SQS",
+      "b": "Amazon SNS",
+      "a_es": "Apartado postal: la carta espera y alguien la retira (pull, un consumidor por mensaje)",
+      "b_es": "Circular masiva: una copia a cada suscrito, entregada por el correo (push)",
+      "como_distinguir": "¿Uno retira el mensaje cuando puede (SQS) o todos reciben una copia ya (SNS)?"
+    },
+    {
+      "a": "Amazon SNS",
+      "b": "Amazon EventBridge",
+      "a_es": "Circular masiva: la misma carta a todos los suscritos del topic",
+      "b_es": "Clasificador: cada carta va a donde dicen las reglas, segun remitente y tipo",
+      "como_distinguir": "¿Todos reciben lo mismo (SNS) o cada evento se enruta segun su contenido, incluidos eventos de servicios de AWS y socios SaaS (EventBridge)?"
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "mensajeria-m1",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "A company wants to send an alert at the same time to many subscribers by email and SMS whenever a monitoring threshold is breached. Which AWS service should the company use?",
+      "enunciado_es": "Una empresa quiere enviar una alerta al mismo tiempo a muchos suscriptores por correo electrónico y SMS cada vez que se supera un umbral de monitoreo. ¿Qué servicio de AWS debería usar la empresa?",
+      "opciones": {
+        "A": "Amazon SQS",
+        "B": "Amazon SNS",
+        "C": "AWS Step Functions",
+        "D": "Amazon API Gateway"
+      },
+      "opciones_es": {
+        "A": "Amazon SQS",
+        "B": "Amazon SNS",
+        "C": "AWS Step Functions",
+        "D": "Amazon API Gateway"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "email and SMS ... many subscribers",
+      "explicacion": "Es una circular masiva: se escribe una vez y el correo entrega una copia a cada suscrito, por email y por SMS. Eso es SNS.",
+      "distractores": {
+        "A": "SQS es el apartado postal: alguien tiene que ir a retirar la carta; no la entrega por email ni SMS.",
+        "C": "Step Functions es el maestro de obra con su cronograma, no una oficina de correos.",
+        "D": "API Gateway es la ventanilla de atencion, no reparte avisos a suscritos."
+      },
+      "regla": "Alertas por email/SMS a muchos suscritos -> SNS; contraste: cola donde se retira = SQS.",
+      "fuente": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html"
+    },
+    {
+      "id": "mensajeria-m2",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "An application sends financial transactions between its components. Transactions must be processed exactly once and in the exact order they were sent. Which solution meets these requirements?",
+      "enunciado_es": "Una aplicación envía transacciones financieras entre sus componentes. Las transacciones deben procesarse exactamente una vez y en el mismo orden exacto en que fueron enviadas. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "An Amazon SQS standard queue",
+        "B": "An Amazon SQS FIFO queue",
+        "C": "An Amazon SNS topic with email subscribers",
+        "D": "An Amazon EventBridge scheduled rule"
+      },
+      "opciones_es": {
+        "A": "Una cola estándar de Amazon SQS",
+        "B": "Una cola FIFO de Amazon SQS",
+        "C": "Un tema de Amazon SNS con suscriptores de correo electrónico",
+        "D": "Una regla programada de Amazon EventBridge"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "exactly once ... exact order",
+      "explicacion": "Son cartas con numero de turno: salen en orden y sin duplicados. Eso es una cola FIFO.",
+      "distractores": {
+        "A": "La cola estandar es el apartado normal: orden de mejor esfuerzo y puede entregar una carta dos veces.",
+        "C": "La circular manda copias a suscritos por correo; no garantiza orden ni procesamiento una sola vez.",
+        "D": "La carta programada solo sale a una hora; no cuida orden ni duplicados."
+      },
+      "regla": "Orden estricto y sin duplicados -> SQS FIFO; contraste: maximo rendimiento sin orden estricto = estandar.",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-queue-types.html"
+    },
+    {
+      "id": "mensajeria-m3",
+      "dominio": "CLF-3",
+      "seleccion": 2,
+      "enunciado": "Which TWO of the following can receive messages as subscribers of an Amazon SNS topic? (Select TWO)",
+      "enunciado_es": "¿Cuáles DOS de los siguientes pueden recibir mensajes como suscriptores de un tema de Amazon SNS? (Elige DOS)",
+      "opciones": {
+        "A": "An Amazon SQS queue",
+        "B": "A mobile phone number through SMS text messages",
+        "C": "An Amazon RDS database instance",
+        "D": "An Amazon EBS volume",
+        "E": "An Amazon EC2 Auto Scaling group"
+      },
+      "opciones_es": {
+        "A": "Una cola de Amazon SQS",
+        "B": "Un número de teléfono móvil mediante mensajes de texto SMS",
+        "C": "Una instancia de base de datos de Amazon RDS",
+        "D": "Un volumen de Amazon EBS",
+        "E": "Un grupo de Amazon EC2 Auto Scaling"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "subscribers of an Amazon SNS topic",
+      "explicacion": "La circular se puede dejar en un apartado postal (SQS) o enviar como mensaje de texto al celular (SMS). Los suscritos de un topic son esos tipos de endpoint.",
+      "distractores": {
+        "C": "RDS es el archivero con secretaria: guarda datos, no es un destino de suscripcion de SNS.",
+        "D": "EBS es el maletero del carro alquilado: almacenamiento, no un suscriptor.",
+        "E": "Un Auto Scaling group es el gerente que llama meseros: no se suscribe a un topic."
+      },
+      "regla": "Suscriptores de SNS: SQS, Lambda, HTTP(S), email, push movil, SMS, Firehose; contraste: no son bases de datos ni volumenes.",
+      "fuente": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html"
+    },
+    {
+      "id": "mensajeria-m4",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "A team needs to invoke an AWS Lambda function automatically every night at 11 PM without managing any servers. Which service should the team use?",
+      "enunciado_es": "Un equipo necesita invocar una función de AWS Lambda automáticamente todas las noches a las 11 PM sin administrar ningún servidor. ¿Qué servicio debería usar el equipo?",
+      "opciones": {
+        "A": "Amazon SQS",
+        "B": "Amazon SNS",
+        "C": "Amazon EventBridge",
+        "D": "Amazon Kinesis Data Streams"
+      },
+      "opciones_es": {
+        "A": "Amazon SQS",
+        "B": "Amazon SNS",
+        "C": "Amazon EventBridge",
+        "D": "Amazon Kinesis Data Streams"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "every night at 11 PM",
+      "explicacion": "Es una carta programada para salir a una hora: eso es el scheduler de EventBridge (cron o rate). Antes esta funcion vivia en CloudWatch Events.",
+      "distractores": {
+        "A": "SQS es el apartado postal: guarda cartas, no las dispara a una hora.",
+        "B": "SNS reparte una circular cuando alguien la publica; no tiene horario propio.",
+        "D": "Kinesis es la cinta continua de la planta, para flujos de datos, no para programar tareas."
+      },
+      "regla": "Tarea programada (cron/rate) o reaccion a eventos por reglas -> EventBridge; contraste: SNS solo reparte lo que alguien publica.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html"
+    },
+    {
+      "id": "mensajeria-m5",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "Some messages in an Amazon SQS queue keep failing to be processed. A developer wants to set these messages aside so they can be analyzed later. Which feature should the developer configure?",
+      "enunciado_es": "Algunos mensajes de una cola de Amazon SQS fallan repetidamente al ser procesados. Un desarrollador quiere apartar estos mensajes para analizarlos más tarde. ¿Qué característica debería configurar el desarrollador?",
+      "opciones": {
+        "A": "A FIFO queue",
+        "B": "A dead-letter queue",
+        "C": "A longer message retention period",
+        "D": "An Amazon SNS topic"
+      },
+      "opciones_es": {
+        "A": "Una cola FIFO",
+        "B": "Una dead-letter queue",
+        "C": "Un período de retención de mensajes más largo",
+        "D": "Un tema de Amazon SNS"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "set these messages aside ... analyzed later",
+      "explicacion": "Es el cajon de cartas que no se pudieron entregar: tras varios intentos fallidos la carta se aparta ahi para revisarla.",
+      "distractores": {
+        "A": "Numero de turno (FIFO) cuida el orden, no aparta las cartas que fallan.",
+        "C": "Guardar la carta mas tiempo en el apartado no resuelve por que falla, solo retrasa que se destruya.",
+        "D": "La circular reparte copias; no aisla mensajes con errores."
+      },
+      "regla": "Mensajes que fallan repetidamente -> dead-letter queue; contraste: visibility timeout solo los oculta un rato.",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "orquestacion",
+    "pregunta": "Las cartas se entregan, pero ¿quien se asegura de que 5 trabajos distintos ocurran en el orden correcto, con plan B si uno falla? ¿Lo hara el maestro de obra con su cronograma?"
+  },
+  "reglas": [
+    "Un consumidor retira el mensaje cuando puede -> SQS; todos reciben una copia ya -> SNS; se enruta por reglas -> EventBridge.",
+    "Orden estricto y sin duplicados -> SQS FIFO; maximo rendimiento sin orden estricto -> cola estandar.",
+    "Mensajes que fallan una y otra vez -> dead-letter queue (el cajon de cartas no entregadas).",
+    "Un mensaje para varios consumidores independientes que no pueden perder nada -> SNS + SQS (fan-out).",
+    "Tarea programada (cron o rate) sin servidores -> EventBridge Scheduler; CloudWatch Events ahora es EventBridge.",
+    "Los tres son administrados y se pagan por uso (solicitudes, mensajes o eventos); AWS opera la infraestructura y tu controlas el acceso."
+  ],
+  "elementos_nuevos": {
+    "Retencion del mensaje (4 dias por defecto, hasta 14)": "Cuanto tiempo espera la carta en el apartado antes de que el correo la destruya",
+    "Redrive policy / maxReceiveCount": "Regla del apartado: despues de N retiros fallidos la carta pasa al cajon de no entregadas",
+    "Topic de SNS": "La lista de suscritos de la circular",
+    "Endpoints de SNS (email, SMS, push, HTTP, Lambda, SQS)": "Las direcciones de entrega de cada suscrito: buzon, celular, ventanilla",
+    "Push vs pull": "El correo lleva la carta a tu puerta (SNS) vs tu vas al apartado a retirarla (SQS)",
+    "Bus de eventos": "El cuarto de clasificacion donde llegan todas las cartas antes de repartirse",
+    "EventBridge Pipes": "Ventanilla directa de un solo remitente a un solo destinatario, con revision en medio"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain3.html",
+    "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+    "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-queue-types.html",
+    "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html",
+    "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+    "https://aws.amazon.com/sqs/pricing/",
+    "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+    "https://aws.amazon.com/sns/pricing/",
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is-how-it-works-concepts.html",
+    "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_findings_eventbridge.html"
+  ]
+}

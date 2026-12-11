@@ -1,0 +1,379 @@
+{
+  "modulo": "escalado-balanceo",
+  "examen": "SAA",
+  "orden": 6,
+  "titulo": "Balanceo y escalado: ELB y Auto Scaling",
+  "imagen": "Restaurante en hora pico",
+  "dominios": ["SAA-2", "SAA-3", "SAA-4"],
+  "objetivo": "Elegir el tipo de load balancer correcto, configurar sus grupos de destinos y disenar un Auto Scaling group (politicas, health checks, warm pool) que escale con disponibilidad multi-AZ y al menor costo.",
+  "tareas_guia": [
+    "2.1 Conceptos de balanceo de carga (por ejemplo ALB), escalado horizontal y vertical, arquitecturas multi-tier y desacoplamiento",
+    "2.2 Alta disponibilidad: eliminar puntos unicos de falla, failover entre AZ",
+    "3.2 Capacidades de escalado (Amazon EC2 Auto Scaling); identificar metricas y condiciones para escalar",
+    "3.4 / 4.2 Seleccionar la estrategia de balanceo de carga (ALB capa 7, NLB capa 4, Gateway Load Balancer) y metodos de escalado (horizontal vs vertical, hibernacion)"
+  ],
+  "calentamiento": [
+    {
+      "id": "escalado-balanceo-c1",
+      "pregunta": "Necesitas un anfitrion que lea el pedido (la ruta o el nombre del sitio) y mande a cada cliente a la seccion correcta del restaurante. ¿Cual eliges?",
+      "opciones": {"A": "ALB (capa 7)", "B": "NLB (capa 4)", "C": "Un mesero mas rapido"},
+      "correctas": ["A"],
+      "explicacion": "El ALB es el anfitrion que lee el pedido y manda a cada uno a la seccion correcta (por ruta o por host)."
+    },
+    {
+      "id": "escalado-balanceo-c2",
+      "pregunta": "Quieres una puerta giratoria ultra rapida con IP fija que solo reparte TCP/UDP sin leer nada. ¿Que anfitrion es?",
+      "opciones": {"A": "ALB", "B": "NLB", "C": "Gateway Load Balancer"},
+      "correctas": ["B"],
+      "explicacion": "El NLB es la puerta giratoria ultra rapida: no lee el contenido, solo reparte, y ofrece IP fija por barrio."
+    },
+    {
+      "id": "escalado-balanceo-c3",
+      "pregunta": "Ves que a la hora pico faltan meseros y despues sobran. ¿Quien llama meseros extra y los manda a casa despues?",
+      "opciones": {"A": "El Auto Scaling Group (el gerente)", "B": "El anfitrion", "C": "El cliente"},
+      "correctas": ["A"],
+      "explicacion": "El gerente (Auto Scaling Group) llama meseros extra en hora pico y los manda a casa despues."
+    },
+    {
+      "id": "escalado-balanceo-c4",
+      "pregunta": "Un mesero deja de responder. ¿Que hace el anfitrion para no mandarle mas clientes?",
+      "opciones": {"A": "Sigue mandandole clientes", "B": "Revisa su disponibilidad (health check) y deja de mandarle", "C": "Cierra el restaurante"},
+      "correctas": ["B"],
+      "explicacion": "El anfitrion revisa que el mesero este disponible antes de mandarle clientes; si no responde, deja de mandarle."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "escalado-balanceo-t1",
+      "titulo": "Repaso: el anfitrion y los comedores (AZ)",
+      "analogia": "El anfitrion de la entrada reparte clientes entre meseros de varios comedores (AZ). En cada comedor que habilitas pone a un ayudante (nodo). Si un comedor no esta habilitado, sus meseros no reciben clientes.",
+      "concepto": "Un load balancer acepta trafico entrante y lo enruta a sus destinos registrados en una o mas AZ, y solo envia a destinos sanos. Al habilitar una AZ, ELB crea un nodo en ella; los destinos registrados en una AZ no habilitada no reciben trafico. Se recomienda habilitar varias AZ en todos los load balancers; en un ALB es obligatorio habilitar al menos dos. ELB escala el balanceador y actualiza su DNS (TTL de 60 segundos).",
+      "clave_examen": "'Load balancer survives AZ failure' = al menos 2 AZ habilitadas, cada una con destinos sanos.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html"
+    },
+    {
+      "id": "escalado-balanceo-t2",
+      "titulo": "ALB: enrutar por el contenido del pedido",
+      "analogia": "El anfitrion de capa 7 lee el pedido: por la ruta, por el nombre del sitio, por una cabecera, un parametro o el origen, y manda al cliente a la seccion correcta. Un solo anfitrion puede atender muchas secciones.",
+      "concepto": "Un ALB (capa 7) evalua las reglas del listener por prioridad; cada regla tiene condiciones y acciones. Soporta condiciones de ruta (path), host, cabeceras HTTP y metodos, parametros de consulta e IP de origen; redirecciones y respuestas HTTP fijas; destinos por instancia, por IP (incluso fuera de la VPC) y funciones Lambda; autenticacion de usuarios con identidades corporativas o sociales antes de enrutar; y varios puertos por instancia (util para contenedores en ECS). Se integra con AWS WAF. Las comprobaciones de salud se definen por grupo de destinos.",
+      "clave_examen": "'Route /api and /images to different services behind one endpoint' o 'multiple domains with one load balancer' = ALB con reglas de listener.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html"
+    },
+    {
+      "id": "escalado-balanceo-t3",
+      "titulo": "NLB: rapido, IP fija y sin leer el pedido",
+      "analogia": "La puerta giratoria ultra rapida reparte conexiones sin leerlas. A cada barrio le asigna un numero de calle fijo (IP estatica), y puedes ponerle un numero propio (Elastic IP) a cada uno.",
+      "concepto": "Un NLB opera en la capa 4, maneja millones de solicitudes por segundo, y por cada AZ habilitada crea una interfaz de red con una IP estatica; en un NLB con acceso a internet puedes asociar una Elastic IP por subred. Soporta TCP, UDP, TCP_UDP, TLS y QUIC, mTLS en listeners TLS y registrar destinos por IP. Cada conexion TCP va a un solo destino durante su vida (hash de flujo). Si un grupo de destinos no tiene destinos sanos en una AZ, se quita la IP de esa subred del DNS. Un ALB, en cambio, se escala y su DNS cambia con el trafico.",
+      "clave_examen": "'Static IP / Elastic IP to allow-list' o 'TCP/UDP, extreme performance' = NLB. 'Content-based routing' = ALB.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html"
+    },
+    {
+      "id": "escalado-balanceo-t4",
+      "titulo": "Gateway Load Balancer: el pasillo obligatorio por el detector",
+      "analogia": "Todo el trafico pasa por un pasillo obligatorio donde esta el detector de metales (firewall o inspector de terceros). El anfitrion reparte entre varios detectores y los hace crecer segun la fila.",
+      "concepto": "Un GWLB despliega, escala y administra appliances virtuales (firewalls, IDS/IPS, inspeccion profunda de paquetes). Combina una puerta de enlace transparente con balanceo; opera en la capa 3, escucha todos los paquetes IP en todos los puertos y mantiene la afinidad del flujo con un destino. El GWLB y los appliances intercambian trafico con el protocolo GENEVE por el puerto 6081. Los GWLB endpoints (un tipo de VPC endpoint) conectan VPC de consumidor y proveedor, y el trafico se envia a ellos con route tables (el endpoint es el siguiente salto).",
+      "clave_examen": "'Inline third-party firewall / IDS appliances, transparent, scale' = Gateway Load Balancer (GENEVE, puerto 6081).",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html"
+    },
+    {
+      "id": "escalado-balanceo-t5",
+      "titulo": "Cross-zone: repartir entre todos los comedores o solo el propio",
+      "analogia": "Si el anfitrion de cada comedor solo manda clientes a los meseros de su comedor, un comedor con pocos meseros se satura. Si manda a todos los comedores, el reparto es parejo.",
+      "concepto": "Con cross-zone activado, cada nodo reparte entre los destinos de todas las AZ habilitadas; desactivado, solo entre los de su AZ. Ejemplo oficial: 2 destinos en la AZ A y 8 en la B; con cross-zone cada uno de los 10 recibe 10 %; sin cross-zone, cada uno de la A recibe 25 % y cada uno de la B 6.25 %. En un ALB siempre esta activado a nivel de balanceador (se puede desactivar por grupo de destinos). En NLB y GWLB esta desactivado por defecto. Las sticky sessions no se admiten si cross-zone esta desactivado, y una AZ sin destinos puede causar errores 503.",
+      "clave_examen": "'Uneven load because AZs have different number of targets (NLB)' = habilitar cross-zone. Por defecto ALB si, NLB/GWLB no.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html"
+    },
+    {
+      "id": "escalado-balanceo-t6",
+      "titulo": "Atributos del grupo de destinos: drenaje, arranque lento y algoritmo",
+      "analogia": "Antes de mandar a un mesero a casa, el anfitrion deja de mandarle clientes nuevos y le da tiempo de terminar los que ya atiende. Al mesero nuevo le da pocos clientes al principio. Y puede repartir por turno o al mesero menos ocupado.",
+      "concepto": "Deregistration delay (drenaje): por defecto ELB espera 300 segundos antes de completar la baja de un destino, para que terminen las solicitudes en curso; si no quedan conexiones, termina de inmediato. Slow start: sube de forma lineal el trafico hacia un destino nuevo durante un periodo; no se puede usar con least outstanding requests ni weighted random. Algoritmos del grupo de destinos: round robin (por defecto), least outstanding requests (mejor si las solicitudes o los destinos varian mucho) y weighted random.",
+      "clave_examen": "'In-flight requests dropped when instance removed' = deregistration delay. 'New instances overwhelmed at launch' = slow start. 'Requests vary in complexity' = least outstanding requests.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html"
+    },
+    {
+      "id": "escalado-balanceo-t7",
+      "titulo": "Sticky sessions: el cliente fiel al mismo mesero, con costos",
+      "analogia": "El cliente que siempre pide al mismo mesero lleva una ficha (cookie) que el anfitrion reconoce. Funciona solo si el cliente muestra la ficha, y si el mesero se cae, el cliente pasa a otro.",
+      "concepto": "Las sticky sessions de un ALB ligan la sesion de un cliente a un destino y se habilitan por grupo de destinos; el cliente debe soportar cookies. Hay dos tipos: por duracion (cookie AWSALB generada por el balanceador, hasta 7 dias) y por aplicacion (cookie propia de la aplicacion). Si el destino cae o se da de baja, el balanceador elige otro. Requieren cross-zone activado y no se combinan con weighted random; en WebSockets la conexion es pegajosa por naturaleza. Disenar aplicaciones sin estado en el servidor facilita escalar horizontalmente.",
+      "clave_examen": "'Keep user session on same instance' = sticky sessions (cookie); la alternativa de diseno es guardar la sesion fuera de la instancia.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html"
+    },
+    {
+      "id": "escalado-balanceo-t8",
+      "titulo": "Auto Scaling group: tolerancia a fallos, multi-AZ y rebalanceo",
+      "analogia": "El gerente mantiene el numero de meseros que pediste, reparte a los nuevos entre los comedores con menos gente, reemplaza al que se enferma y, si un comedor se apaga, llama meseros a los otros.",
+      "concepto": "Un ASG mantiene la capacidad deseada: detecta una instancia no sana, la termina y lanza un reemplazo. Distribuye las instancias en forma pareja entre las AZ (lanza en la AZ con menos instancias); cuando una AZ se recupera, rebalancea lanzando primero y terminando despues, y puede excederse temporalmente del maximo (10 % o una instancia). Las senales de salud pueden venir de EC2, Elastic Load Balancing, VPC Lattice, EBS o chequeos personalizados, despues de un periodo de gracia. Con Spot, Capacity Rebalancing lanza un reemplazo cuando EC2 avisa riesgo de interrupcion.",
+      "clave_examen": "'Replace unhealthy instances and survive AZ failure' = ASG en varias AZ con health checks del ELB habilitados.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/auto-scaling-benefits.html"
+    },
+    {
+      "id": "escalado-balanceo-t9",
+      "titulo": "Politicas de escalado dinamico",
+      "analogia": "El gerente puede seguir un termostato (llama meseros hasta que la ocupacion vuelva al nivel que fijaste), responder por escalones segun cuanto se paso la fila, o llamar un mesero cada vez que suene la campana con un descanso en medio.",
+      "concepto": "Target tracking: mantiene una metrica en un valor objetivo, como un termostato; AWS lo recomienda y crea las alarmas de CloudWatch por ti. Conviene una metrica que cambie de forma inversamente proporcional a la capacidad (CPU promedio, solicitudes por destino). Step scaling: ajustes por escalones segun el tamano del incumplimiento de la alarma. Simple scaling: un solo ajuste con un periodo de enfriamiento (cooldown). El grupo nunca sale del minimo y maximo. Si varias politicas coinciden, gana la que da mayor capacidad. Tambien hay escalado programado y predictivo. Una cola SQS puede ser la metrica (carga por instancia).",
+      "clave_examen": "'Keep average CPU at 50% with the least configuration' = target tracking. 'Different adjustments for bigger spikes' = step scaling.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scale-based-on-demand.html"
+    },
+    {
+      "id": "escalado-balanceo-t10",
+      "titulo": "Warm pools: meseros precalentados y sin pagar de mas",
+      "analogia": "Los meseros que tardan mucho en estar listos esperan sentados en la trastienda ya preparados; cuando llega la hora pico entran de inmediato. Mientras esperan dormidos (detenidos) casi no cuestan.",
+      "concepto": "Un warm pool es un conjunto de instancias preinicializadas junto al ASG, para reducir la latencia de aplicaciones con tiempos de arranque muy largos, sin sobreaprovisionar. Las instancias pueden estar Stopped, Running o Hibernated; en Stopped solo se paga el EBS y las Elastic IP, y mantenerlas Running no se recomienda por costo. Se usan lifecycle hooks para que terminen de inicializar antes de ponerse en servicio. Limitaciones: requiere volumen raiz EBS, no admite instancias Spot en grupos de tipos mixtos ni instance weighting; si el pool se agota, se lanza en frio.",
+      "clave_examen": "'Long boot time causes latency on scale out, reduce cost' = warm pool (Stopped/Hibernated) + lifecycle hook; no aumentar la capacidad minima.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html"
+    },
+    {
+      "id": "escalado-balanceo-t11",
+      "titulo": "Capas: un anfitrion por capa y un gerente por capa",
+      "analogia": "En un restaurante de varios pisos hay un anfitrion en la entrada principal para los clientes y otro interno que reparte pedidos entre la cocina. Cada seccion tiene su propio gerente de meseros.",
+      "concepto": "En una arquitectura multi-tier se combinan un load balancer con acceso a internet (nodos con IP publica) para la capa web y uno interno (solo IP privadas) para la capa de aplicacion; los destinos no necesitan IP publica. Cada capa puede tener su propio ASG, y al asociar un grupo de destinos a un ASG, las instancias que lanza se registran solas y las que termina se dan de baja. Como las comprobaciones de salud y las metricas son por grupo de destinos, cada servicio escala por separado.",
+      "clave_examen": "'Application tier only reachable from web tier' = load balancer interno + security group de la capa de aplicacion que solo acepta el de la capa web.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "escalado-balanceo-p1",
+      "despues_de": "escalado-balanceo-t5",
+      "pregunta_libre": "Un NLB tiene 2 destinos en la AZ A y 8 en la AZ B, con cross-zone desactivado. ¿Que porcentaje del trafico recibe cada destino de cada AZ?",
+      "respuesta": "Cada uno de los 2 de la AZ A recibe 25 % y cada uno de los 8 de la AZ B recibe 6.25 %, porque cada nodo reparte su 50 % solo entre los destinos de su AZ. Con cross-zone activado, cada uno de los 10 recibiria 10 %.",
+      "nucleo": "25 % en A y 6.25 % en B; con cross-zone, 10 % cada uno"
+    },
+    {
+      "id": "escalado-balanceo-p2",
+      "despues_de": "escalado-balanceo-t3",
+      "pregunta_libre": "Un socio comercial solo permite entradas desde direcciones IP fijas que tu le diste. ¿ALB o NLB, y como cumples el requisito?",
+      "respuesta": "NLB: crea una interfaz de red con IP estatica por AZ habilitada y permite asociar una Elastic IP por subred. El ALB se escala y su DNS cambia con el trafico.",
+      "nucleo": "NLB con IP estatica / Elastic IP por AZ"
+    },
+    {
+      "id": "escalado-balanceo-p3",
+      "despues_de": "escalado-balanceo-t6",
+      "pregunta_libre": "Un ASG termina una instancia al reducir la capacidad. ¿Que atributo del grupo de destinos evita cortar solicitudes en curso y cual es su valor por defecto?",
+      "respuesta": "El deregistration delay (drenaje): por defecto ELB espera 300 segundos antes de completar la baja.",
+      "nucleo": "Deregistration delay, 300 segundos"
+    },
+    {
+      "id": "escalado-balanceo-p4",
+      "despues_de": "escalado-balanceo-t9",
+      "pregunta_libre": "Un ASG tiene una politica que agregaria 1 instancia y otra que agregaria 2 al mismo tiempo. ¿Cuantas lanza?",
+      "respuesta": "Dos: cuando varias politicas coinciden, EC2 Auto Scaling elige la que da la mayor capacidad (siempre dentro del minimo y maximo del grupo).",
+      "nucleo": "Dos; gana la de mayor capacidad"
+    }
+  ],
+  "pares": [
+    {
+      "a": "ALB (capa 7)",
+      "b": "NLB (capa 4)",
+      "a_es": "Anfitrion que lee el pedido y manda a la seccion correcta (rutas, hosts, cabeceras)",
+      "b_es": "Puerta giratoria ultra rapida con IP fija, solo reparte TCP/UDP/TLS",
+      "como_distinguir": "¿Necesito enrutar por contenido HTTP (ALB) o IP estatica, rendimiento extremo y protocolos no HTTP (NLB)?"
+    },
+    {
+      "a": "Target tracking",
+      "b": "Step scaling",
+      "a_es": "Termostato: mantiene una metrica en el valor que fijaste, sin definir alarmas",
+      "b_es": "Escalones: ajusta mas o menos segun cuanto se paso la alarma",
+      "como_distinguir": "¿Quiero la configuracion mas simple (target tracking, recomendada) o respuestas distintas segun el tamano del pico (step)?"
+    },
+    {
+      "a": "Warm pool (Stopped)",
+      "b": "Subir la capacidad minima",
+      "a_es": "Meseros precalentados durmiendo en la trastienda: solo cuesta su maletero (EBS)",
+      "b_es": "Dejar meseros extra trabajando todo el dia, pagados",
+      "como_distinguir": "¿El problema es el arranque largo en el escalado? Warm pool. ¿Necesito mas capacidad base permanente? Subir el minimo."
+    },
+    {
+      "a": "Cross-zone activado",
+      "b": "Cross-zone desactivado",
+      "a_es": "El anfitrion manda clientes a meseros de todos los comedores",
+      "b_es": "El anfitrion solo manda a los meseros de su propio comedor",
+      "como_distinguir": "¿Tengo numero desigual de destinos por AZ (activar) o quiero aislar cada AZ como dominio de falla con capacidad planeada por AZ (desactivar)?"
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "escalado-balanceo-m1",
+      "dominio": "SAA-4",
+      "seleccion": 1,
+      "enunciado": "A company runs three microservices (web, API and image processing) on separate sets of Amazon EC2 instances. Clients use the same domain name and the paths /api/* and /images/* must reach different services. The company wants to minimize cost and the number of load balancers. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa ejecuta tres microservicios (web, API y procesamiento de imágenes) en conjuntos separados de instancias de Amazon EC2. Los clientes usan el mismo nombre de dominio y las rutas /api/* y /images/* deben llegar a servicios distintos. La empresa quiere minimizar el costo y el número de balanceadores de carga. ¿Qué solución cumple los requisitos?",
+      "opciones": {
+        "A": "One Application Load Balancer with listener rules that use path conditions to forward to a separate target group for each service",
+        "B": "One Network Load Balancer with a TCP listener per service",
+        "C": "Three Application Load Balancers, one for each service, and Amazon Route 53 weighted records",
+        "D": "One Gateway Load Balancer in front of all instances"
+      },
+      "opciones_es": {
+        "A": "Un Application Load Balancer con reglas de listener que usen condiciones de ruta para reenviar a un grupo de destinos distinto por cada servicio",
+        "B": "Un Network Load Balancer con un listener TCP por servicio",
+        "C": "Tres Application Load Balancers, uno por servicio, y registros ponderados de Amazon Route 53",
+        "D": "Un Gateway Load Balancer delante de todas las instancias"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "same domain + different paths + fewer load balancers",
+      "explicacion": "Un solo anfitrion que lee el pedido (ALB) manda segun la ruta a la seccion correcta, cada una con su grupo de meseros y su propia revision de disponibilidad.",
+      "distractores": {
+        "B": "El NLB opera en capa 4 y no enruta por ruta URL.",
+        "C": "Tres ALB cuestan mas y los registros ponderados no enrutan por ruta, solo reparten porcentaje.",
+        "D": "El GWLB es para appliances de red transparentes, no para enrutar microservicios HTTP."
+      },
+      "regla": "Varios servicios tras un mismo dominio, enrutado por ruta o host -> un ALB con reglas de listener y un grupo de destinos por servicio.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html"
+    },
+    {
+      "id": "escalado-balanceo-m2",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A company provides a TCP-based trading service to partner firms. Each partner requires a small set of fixed public IP addresses to add to its firewall allow list, and the service must handle sudden spikes of millions of connections with very low latency. The service runs on EC2 instances in three Availability Zones. Which solution should the solutions architect recommend?",
+      "enunciado_es": "Una empresa ofrece un servicio de trading basado en TCP a firmas asociadas. Cada socio exige un conjunto pequeño de direcciones IP públicas fijas para agregarlas a la lista de permitidos de su firewall, y el servicio debe soportar picos repentinos de millones de conexiones con latencia muy baja. El servicio se ejecuta en instancias EC2 en tres Zonas de disponibilidad. ¿Qué solución debería recomendar el arquitecto de soluciones?",
+      "opciones": {
+        "A": "A Network Load Balancer with one Elastic IP address associated with each Availability Zone subnet",
+        "B": "An Application Load Balancer with a custom domain name",
+        "C": "A Gateway Load Balancer with Elastic IP addresses",
+        "D": "A Classic Load Balancer with sticky sessions"
+      },
+      "opciones_es": {
+        "A": "Un Network Load Balancer con una dirección Elastic IP asociada a la subred de cada Zona de disponibilidad",
+        "B": "Un Application Load Balancer con un nombre de dominio personalizado",
+        "C": "Un Gateway Load Balancer con direcciones Elastic IP",
+        "D": "Un Classic Load Balancer con sticky sessions"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "fixed IPs + TCP + millions of connections",
+      "explicacion": "La puerta giratoria ultra rapida (NLB) trabaja en capa 4, aguanta millones de conexiones y da un numero de calle fijo por barrio; se puede poner un Elastic IP propio en cada uno.",
+      "distractores": {
+        "B": "El ALB opera en capa 7 (HTTP/HTTPS/gRPC) y se escala con su DNS cambiante; no es la opcion para TCP con IP fijas.",
+        "C": "El GWLB sirve para appliances de red transparentes, no para exponer un servicio TCP a clientes.",
+        "D": "El Classic Load Balancer es el modelo antiguo; AWS recomienda cambiar a los actuales."
+      },
+      "regla": "IP estatica/Elastic IP por AZ, TCP/UDP y rendimiento extremo -> NLB; enrutado por contenido -> ALB.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html"
+    },
+    {
+      "id": "escalado-balanceo-m3",
+      "dominio": "SAA-1",
+      "seleccion": 1,
+      "enunciado": "A company must inspect all traffic entering its VPC with a fleet of third-party virtual firewall appliances. The solution must scale the appliances with demand, keep each network flow on the same appliance, and be transparent to the applications. Which AWS service should be used to distribute the traffic to the appliances?",
+      "enunciado_es": "Una empresa debe inspeccionar todo el tráfico que entra a su VPC con una flota de appliances de firewall virtuales de terceros. La solución debe escalar los appliances según la demanda, mantener cada flujo de red en el mismo appliance y ser transparente para las aplicaciones. ¿Qué servicio de AWS debería usarse para distribuir el tráfico a los appliances?",
+      "opciones": {
+        "A": "Application Load Balancer",
+        "B": "Network Load Balancer with sticky sessions",
+        "C": "Gateway Load Balancer with Gateway Load Balancer endpoints",
+        "D": "Amazon CloudFront with AWS WAF"
+      },
+      "opciones_es": {
+        "A": "Application Load Balancer",
+        "B": "Network Load Balancer con sticky sessions",
+        "C": "Gateway Load Balancer con endpoints de Gateway Load Balancer",
+        "D": "Amazon CloudFront con AWS WAF"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "third-party virtual appliances + transparent + flow stickiness",
+      "explicacion": "El pasillo obligatorio por el detector de metales: el GWLB es una puerta transparente que reparte entre los appliances, mantiene el flujo en el mismo detector y escala segun la fila. Los endpoints llevan el trafico por las route tables.",
+      "distractores": {
+        "A": "El ALB termina conexiones HTTP y no actua como puerta transparente de capa 3 hacia appliances.",
+        "B": "El NLB reparte conexiones TCP/UDP a servicios, pero no es una puerta de enlace transparente para appliances con GENEVE.",
+        "D": "CloudFront con WAF filtra peticiones web en el borde, no inspecciona todo el trafico de la VPC con appliances de terceros."
+      },
+      "regla": "Appliances de red de terceros (firewall, IDS/IPS) en linea, transparentes y escalables -> Gateway Load Balancer (GENEVE).",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html"
+    },
+    {
+      "id": "escalado-balanceo-m4",
+      "dominio": "SAA-3",
+      "seleccion": 2,
+      "enunciado": "A web application runs in an Auto Scaling group of On-Demand EC2 instances. Each new instance takes about 8 minutes to finish its initialization (it writes a large amount of data to disk) before it can serve traffic. During sudden traffic increases, users experience high latency while the group scales out. Keeping extra instances running all day is too expensive. Which TWO actions will reduce scale-out latency at the lowest cost? (Select TWO)",
+      "enunciado_es": "Una aplicación web se ejecuta en un Auto Scaling group de instancias EC2 On-Demand. Cada instancia nueva tarda unos 8 minutos en terminar su inicialización (escribe una gran cantidad de datos en disco) antes de poder atender tráfico. Durante aumentos repentinos de tráfico, los usuarios experimentan alta latencia mientras el grupo escala. Mantener instancias extra encendidas todo el día es demasiado costoso. ¿Qué DOS acciones reducirán la latencia de escalado al menor costo? (Elige DOS)",
+      "opciones": {
+        "A": "Add a warm pool to the Auto Scaling group with instances kept in the Stopped state",
+        "B": "Add a lifecycle hook so instances finish initializing before they are stopped and later put in service",
+        "C": "Increase the group's minimum capacity so that spare instances always run",
+        "D": "Keep the warm pool instances in the Running state",
+        "E": "Replace the Auto Scaling group with a single larger instance"
+      },
+      "opciones_es": {
+        "A": "Agregar un warm pool al Auto Scaling group con las instancias en estado Stopped",
+        "B": "Agregar un lifecycle hook para que las instancias terminen de inicializarse antes de detenerse y luego ponerse en servicio",
+        "C": "Aumentar la capacidad mínima del grupo para que siempre haya instancias de sobra en ejecución",
+        "D": "Mantener las instancias del warm pool en estado Running",
+        "E": "Reemplazar el Auto Scaling group por una sola instancia más grande"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "long initialization + lowest cost",
+      "explicacion": "Los meseros que tardan en estar listos esperan ya preparados en la trastienda y dormidos (solo cuesta su maletero), y el gerente (lifecycle hook) se asegura de que terminen de prepararse antes de dejarlos dormir.",
+      "distractores": {
+        "C": "Subir el minimo mantiene instancias trabajando y pagadas todo el dia, justo lo que se quiere evitar.",
+        "D": "Mantener el warm pool en Running tiene el costo de instancias encendidas; la documentacion lo desaconseja.",
+        "E": "Una sola instancia es un punto unico de falla y no escala horizontalmente."
+      },
+      "regla": "Arranque largo que degrada el escalado -> warm pool (Stopped/Hibernated) con lifecycle hook; subir la capacidad minima es la opcion cara.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html"
+    },
+    {
+      "id": "escalado-balanceo-m5",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A company hosts an application behind a Network Load Balancer with two Availability Zones enabled. Availability Zone A has 2 targets and Availability Zone B has 8 targets. Monitoring shows that the targets in Availability Zone A are overloaded while the targets in Availability Zone B are underused. The company wants to distribute requests evenly across all targets. What should a solutions architect do?",
+      "enunciado_es": "Una empresa aloja una aplicación detrás de un Network Load Balancer con dos Zonas de disponibilidad habilitadas. La Zona de disponibilidad A tiene 2 destinos y la B tiene 8. El monitoreo muestra que los destinos de la zona A están sobrecargados mientras que los de la zona B están subutilizados. La empresa quiere distribuir las solicitudes de forma pareja entre todos los destinos. ¿Qué debería hacer un arquitecto de soluciones?",
+      "opciones": {
+        "A": "Enable cross-zone load balancing on the Network Load Balancer",
+        "B": "Enable sticky sessions on the Network Load Balancer",
+        "C": "Increase the deregistration delay to 600 seconds",
+        "D": "Disable Availability Zone B so that all traffic goes to Availability Zone A"
+      },
+      "opciones_es": {
+        "A": "Habilitar el cross-zone load balancing en el Network Load Balancer",
+        "B": "Habilitar sticky sessions en el Network Load Balancer",
+        "C": "Aumentar el deregistration delay a 600 segundos",
+        "D": "Deshabilitar la Zona de disponibilidad B para que todo el tráfico vaya a la Zona de disponibilidad A"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "unequal number of targets per AZ (NLB)",
+      "explicacion": "En el NLB el anfitrion de cada comedor reparte solo entre los meseros de su comedor (por defecto). Activar el cross-zone hace que cada anfitrion mande a los meseros de todos los comedores y el reparto queda parejo.",
+      "distractores": {
+        "B": "Las sticky sessions ligan clientes a un destino; no reparten parejo entre AZ.",
+        "C": "El deregistration delay solo afecta al drenaje al dar de baja un destino.",
+        "D": "Dejar solo la AZ A (con 2 destinos) agravaria la sobrecarga y eliminaria la alta disponibilidad."
+      },
+      "regla": "Numero desigual de destinos por AZ en un NLB/GWLB -> activar cross-zone (por defecto desactivado); en ALB ya esta activado.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "lambda",
+    "pregunta": "Si en vez de tener meseros fijos pudieras pedir un taxi solo para cada viaje, ¿cuanto cobra el taxi, cuanto puede durar el viaje y que pasa si llegan miles de pasajeros a la vez?"
+  },
+  "reglas": [
+    "ALB = capa 7, enruta por ruta/host/cabecera/consulta, destinos instancia/IP/Lambda; NLB = capa 4, IP estatica (Elastic IP por AZ), millones de conexiones; GWLB = capa 3, appliances con GENEVE (6081).",
+    "Cross-zone: ALB siempre activado (desactivable por grupo de destinos); NLB y GWLB desactivado por defecto; con cross-zone desactivado no hay sticky sessions.",
+    "Deregistration delay = 300 s por defecto (drenaje); slow start sube el trafico de forma lineal en destinos nuevos; least outstanding requests si las solicitudes varian.",
+    "Sticky sessions: cookie por duracion (AWSALB, hasta 7 dias) o de aplicacion; la alternativa de diseno es aplicaciones sin estado.",
+    "ASG: reparte entre AZ, reemplaza instancias no sanas, rebalancea lanzando antes de terminar; usar salud del ELB y un periodo de gracia.",
+    "Target tracking es la politica recomendada (metrica inversamente proporcional a la capacidad: CPU o solicitudes por destino); con politicas en conflicto gana la de mayor capacidad.",
+    "Arranque largo al escalar -> warm pool (Stopped/Hibernated) con lifecycle hook; Running no se recomienda; no admite Spot en grupos mixtos.",
+    "Multi-tier: load balancer con acceso a internet para la capa web e interno para la de aplicacion; un ASG por capa."
+  ],
+  "elementos_nuevos": {
+    "Deregistration delay (drenaje)": "El anfitrion deja de mandar clientes nuevos al mesero que se va y espera (300 segundos por defecto) a que termine los que ya atiende",
+    "Slow start": "A un mesero nuevo se le dan pocos clientes al principio y se le suben poco a poco",
+    "Lifecycle hook": "Pausa que pone el gerente a un mesero que entra o sale para que termine de prepararse o de despedirse antes de seguir",
+    "Warm pool": "Meseros ya preparados esperando en la trastienda (dormidos o despiertos) para entrar de inmediato en hora pico",
+    "Politica de target tracking": "Termostato del gerente: mantiene la ocupacion del restaurante en el nivel que fijaste",
+    "Load balancer interno vs con acceso a internet": "Anfitrion de la entrada principal para el publico / anfitrion interno que solo reparte pedidos entre las secciones del propio restaurante",
+    "GENEVE y GWLB endpoint": "El idioma con el que el pasillo obligatorio habla con los detectores / la puerta del pasillo en cada comedor del cliente"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain2.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/auto-scaling-benefits.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scale-based-on-demand.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-health-checks.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html"
+  ]
+}

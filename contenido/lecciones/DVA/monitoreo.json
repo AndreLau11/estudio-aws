@@ -1,0 +1,406 @@
+{
+  "modulo": "monitoreo",
+  "examen": "DVA",
+  "orden": 19,
+  "titulo": "Monitoreo para el desarrollador: logs, métricas personalizadas, alarmas y trazas con X-Ray",
+  "imagen": "Sala de control de la ciudad",
+  "dominios": [
+    "DVA-4"
+  ],
+  "objetivo": "Hacer observable tu aplicación desde el código: logs estructurados y consultas con Logs Insights, métricas personalizadas (PutMetricData y EMF), alarmas, trazas con X-Ray (anotaciones, subsegmentos, muestreo) y saber cuándo mirar CloudTrail.",
+  "tareas_guia": [
+    "Task 4.1 Análisis de causa raíz: interpretar métricas, logs y trazas; consultar logs",
+    "Task 4.2 Observabilidad: logging estructurado, métricas personalizadas, alertas, tracing",
+    "Task 4.3 Optimización: encontrar cuellos de botella con CloudWatch y trazas"
+  ],
+  "calentamiento": [
+    {
+      "id": "mon-c1",
+      "pregunta": "En la sala de control, el GPS que sigue un pedido por todas las oficinas y muestra dónde se atrasó, ¿qué servicio es?",
+      "opciones": {
+        "A": "AWS X-Ray",
+        "B": "AWS CloudTrail",
+        "C": "Amazon Route 53"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "X-Ray rastrea una solicitud por todos los servicios y muestra dónde pierde tiempo."
+    },
+    {
+      "id": "mon-c2",
+      "pregunta": "El libro de actas dice quién hizo qué llamada a la API. ¿Cuál es?",
+      "opciones": {
+        "A": "CloudWatch Logs",
+        "B": "AWS CloudTrail",
+        "C": "Amazon SQS"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "CloudTrail registra quién llamó a qué API; CloudWatch muestra rendimiento y logs de tu aplicación."
+    },
+    {
+      "id": "mon-c3",
+      "pregunta": "Quieres que suene una sirena cuando un medidor pase de un límite. ¿Qué creas?",
+      "opciones": {
+        "A": "Una alarma de CloudWatch",
+        "B": "Un trail",
+        "C": "Un stage"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "La alarma vigila una métrica y actúa al pasar el umbral."
+    },
+    {
+      "id": "mon-c4",
+      "pregunta": "Tu código escribe cada evento como una línea JSON con campos fijos en lugar de texto libre. ¿Cómo se llama esa práctica?",
+      "opciones": {
+        "A": "Logging estructurado",
+        "B": "Sampling",
+        "C": "Failover"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "Con logging estructurado las grabaciones se pueden filtrar y contar por campo."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "mon-t1",
+      "titulo": "Logs de Lambda en CloudWatch Logs",
+      "analogia": "Cada sistema de la ciudad graba lo que dice; para que la sala de control reciba la grabación, el sistema necesita permiso para enviarla.",
+      "concepto": "Lambda captura y envía a CloudWatch Logs los logs de las invocaciones de forma predeterminada, siempre que el rol de ejecución tenga permisos. Van a un log group llamado /aws/lambda/<nombre-de-la-función>, que puedes cambiar. El rol necesita logs:CreateLogGroup, logs:CreateLogStream y logs:PutLogEvents; la política administrada AWSLambdaBasicExecutionRole los incluye. Los logs pueden tardar de 5 a 10 minutos en aparecer.",
+      "clave_examen": "\"Function runs but no log group appears\" -> el rol de ejecución no tiene permisos de CloudWatch Logs (AWSLambdaBasicExecutionRole).",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html"
+    },
+    {
+      "id": "mon-t2",
+      "titulo": "Logging estructurado y Logs Insights",
+      "analogia": "Si las grabaciones llevan campos fijos, la sala de control puede buscar y contar en ellas con una consulta en vez de escuchar todo.",
+      "concepto": "Escribir logs en JSON (un objeto por línea) permite consultarlos por campo. CloudWatch Logs Insights descubre campos automáticamente en varios tipos de log (los generados empiezan con @) y usa comandos como fields, filter, stats, sort y limit; sort con limit sirve para \"los 20 más recientes\". Para evitar cargos altos, selecciona solo los log groups necesarios y el rango de tiempo más estrecho posible. Los comandos son compatibles con log groups de la clase Standard.\n```\nfields @timestamp, level, orderId\n| filter level = \"ERROR\"\n| stats count(*) as errores by bin(5m)\n| sort errores desc\n| limit 20\n```",
+      "clave_examen": "\"Find the most frequent errors in the last hour\" -> Logs Insights (filter + stats + sort + limit) sobre logs JSON; rango de tiempo corto.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax.html"
+    },
+    {
+      "id": "mon-t3",
+      "titulo": "Metric filters: de una frase en el log a un número",
+      "analogia": "Convertir una frase clave de las grabaciones en una lectura del medidor para poder ponerle una sirena.",
+      "concepto": "Un metric filter define términos y patrones que se buscan en los logs a medida que llegan a CloudWatch Logs y los convierte en métricas numéricas de CloudWatch que puedes graficar o sobre las que puedes crear una alarma. Puedes asignar dimensiones y una unidad a la métrica. Se soportan solo en log groups de la clase Standard. Sirve cuando no quieres cambiar el código para publicar una métrica.",
+      "clave_examen": "\"Alarm when the log contains PaymentFailed, without changing code\" -> metric filter + alarma.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html"
+    },
+    {
+      "id": "mon-t4",
+      "titulo": "Métricas personalizadas con PutMetricData",
+      "analogia": "Instalar un medidor propio en tu oficina y leerlo tú mismo cada cierto tiempo para mandarlo a la pared de la sala de control.",
+      "concepto": "Con PutMetricData (API o AWS CLI) publicas métricas propias con un namespace, un nombre de métrica y dimensiones. La resolución estándar es de un minuto; la alta resolución guarda datos con granularidad de 1 segundo, y se leen con períodos de 1, 5, 10, 30 segundos o múltiplos de 60. Cada llamada a PutMetricData de una métrica personalizada se cobra, así que llamar más seguido a una métrica de alta resolución puede costar más. Para implementaciones nuevas, AWS recomienda publicar métricas con OpenTelemetry.\n```python\ncw = boto3.client('cloudwatch')\ncw.put_metric_data(Namespace='Shop', MetricData=[{\n  'MetricName': 'Orders', 'Value': 1, 'Unit': 'Count',\n  'Dimensions': [{'Name': 'Env', 'Value': 'prod'}]}])\n```",
+      "clave_examen": "\"Publish a business metric from code\" -> PutMetricData (síncrona, con costo por llamada) o EMF (asíncrona vía logs).",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/publishingMetrics.html"
+    },
+    {
+      "id": "mon-t5",
+      "titulo": "Embedded Metric Format (EMF)",
+      "analogia": "En vez de caminar hasta el medidor, escribes la lectura dentro de la grabación y la sala de control la saca sola y la pone en la pared.",
+      "concepto": "El formato de métricas embebidas (EMF) genera métricas personalizadas de forma asíncrona como logs escritos en CloudWatch Logs: incluyes las métricas junto con el detalle del evento y CloudWatch extrae las métricas automáticamente para graficarlas y crear alarmas; los eventos detallados se pueden consultar con Logs Insights. Un documento EMF es JSON con un objeto _aws que contiene CloudWatchMetrics, y las dimensiones y valores como miembros de la raíz. Garantiza entrega al menos una vez, así que pueden aparecer valores duplicados. AWS indica que OpenTelemetry es la ruta recomendada para nuevas cargas de trabajo.\n```json\n{\"_aws\": {\"Timestamp\": 1559748430481, \"CloudWatchMetrics\": [{\n   \"Namespace\": \"Shop\", \"Dimensions\": [[\"Env\"]],\n   \"Metrics\": [{\"Name\": \"Latency\", \"Unit\": \"Milliseconds\"}]}]},\n \"Env\": \"prod\", \"Latency\": 123, \"orderId\": \"A-17\"}\n```",
+      "clave_examen": "\"Custom metrics from Lambda without calling PutMetricData on every invocation, and keep the detailed log event\" -> EMF.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Embedded_Metric_Format.html"
+    },
+    {
+      "id": "mon-t6",
+      "titulo": "Alarmas de CloudWatch",
+      "analogia": "La sirena suena cuando el medidor pasa el límite durante el tiempo que definiste, y puede mandar un aviso o actuar sobre el recurso.",
+      "concepto": "Una alarma de métrica vigila una métrica o el resultado de una expresión matemática y realiza acciones según su valor frente a un umbral durante varios períodos; la acción puede ser enviar una notificación o hacer cambios automáticos en los recursos. Los estados son OK (dentro del umbral), ALARM (fuera del umbral) e INSUFFICIENT_DATA (no hay datos suficientes para decidir). También existen alarmas compuestas, que combinan el estado de varias alarmas.",
+      "clave_examen": "\"Alarm shows INSUFFICIENT_DATA\" -> la métrica aún no tiene datos suficientes (por ejemplo, no se publica); no es lo mismo que ALARM.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-evaluation.html"
+    },
+    {
+      "id": "mon-t7",
+      "titulo": "X-Ray: segmentos, trazas y muestreo",
+      "analogia": "El GPS apunta el trayecto del pedido en cada oficina (segmento), cada llamada dentro de la oficina (subsegmento) y arma el mapa completo del viaje.",
+      "concepto": "X-Ray recibe datos como segmentos; agrupa los segmentos de una misma solicitud en una traza y genera un service graph. Un segmento registra el nombre del recurso, la solicitud y el trabajo hecho (puede medir hasta 64 kB); los subsegmentos dan tiempos más finos y detalles de llamadas descendentes (a un servicio de AWS, una API HTTP o una base SQL) y puedes definir subsegmentos propios alrededor de funciones o líneas de código. El primer servicio agrega un encabezado de rastreo que se propaga. Por defecto el SDK registra la primera solicitud de cada segundo y el 5 % de las adicionales; puedes cambiar la regla y crear reglas por propiedades del servicio o de la solicitud. Los datos de trazas se retienen 30 días.",
+      "clave_examen": "\"Find which downstream call makes the request slow\" -> trazas de X-Ray con subsegmentos. \"Trace every request for a critical operation\" -> ajustar reglas de muestreo.",
+      "fuente": "https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html"
+    },
+    {
+      "id": "mon-t8",
+      "titulo": "X-Ray: anotaciones vs metadata",
+      "analogia": "Las anotaciones son etiquetas con las que puedes buscar el viaje en el archivo; la metadata son notas guardadas dentro del expediente, que no sirven para buscar.",
+      "concepto": "Las anotaciones son pares clave-valor simples que se indexan para usarlas con filter expressions: sirven para agrupar trazas en la consola o al llamar a GetTraceSummaries; X-Ray indexa hasta 50 anotaciones por traza. La metadata son pares clave-valor con valores de cualquier tipo (objetos y listas) que no se indexan y sirven para guardar datos en la traza que no necesitas para buscar. Ambas se agregan a cualquier segmento o subsegmento.\n```python\nfrom aws_xray_sdk.core import xray_recorder\nsub = xray_recorder.begin_subsegment('checkout')\nsub.put_annotation('customerId', 'c-123')\nxray_recorder.end_subsegment()\n```",
+      "clave_examen": "\"Search traces by customer ID\" -> anotación (indexada), no metadata.",
+      "fuente": "https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html"
+    },
+    {
+      "id": "mon-t9",
+      "titulo": "X-Ray en Lambda: Active vs PassThrough",
+      "analogia": "El taxi puede llevar su propio GPS encendido (Active) o solo pasar la señal del que lo llamó (PassThrough).",
+      "concepto": "Lambda admite dos modos de rastreo con X-Ray: con Active tracing crea automáticamente segmentos de las invocaciones y los envía a X-Ray; en PassThrough solo propaga el contexto de rastreo a los servicios descendentes. Normalmente un servicio previo, como API Gateway o una aplicación instrumentada con el SDK de X-Ray, decide si traza una solicitud y lo escribe en el encabezado de rastreo; Lambda lo usa. Si la función se ejecuta por programación o la invoca un servicio no instrumentado, activa Active tracing para que Lambda muestree y registre las invocaciones. Para registrar llamadas salientes y agregar anotaciones y metadata, incluye el SDK de X-Ray en el código. Aviso de vigencia: el 25 de febrero de 2026 los SDK y el daemon de X-Ray pasaron a modo de mantenimiento (solo parches de seguridad) y AWS recomienda migrar a OpenTelemetry.",
+      "clave_examen": "\"No traces appear for a scheduled Lambda function\" -> habilitar Active tracing; para anotaciones y llamadas salientes, instrumentar con el SDK.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-xray.html"
+    },
+    {
+      "id": "mon-t10",
+      "titulo": "CloudTrail: quién llamó a la API",
+      "analogia": "El libro de actas anota quién hizo qué y cuándo; no mide qué tan rápido va cada sistema.",
+      "concepto": "CloudTrail registra como eventos las acciones de un usuario, rol o servicio de AWS, incluidas las de la consola, la AWS CLI, los SDK y las API, para auditoría, gobierno y cumplimiento. El Event history es un registro consultable, descargable e inmutable de los últimos 90 días de eventos de administración en una Región, con búsqueda por un solo atributo. Para tu aplicación: CloudWatch responde \"qué tan rápido y qué falla\"; CloudTrail responde \"quién llamó a esta API y cuándo\".",
+      "clave_examen": "\"Who deleted the DynamoDB table?\" -> CloudTrail. \"Why is the API slow?\" -> métricas, logs y trazas.",
+      "fuente": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "mon-p1",
+      "despues_de": "mon-t1",
+      "pregunta_libre": "Desplegaste una función Lambda nueva y no aparece ningún log group en CloudWatch Logs. ¿Qué revisas primero?",
+      "respuesta": "El rol de ejecución: necesita logs:CreateLogGroup, logs:CreateLogStream y logs:PutLogEvents (por ejemplo con AWSLambdaBasicExecutionRole).",
+      "nucleo": "permisos de CloudWatch Logs del rol de ejecución"
+    },
+    {
+      "id": "mon-p2",
+      "despues_de": "mon-t3",
+      "pregunta_libre": "Quieres una alarma cuando aparezca la palabra PaymentFailed en los logs de la app sin modificar el código. ¿Cómo lo haces?",
+      "respuesta": "Un metric filter en el log group que convierta el patrón en una métrica y una alarma de CloudWatch sobre esa métrica.",
+      "nucleo": "metric filter + alarma"
+    },
+    {
+      "id": "mon-p3",
+      "despues_de": "mon-t5",
+      "pregunta_libre": "Tu Lambda publica métricas con PutMetricData en cada invocación y notas costo y latencia. ¿Qué alternativa asíncrona hay y qué conserva además de la métrica?",
+      "respuesta": "Embedded Metric Format: escribes un log JSON con la sección _aws y CloudWatch extrae las métricas; el evento detallado queda disponible para Logs Insights.",
+      "nucleo": "EMF: métricas vía logs, evento detallado consultable"
+    },
+    {
+      "id": "mon-p4",
+      "despues_de": "mon-t8",
+      "pregunta_libre": "Necesitas buscar trazas de X-Ray por customerId y además guardar el objeto completo del pedido en la traza. ¿Qué usas para cada cosa?",
+      "respuesta": "customerId como anotación (se indexa y permite filtrar) y el objeto completo como metadata (no se indexa).",
+      "nucleo": "anotación para buscar; metadata para guardar"
+    }
+  ],
+  "pares": [
+    {
+      "a": "PutMetricData",
+      "b": "Embedded Metric Format",
+      "a_es": "Llamada directa al medidor: síncrona y se cobra por llamada",
+      "b_es": "Lectura escrita dentro de la grabación: asíncrona, CloudWatch la extrae",
+      "como_distinguir": "¿Quieres una API directa? PutMetricData. ¿Métricas más el evento detallado en logs sin llamada extra? EMF."
+    },
+    {
+      "a": "Anotación de X-Ray",
+      "b": "Metadata de X-Ray",
+      "a_es": "Etiqueta indexada para buscar trazas",
+      "b_es": "Nota guardada en el expediente, no indexada",
+      "como_distinguir": "¿Vas a filtrar por ese dato? Anotación. ¿Solo guardarlo (objetos, listas)? Metadata."
+    },
+    {
+      "a": "CloudWatch",
+      "b": "CloudTrail",
+      "a_es": "Medidores, grabaciones y sirenas: rendimiento y errores de la app",
+      "b_es": "Libro de actas: quién llamó a qué API",
+      "como_distinguir": "¿Rendimiento o errores del código? CloudWatch/X-Ray. ¿Quién cambió o llamó algo? CloudTrail."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "mon-m1",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "A developer deploys a new AWS Lambda function with a custom execution role that contains only permissions to read from Amazon DynamoDB. The function runs correctly, but no log group named /aws/lambda/<function-name> appears in Amazon CloudWatch Logs. What should the developer do?",
+      "enunciado_es": "Un desarrollador despliega una función AWS Lambda nueva con un rol de ejecución personalizado que solo tiene permisos de lectura de Amazon DynamoDB. La función se ejecuta bien, pero no aparece el log group /aws/lambda/<function-name> en Amazon CloudWatch Logs. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Add logs:CreateLogGroup, logs:CreateLogStream and logs:PutLogEvents permissions to the execution role",
+        "B": "Enable active tracing in AWS X-Ray",
+        "C": "Increase the memory of the function",
+        "D": "Create a CloudTrail trail for the function"
+      },
+      "opciones_es": {
+        "A": "Agregar al rol de ejecución los permisos logs:CreateLogGroup, logs:CreateLogStream y logs:PutLogEvents",
+        "B": "Habilitar el rastreo activo en AWS X-Ray",
+        "C": "Aumentar la memoria de la función",
+        "D": "Crear un trail de CloudTrail para la función"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "custom role, no log group",
+      "explicacion": "La grabación solo llega a la sala de control si el sistema tiene permiso para enviarla.",
+      "distractores": {
+        "B": "X-Ray genera trazas, no los logs de la función.",
+        "C": "La memoria no controla el envío de logs.",
+        "D": "CloudTrail registra llamadas a API, no los logs de la aplicación."
+      },
+      "regla": "Lambda sin logs en CloudWatch -> permisos de logs en el rol de ejecución (AWSLambdaBasicExecutionRole).",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html"
+    },
+    {
+      "id": "mon-m2",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "An application writes the text PaymentFailed to its CloudWatch Logs log group whenever a payment is rejected. Operations wants to be notified when this happens more than 10 times in 5 minutes, without modifying or redeploying the application. Which solution meets this requirement?",
+      "enunciado_es": "Una aplicación escribe el texto PaymentFailed en su log group de CloudWatch Logs cada vez que se rechaza un pago. Operaciones quiere recibir un aviso cuando ocurra más de 10 veces en 5 minutos, sin modificar ni volver a desplegar la aplicación. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Create a metric filter for PaymentFailed and a CloudWatch alarm on the resulting metric",
+        "B": "Modify the code to call PutMetricData and redeploy",
+        "C": "Enable AWS X-Ray active tracing on the application",
+        "D": "Query the logs with Logs Insights every 5 minutes by hand"
+      },
+      "opciones_es": {
+        "A": "Crear un metric filter para PaymentFailed y una alarma de CloudWatch sobre la métrica resultante",
+        "B": "Modificar el código para llamar a PutMetricData y volver a desplegar",
+        "C": "Habilitar el rastreo activo de AWS X-Ray en la aplicación",
+        "D": "Consultar los logs con Logs Insights cada 5 minutos a mano"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "without modifying or redeploying",
+      "explicacion": "La frase clave de la grabación se convierte en una lectura del medidor, y la sirena se programa sobre esa lectura.",
+      "distractores": {
+        "B": "Exige cambiar y redesplegar el código, justo lo que se pide evitar.",
+        "C": "X-Ray no cuenta frases de los logs.",
+        "D": "Es manual y no envía avisos."
+      },
+      "regla": "Alarma por un patrón de texto en logs sin tocar el código -> metric filter + alarma.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html"
+    },
+    {
+      "id": "mon-m3",
+      "dominio": "DVA-4",
+      "seleccion": 2,
+      "enunciado": "A developer instruments a checkout service with the AWS X-Ray SDK. The team needs to find all traces that belong to a specific customer and to see which downstream call inside the service adds the most latency. Which TWO actions meet these requirements? (Select TWO.)",
+      "enunciado_es": "Un desarrollador instrumenta un servicio de checkout con el SDK de AWS X-Ray. El equipo necesita encontrar todas las trazas de un cliente específico y ver qué llamada descendente dentro del servicio agrega más latencia. ¿Qué DOS acciones cumplen? (Elige DOS.)",
+      "opciones": {
+        "A": "Record the customer ID as an X-Ray annotation",
+        "B": "Create subsegments around each downstream call",
+        "C": "Record the customer ID as X-Ray metadata",
+        "D": "Increase the CloudWatch Logs retention period",
+        "E": "Enable CloudTrail data events"
+      },
+      "opciones_es": {
+        "A": "Registrar el ID del cliente como anotación de X-Ray",
+        "B": "Crear subsegmentos alrededor de cada llamada descendente",
+        "C": "Registrar el ID del cliente como metadata de X-Ray",
+        "D": "Aumentar el período de retención de CloudWatch Logs",
+        "E": "Habilitar los eventos de datos de CloudTrail"
+      },
+      "correctas": [
+        "A",
+        "B"
+      ],
+      "palabra_decisiva": "find traces by customer, latency per downstream call",
+      "explicacion": "La etiqueta indexada permite buscar el viaje del cliente y los subsegmentos muestran cuánto tardó cada oficina dentro del recorrido.",
+      "distractores": {
+        "C": "La metadata no se indexa, así que no sirve para buscar trazas.",
+        "D": "La retención de logs no afecta a la búsqueda de trazas.",
+        "E": "CloudTrail audita llamadas a API; no mide latencia de tu código."
+      },
+      "regla": "Buscar trazas por un dato -> anotación; ver el tiempo de cada llamada -> subsegmentos.",
+      "fuente": "https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html"
+    },
+    {
+      "id": "mon-m4",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "A Lambda function runs on an Amazon EventBridge schedule. The team added the X-Ray SDK to the code to see its outgoing calls, but no traces for the function appear in X-Ray. What should the developer do?",
+      "enunciado_es": "Una función Lambda se ejecuta con una programación de Amazon EventBridge. El equipo agregó el SDK de X-Ray al código para ver sus llamadas salientes, pero no aparece ninguna traza de la función en X-Ray. ¿Qué debe hacer el desarrollador?",
+      "opciones": {
+        "A": "Enable active tracing on the function",
+        "B": "Set the tracing mode to PassThrough",
+        "C": "Add a CloudWatch metric filter",
+        "D": "Increase the function timeout"
+      },
+      "opciones_es": {
+        "A": "Habilitar el rastreo activo (Active tracing) en la función",
+        "B": "Establecer el modo de rastreo en PassThrough",
+        "C": "Agregar un metric filter de CloudWatch",
+        "D": "Aumentar el timeout de la función"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "scheduled function, no traces",
+      "explicacion": "Nadie corriente arriba decide si se traza el viaje, así que el taxi debe llevar su propio GPS encendido.",
+      "distractores": {
+        "B": "PassThrough solo propaga el contexto; no crea segmentos de la invocación.",
+        "C": "Un metric filter no genera trazas.",
+        "D": "El timeout no controla el rastreo."
+      },
+      "regla": "Función programada o invocada por un servicio no instrumentado -> Active tracing (y el SDK para llamadas salientes).",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-xray.html"
+    },
+    {
+      "id": "mon-m5",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "A Lambda function handles thousands of invocations per minute. The team wants to publish a custom latency metric with an environment dimension and to keep the detailed event, including the order ID, for troubleshooting. They want to avoid a synchronous CloudWatch API call on every invocation. Which approach should the developer use?",
+      "enunciado_es": "Una función Lambda atiende miles de invocaciones por minuto. El equipo quiere publicar una métrica personalizada de latencia con una dimensión de ambiente y conservar el evento detallado, incluido el ID del pedido, para diagnóstico. Quieren evitar una llamada síncrona a la API de CloudWatch en cada invocación. ¿Qué enfoque debe usar el desarrollador?",
+      "opciones": {
+        "A": "Write log events in Embedded Metric Format so CloudWatch extracts the metric",
+        "B": "Call PutMetricData inside the handler for every invocation",
+        "C": "Enable CloudTrail management events",
+        "D": "Add an annotation to each X-Ray segment and alarm on it"
+      },
+      "opciones_es": {
+        "A": "Escribir eventos de log en formato de métricas embebidas (EMF) para que CloudWatch extraiga la métrica",
+        "B": "Llamar a PutMetricData dentro del handler en cada invocación",
+        "C": "Habilitar los eventos de administración de CloudTrail",
+        "D": "Agregar una anotación a cada segmento de X-Ray y crear una alarma sobre ella"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "avoid a synchronous API call, keep the detailed event",
+      "explicacion": "La lectura viaja escrita dentro de la grabación: la sala de control la extrae sola y el detalle sigue disponible para consultas.",
+      "distractores": {
+        "B": "Es una llamada síncrona por invocación, justo lo que se quiere evitar, y se cobra por llamada.",
+        "C": "CloudTrail no publica métricas de latencia de tu código.",
+        "D": "Las anotaciones sirven para buscar trazas, no para crear métricas de CloudWatch."
+      },
+      "regla": "Métricas personalizadas asíncronas con el evento detallado -> EMF (logs que CloudWatch convierte en métricas).",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Embedded_Metric_Format.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "iac-plataforma",
+    "pregunta": "Ya tienes tu aplicación observable. Para repetir el mismo montaje (funciones, permisos de logs, alarmas) en cada ambiente sin hacer clic a mano, ¿qué plano o plantilla describirías en código y qué herramienta la construye y la despliega?"
+  },
+  "reglas": [
+    "Lambda envía logs a /aws/lambda/<función> solo si el rol tiene logs:CreateLogGroup, CreateLogStream y PutLogEvents (AWSLambdaBasicExecutionRole).",
+    "Logs en JSON + Logs Insights (fields, filter, stats, sort, limit); rango de tiempo y log groups lo más estrechos posible.",
+    "Alarma por un patrón de texto sin tocar el código -> metric filter + alarma; estados OK, ALARM, INSUFFICIENT_DATA.",
+    "PutMetricData = API síncrona con costo por llamada; EMF = métricas vía logs (asíncrono) con el evento detallado; para nuevas cargas AWS recomienda OpenTelemetry.",
+    "X-Ray: segmentos y subsegmentos forman la traza; anotación = indexada para buscar (hasta 50 por traza); metadata = no indexada.",
+    "Lambda + X-Ray: Active crea segmentos, PassThrough solo propaga; función programada o de servicio no instrumentado -> Active tracing; SDK en modo mantenimiento desde 25/02/2026.",
+    "Muestreo por defecto: primera solicitud de cada segundo y 5 % del resto; se ajusta con reglas; trazas retenidas 30 días.",
+    "CloudTrail = quién llamó a la API (Event history 90 días de eventos de administración por Región); CloudWatch/X-Ray = rendimiento y causa raíz."
+  ],
+  "elementos_nuevos": {
+    "Logging estructurado (JSON)": "Grabaciones con campos fijos en cada línea para que la sala de control pueda buscar y contar por campo",
+    "Logs Insights": "La consola de búsqueda que hace preguntas a las grabaciones (filtrar, contar, ordenar) en segundos",
+    "Embedded Metric Format (EMF)": "La lectura del medidor escrita dentro de la grabación para que la sala de control la extraiga sola",
+    "PutMetricData": "Caminar hasta el medidor propio y anotar tú mismo la lectura en la pared de la sala de control",
+    "Segmento y subsegmento de X-Ray": "La parada del GPS en cada oficina y cada llamada que se hizo dentro de la oficina",
+    "Anotación de X-Ray": "Etiqueta indexada con la que se busca el viaje en el archivo",
+    "Metadata de X-Ray": "Nota guardada en el expediente del viaje que no sirve para buscar",
+    "Active tracing / PassThrough": "El taxi lleva su propio GPS encendido / solo pasa la señal del que lo llamó",
+    "Muestreo (sampling)": "Decidir qué viajes se siguen con el GPS: el primero de cada segundo y una fracción del resto"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain4.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/MonitoringLogData.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/publishingMetrics.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Embedded_Metric_Format.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Embedded_Metric_Format_Specification.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Alarms.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarm-evaluation.html",
+    "https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html",
+    "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-python-subsegments.html",
+    "https://docs.aws.amazon.com/xray/latest/devguide/xray-services-lambda.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/services-xray.html",
+    "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html"
+  ]
+}

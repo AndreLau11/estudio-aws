@@ -1,0 +1,354 @@
+{
+  "modulo": "lambda",
+  "examen": "CLF",
+  "orden": 8,
+  "titulo": "Serverless: Lambda",
+  "imagen": "Taxi",
+  "dominios": ["CLF-3", "CLF-2"],
+  "objetivo": "Reconocer cuando conviene AWS Lambda frente a EC2, como se cobra, y que parte del servicio administra AWS y cual es tuya.",
+  "tareas_guia": [
+    "3.3 Identificar servicios de computo de AWS: reconocer el uso apropiado de las opciones de computo serverless (por ejemplo, AWS Fargate, Lambda)",
+    "3.3 Reconocer que el auto scaling provee elasticidad",
+    "Lista in-scope (Serverless): AWS Lambda y AWS Fargate"
+  ],
+  "calentamiento": [
+    {
+      "id": "lambda-c1",
+      "pregunta": "Necesitas llegar a un lugar una sola vez. ¿Que te conviene mas: pagar por todo el dia un carro alquilado o pagar solo el trayecto?",
+      "opciones": {"A": "El carro todo el dia", "B": "Solo el trayecto", "C": "Comprar un carro"},
+      "correctas": ["B"],
+      "explicacion": "Pagar solo el trayecto es la logica del taxi (Lambda): pagas mientras el viaje ocurre, no por tener el vehiculo parado."
+    },
+    {
+      "id": "lambda-c2",
+      "pregunta": "Llamas a un taxi que estaba apagado y el conductor tiene que arrancar el motor antes de salir. ¿Que le pasa a tu viaje?",
+      "opciones": {"A": "Sale un poco mas tarde", "B": "Se cancela siempre", "C": "Sale mas rapido que nunca"},
+      "correctas": ["A"],
+      "explicacion": "Ese retraso inicial es el arranque en frio (cold start): el taxi apagado tarda un poco mas en salir la primera vez."
+    },
+    {
+      "id": "lambda-c3",
+      "pregunta": "Una tienda online no tolera ni un segundo extra de espera. ¿Que le conviene tener en la parada?",
+      "opciones": {"A": "Taxis apagados", "B": "Taxis esperando con el motor encendido", "C": "Ningun taxi"},
+      "correctas": ["B"],
+      "explicacion": "Taxis esperando con el motor encendido es provisioned concurrency: ya estan listos, asi que casi no hay espera inicial."
+    },
+    {
+      "id": "lambda-c4",
+      "pregunta": "En un taxi, ¿quien se encarga del mantenimiento del vehiculo, la gasolina y de poner mas taxis en la calle cuando hay mucha gente?",
+      "opciones": {"A": "Tu", "B": "La empresa de taxis", "C": "El pasajero de al lado"},
+      "correctas": ["B"],
+      "explicacion": "La empresa de taxis (AWS) administra la flota. Tu solo dices a donde ir (tu codigo) y quien puede subir (permisos)."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "lambda-t1",
+      "titulo": "Que es Lambda: un viaje en taxi",
+      "analogia": "Con un taxi no compras ni mantienes un carro: pides un viaje, llegas y listo. Una funcion Lambda es un viaje en taxi: AWS pone el vehiculo y el conductor, tu pones el destino (tu codigo).",
+      "concepto": "AWS Lambda es un servicio de computo serverless: ejecuta tu codigo sin que aprovisiones ni administres servidores. Lambda se encarga del mantenimiento de la infraestructura, la capacidad, el escalado y los parches. Escribes una funcion, la conectas a un disparador (por ejemplo API Gateway, S3, SQS o EventBridge) y Lambda la ejecuta cuando llega el evento.",
+      "clave_examen": "'Run code without provisioning or managing servers' / 'event-driven' / 'serverless compute' = Lambda.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
+    },
+    {
+      "id": "lambda-t2",
+      "titulo": "Como se cobra: solo el trayecto",
+      "analogia": "El taximetro cuenta los viajes pedidos y cuanto duro cada trayecto. Si el taxi pasa horas parado sin pasajeros, no pagas nada por ese tiempo. Un taxi mas grande (mas memoria) cuesta mas por segundo.",
+      "concepto": "Lambda se cobra por numero de solicitudes (requests) y por duracion, medida en GB-segundo segun la memoria que configures. La memoria va de 128 MB a 10,240 MB y la CPU crece en proporcion a la memoria. La capa gratuita incluye un millon de solicitudes y 400,000 GB-segundo por mes. No pagas cuando la funcion no se ejecuta.",
+      "clave_examen": "'Pay only for the compute time you consume' / 'no charge when code is not running' = Lambda. Se cobra por solicitudes + duracion, no por servidor encendido.",
+      "fuente": "https://aws.amazon.com/lambda/pricing/"
+    },
+    {
+      "id": "lambda-t3",
+      "titulo": "Limites del viaje: duracion, memoria y asiento trasero",
+      "analogia": "Ningun viaje en taxi puede durar para siempre: hay un tope de tiempo. El asiento trasero (/tmp) sirve para dejar cosas durante el viaje, pero no cuentes con que sigan ahi cuando llegue el siguiente cliente.",
+      "concepto": "Lambda esta pensada para tareas de corta duracion que no conservan estado entre invocaciones. Segun la documentacion vigente, el tiempo maximo por invocacion es de 1,800 segundos (30 minutos); en material mas antiguo veras 15 minutos. La memoria llega hasta 10,240 MB y /tmp ofrece entre 512 MB y 10,240 MB. El contenido de /tmp puede reutilizarse como cache transitoria, pero no es almacenamiento duradero.",
+      "clave_examen": "Si el trabajo dura horas o corre de forma continua, Lambda no es la opcion: piensa en EC2 o contenedores. Si el enunciado da un numero de minutos, usa el de la documentacion vigente.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+    },
+    {
+      "id": "lambda-t4",
+      "titulo": "Cold start y provisioned concurrency",
+      "analogia": "El taxi que estaba apagado tiene que arrancar el motor: ese es el cold start. Si el taxi ya estaba tibio de un viaje reciente, sale casi de inmediato (warm start). Si necesitas respuesta pareja siempre, pides taxis esperando con el motor encendido.",
+      "concepto": "Cuando Lambda no tiene un entorno de ejecucion listo, descarga tu codigo, arranca el entorno y corre el codigo de inicializacion: eso es el cold start y suma latencia. Si llega otra solicitud, Lambda puede reutilizar el entorno (warm start). Para tiempos de inicio predecibles, la documentacion recomienda provisioned concurrency, que pre-inicializa entornos de ejecucion.",
+      "clave_examen": "'Reduce cold start latency' / 'consistent low latency' = provisioned concurrency.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html"
+    },
+    {
+      "id": "lambda-t5",
+      "titulo": "Concurrencia: taxis apartados vs taxis encendidos",
+      "analogia": "La concurrencia es cuantos taxis andan al mismo tiempo. Los taxis apartados solo para una ruta (reserved concurrency) garantizan cupo y ponen un tope a esa ruta. Los taxis esperando con el motor encendido (provisioned concurrency) eliminan la espera inicial.",
+      "concepto": "Reserved concurrency reserva y a la vez limita cuantas instancias concurrentes puede usar una funcion; configurarla no tiene costo adicional. Provisioned concurrency mantiene entornos pre-inicializados para respuesta inmediata y si genera cargos adicionales. El limite por defecto de ejecuciones concurrentes de la cuenta es 1,000 por Region y se puede aumentar.",
+      "clave_examen": "Reservar cupo o limitar una funcion = reserved (gratis). Evitar cold starts = provisioned (con costo).",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html"
+    },
+    {
+      "id": "lambda-t6",
+      "titulo": "Invocacion sincrona vs asincrona, y a donde se avisa",
+      "analogia": "En la invocacion sincrona te subes al taxi y esperas hasta llegar. En la asincrona entregas un paquete, el taxi sale y te vas sin esperar. Si el viaje falla, un aviso va a la central (destination) o al cajon de paquetes no entregados (DLQ).",
+      "concepto": "Con invocacion sincrona esperas a que la funcion procese y devuelva la respuesta. Con invocacion asincrona, Lambda pone el evento en cola y responde de inmediato; Lambda reintenta automaticamente los errores. Los registros de invocaciones asincronas pueden ir a un destino (SQS, SNS, S3 solo en fallo, otra funcion Lambda o EventBridge) o a una dead-letter queue (SQS o SNS) para los eventos descartados.",
+      "clave_examen": "'Capture failed events' = destination o dead-letter queue. Sincrona = esperas respuesta; asincrona = respuesta inmediata.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html"
+    },
+    {
+      "id": "lambda-t7",
+      "titulo": "Layers: equipo que ya viene en toda la flota",
+      "analogia": "Los layers son el equipo que ya viene instalado en todos los taxis de la flota (radio, GPS): no hay que meterlo de nuevo en cada viaje ni en cada taxi.",
+      "concepto": "Un layer es un archivo .zip con codigo o datos adicionales, normalmente librerias de dependencias. Sirven para reducir el tamano del paquete de despliegue, separar la logica de las dependencias y compartir dependencias entre varias funciones. Puedes usar hasta cinco layers por funcion.",
+      "clave_examen": "'Share libraries across multiple functions' = Lambda layers.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/chapter-layers.html"
+    },
+    {
+      "id": "lambda-t8",
+      "titulo": "Lambda en VPC: el taxi con pase al condominio",
+      "analogia": "Por defecto el taxi anda por la calle publica. Si necesita entrar al condominio (VPC) a recoger algo de una casa interior (subred privada), necesita un pase para entrar.",
+      "concepto": "Por defecto una funcion Lambda tiene acceso a internet publico. Si la conectas a una VPC a traves de subredes privadas, puede llegar a recursos dentro de esa VPC (por ejemplo una base de datos RDS), pero solo a lo que esa VPC permita: para salir a internet hay que configurar la red. Conectar la funcion a una subred publica no le da acceso a internet.",
+      "clave_examen": "'Lambda needs to reach a private database' = conectar la funcion a la VPC (subredes privadas + security group).",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html"
+    },
+    {
+      "id": "lambda-t9",
+      "titulo": "Taxi o carro alquilado: cuando elegir cada uno",
+      "analogia": "Para un trayecto corto y ocasional pides un taxi. Para algo largo, constante o con control total del vehiculo conviene el carro alquilado (EC2). El taxi no te deja revisar el motor; en el carro alquilado tu pones las actualizaciones y decides todo.",
+      "concepto": "Lambda esta disenada para tareas de corta duracion y basadas en eventos; Lambda administra servidores, parches, capacidad y escalado. Con EC2 (IaaS) administras tu el sistema operativo, los parches y la configuracion. En ambos casos sigues siendo responsable de tu codigo, tus datos y los permisos IAM; en servicios abstractos como Lambda, AWS opera la infraestructura y el sistema operativo.",
+      "clave_examen": "Corto + por evento + sin servidores = Lambda. Largo/constante o control del sistema operativo = EC2.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "lambda-p1",
+      "despues_de": "lambda-t2",
+      "pregunta_libre": "¿Por cuales dos conceptos se cobra Lambda y cuando no pagas nada?",
+      "respuesta": "Se cobra por numero de solicitudes y por duracion (GB-segundo, segun la memoria configurada). No pagas cuando la funcion no se esta ejecutando.",
+      "nucleo": "Solicitudes + duracion; nada si no corre"
+    },
+    {
+      "id": "lambda-p2",
+      "despues_de": "lambda-t4",
+      "pregunta_libre": "¿Que es un cold start y que opcion reduce ese retraso?",
+      "respuesta": "Es el tiempo extra que tarda Lambda en preparar un entorno de ejecucion nuevo la primera vez. Provisioned concurrency lo reduce al tener entornos ya inicializados.",
+      "nucleo": "Retraso al preparar entorno nuevo; provisioned concurrency"
+    },
+    {
+      "id": "lambda-p3",
+      "despues_de": "lambda-t5",
+      "pregunta_libre": "Entre reserved concurrency y provisioned concurrency, ¿cual tiene cargo adicional y cual limita a la funcion?",
+      "respuesta": "Provisioned concurrency tiene cargo adicional. Reserved concurrency no tiene costo y ademas pone un tope a cuanto puede escalar la funcion.",
+      "nucleo": "Provisioned = costo extra; reserved = gratis y con tope"
+    },
+    {
+      "id": "lambda-p4",
+      "despues_de": "lambda-t9",
+      "pregunta_libre": "Un proceso corre de forma continua durante horas. ¿Lambda o EC2, y por que?",
+      "respuesta": "EC2 (o contenedores): Lambda esta pensada para tareas cortas con limite de duracion por invocacion.",
+      "nucleo": "EC2; Lambda tiene limite de duracion"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Lambda",
+      "b": "EC2",
+      "a_es": "Taxi: pagas solo el trayecto, AWS pone el vehiculo",
+      "b_es": "Carro alquilado: lo manejas y mantienes tu mientras lo tengas",
+      "como_distinguir": "¿Tarea corta por evento sin servidores (Lambda) o algo largo/constante con control del sistema operativo (EC2)?"
+    },
+    {
+      "a": "Reserved concurrency",
+      "b": "Provisioned concurrency",
+      "a_es": "Taxis apartados solo para una ruta: garantizan cupo y ponen tope (sin costo)",
+      "b_es": "Taxis esperando con el motor encendido: sin espera inicial (con costo)",
+      "como_distinguir": "¿Quiero reservar o limitar cupo (reserved) o evitar cold starts (provisioned)?"
+    },
+    {
+      "a": "Invocacion sincrona",
+      "b": "Invocacion asincrona",
+      "a_es": "Esperas en el taxi hasta llegar",
+      "b_es": "Mandas un paquete y te vas sin esperar",
+      "como_distinguir": "¿Necesito la respuesta ahora (sincrona) o basta con que se procese despues (asincrona)?"
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "lambda-m1",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "A company wants to run code automatically each time a new image is uploaded to an Amazon S3 bucket. The company does not want to provision or manage any servers and wants to pay only for the compute time used. Which AWS service should the company use?",
+      "enunciado_es": "Una empresa quiere ejecutar código automáticamente cada vez que se carga una nueva imagen en un bucket de Amazon S3. La empresa no quiere aprovisionar ni administrar ningún servidor y quiere pagar solo por el tiempo de cómputo utilizado. ¿Qué servicio de AWS debería usar la empresa?",
+      "opciones": {
+        "A": "Amazon EC2",
+        "B": "AWS Lambda",
+        "C": "Amazon Lightsail",
+        "D": "AWS Elastic Beanstalk"
+      },
+      "opciones_es": {
+        "A": "Amazon EC2",
+        "B": "AWS Lambda",
+        "C": "Amazon Lightsail",
+        "D": "AWS Elastic Beanstalk"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "each time ... uploaded / not provision or manage servers / pay only for compute time",
+      "explicacion": "Un evento (subir una imagen) dispara un viaje de taxi (Lambda): no hay vehiculo que mantener y pagas solo el trayecto.",
+      "distractores": {
+        "A": "El carro alquilado (EC2) te obliga a administrar el servidor y se cobra mientras esta encendido.",
+        "C": "Lightsail es un paquete mensual todo incluido para sitios y aplicaciones, no un servicio por evento.",
+        "D": "Elastic Beanstalk despliega una aplicacion web sobre servidores que AWS aprovisiona; no corre codigo solo por evento."
+      },
+      "regla": "Codigo por evento + sin servidores + pago por uso -> Lambda; contraste: servidor constante o con control del sistema operativo = EC2.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
+    },
+    {
+      "id": "lambda-m2",
+      "dominio": "CLF-4",
+      "seleccion": 2,
+      "enunciado": "Which TWO factors determine the cost of running an AWS Lambda function? (Select TWO)",
+      "enunciado_es": "¿Cuáles DOS factores determinan el costo de ejecutar una función de AWS Lambda? (Elige DOS)",
+      "opciones": {
+        "A": "The number of requests to the function",
+        "B": "The duration of execution, based on the memory configured",
+        "C": "The number of hours the function exists without being invoked",
+        "D": "The cost of patching the underlying servers",
+        "E": "The number of Availability Zones the function uses"
+      },
+      "opciones_es": {
+        "A": "El número de solicitudes a la función",
+        "B": "La duración de la ejecución, según la memoria configurada",
+        "C": "El número de horas que la función existe sin ser invocada",
+        "D": "El costo de aplicar parches a los servidores subyacentes",
+        "E": "El número de Availability Zones que usa la función"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "determine the cost",
+      "explicacion": "El taximetro cuenta los viajes pedidos (solicitudes) y cuanto duro cada trayecto segun el tamano del taxi (duracion con memoria configurada).",
+      "distractores": {
+        "C": "Un taxi parado sin pasajeros no genera cobro: no pagas por el tiempo en que la funcion no se ejecuta.",
+        "D": "El mantenimiento de la flota lo hace la empresa de taxis (AWS), no se te cobra por separado.",
+        "E": "El cobro no depende de cuantas zonas de disponibilidad use la funcion."
+      },
+      "regla": "Lambda se cobra por solicitudes + duracion (GB-segundo); contraste: EC2 se cobra por tiempo de instancia encendida.",
+      "fuente": "https://aws.amazon.com/lambda/pricing/"
+    },
+    {
+      "id": "lambda-m3",
+      "dominio": "CLF-2",
+      "seleccion": 1,
+      "enunciado": "Under the AWS shared responsibility model, which task is the customer's responsibility when using AWS Lambda?",
+      "enunciado_es": "Según el modelo de responsabilidad compartida de AWS, ¿qué tarea es responsabilidad del cliente al usar AWS Lambda?",
+      "opciones": {
+        "A": "Patching the operating system of the underlying servers",
+        "B": "Provisioning and scaling the underlying compute capacity",
+        "C": "Writing the function code and managing the IAM permissions for the function",
+        "D": "Maintaining the physical data center hardware"
+      },
+      "opciones_es": {
+        "A": "Aplicar parches al sistema operativo de los servidores subyacentes",
+        "B": "Aprovisionar y escalar la capacidad de cómputo subyacente",
+        "C": "Escribir el código de la función y administrar los permisos de IAM de la función",
+        "D": "Mantener el hardware físico del centro de datos"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "customer's responsibility ... Lambda",
+      "explicacion": "La empresa de taxis cuida los vehiculos, el mantenimiento y la flota. Tu eres responsable de a donde vas (tu codigo) y de quien puede subir (permisos IAM).",
+      "distractores": {
+        "A": "Los parches del sistema operativo subyacente los maneja Lambda; es el mantenimiento de la flota.",
+        "B": "Lambda administra la capacidad y el escalado por ti.",
+        "D": "El hardware del centro de datos siempre es de AWS."
+      },
+      "regla": "En Lambda: codigo, datos y permisos IAM -> cliente; servidores, parches, capacidad y escalado -> AWS.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
+    },
+    {
+      "id": "lambda-m4",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "A company runs a latency-sensitive web application backed by AWS Lambda. Users notice slow responses when the function has not been invoked for a while. Which Lambda feature reduces this startup latency?",
+      "enunciado_es": "Una empresa ejecuta una aplicación web sensible a la latencia respaldada por AWS Lambda. Los usuarios notan respuestas lentas cuando la función no ha sido invocada durante un tiempo. ¿Qué característica de Lambda reduce esta latencia de inicio?",
+      "opciones": {
+        "A": "Lambda layers",
+        "B": "Reserved concurrency",
+        "C": "Provisioned concurrency",
+        "D": "Dead-letter queues"
+      },
+      "opciones_es": {
+        "A": "Lambda layers",
+        "B": "Reserved concurrency",
+        "C": "Provisioned concurrency",
+        "D": "Dead-letter queues"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "startup latency / not invoked for a while",
+      "explicacion": "Taxis esperando con el motor encendido (provisioned concurrency) eliminan el arranque en frio del taxi que estaba apagado.",
+      "distractores": {
+        "A": "Los layers son equipo compartido de la flota; reducen el tamano del paquete, no el arranque en frio como funcion principal.",
+        "B": "Los taxis apartados (reserved) garantizan cupo y ponen tope, pero no pre-inicializan los entornos.",
+        "D": "El cajon de cartas no entregadas (DLQ) guarda eventos fallidos; no acelera el arranque."
+      },
+      "regla": "Reducir cold starts -> provisioned concurrency (con costo); contraste: reserved concurrency = cupo/tope sin costo.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html"
+    },
+    {
+      "id": "lambda-m5",
+      "dominio": "CLF-3",
+      "seleccion": 1,
+      "enunciado": "A company has a data-processing job that runs continuously for several hours on a single machine and needs full control of the operating system. Which AWS service is the MOST appropriate?",
+      "enunciado_es": "Una empresa tiene un trabajo de procesamiento de datos que se ejecuta de forma continua durante varias horas en una sola máquina y necesita control total del sistema operativo. ¿Qué servicio de AWS es el MÁS apropiado?",
+      "opciones": {
+        "A": "AWS Lambda",
+        "B": "Amazon EC2",
+        "C": "Amazon EventBridge",
+        "D": "AWS Step Functions"
+      },
+      "opciones_es": {
+        "A": "AWS Lambda",
+        "B": "Amazon EC2",
+        "C": "Amazon EventBridge",
+        "D": "AWS Step Functions"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "continuously for several hours / full control of the operating system",
+      "explicacion": "Un trayecto de horas con control total del vehiculo pide el carro alquilado (EC2). El taxi esta pensado para viajes cortos y por evento.",
+      "distractores": {
+        "A": "Lambda tiene un limite de duracion por invocacion y esta pensada para tareas cortas.",
+        "C": "EventBridge enruta eventos; no ejecuta el trabajo.",
+        "D": "Step Functions coordina pasos de un flujo; no es el servidor donde corre el proceso."
+      },
+      "regla": "Largo o constante + control del sistema operativo -> EC2; corto y por evento -> Lambda.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "contenedores",
+    "pregunta": "Si en un puerto de carga todo viaja en contenedores estandar, ¿quien administra los barcos y quien te pone el barco ya listo?"
+  },
+  "reglas": [
+    "Codigo corto por evento, sin servidores y pago por uso -> Lambda; contraste: tarea larga o constante = EC2.",
+    "Lambda se cobra por solicitudes + duracion (GB-segundo); sin ejecucion no hay cobro; contraste: EC2 cobra por tiempo encendida.",
+    "Reducir cold start -> provisioned concurrency (con costo); reservar o limitar cupo -> reserved concurrency (gratis).",
+    "Compartir librerias entre funciones -> layers (hasta 5 por funcion).",
+    "Eventos fallidos de invocacion asincrona -> destination o dead-letter queue.",
+    "Responsabilidad en Lambda: codigo, datos y permisos IAM -> cliente; servidores, parches, capacidad y escalado -> AWS."
+  ],
+  "elementos_nuevos": {
+    "Disparador (trigger / event source)": "Quien llama a la central pidiendo el taxi: una subida a S3, una peticion de la ventanilla de API Gateway, un mensaje del apartado postal SQS",
+    "Memoria configurada": "Tamano del taxi: mas grande trae mas motor (CPU) y cobra mas por segundo",
+    "Rol de ejecucion (execution role)": "Credencial de la empresa de taxis que dice a que lugares puede entrar el taxi",
+    "Entorno de ejecucion reutilizado (warm start)": "Taxi que sigue con el motor tibio despues de un viaje y sale casi de inmediato al siguiente cliente",
+    "Capa gratuita de Lambda": "Un millon de viajes y 400,000 GB-segundo de trayecto gratis cada mes",
+    "Event source mapping": "Un despachador que revisa un lote de pedidos pendientes (cola o flujo) y manda un taxi con todo el lote"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02-domain3.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/clf-02-in-scope-services.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+    "https://aws.amazon.com/lambda/pricing/",
+    "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/lambda-invocation.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/chapter-layers.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html",
+    "https://aws.amazon.com/compliance/shared-responsibility-model/"
+  ]
+}

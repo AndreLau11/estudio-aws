@@ -1,0 +1,397 @@
+{
+  "modulo": "s3",
+  "examen": "DVA",
+  "orden": 8,
+  "titulo": "S3 para el desarrollador: presigned URLs, multipart, eventos, errores y cifrado",
+  "imagen": "Bodega de casilleros",
+  "dominios": ["DVA-1", "DVA-2"],
+  "objetivo": "Usar S3 desde el código: dar acceso temporal con presigned URLs, subir y listar objetos grandes, reaccionar a eventos, interpretar 403, 404 y 503, y elegir el cifrado que exige cada caso.",
+  "tareas_guia": [
+    "Task 1.1 Desarrollar código para aplicaciones en AWS: S3 Event Notifications, SDK/API, paginación y reintentos",
+    "Task 1.3 Almacenes de datos: ciclo de vida (S3 Lifecycle, versionado, retención) y patrones de acceso",
+    "Task 2.1 Autenticación y autorización: presigned URLs",
+    "Task 2.2 Cifrado: SSE-S3, SSE-KMS, SSE-C y claves"
+  ],
+  "calentamiento": [
+    {
+      "id": "s3-c1",
+      "pregunta": "Quieres que alguien abra un solo casillero de tu bodega durante unos minutos sin darle una credencial. ¿Qué le das?",
+      "opciones": {
+        "A": "Un pase temporal para un solo casillero (presigned URL)",
+        "B": "La llave maestra de la bodega",
+        "C": "Abrir toda la bodega al público"
+      },
+      "correctas": ["A"],
+      "explicacion": "El presigned URL es el pase temporal para un solo casillero: caduca y no abre nada más."
+    },
+    {
+      "id": "s3-c2",
+      "pregunta": "Alguien tira una caja de una bodega con versionado. ¿Qué pasa con la caja original?",
+      "opciones": {
+        "A": "Se destruye en el acto",
+        "B": "Queda debajo de una etiqueta de 'tirada' (delete marker) y se puede recuperar",
+        "C": "Se manda a otra ciudad"
+      },
+      "correctas": ["B"],
+      "explicacion": "Con versionado, borrar agrega un delete marker; la versión anterior sigue debajo."
+    },
+    {
+      "id": "s3-c3",
+      "pregunta": "Quieres que cada vez que llegue una caja nueva se avise automáticamente a un taxi (Lambda). ¿Qué usas?",
+      "opciones": {
+        "A": "Notificaciones de eventos de S3",
+        "B": "Un empleado que revisa la bodega cada hora",
+        "C": "Un letrero en la puerta"
+      },
+      "correctas": ["A"],
+      "explicacion": "Las notificaciones de eventos avisan a SQS, SNS, Lambda o EventBridge cuando cambia una caja."
+    },
+    {
+      "id": "s3-c4",
+      "pregunta": "Tienes una caja enorme que no cabe de un solo viaje. ¿Cómo la mandas?",
+      "opciones": {
+        "A": "En varias partes (multipart upload)",
+        "B": "Cortándola y tirando lo que sobre",
+        "C": "No se puede mandar"
+      },
+      "correctas": ["A"],
+      "explicacion": "El multipart upload manda la caja en varias partes que la bodega reensambla al final."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "s3-t1",
+      "titulo": "PutObject y GetObject: lo que el código debe esperar",
+      "analogia": "Apenas el casillero confirma que recibió la caja, cualquier lectura posterior ve la caja nueva.",
+      "concepto": "S3 ofrece consistencia fuerte de lectura tras escritura para PUT y DELETE de objetos en todas las regiones: tras una escritura exitosa (nueva o que sobrescribe) o un borrado, la lectura siguiente ve el resultado. No hace falta esperar ni reintentar una lectura para 'dar tiempo' a que se propague.\n```python\ns3.put_object(Bucket='b', Key='k', Body=b'v2')\nbody = s3.get_object(Bucket='b', Key='k')['Body'].read()  # b'v2'\n```",
+      "clave_examen": "'Application reads stale data right after an overwrite' no es un problema de S3: tiene consistencia fuerte; busca un caché o un error en el código.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html"
+    },
+    {
+      "id": "s3-t2",
+      "titulo": "Presigned URL: quién firma y cuándo caduca",
+      "analogia": "El pase temporal para un solo casillero vale lo que valga el gafete de quien lo firmó, aunque el pase diga una fecha más lejana.",
+      "concepto": "Una presigned URL da acceso por tiempo limitado a un objeto sin cambiar la bucket policy. Al crearla se indican tus credenciales, el bucket, la clave del objeto, el método HTTP (GET, PUT, HEAD…) y el tiempo de expiración. Cualquiera con credenciales válidas puede crearla, pero solo funciona si quien la firma tiene permiso para esa operación. Con un usuario IAM vale hasta 7 días (Signature Version 4); con credenciales temporales no puede durar más que ellas: con un rol caduca cuando termina la sesión del rol aunque pidas más tiempo (con el rol de una instancia EC2, típicamente 6 horas).\n```python\nurl = s3.generate_presigned_url('get_object',\n    Params={'Bucket': 'b', 'Key': 'k'}, ExpiresIn=900)\n```",
+      "clave_examen": "'Presigned URL stops working before the expiration' -> se firmó con credenciales temporales que vencieron antes. 'Access denied with a valid URL' -> quien firmó no tenía permiso.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html"
+    },
+    {
+      "id": "s3-t3",
+      "titulo": "Presigned URL para subir",
+      "analogia": "El mismo pase, pero para dejar una caja en un casillero concreto en lugar de sacarla.",
+      "concepto": "Para subir, la presigned URL se crea con el método PUT. El cliente envía el objeto con esa URL; si ya existía un objeto con esa clave, S3 lo reemplaza. La URL puede usarse varias veces hasta que expire. Para verificar la integridad de la carga se pueden usar sumas de verificación; las URL creadas con Signature Version 4 admiten más algoritmos que las de Signature Version 2 (que solo admiten MD5).",
+      "clave_examen": "'Browser must upload a file directly to S3 without AWS credentials' -> presigned URL con PUT generada por el backend; no abrir el bucket al público.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html"
+    },
+    {
+      "id": "s3-t4",
+      "titulo": "Multipart upload: límites y limpieza",
+      "analogia": "Una caja enorme se manda en varias partes; si el viaje se abandona, las partes ya dejadas siguen ocupando espacio hasta que alguien las retire.",
+      "concepto": "En un multipart upload cada parte lleva un número de 1 a 10,000 (no tienen que ser consecutivos), el tamaño de parte va de 5 MiB a 5 GiB (la última parte no tiene mínimo) y el tamaño máximo de objeto es 48.8 TiB. Los uploads incompletos siguen almacenando partes: AWS recomienda una regla de Lifecycle con la acción AbortIncompleteMultipartUpload para eliminarlos después de un número de días, y abortar el upload borra las partes y deja de generar cargos.",
+      "clave_examen": "'Storage cost grows because of failed large uploads' -> regla de Lifecycle AbortIncompleteMultipartUpload.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html"
+    },
+    {
+      "id": "s3-t5",
+      "titulo": "Listar objetos: páginas de 1,000",
+      "analogia": "La bodega entrega la lista de cajas de mil en mil; la siguiente tanda se pide con el token de la anterior.",
+      "concepto": "ListObjectsV2 devuelve hasta 1,000 objetos por solicitud (max-keys no puede superar eso). Para continuar se usa el ContinuationToken de la respuesta; también hay prefix, delimiter y start-after para acotar la lista. Una respuesta 200 OK puede contener XML inválido: el código debe analizar el cuerpo y manejarlo. En la CLI, aws s3api list-objects-v2 pagina solo salvo que uses --no-paginate.",
+      "clave_examen": "'Listing returns only 1,000 objects' -> paginar con ContinuationToken (o paginadores del SDK), no subir max-keys.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html"
+    },
+    {
+      "id": "s3-t6",
+      "titulo": "403 o 404: depende del permiso ListBucket",
+      "analogia": "Sin permiso para ver el inventario de la bodega, el encargado no te dice si la caja existe: responde 'no autorizado' en ambos casos.",
+      "concepto": "Si pides un objeto que no existe, el error depende de si tienes el permiso s3:ListBucket sobre el bucket: con él, S3 devuelve 404 (NoSuchKey); sin él, devuelve 403 Access Denied. El permiso s3:GetObject se concede sobre los objetos (arn:aws:s3:::bucket/*) y s3:ListBucket sobre el bucket (arn:aws:s3:::bucket).",
+      "clave_examen": "'Missing key returns 403 AccessDenied instead of 404' -> falta s3:ListBucket en el bucket, no es un problema de GetObject.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html"
+    },
+    {
+      "id": "s3-t7",
+      "titulo": "503 Slow Down: reintentar con backoff",
+      "analogia": "El encargado pide ir más despacio porque muchos piden las mismas cajas a la vez; se regresa un rato después con espera creciente.",
+      "concepto": "Con tasas muy altas y sostenidas sobre pocos objetos (típicamente más de 5,000 solicitudes por segundo), S3 puede responder HTTP 503 de desaceleración mientras se ajusta. Cada SDK de AWS reintenta automáticamente con backoff exponencial; si no usas SDK, debes implementar el reintento. S3 admite al menos 3,500 solicitudes PUT/COPY/POST/DELETE u 11,000 GET/HEAD por segundo por prefijo particionado, y escala solo conforme crece el tráfico; repartir las claves entre varios prefijos reparte la carga.",
+      "clave_examen": "'HTTP 503 Slow Down under a spike' -> backoff exponencial con jitter (el SDK ya lo hace) y repartir las claves entre prefijos; no es un error de permisos.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance-design-patterns.html"
+    },
+    {
+      "id": "s3-t8",
+      "titulo": "S3 Event Notifications: a quién avisan",
+      "analogia": "Aviso automático a un apartado postal, a una circular o a un taxi cada vez que cambia una caja.",
+      "concepto": "S3 puede enviar notificaciones a temas de SNS, colas de SQS, funciones Lambda o Amazon EventBridge; cada notificación admite un solo tipo de destino. S3 necesita permiso para publicar en el tema o la cola, o para invocar la función (política de recursos del destino). Las colas FIFO no se admiten como destino directo: para llegar a una FIFO se usa EventBridge. Al activar la notificación, S3 publica un evento de prueba s3:TestEvent. Si la notificación escribe en el mismo bucket que la dispara, se crea un bucle de ejecución.",
+      "clave_examen": "Lambda que guarda su resultado en el mismo bucket que la dispara -> bucle: usa otro bucket o un prefijo distinto con filtro de prefijo en el trigger.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventNotifications.html"
+    },
+    {
+      "id": "s3-t9",
+      "titulo": "Versionado y Lifecycle: retención y borrado",
+      "analogia": "Con versionado cada caja guarda sus versiones; las mudanzas programadas (Lifecycle) mudan o tiran cajas según su edad, con algo de retraso.",
+      "concepto": "El versionado está deshabilitado por defecto. Con versionado, borrar un objeto inserta un delete marker que pasa a ser la versión actual, y sobrescribir crea una nueva versión; cada versión es el objeto completo y se cobra. Una regla de Lifecycle puede mover objetos a otra clase de almacenamiento, archivarlos o expirarlos (eliminarlos) tras un tiempo. Hay un retraso de unos minutos hasta que una configuración nueva se aplica y puede pasar tiempo entre que se cumple la regla y se ejecuta la acción.",
+      "clave_examen": "'Recover an overwritten or deleted object' -> versionado. 'Delete logs after N days' -> regla de Lifecycle con expiración.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html"
+    },
+    {
+      "id": "s3-t10",
+      "titulo": "Cifrado del lado del servidor: SSE-S3, SSE-KMS y SSE-C",
+      "analogia": "SSE-S3: candado que la bodega pone sola. SSE-KMS: candado con permisos del cerrajero. SSE-C: candado con llave que traes tú en cada visita.",
+      "concepto": "SSE-S3 se aplica por defecto a todos los objetos nuevos sin costo. Con SSE-KMS tú controlas la clave: para PutObject necesitas kms:GenerateDataKey sobre la clave, para descargar kms:Decrypt y para multipart ambos; CloudTrail registra GenerateDataKey y Decrypt, y S3 Bucket Keys reducen las llamadas a KMS. Con SSE-C proporcionas tú la clave en cada solicitud; desde abril de 2026 SSE-C está deshabilitado por defecto en los buckets nuevos y en los existentes sin objetos SSE-C (se rehabilita con BlockedEncryptionTypes en NONE).",
+      "clave_examen": "'AccessDenied only on objects encrypted with a KMS key' -> faltan permisos kms:Decrypt (lectura) o kms:GenerateDataKey (escritura) sobre la clave.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html"
+    },
+    {
+      "id": "s3-t11",
+      "titulo": "Escrituras condicionales: no pisar lo que otro escribió",
+      "analogia": "Solo guardas la caja si ese casillero no tenía ya una, o si sigue como la viste.",
+      "concepto": "Con escrituras condicionales agregas a la solicitud la cabecera If-None-Match (impide sobrescribir un objeto con la misma clave) o If-Match (compara el ETag que das con el del objeto y falla si no coinciden). Sirve para evitar pisar datos cuando varios procesos escriben. La solicitud debe firmarse con Signature Version 4, y el dueño del bucket puede exigirlas con una bucket policy.",
+      "clave_examen": "'Two workers may upload the same key; the second must not overwrite' -> PutObject con If-None-Match.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html"
+    },
+    {
+      "id": "s3-t12",
+      "titulo": "CORS: una web en otro dominio llama a S3",
+      "analogia": "El reglamento de la bodega dice desde qué otros edificios aceptan visitas que vienen de una página web.",
+      "concepto": "CORS define cómo una aplicación web cargada en un dominio puede interactuar con recursos de otro dominio. Con la configuración CORS del bucket permites selectivamente el acceso entre orígenes a tus recursos de S3. Si el navegador bloquea una solicitud directa a S3 (por ejemplo una subida con presigned URL desde otra web), el arreglo está en la configuración CORS del bucket y no en la política de IAM.",
+      "clave_examen": "'Browser blocks the request to S3 with a cross-origin error' -> configurar CORS en el bucket.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/cors.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "s3-p1",
+      "despues_de": "s3-t2",
+      "pregunta_libre": "Generas desde una instancia EC2 (credenciales del rol) una presigned URL con ExpiresIn de 7 días, pero deja de funcionar a las pocas horas. ¿Por qué?",
+      "respuesta": "Porque una URL firmada con credenciales temporales no puede durar más que ellas: caduca cuando vencen las credenciales del rol, aunque la expiración pedida sea mayor. Hay que generarla cuando se necesite o firmarla con credenciales de mayor duración.",
+      "nucleo": "Caduca con las credenciales temporales"
+    },
+    {
+      "id": "s3-p2",
+      "despues_de": "s3-t6",
+      "pregunta_libre": "GetObject de una clave que no existe devuelve 403 en lugar de 404. ¿Qué permiso falta?",
+      "respuesta": "s3:ListBucket sobre el bucket (arn:aws:s3:::bucket). Con él S3 devolvería 404 NoSuchKey.",
+      "nucleo": "s3:ListBucket"
+    },
+    {
+      "id": "s3-p3",
+      "despues_de": "s3-t4",
+      "pregunta_libre": "Los uploads grandes abandonados dejan partes que siguen costando. ¿Qué configuras?",
+      "respuesta": "Una regla de Lifecycle con la acción AbortIncompleteMultipartUpload después de cierto número de días (o abortar cada upload con AbortMultipartUpload).",
+      "nucleo": "AbortIncompleteMultipartUpload"
+    },
+    {
+      "id": "s3-p4",
+      "despues_de": "s3-t8",
+      "pregunta_libre": "Quieres que los eventos de S3 lleguen a una cola SQS FIFO. ¿Se puede directo?",
+      "respuesta": "No: las colas FIFO no se admiten como destino directo de S3 Event Notifications. Se habilita EventBridge y se enruta el evento a la cola FIFO.",
+      "nucleo": "No directo; usar EventBridge"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Presigned URL",
+      "b": "Bucket policy (reglamento de la puerta)",
+      "a_es": "Pase temporal para un casillero, firmado con las credenciales de quien lo crea",
+      "b_es": "Reglamento permanente pegado en la puerta de la bodega",
+      "como_distinguir": "¿Acceso puntual y temporal a un objeto para alguien sin credenciales? Presigned URL. ¿Regla permanente sobre quién entra? Bucket policy."
+    },
+    {
+      "a": "SSE-KMS",
+      "b": "SSE-C",
+      "a_es": "Candado cuyo uso se autoriza con permisos del cerrajero (KMS)",
+      "b_es": "Candado con llave que traes tú en cada solicitud",
+      "como_distinguir": "¿Quieres controlar la clave con permisos y auditoría de KMS? SSE-KMS. ¿Manejas tú la clave y la envías en cada solicitud? SSE-C."
+    },
+    {
+      "a": "Notificación directa a Lambda",
+      "b": "Notificación vía EventBridge",
+      "a_es": "Aviso directo de la bodega al taxi",
+      "b_es": "Aviso al cuarto de clasificación, que lo reenvía por reglas (incluso a una cola FIFO)",
+      "como_distinguir": "¿Un destino simple (SNS, SQS estándar o Lambda)? Directa. ¿Una cola FIFO o enrutar con reglas? EventBridge."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "s3-m1",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "A backend running on an Amazon EC2 instance with an instance profile generates S3 presigned URLs for downloads with an expiration of 7 days. Customers report that the links stop working after a few hours. What is the cause and the BEST fix?",
+      "enunciado_es": "Un backend que corre en una instancia de Amazon EC2 con un instance profile genera presigned URLs de S3 para descargas con una expiración de 7 días. Los clientes reportan que los enlaces dejan de funcionar a las pocas horas. ¿Cuál es la causa y la MEJOR solución?",
+      "opciones": {
+        "A": "The URLs were signed with temporary role credentials that expire earlier; generate the URL on demand with a shorter expiration",
+        "B": "Presigned URLs cannot be created from EC2; use Amazon CloudFront instead",
+        "C": "Make the bucket public so the URLs no longer expire",
+        "D": "Increase the expiration to 30 days"
+      },
+      "opciones_es": {
+        "A": "Las URL se firmaron con credenciales temporales del rol que vencen antes; generar la URL a demanda con una expiración más corta",
+        "B": "No se pueden crear presigned URLs desde EC2; usar Amazon CloudFront",
+        "C": "Hacer público el bucket para que las URL no expiren",
+        "D": "Aumentar la expiración a 30 días"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "instance profile, links stop working after a few hours",
+      "explicacion": "El pase vale lo que vale el gafete de quien lo firmó: si el rol vence antes, el pase también. Se emite el pase cuando se pide y con una vigencia acorde.",
+      "distractores": {
+        "B": "Desde EC2 sí se pueden crear presigned URLs; no es una limitación.",
+        "C": "Abrir el bucket rompe la seguridad y no es necesario.",
+        "D": "Una expiración mayor no supera la vigencia de las credenciales temporales."
+      },
+      "regla": "Presigned URL con credenciales temporales -> caduca cuando vencen esas credenciales; generar a demanda.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html"
+    },
+    {
+      "id": "s3-m2",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "An application with an IAM role that allows only s3:GetObject on arn:aws:s3:::reports/* calls GetObject for a key that does not exist and receives 403 Access Denied instead of 404 NoSuchKey. What should the developer do to receive 404 for missing keys?",
+      "enunciado_es": "Una aplicación con un rol IAM que permite solo s3:GetObject sobre arn:aws:s3:::reports/* llama a GetObject para una clave que no existe y recibe 403 Access Denied en lugar de 404 NoSuchKey. ¿Qué debe hacer el desarrollador para recibir 404 en las claves inexistentes?",
+      "opciones": {
+        "A": "Add s3:ListBucket on arn:aws:s3:::reports to the role",
+        "B": "Add s3:GetObject on arn:aws:s3:::reports without the /*",
+        "C": "Enable versioning on the bucket",
+        "D": "Enable S3 Transfer Acceleration"
+      },
+      "opciones_es": {
+        "A": "Agregar al rol s3:ListBucket sobre arn:aws:s3:::reports",
+        "B": "Agregar s3:GetObject sobre arn:aws:s3:::reports sin el /*",
+        "C": "Habilitar el versionado en el bucket",
+        "D": "Habilitar S3 Transfer Acceleration"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "403 instead of 404",
+      "explicacion": "Sin permiso para ver el inventario de la bodega, el encargado no dice si la caja existe; con ListBucket responde 404.",
+      "distractores": {
+        "B": "GetObject se concede sobre objetos; el ARN del bucket no cambia el comportamiento.",
+        "C": "El versionado no cambia qué código devuelve S3 para claves ausentes.",
+        "D": "Transfer Acceleration acelera transferencias; no afecta los códigos de error."
+      },
+      "regla": "Clave ausente -> 404 con s3:ListBucket; sin él -> 403.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html"
+    },
+    {
+      "id": "s3-m3",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "During a traffic spike a service that reads the same small set of S3 objects receives intermittent HTTP 503 Slow Down responses. The service uses the AWS SDK with default settings. Which approach follows AWS guidance?",
+      "enunciado_es": "Durante un pico de tráfico un servicio que lee el mismo conjunto pequeño de objetos de S3 recibe respuestas HTTP 503 Slow Down intermitentes. El servicio usa el AWS SDK con la configuración por defecto. ¿Qué enfoque sigue la guía de AWS?",
+      "opciones": {
+        "A": "Retry with exponential backoff (the SDK does it) and spread keys across prefixes",
+        "B": "Increase the size of the bucket",
+        "C": "Add a Deny statement for the 503 error to the bucket policy",
+        "D": "Enable S3 Versioning to absorb the requests"
+      },
+      "opciones_es": {
+        "A": "Reintentar con backoff exponencial (el SDK lo hace) y repartir las claves entre prefijos",
+        "B": "Aumentar el tamaño del bucket",
+        "C": "Agregar a la bucket policy una declaración Deny para el error 503",
+        "D": "Habilitar el versionado de S3 para absorber las solicitudes"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "503 Slow Down",
+      "explicacion": "El encargado pide ir más despacio: se vuelve con espera creciente y se reparten las cajas por pasillos.",
+      "distractores": {
+        "B": "El tamaño del bucket no limita la tasa de solicitudes.",
+        "C": "Las políticas no controlan los códigos de respuesta de desaceleración.",
+        "D": "El versionado no reduce la carga; añade versiones."
+      },
+      "regla": "503 Slow Down -> backoff exponencial (SDK) y repartir las solicitudes entre prefijos.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance-design-patterns.html"
+    },
+    {
+      "id": "s3-m4",
+      "dominio": "DVA-1",
+      "seleccion": 2,
+      "enunciado": "A developer must upload files of 200 GB reliably from an on-premises application and avoid paying for parts of uploads that are abandoned after failures. Which TWO actions meet the requirements? (Select TWO.)",
+      "enunciado_es": "Un desarrollador debe subir archivos de 200 GB de forma confiable desde una aplicación local y evitar pagar por las partes de cargas abandonadas tras fallas. ¿Qué DOS acciones cumplen los requisitos? (Elige DOS.)",
+      "opciones": {
+        "A": "Use multipart upload",
+        "B": "Add an S3 Lifecycle rule with the AbortIncompleteMultipartUpload action",
+        "C": "Use a single PutObject request with a longer client timeout",
+        "D": "Enable S3 Versioning on the bucket",
+        "E": "Use presigned GET URLs for the upload"
+      },
+      "opciones_es": {
+        "A": "Usar multipart upload",
+        "B": "Agregar una regla de S3 Lifecycle con la acción AbortIncompleteMultipartUpload",
+        "C": "Usar una sola solicitud PutObject con un timeout de cliente más largo",
+        "D": "Habilitar el versionado de S3 en el bucket",
+        "E": "Usar presigned URLs GET para la subida"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "200 GB reliably + abandoned parts",
+      "explicacion": "La caja enorme viaja en partes que se pueden reintentar una a una, y una regla retira las partes de viajes abandonados.",
+      "distractores": {
+        "C": "Un solo PutObject de ese tamaño no es confiable: cualquier falla reinicia toda la carga.",
+        "D": "El versionado no limpia partes incompletas.",
+        "E": "Una URL GET sirve para descargar, no para subir."
+      },
+      "regla": "Objetos grandes -> multipart upload; partes abandonadas -> Lifecycle AbortIncompleteMultipartUpload.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html"
+    },
+    {
+      "id": "s3-m5",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A Lambda function is triggered by s3:ObjectCreated events in a bucket. The function creates thumbnails and writes them to the same bucket, and the number of invocations grows without control. How can the developer stop the loop?",
+      "enunciado_es": "Una función Lambda se dispara con eventos s3:ObjectCreated de un bucket. La función genera miniaturas y las escribe en el mismo bucket, y el número de invocaciones crece sin control. ¿Cómo puede el desarrollador detener el bucle?",
+      "opciones": {
+        "A": "Write the thumbnails to a different bucket, or use a prefix filter so the trigger only applies to the incoming prefix",
+        "B": "Increase the timeout of the function",
+        "C": "Configure a dead-letter queue for the function",
+        "D": "Change the destination of the event to an SQS FIFO queue"
+      },
+      "opciones_es": {
+        "A": "Escribir las miniaturas en otro bucket, o usar un filtro de prefijo para que el trigger solo aplique al prefijo de entrada",
+        "B": "Aumentar el timeout de la función",
+        "C": "Configurar una dead-letter queue para la función",
+        "D": "Cambiar el destino del evento a una cola SQS FIFO"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "writes to the same bucket, invocations grow",
+      "explicacion": "Cada caja nueva avisa al taxi, y el taxi deja otra caja nueva en la misma bodega: el aviso se vuelve a disparar. Se corta usando otra bodega o un pasillo que no avise.",
+      "distractores": {
+        "B": "Más tiempo no impide que se disparen nuevos eventos.",
+        "C": "Una DLQ recoge fallas; aquí las invocaciones tienen éxito y se repiten.",
+        "D": "Las colas FIFO no son destino directo de S3 y no resolverían el bucle."
+      },
+      "regla": "Notificación que escribe en el mismo bucket -> bucle; usa otro bucket o un prefijo con filtro.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventNotifications.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "rds",
+    "pregunta": "Tu app necesita relacionar fichas de clientes con pedidos usando SQL. ¿Qué archivero eliges y cómo evitas que cientos de taxis (Lambda) abran cada uno su propia línea con la secretaria al mismo tiempo?"
+  },
+  "reglas": [
+    "S3 tiene consistencia fuerte de lectura tras escritura: una lectura posterior ve la escritura o el borrado.",
+    "Presigned URL: vale hasta que expire o venza la credencial que la firmó (rol = sesión del rol; usuario IAM hasta 7 días); la firma quien tiene permiso sobre el objeto.",
+    "Objeto inexistente: 404 con s3:ListBucket, 403 sin él.",
+    "503 Slow Down -> backoff exponencial (el SDK lo hace) y repartir claves entre prefijos.",
+    "Objetos grandes -> multipart (partes de 5 MiB a 5 GiB, hasta 10,000 partes, objeto de hasta 48.8 TiB) y Lifecycle AbortIncompleteMultipartUpload.",
+    "Listados: 1,000 por página con ContinuationToken. Escrituras sin pisar: If-None-Match / If-Match.",
+    "Event Notifications: SNS, SQS (no FIFO), Lambda o EventBridge, con permiso de S3 en el destino; nunca escribas en el mismo bucket que dispara.",
+    "SSE-S3 por defecto; SSE-KMS exige kms:GenerateDataKey/kms:Decrypt; SSE-C trae la clave en cada solicitud y está deshabilitado por defecto en buckets nuevos desde abril de 2026."
+  ],
+  "elementos_nuevos": {
+    "Escritura condicional (If-None-Match / If-Match)": "Solo guardas la caja si ese casillero aún no tenía una, o si sigue como la viste (con su etiqueta ETag)",
+    "Slow Down (503)": "El encargado de la bodega pide ir más despacio cuando muchos piden las mismas cajas a la vez",
+    "Paginación con ContinuationToken": "La bodega entrega la lista de cajas de mil en mil y la siguiente tanda se pide con el token de la anterior",
+    "Permiso ListBucket (403 vs 404)": "Sin permiso para ver el inventario, el encargado no dice si la caja existe: contesta 'no autorizado' tanto si falta como si está",
+    "SSE-C": "Candado con una llave que traes tú en cada visita; la bodega no la guarda"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance-design-patterns.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventNotifications.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/cors.html"
+  ]
+}

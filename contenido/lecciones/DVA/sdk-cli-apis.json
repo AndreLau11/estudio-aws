@@ -1,0 +1,382 @@
+{
+  "modulo": "sdk-cli-apis",
+  "examen": "DVA",
+  "orden": 2,
+  "titulo": "SDK, CLI y APIs: credenciales, reintentos, paginación e idempotencia",
+  "imagen": "Caja de herramientas del tecnico",
+  "dominios": ["DVA-1", "DVA-2"],
+  "objetivo": "Saber qué hace el SDK por ti (credenciales, firma, reintentos) y qué te toca a ti (perfil y región, paginación, idempotencia, interpretar el error) cuando tu código o tu terminal llama a AWS.",
+  "tareas_guia": [
+    "Task 1.1 Desarrollar código para aplicaciones alojadas en AWS: uso del SDK y de las APIs, reintentos con backoff, serialización y paginación",
+    "Task 2.1 Implementar autenticación y autorización: acceso programático, llamadas autenticadas y credenciales"
+  ],
+  "calentamiento": [
+    {
+      "id": "sdk-c1",
+      "pregunta": "Usas el SDK para pedirle algo a la agencia. ¿Quién le pone el sello (la firma) al pedido?",
+      "opciones": {
+        "A": "El propio SDK, con las credenciales que encuentra",
+        "B": "Tú, calculando la firma a mano antes de cada llamada",
+        "C": "La agencia, después de recibir el pedido"
+      },
+      "correctas": ["A"],
+      "explicacion": "El técnico sella cada pedido con la credencial que halló en su llavero. Solo firmarías a mano si armas la petición HTTP sin SDK ni CLI."
+    },
+    {
+      "id": "sdk-c2",
+      "pregunta": "La agencia responde que le piden demasiado de golpe (throttling). ¿Qué hace un buen técnico?",
+      "opciones": {
+        "A": "Repite el pedido de inmediato, una y otra vez",
+        "B": "Espera un rato cada vez mayor y distinto, y vuelve a intentar",
+        "C": "Cambia de agencia sin avisar"
+      },
+      "correctas": ["B"],
+      "explicacion": "Es el backoff con jitter: esperar más cada vez y con una variación al azar para que muchos técnicos no vuelvan todos a la vez."
+    },
+    {
+      "id": "sdk-c3",
+      "pregunta": "La agencia entrega las piezas en cajas y la lista es larga. ¿Cómo pides la caja siguiente?",
+      "opciones": {
+        "A": "Con el token que trajo la caja anterior",
+        "B": "Repitiendo el pedido idéntico, que devuelve la siguiente caja",
+        "C": "Pidiendo todas las cajas en un solo pedido infinito"
+      },
+      "correctas": ["A"],
+      "explicacion": "Paginación: cada respuesta trae un token de continuación; se envía en la siguiente llamada para recibir la caja que sigue."
+    },
+    {
+      "id": "sdk-c4",
+      "pregunta": "¿Qué banco de trabajo viene ya montado en el navegador, con las credenciales de tu sesión de consola?",
+      "opciones": {
+        "A": "AWS CloudShell",
+        "B": "Un archivo de credenciales en tu laptop",
+        "C": "Una variable de entorno en la agencia"
+      },
+      "correctas": ["A"],
+      "explicacion": "CloudShell es el banco de trabajo del navegador: la herramienta ya está instalada y usa las credenciales con las que entraste a la consola."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "sdk-t1",
+      "titulo": "La cadena de credenciales: el llavero con orden",
+      "analogia": "El técnico prueba las llaves de su llavero en un orden fijo y se detiene en la primera que abre. Si le pones una llave en la mano (en el código), esa va primero.",
+      "concepto": "Todos los SDK buscan credenciales en una serie de lugares, en orden, y la búsqueda se detiene al hallar credenciales válidas. Los valores especificados en el código tienen prioridad; luego pesan las variables de entorno y los archivos compartidos de configuración y credenciales (perfiles). Entre las fuentes están también el proveedor de contenedor y el de metadatos de EC2 (IMDS). No todos los SDK soportan todos los proveedores y el orden exacto depende del SDK.",
+      "clave_examen": "Código en EC2, Lambda o un contenedor: no pases llaves; el SDK encuentra las del rol solo. Si en una laptop 'usa otras credenciales', revisa qué fuente anterior en la cadena las está ganando.",
+      "fuente": "https://docs.aws.amazon.com/sdkref/latest/guide/standardized-credentials.html"
+    },
+    {
+      "id": "sdk-t2",
+      "titulo": "Perfil y región: la etiqueta del llavero y la ciudad",
+      "analogia": "Si el técnico no sabe qué llavero tomar ni a qué ciudad ir, hace el trabajo en el lugar equivocado o no lo hace.",
+      "concepto": "En la CLI, --profile elige un perfil nombrado para un comando; AWS_PROFILE lo fija para toda la sesión, y --profile lo sobrescribe. La región se toma de --region, de AWS_REGION o de AWS_DEFAULT_REGION, o del archivo de configuración; las variables de entorno y la opción de línea de comando sobrescriben el valor del archivo. Los recursos viven en una región: un listado vacío con el perfil correcto puede ser simplemente la región equivocada.",
+      "clave_examen": "'The resources exist but the command returns nothing' -> revisa la región y el perfil antes que los permisos.",
+      "fuente": "https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html"
+    },
+    {
+      "id": "sdk-t3",
+      "titulo": "Peticiones firmadas (SigV4)",
+      "analogia": "El pedido lleva el sello del técnico: la agencia comprueba quién lo envía y que nadie lo alteró en el camino.",
+      "concepto": "Las solicitudes a la API de AWS se firman con credenciales (Signature Version 4). Si usas un SDK de AWS o la AWS CLI, no tienes que firmar: esas herramientas autentican las solicitudes con las credenciales que les das. Solo firmas a mano si envías solicitudes HTTP sin SDK ni CLI.",
+      "clave_examen": "Si una pregunta dice 'the developer is writing the signing logic by hand', la mejor respuesta suele ser usar el SDK, que ya firma.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv.html"
+    },
+    {
+      "id": "sdk-t4",
+      "titulo": "Qué errores se reintentan y cuáles no",
+      "analogia": "Pedido mal llenado: se corrige, no se manda igual otra vez. La agencia tuvo un problema o está saturada: se reintenta con calma.",
+      "concepto": "El SDK clasifica cada error como transitorio, de throttling o no reintentable, según el código de error y el código HTTP. Los no reintentables (por ejemplo AccessDeniedException, ValidationException o ResourceNotFoundException) se devuelven de inmediato a tu código. Son transitorios, por ejemplo, RequestTimeout, fallas de conexión y respuestas HTTP 500, 502, 503 o 504 sin código reconocido; y de throttling, por ejemplo ThrottlingException, TooManyRequestsException y ProvisionedThroughputExceededException.",
+      "clave_examen": "AccessDenied o ValidationException: reintentar no ayuda, hay que corregir permisos o parámetros. Throttling o 5xx: reintentar con backoff.",
+      "fuente": "https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html"
+    },
+    {
+      "id": "sdk-t5",
+      "titulo": "Reintentos: modo estándar, backoff y jitter",
+      "analogia": "Esperar un rato cada vez mayor y distinto antes de reintentar, para que muchos técnicos no vuelvan a la vez a golpear la puerta.",
+      "concepto": "El modo de reintento por defecto es standard: backoff exponencial con jitter, con esperas más cortas para errores transitorios y más largas para throttling, y una cuota de reintentos (token bucket). El máximo de intentos por defecto es 3 (la solicitud inicial más 2 reintentos), y los clientes de DynamoDB usan 4; se cambia con AWS_MAX_ATTEMPTS o max_attempts, y con 1 se desactivan los reintentos. El modo se elige con AWS_RETRY_MODE o retry_mode. Según la guía, este comportamiento actualizado requiere AWS_NEW_RETRIES_2026=true hasta que sea el predeterminado; sin esa variable el SDK usa el comportamiento previo a 2026.",
+      "clave_examen": "'Many clients retry at the same moment and make throttling worse' -> backoff exponencial con jitter (lo que ya hace el SDK), no un bucle con espera fija.",
+      "fuente": "https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html"
+    },
+    {
+      "id": "sdk-t6",
+      "titulo": "Modo adaptativo: cuándo y cuándo no",
+      "analogia": "Un técnico que, además de esperar, baja el ritmo de todos sus pedidos en cuanto nota que la agencia se satura.",
+      "concepto": "El modo adaptive incluye todo lo del estándar y agrega un limitador de tasa del lado del cliente que ajusta el ritmo de envío cuando detecta throttling; por eso puede retrasar incluso la primera solicitud. El limitador es por instancia de cliente y no distingue operaciones ni recursos. Sirve para un solo recurso con mucho throttling; no se recomienda como valor general porque el throttling de un recurso frena también los pedidos al resto. El modo legacy solo existe por compatibilidad.",
+      "clave_examen": "Un cliente que habla con muchos recursos o tenants -> modo estándar. Un cliente que martilla una sola operación con throttling constante -> adaptive.",
+      "fuente": "https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html"
+    },
+    {
+      "id": "sdk-t7",
+      "titulo": "Idempotencia: el pedido con número de folio",
+      "analogia": "Si el pedido lleva su número de folio, repetirlo por un reintento no hace que la agencia entregue el trabajo dos veces.",
+      "concepto": "Si una solicitud tiene éxito pero la respuesta se pierde y tu código reintenta, la operación puede ejecutarse varias veces y crear más recursos de los previstos. Una solicitud idempotente se completa como máximo una vez: los reintentos devuelven éxito sin repetir la acción. En EC2, RunInstances usa un token de cliente (ClientToken; --client-token en la CLI) para eso: se reutiliza el mismo token en los reintentos de la misma solicitud.",
+      "clave_examen": "'Retries created duplicate resources' -> reintentar la misma solicitud con el mismo token de idempotencia, no generar uno nuevo en cada intento.",
+      "fuente": "https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html"
+    },
+    {
+      "id": "sdk-t8",
+      "titulo": "Paginación en la CLI: --max-items, --page-size, --starting-token",
+      "analogia": "La agencia entrega las piezas en cajas; la siguiente se pide con el token que trae la caja anterior.",
+      "concepto": "Por defecto la CLI usa el tamaño de página del servicio (S3: 1000) y recupera todos los elementos haciendo las llamadas que haga falta. --page-size cambia solo el tamaño de cada llamada (útil si un listado grande da timeout); --max-items limita cuántos elementos imprime y, si hay más, la salida incluye un NextToken; --starting-token con ese valor trae la siguiente tanda; --no-paginate hace una sola llamada. Esto solo funciona si la API del servicio soporta paginación.",
+      "clave_examen": "Salida con NextToken tras --max-items -> el siguiente comando lleva --starting-token con ese valor.",
+      "fuente": "https://docs.aws.amazon.com/cli/latest/userguide/cli-usage-pagination.html"
+    },
+    {
+      "id": "sdk-t9",
+      "titulo": "Filtrar con --query (JMESPath)",
+      "analogia": "La lupa del técnico para quedarse solo con la pieza que busca de toda la respuesta.",
+      "concepto": "--query aplica una expresión JMESPath en el cliente: la CLI recibe la respuesta HTTP completa y filtra antes de mostrarla, así que puede ser más lento que el filtrado del lado del servicio (por ejemplo --filters en describe-instances) en conjuntos grandes. Con --output text la salida se pagina antes de aplicar el filtro --query.",
+      "clave_examen": "Filtrar muchos resultados en la nube = parámetro del servicio (server-side); darle forma a lo que ya llegó = --query (client-side).",
+      "fuente": "https://docs.aws.amazon.com/cli/latest/userguide/cli-usage-filter.html"
+    },
+    {
+      "id": "sdk-t10",
+      "titulo": "--dry-run: ensayo en seco",
+      "analogia": "El técnico pregunta si tendría permiso para el trabajo sin ejecutarlo: la agencia responde que sí (DryRunOperation) o que no (UnauthorizedOperation).",
+      "concepto": "En comandos de EC2 como run-instances, --dry-run comprueba si tienes los permisos necesarios sin hacer la solicitud. Si los tienes, el error de respuesta es DryRunOperation; si no, es UnauthorizedOperation. No todos los servicios tienen este parámetro.",
+      "clave_examen": "DryRunOperation = tienes el permiso (el 'error' es el éxito del ensayo). UnauthorizedOperation = te falta el permiso.",
+      "fuente": "https://docs.aws.amazon.com/cli/latest/reference/ec2/run-instances.html"
+    },
+    {
+      "id": "sdk-t11",
+      "titulo": "CloudShell: el banco de trabajo del navegador",
+      "analogia": "El banco de trabajo ya montado: trae las herramientas y las credenciales de tu sesión.",
+      "concepto": "AWS CloudShell es un shell en el navegador, preautenticado, que se lanza desde la consola. Las credenciales con las que iniciaste sesión en la consola están disponibles en la sesión, y la AWS CLI v2 viene preinstalada, así que no configuras credenciales para usarla.",
+      "clave_examen": "'Run CLI commands without installing or configuring credentials locally' -> CloudShell.",
+      "fuente": "https://docs.aws.amazon.com/cloudshell/latest/userguide/welcome.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "sdk-p1",
+      "despues_de": "sdk-t2",
+      "pregunta_libre": "Ejecutas aws ec2 describe-instances y no sale nada, pero sabes que las instancias existen. ¿Qué dos ajustes revisas antes de tocar permisos?",
+      "respuesta": "El perfil (--profile o AWS_PROFILE) y la región (--region, AWS_REGION o AWS_DEFAULT_REGION): puedes estar mirando otra cuenta u otra región.",
+      "nucleo": "Perfil y región"
+    },
+    {
+      "id": "sdk-p2",
+      "despues_de": "sdk-t4",
+      "pregunta_libre": "Tu código recibe ValidationException al llamar a un servicio. ¿Lo reintenta el SDK? ¿Qué haces?",
+      "respuesta": "No: es un error no reintentable y se devuelve de inmediato. Hay que corregir los parámetros de la solicitud.",
+      "nucleo": "No reintenta; corregir el pedido"
+    },
+    {
+      "id": "sdk-p3",
+      "despues_de": "sdk-t5",
+      "pregunta_libre": "¿Cuántos intentos en total hace por defecto el SDK en modo estándar y cómo desactivas los reintentos?",
+      "respuesta": "3 intentos (la solicitud inicial más 2 reintentos; 4 en los clientes de DynamoDB). Se desactivan con max attempts = 1 (AWS_MAX_ATTEMPTS o max_attempts).",
+      "nucleo": "3 en total; max attempts 1 desactiva"
+    },
+    {
+      "id": "sdk-p4",
+      "despues_de": "sdk-t8",
+      "pregunta_libre": "Con --max-items 100 la salida de la CLI termina con un NextToken. ¿Cómo obtienes los 100 elementos siguientes?",
+      "respuesta": "Repites el comando con --starting-token y el valor de NextToken (y el mismo --max-items).",
+      "nucleo": "--starting-token con el NextToken"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Error no reintentable (ValidationException, AccessDenied)",
+      "b": "Error de throttling o transitorio (ThrottlingException, 503)",
+      "a_es": "Pedido mal llenado o sin permiso: se corrige, repetirlo igual no sirve",
+      "b_es": "La agencia está saturada o falló un momento: se reintenta con espera creciente",
+      "como_distinguir": "¿El mismo pedido podría salir bien después? Sí: reintento con backoff. No: corregir primero."
+    },
+    {
+      "a": "Modo de reintento estándar",
+      "b": "Modo adaptativo",
+      "a_es": "Esperas crecientes con jitter y cuota de reintentos",
+      "b_es": "Lo mismo, más un limitador que baja el ritmo de todos los pedidos del cliente",
+      "como_distinguir": "Un cliente con muchos recursos -> estándar. Una sola operación con throttling constante -> adaptive."
+    },
+    {
+      "a": "--page-size",
+      "b": "--max-items",
+      "a_es": "Tamaño de cada caja que se pide a la agencia (no cambia lo que ves)",
+      "b_es": "Cuántas piezas muestra el técnico; si quedan más, da el token para seguir",
+      "como_distinguir": "¿Un listado grande da timeout? --page-size menor. ¿Quieres ver pocos y seguir después? --max-items y --starting-token."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "sdk-m1",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A fleet of workers runs code that calls an AWS API in a tight loop. When the service returns ThrottlingException, the code sleeps a fixed 1 second and retries, and all workers fail again at the same time. Which change MOST effectively reduces the throttling?",
+      "enunciado_es": "Una flota de workers ejecuta código que llama a una API de AWS en un ciclo continuo. Cuando el servicio devuelve ThrottlingException, el código duerme 1 segundo fijo y reintenta, y todos los workers vuelven a fallar a la vez. ¿Qué cambio reduce MÁS eficazmente el throttling?",
+      "opciones": {
+        "A": "Use exponential backoff with jitter between retries (or rely on the SDK's standard retry mode)",
+        "B": "Retry immediately without waiting so the request succeeds sooner",
+        "C": "Set the maximum attempts to 1 so the code stops retrying",
+        "D": "Increase the socket timeout of the client to 10 minutes"
+      },
+      "opciones_es": {
+        "A": "Usar backoff exponencial con jitter entre reintentos (o confiar en el modo de reintento estándar del SDK)",
+        "B": "Reintentar de inmediato sin esperar para que la solicitud tenga éxito antes",
+        "C": "Fijar el máximo de intentos en 1 para que el código deje de reintentar",
+        "D": "Aumentar el timeout de socket del cliente a 10 minutos"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "fixed sleep, all workers retry at the same time",
+      "explicacion": "Con espera fija todos los técnicos vuelven a la puerta a la vez. Esperar un rato cada vez mayor y distinto (backoff con jitter) los reparte en el tiempo.",
+      "distractores": {
+        "B": "Reintentar sin espera aumenta la presión sobre la agencia y el throttling.",
+        "C": "Sin reintentos los pedidos fallan y el código pierde trabajo; no reduce la demanda de fondo.",
+        "D": "El throttling es una respuesta del servicio, no un problema de timeout de socket."
+      },
+      "regla": "Throttling con reintentos sincronizados -> backoff exponencial con jitter (el SDK en modo estándar ya lo hace).",
+      "fuente": "https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html"
+    },
+    {
+      "id": "sdk-m2",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A developer runs: aws s3api list-objects --bucket my-bucket --max-items 100. The output ends with a \"NextToken\" value. Which option retrieves the next 100 objects?",
+      "enunciado_es": "Un desarrollador ejecuta: aws s3api list-objects --bucket my-bucket --max-items 100. La salida termina con un valor \"NextToken\". ¿Qué opción recupera los siguientes 100 objetos?",
+      "opciones": {
+        "A": "Run the same command again with --starting-token set to the NextToken value",
+        "B": "Run the same command again with --page-size set to the NextToken value",
+        "C": "Run the same command with --no-paginate",
+        "D": "Run the same command unchanged; the CLI remembers the position"
+      },
+      "opciones_es": {
+        "A": "Ejecutar el mismo comando con --starting-token igual al valor de NextToken",
+        "B": "Ejecutar el mismo comando con --page-size igual al valor de NextToken",
+        "C": "Ejecutar el mismo comando con --no-paginate",
+        "D": "Ejecutar el mismo comando sin cambios; la CLI recuerda la posición"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "NextToken",
+      "explicacion": "La caja siguiente se pide con el token que trajo la anterior: --starting-token.",
+      "distractores": {
+        "B": "--page-size es el tamaño de cada llamada al servicio, no un token.",
+        "C": "--no-paginate hace una sola llamada y devolvería solo la primera página.",
+        "D": "La CLI no guarda estado entre comandos; sin el token vuelve a empezar desde el principio."
+      },
+      "regla": "--max-items + NextToken -> --starting-token con ese valor para la siguiente tanda.",
+      "fuente": "https://docs.aws.amazon.com/cli/latest/userguide/cli-usage-pagination.html"
+    },
+    {
+      "id": "sdk-m3",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "A developer wants to verify that an IAM role has permission to launch Amazon EC2 instances without actually launching one. The developer runs aws ec2 run-instances with the --dry-run parameter and receives the error code DryRunOperation. What does this indicate?",
+      "enunciado_es": "Un desarrollador quiere verificar que un rol IAM tiene permiso para lanzar instancias de Amazon EC2 sin lanzar ninguna. Ejecuta aws ec2 run-instances con el parámetro --dry-run y recibe el código de error DryRunOperation. ¿Qué indica?",
+      "opciones": {
+        "A": "The role has the required permissions; the request was not made",
+        "B": "The role lacks the required permissions",
+        "C": "The instance limit of the account was reached",
+        "D": "The instance was launched and then stopped immediately"
+      },
+      "opciones_es": {
+        "A": "El rol tiene los permisos necesarios; la solicitud no se hizo",
+        "B": "Al rol le faltan los permisos necesarios",
+        "C": "Se alcanzó el límite de instancias de la cuenta",
+        "D": "La instancia se lanzó y se detuvo de inmediato"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "DryRunOperation",
+      "explicacion": "En el ensayo en seco, la respuesta DryRunOperation es el 'sí': tendrías permiso. UnauthorizedOperation sería el 'no'.",
+      "distractores": {
+        "B": "La falta de permisos se reporta como UnauthorizedOperation.",
+        "C": "Los límites de instancias dan otro código de error, no DryRunOperation.",
+        "D": "--dry-run no hace la solicitud, por lo que no se lanza nada."
+      },
+      "regla": "--dry-run en EC2: DryRunOperation = tienes el permiso; UnauthorizedOperation = te falta.",
+      "fuente": "https://docs.aws.amazon.com/cli/latest/reference/ec2/run-instances.html"
+    },
+    {
+      "id": "sdk-m4",
+      "dominio": "DVA-1",
+      "seleccion": 2,
+      "enunciado": "A developer must make the AWS SDK in a deployed application use adaptive retry mode and allow up to 5 total attempts, without changing the application code. Which TWO settings meet the requirement? (Select TWO.)",
+      "enunciado_es": "Un desarrollador debe lograr que el AWS SDK de una aplicación desplegada use el modo de reintento adaptive y permita hasta 5 intentos en total, sin cambiar el código de la aplicación. ¿Qué DOS configuraciones cumplen el requisito? (Elige DOS.)",
+      "opciones": {
+        "A": "Set the environment variable AWS_RETRY_MODE=adaptive",
+        "B": "Set the environment variable AWS_MAX_ATTEMPTS=5",
+        "C": "Set the environment variable AWS_RETRY_COUNT=5",
+        "D": "Set the environment variable AWS_BACKOFF=exponential",
+        "E": "Add a Deny statement for throttling errors to the role"
+      },
+      "opciones_es": {
+        "A": "Definir la variable de entorno AWS_RETRY_MODE=adaptive",
+        "B": "Definir la variable de entorno AWS_MAX_ATTEMPTS=5",
+        "C": "Definir la variable de entorno AWS_RETRY_COUNT=5",
+        "D": "Definir la variable de entorno AWS_BACKOFF=exponential",
+        "E": "Agregar al rol una declaración Deny para errores de throttling"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "without changing the application code",
+      "explicacion": "El modo y el máximo de intentos se fijan con variables de entorno (o con el archivo de configuración), sin tocar el código del técnico.",
+      "distractores": {
+        "C": "AWS_RETRY_COUNT no es una variable documentada; el máximo es AWS_MAX_ATTEMPTS.",
+        "D": "El backoff exponencial ya viene con los modos de reintento; no hay una variable AWS_BACKOFF.",
+        "E": "Los permisos de IAM no controlan los reintentos del cliente."
+      },
+      "regla": "Reintentos sin tocar código -> AWS_RETRY_MODE y AWS_MAX_ATTEMPTS (o retry_mode y max_attempts en el archivo de configuración).",
+      "fuente": "https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html"
+    },
+    {
+      "id": "sdk-m5",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A script calls the EC2 RunInstances API. After a network timeout the script retries, and the account ends up with duplicate instances because the first request had actually succeeded. How should the developer prevent duplicates?",
+      "enunciado_es": "Un script llama a la API RunInstances de EC2. Tras un timeout de red el script reintenta y la cuenta termina con instancias duplicadas porque la primera solicitud sí había tenido éxito. ¿Cómo debe evitar el desarrollador los duplicados?",
+      "opciones": {
+        "A": "Send the same client token on every retry of the same request",
+        "B": "Generate a new random client token for every retry",
+        "C": "Add --dry-run to the retried requests",
+        "D": "Wait 24 hours before retrying any request"
+      },
+      "opciones_es": {
+        "A": "Enviar el mismo token de cliente en cada reintento de la misma solicitud",
+        "B": "Generar un token de cliente aleatorio nuevo en cada reintento",
+        "C": "Agregar --dry-run a las solicitudes reintentadas",
+        "D": "Esperar 24 horas antes de reintentar cualquier solicitud"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "duplicate instances after retry",
+      "explicacion": "El pedido con el mismo número de folio no se ejecuta dos veces: la agencia reconoce el folio y no entrega otro carro.",
+      "distractores": {
+        "B": "Un token distinto en cada intento hace que cada reintento se trate como una solicitud nueva.",
+        "C": "--dry-run no lanza nada; el script nunca crearía las instancias.",
+        "D": "Esperar no evita duplicados y deja la tarea sin hacer."
+      },
+      "regla": "Reintentos que crean recursos duplicados -> mismo token de idempotencia (ClientToken) en todos los intentos de la misma solicitud.",
+      "fuente": "https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "vpc",
+    "pregunta": "Tu taxi (Lambda) entra al condominio privado y su llamada a la bodega de casilleros (S3) deja de salir. ¿Qué tendría que haber en el condominio para que llegue sin pasar por el portón de la calle?"
+  },
+  "reglas": [
+    "Código en AWS -> no pases llaves; la cadena de credenciales del SDK encuentra el rol del cómputo. Lo escrito en el código gana sobre lo demás.",
+    "Resultado vacío o 'no existe' con permisos correctos -> revisa perfil (--profile, AWS_PROFILE) y región (--region, AWS_REGION).",
+    "El SDK y la CLI firman con SigV4 solos; firmar a mano solo si no usas SDK.",
+    "AccessDenied o ValidationException -> no se reintentan, se corrige. Throttling o 5xx -> se reintentan con backoff exponencial y jitter.",
+    "Reintentos: modo estándar por defecto, 3 intentos en total (DynamoDB: 4); AWS_RETRY_MODE y AWS_MAX_ATTEMPTS los cambian sin tocar el código; adaptive solo para una operación con throttling constante.",
+    "Reintentos que duplican recursos -> mismo token de idempotencia (ClientToken en EC2) en todos los intentos.",
+    "CLI paginada: --page-size (tamaño de llamada), --max-items + NextToken, --starting-token para seguir; --query filtra en el cliente después de recibir todo.",
+    "--dry-run (EC2): DryRunOperation = tienes el permiso; UnauthorizedOperation = no. CloudShell: CLI lista con las credenciales de tu sesión de consola."
+  ],
+  "elementos_nuevos": {
+    "Cuota de reintentos": "Fichas que el técnico gasta en cada reintento; si se acaban, deja de insistir para no saturar más a la agencia",
+    "Modo estándar vs adaptativo": "Técnico que espera cada vez más antes de insistir vs técnico que además baja el ritmo de todos sus pedidos cuando nota que la agencia se satura",
+    "Máximo de intentos": "Cuántas veces en total prueba el técnico un mismo pedido, contando el primero"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/sdkref/latest/guide/standardized-credentials.html",
+    "https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv.html",
+    "https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html",
+    "https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html",
+    "https://docs.aws.amazon.com/cli/latest/userguide/cli-usage-pagination.html",
+    "https://docs.aws.amazon.com/cli/latest/userguide/cli-usage-filter.html",
+    "https://docs.aws.amazon.com/cli/latest/reference/ec2/run-instances.html",
+    "https://docs.aws.amazon.com/cloudshell/latest/userguide/welcome.html"
+  ]
+}

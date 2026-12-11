@@ -1,0 +1,216 @@
+/* EstudioAWS - leccion por modulo: portada -> ¿Que sabes? -> tarjetas + practica libre -> pares -> mini examen -> avance */
+(function () {
+'use strict';
+const EA = window.EA;
+const esc = EA.esc, t = EA.t, SND = EA.SND;
+const Lesson = EA.Lesson = {};
+const PASOS = [['cal', '1 ¿Que sabes?'], ['tarj', '2 Tarjetas'], ['pares', '3 Pares'], ['mini', '4 Mini examen'], ['fin', '5 Avance']];
+const main = () => EA.main();
+const volver = () => EA.ir('examen');
+
+function seqDe(L) {
+  const seq = [];
+  L.tarjetas.forEach(tj => {
+    seq.push({ k: 't', tj });
+    L.practica.filter(p => p.despues_de === tj.id).forEach(p => seq.push({ k: 'p', p }));
+  });
+  return seq;
+}
+function nuevoS(id, via) {
+  const L = EA.D.lecciones[id];
+  if (!L) return null;
+  return { id, L, ms: EA.msDe(id), via: via || 'leccion', seq: seqDe(L) };
+}
+function stepper(S, actual) {
+  const ai = PASOS.findIndex(p => p[0] === actual);
+  return '<div class="steps">' + PASOS.map(([k, lb], i) => '<button class="step ' + (i === ai ? 'on' : (i <= S.ms.max ? 'done' : '')) + '" data-paso="' + k + '"' + (i <= S.ms.max && i !== ai ? '' : ' disabled') + '>' + lb + '</button>').join('') + '</div>';
+}
+function cabecera(S, actual) {
+  return '<div class="row sp" style="margin-top:0"><div class="chips"><span class="chip">' + esc(S.L.titulo) + '</span><span class="chip">🏙️ ' + esc(S.L.imagen) + '</span></div><button class="btn ghost sm" id="bVolver">← Recorrido</button></div>' + stepper(S, actual);
+}
+function ligar(S) {
+  const bv = EA.$('#bVolver'); if (bv) bv.onclick = volver;
+  EA.$$('.step.done').forEach(b => b.onclick = () => ir(S, b.dataset.paso));
+}
+function marca(S, paso) {
+  const i = PASOS.findIndex(p => p[0] === paso);
+  S.ms.paso = paso; S.ms.max = Math.max(S.ms.max || 0, i); EA.guardar();
+}
+function ir(S, paso, pos) {
+  window.scrollTo(0, 0);
+  if (paso === 'cal') return cal(S);
+  if (paso === 'tarj') { if (pos != null) S.ms.pos = pos; return tarj(S); }
+  if (paso === 'pares') return pares(S);
+  if (paso === 'mini') return mini(S);
+  return fin(S);
+}
+
+// ---------- entrada ----------
+Lesson.abrir = id => {
+  EA.limpiar();
+  const S = nuevoS(id, 'leccion');
+  if (!S) { EA.toast('Este modulo aun esta en preparacion'); return EA.ir('examen'); }
+  portada(S);
+};
+Lesson.examenDirecto = id => {
+  EA.limpiar();
+  const S = nuevoS(id, 'directo');
+  if (!S) return EA.ir('examen');
+  window.scrollTo(0, 0);
+  main().innerHTML = '<div class="card"><h2>Examen directo: ' + esc(S.L.titulo) + '</h2><p>Son 5 preguntas del modulo <b>' + esc(S.L.imagen) + '</b>. Con 4 aciertos (80 %) dominas el modulo sin pasar por la leccion. Si no llegas, puedes hacer la leccion y reintentar.</p>' +
+    '<div class="row"><button class="btn" id="go">Empezar el examen</button><button class="btn ghost" id="vv">Volver</button></div></div>';
+  EA.$('#go').onclick = () => mini(S);
+  EA.$('#vv').onclick = volver;
+};
+function portada(S) {
+  const L = S.L, ms = S.ms;
+  const dom = ms.estado === 'dominado';
+  const continuar = !dom && (ms.calHecho || ms.pos > 0 || Object.keys(ms.leidas || {}).length);
+  window.scrollTo(0, 0);
+  main().innerHTML = '<div class="card">' + cabecera(S, ms.paso || 'cal') +
+    '<h2>' + esc(L.titulo) + (dom ? ' ✅' : '') + '</h2>' +
+    '<div class="analog"><h4>🏙️ En la ciudad</h4><b>' + esc(L.imagen) + '</b></div>' +
+    '<p><b>Al terminar podras:</b> ' + esc(L.objetivo) + '</p>' +
+    (L.tareas_guia && L.tareas_guia.length ? '<details><summary class="hint">Que cubre de la guia oficial</summary><ul class="small">' + L.tareas_guia.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></details>' : '') +
+    '<div class="row"><button class="btn" id="go">' + (dom ? 'Repasar la leccion' : continuar ? 'Continuar la leccion' : 'Empezar la leccion') + '</button>' +
+    (dom ? '' : '<button class="btn ghost" id="dir">Ya lo se: examen directo</button>') + '</div>' +
+    (ms.mejor ? '<p class="hint">Mejor mini examen: ' + ms.mejor + ' %</p>' : '') + '</div>';
+  ligar(S);
+  EA.$('#go').onclick = () => {
+    if (dom) return ir(S, 'tarj', 0);
+    let p = ms.paso && ms.max > 0 ? ms.paso : 'cal';
+    if (p === 'cal' && ms.calHecho) p = 'tarj';
+    ir(S, p === 'fin' ? 'tarj' : p);
+  };
+  if (EA.$('#dir')) EA.$('#dir').onclick = () => mini(Object.assign(S, { via: 'directo' }));
+}
+
+// ---------- 1. ¿Que sabes? ----------
+function cal(S) {
+  marca(S, 'cal');
+  const L = S.L;
+  const items = L.calentamiento.map(c => EA.normQ({ id: c.id, enunciado: c.pregunta, opciones: c.opciones, correctas: c.correctas, explicacion: c.explicacion }, 'calent', [L.modulo]));
+  EA.Quiz.iniciar({ titulo: '¿Que sabes?', items, modo: 'practica', nota: false, imagen: L.imagen, salir: volver,
+    alTerminar: res => {
+      S.ms.calHecho = true; EA.guardar();
+      window.scrollTo(0, 0);
+      main().innerHTML = '<div class="card">' + cabecera(S, 'cal') + '<div class="verdict">Calentamiento listo: ' + res.ok + '/' + res.total + '</div>' +
+        '<p>Esto no cuenta como nota: sirve para que tu cerebro se prepare y notes que ya sabes y que no. Ahora vienen las tarjetas, una idea por pantalla.</p>' +
+        '<div class="row"><button class="btn" id="go">Ir a las tarjetas →</button></div></div>';
+      ligar(S); EA.$('#go').onclick = () => ir(S, 'tarj', S.ms.pos || 0);
+    } });
+}
+
+// ---------- 2. Tarjetas y practica libre ----------
+function tarj(S) {
+  const ms = S.ms, seq = S.seq;
+  if (ms.pos >= seq.length || ms.pos < 0) ms.pos = ms.pos < 0 ? 0 : seq.length;
+  if (ms.pos >= seq.length) return ir(S, 'pares');
+  marca(S, 'tarj');
+  const it = seq[ms.pos];
+  if (it.k === 'p') {
+    const p = EA.PR[it.p.id];
+    return EA.Quiz.libre(p, { titulo: 'Practica libre', salir: volver, alTerminar: () => { ms.pos++; EA.guardar(); ir(S, 'tarj'); } });
+  }
+  const tj = it.tj, L = S.L;
+  const nT = L.tarjetas.length, iT = L.tarjetas.findIndex(x => x.id === tj.id) + 1;
+  const leida = !!ms.leidas[tj.id];
+  main().innerHTML = '<div class="card">' + cabecera(S, 'tarj') + '<div class="chips"><span class="chip">Tarjeta ' + iT + '/' + nT + '</span></div>' +
+    '<h2>' + esc(tj.titulo) + '</h2>' +
+    '<div class="analog"><h4>🏙️ Primero, la ciudad: ' + esc(L.imagen) + '</h4>' + t(tj.analogia) + '</div>' +
+    '<div id="conc"' + (leida ? '' : ' hidden') + '><div class="concepto"><b>Ahora lo tecnico</b><br>' + t(tj.concepto) + '</div>' +
+    (tj.clave_examen ? '<div class="key">Senal de examen: ' + esc(tj.clave_examen) + '</div>' : '') +
+    (tj.fuente && /^https?:/.test(tj.fuente) ? '<div class="hint small">Fuente: <a href="' + esc(tj.fuente) + '" target="_blank" rel="noopener">' + esc(tj.fuente) + '</a></div>' : '') + '</div>' +
+    '<div class="row"><button class="btn ghost" id="ant"' + (ms.pos === 0 ? ' disabled' : '') + '>← Anterior</button>' +
+    '<button class="btn ghost" id="ver"' + (leida ? ' hidden' : '') + '>Ver el concepto tecnico</button>' +
+    '<button class="btn" id="sig"' + (leida ? '' : ' hidden') + '>Siguiente →</button></div></div>';
+  ligar(S);
+  EA.$('#ant').onclick = () => { ms.pos--; EA.guardar(); ir(S, 'tarj'); };
+  EA.$('#ver').onclick = e => {
+    SND.tap();
+    EA.$('#conc').hidden = false; EA.$('#ver').hidden = true; EA.$('#sig').hidden = false;
+    if (!ms.leidas[tj.id]) { ms.leidas[tj.id] = 1; EA.tocar(); EA.xp(2, e.target); EA.guardar(); }
+    EA.$('#sig').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  EA.$('#sig').onclick = () => { SND.tap(); ms.pos++; EA.guardar(); ir(S, 'tarj'); };
+}
+
+// ---------- 3. Pares ----------
+function pares(S) {
+  marca(S, 'pares');
+  const L = S.L;
+  main().innerHTML = '<div class="card">' + cabecera(S, 'pares') + '<h2>Pares que se confunden</h2><p class="hint">En el examen suelen ofrecerte dos opciones parecidas. Mira en que se distinguen.</p>' +
+    L.pares.map(p => '<div class="analog"><div class="pair"><div><b>' + esc(p.a) + '</b>' + esc(p.a_es) + '</div><div><b>' + esc(p.b) + '</b>' + esc(p.b_es) + '</div></div><div class="key">' + esc(p.como_distinguir) + '</div></div>').join('') +
+    '<div class="row"><button class="btn ghost" id="ant">← Tarjetas</button><button class="btn" id="go">Ir al mini examen →</button></div></div>';
+  ligar(S);
+  EA.$('#ant').onclick = () => { S.ms.pos = Math.max(0, S.seq.length - 1); ir(S, 'tarj'); };
+  EA.$('#go').onclick = () => ir(S, 'mini');
+}
+
+// ---------- 4. Mini examen ----------
+function mini(S) {
+  window.scrollTo(0, 0);
+  if (S.via !== 'directo') marca(S, 'mini');
+  const L = S.L;
+  const items = EA.SRS.intercalar(L.mini_examen.map(q => EA.Q[q.id]));
+  EA.Quiz.iniciar({ titulo: 'Mini examen', items, modo: 'practica', tipo: 'mini', imagen: L.imagen, salir: volver, alTerminar: res => resultadoMini(S, res) });
+}
+function resultadoMini(S, res) {
+  const ms = S.ms, L = S.L;
+  ms.intentos = (ms.intentos || 0) + 1; ms.mejor = Math.max(ms.mejor || 0, res.pct);
+  EA.guardar();
+  window.scrollTo(0, 0);
+  if (res.pct >= 80) return dominado(S, res);
+  main().innerHTML = '<div class="card"><div class="verdict bad">Mini examen: ' + res.ok + '/' + res.total + ' (' + res.pct + ' %)</div>' +
+    '<p>Necesitas 80 % (4 de 5) para encender el edificio de <b>' + esc(L.imagen) + '</b>. No pasa nada: repasa las tarjetas y vuelve a intentar. Las que fallaste ya quedaron en tu repaso de manana.</p>' +
+    '<div class="row"><button class="btn" id="rep">Repasar las tarjetas</button><button class="btn ghost" id="re">Reintentar el mini examen</button><button class="btn ghost" id="vv">Volver al recorrido</button></div></div>';
+  EA.$('#rep').onclick = () => { S.via = 'leccion'; ir(S, 'tarj', 0); };
+  EA.$('#re').onclick = () => mini(S);
+  EA.$('#vv').onclick = volver;
+}
+function dominado(S, res) {
+  const ms = S.ms, L = S.L;
+  const nuevo = ms.estado !== 'dominado';
+  let xp1 = 0, xp2 = 0;
+  if (nuevo) { ms.estado = 'dominado'; ms.dominado = EA.hoy(); xp1 = 50; }
+  if (S.via === 'leccion' && !ms.leccionOk) { ms.leccionOk = true; xp2 = 30; }
+  EA.tocar();
+  if (nuevo) {
+    SND.lvl(); EA.confetti(200);
+    EA.dar('primer-modulo');
+    if (EA.dominados() * 2 >= EA.disponibles.length) EA.dar('mapa-50');
+  }
+  if (xp2) setTimeout(() => EA.xp(xp2), 400);
+  if (xp1) setTimeout(() => EA.xp(xp1), 1000);
+  EA.guardar();
+  main().innerHTML = '<div class="card"><div class="verdict ok">' + (nuevo ? '🏢 ¡Edificio encendido!' : '✅ Aprobado de nuevo') + ' · ' + res.ok + '/' + res.total + ' (' + res.pct + ' %)</div>' +
+    '<p>Dominaste <b>' + esc(L.imagen) + '</b>.' + (nuevo ? ' <span class="combo">+' + (xp1 + xp2) + ' XP</span> (' + (xp2 ? 'leccion completada 30 + ' : '') + 'edificio 50).' : '') + '</p>' +
+    '<div class="analog"><h4>📌 Estas reglas ya estan en tu cheat-sheet</h4>' + L.reglas.map(r => '<div class="rule">' + esc(r) + '</div>').join('') + '</div>' +
+    '<div class="row"><button class="btn" id="av">Ver el avance del siguiente modulo →</button><button class="btn ghost" id="vv">Volver al recorrido</button></div></div>';
+  EA.$('#av').onclick = () => { marca(S, 'fin'); fin(S); };
+  EA.$('#vv').onclick = volver;
+}
+
+// ---------- 5. Avance del siguiente ----------
+function fin(S) {
+  window.scrollTo(0, 0);
+  const L = S.L, av = L.avance_siguiente;
+  const sigDef = av && EA.modById[av.modulo];
+  const sigLec = EA.siguienteConLeccion(S.id);
+  let html = '<div class="card"><h2>🎬 Avance del siguiente modulo</h2>';
+  if (av && sigDef) {
+    html += '<p><b>' + esc(sigDef.nombre) + '</b> · ' + esc(sigDef.imagen) + (sigDef.tiene_leccion ? '' : ' <span class="chip warn">En preparacion</span>') + '</p>' +
+      '<div class="analog"><h4>La pregunta que se responde alli</h4>' + t(av.pregunta) + '</div>';
+  } else {
+    html += '<p>¡Terminaste el recorrido por la ciudad! Ahora viene la <b>Parte 2: Simulacros</b>, donde mides todo en formato examen.</p>';
+  }
+  html += '<div class="row">' +
+    (sigLec ? '<button class="btn" id="goN">Ir a ' + esc(sigLec.nombre) + '</button>' : (av ? '' : '<button class="btn" id="goS">Ir a los simulacros</button>')) +
+    '<button class="btn ghost" id="vv">Volver al recorrido</button></div></div>';
+  main().innerHTML = html;
+  if (EA.$('#goN')) EA.$('#goN').onclick = () => { if (EA.estados()[sigLec.id] === 'bloq') { EA.toast('Ese modulo se desbloquea al dominar el anterior'); EA.ir('examen'); } else Lesson.abrir(sigLec.id); };
+  if (EA.$('#goS')) EA.$('#goS').onclick = () => { EA.ui.tab = 'sim'; EA.ir('examen'); };
+  EA.$('#vv').onclick = volver;
+}
+
+})();

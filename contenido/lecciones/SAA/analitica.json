@@ -1,0 +1,375 @@
+{
+  "modulo": "analitica",
+  "examen": "SAA",
+  "orden": 24,
+  "titulo": "Ingesta, transformacion y analitica de datos: Kinesis, Firehose, Glue, Athena, EMR, Redshift",
+  "imagen": "Planta procesadora con cinta transportadora",
+  "dominios": ["SAA-3"],
+  "objetivo": "Disenar la ruta de los datos desde que llegan hasta que se consultan: elegir cinta continua o descarga automatica, dimensionar carriles, transformar formatos, gobernar el acceso y escoger el motor de analisis mas barato y adecuado.",
+  "tareas_guia": [
+    "3.5 Determinar soluciones de ingesta y transformacion de datos de alto rendimiento",
+    "3.5 Servicios de streaming (Kinesis), transformacion (AWS Glue), analitica y visualizacion (Athena, Lake Formation, Quick), computo para procesamiento (EMR)",
+    "3.5 Habilidades: construir y asegurar data lakes, disenar arquitecturas de streaming, transformar formatos (.csv a .parquet)",
+    "In-scope Analytics: Athena, Data Exchange, Data Pipeline, EMR, Glue, Kinesis, Lake Formation, MSK, OpenSearch Service, Quick, Redshift"
+  ],
+  "calentamiento": [
+    {
+      "id": "analitica-c1",
+      "pregunta": "Por la cinta pasan piezas sin parar y varios operarios quieren revisar la misma pieza, con posibilidad de rebobinar. ¿Que usas?",
+      "opciones": {"A": "Cinta continua (Kinesis Data Streams)", "B": "Cinta que descarga sola en la bodega (Firehose)", "C": "Lupa (Athena)"},
+      "correctas": ["A"],
+      "explicacion": "La cinta continua permite que varios operarios revisen la misma pieza y que se rebobine; la que descarga sola en la bodega no tiene operarios."
+    },
+    {
+      "id": "analitica-c2",
+      "pregunta": "Quieres revisar las cajas de la bodega S3 con una lupa, sin moverlas ni armar un almacen. ¿Que servicio es?",
+      "opciones": {"A": "Redshift", "B": "Athena", "C": "EMR"},
+      "correctas": ["B"],
+      "explicacion": "Athena es la lupa para revisar las cajas de la bodega S3 sin moverlas."
+    },
+    {
+      "id": "analitica-c3",
+      "pregunta": "El etiquetador anota en un cuaderno que hay en cada caja de la bodega. ¿Que es ese cuaderno?",
+      "opciones": {"A": "Glue Data Catalog", "B": "Un carril de la cinta", "C": "El tablero de la pared"},
+      "correctas": ["A"],
+      "explicacion": "El Glue Data Catalog es el cuaderno de etiquetas: dice que hay en cada caja y como esta organizada, pero no guarda las cajas."
+    },
+    {
+      "id": "analitica-c4",
+      "pregunta": "Necesitas analizar anos de datos historicos con consultas complejas en un almacen enorme. ¿Que eliges?",
+      "opciones": {"A": "Redshift", "B": "Firehose", "C": "Un carril de la cinta"},
+      "correctas": ["A"],
+      "explicacion": "Redshift es el almacen historico enorme para analizar anos de datos."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "analitica-t1",
+      "titulo": "Repaso: cinta, lupa y almacen",
+      "analogia": "En la planta, la cinta transportadora lleva las piezas sin parar (streaming), la lupa revisa las cajas ya guardadas en la bodega (Athena) y el almacen historico analiza anos de datos (Redshift). El tablero de la pared (Quick) muestra las graficas.",
+      "concepto": "Una arquitectura de datos tiene cuatro momentos: ingesta (Kinesis Data Streams, Amazon Data Firehose, MSK), almacenamiento (S3 como data lake), transformacion (Glue) y consulta o visualizacion (Athena, Redshift, EMR, OpenSearch, Quick). Elegir bien depende de la latencia requerida, de si hay que reprocesar los datos y de cuanta administracion se quiere hacer.",
+      "clave_examen": "'Real-time, multiple consumers, replay' = Data Streams; 'load into S3/Redshift/OpenSearch with no custom code' = Firehose; 'ad hoc SQL on S3' = Athena; 'complex historical analytics' = Redshift.",
+      "fuente": "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain3.html"
+    },
+    {
+      "id": "analitica-t2",
+      "titulo": "Carriles de la cinta: capacidad de Data Streams",
+      "analogia": "Cada carril (shard) de la cinta aguanta una cantidad fija de piezas por segundo. Puedes decidir cuantos carriles habilitar tu (provisionado) o dejar que la planta los abra y cierre sola segun la produccion (on-demand).",
+      "concepto": "En modo provisionado cada shard admite hasta 1 MB/s o 1,000 registros/s de escritura y hasta 2 MB/s o 2,000 registros/s de lectura; el numero de shards es ceiling(max(escritura MB/s / 1, lectura MB/s / 2)), y se cambia con UpdateShardCount. En modo on-demand no se planifica capacidad: un stream admite hasta el doble del pico de escritura de los ultimos 30 dias y escala solo; si el trafico supera el doble del pico previo en 15 minutos puede haber throttling y hay que reintentar. On-demand conviene con trafico impredecible; provisionado con trafico predecible y control fino.",
+      "clave_examen": "'Unpredictable traffic, no capacity planning' = on-demand; 'predictable traffic, control over cost and shard distribution' = provisioned. ProvisionedThroughputExceededException = faltan shards o hay un shard caliente.",
+      "fuente": "https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html"
+    },
+    {
+      "id": "analitica-t3",
+      "titulo": "Partition key y el carril saturado (hot shard)",
+      "analogia": "La etiqueta (partition key) de cada pieza decide en que carril cae. Si casi todas las piezas llevan la misma etiqueta, un carril se satura mientras los demas van vacios; agregar carriles no arregla eso.",
+      "concepto": "Los registros se distribuyen entre shards segun la partition key y el orden solo se garantiza dentro de un shard. Una clave con distribucion despareja satura un shard (limites de 1 MB/s y 1,000 registros/s) aunque el stream tenga capacidad de sobra. En on-demand, Kinesis divide shards cuando supera 500 KB/s por shard, pero no detecta ni aisla claves muy desiguales; para esos casos se recomienda el modo provisionado, que permite dividir shards de forma granular.",
+      "clave_examen": "'Some shards throttled while others idle' = hot shard: mejor partition key (alta cardinalidad) o dividir el shard en provisionado.",
+      "fuente": "https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html"
+    },
+    {
+      "id": "analitica-t4",
+      "titulo": "Muchos operarios en la misma cinta: consumidores y retencion",
+      "analogia": "Si varios operarios revisan la misma pieza, comparten la capacidad de lectura de cada carril. Con un carril exclusivo (enhanced fan-out) cada operario trabaja a su ritmo sin estorbar a los otros. Ademas, la cinta guarda las piezas un tiempo para poder rebobinar.",
+      "concepto": "Los consumidores estandar (GetRecords) comparten los 2 MB/s de lectura por shard. Los consumidores de enhanced fan-out (SubscribeToShard) reciben rendimiento dedicado por consumidor; un stream admite hasta 20 consumidores registrados (50 con On-demand Advantage). La retencion minima es de 24 horas y se puede ampliar hasta 365 dias, lo que permite reprocesar datos. Si se agregan consumidores y suben los errores de lectura, la solucion suele ser enhanced fan-out y no mas shards.",
+      "clave_examen": "'Several applications must read the same stream with low latency, each at full speed' = enhanced fan-out; 'reprocess data from days ago' = ampliar la retencion.",
+      "fuente": "https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html"
+    },
+    {
+      "id": "analitica-t5",
+      "titulo": "Firehose: descarga automatica, tolva y cambio de formato",
+      "analogia": "Firehose es la cinta que descarga sola en la bodega, sin operarios. Una tolva (buffer) junta cierta cantidad de piezas o espera cierto tiempo antes de descargar, y de paso puede reempacar las cajas en un formato mas eficiente.",
+      "concepto": "Amazon Data Firehose (antes Kinesis Data Firehose) entrega datos de streaming a S3, Redshift, OpenSearch Service, OpenSearch Serverless, Splunk, tablas Apache Iceberg y endpoints HTTP, sin escribir aplicaciones. Agrupa los datos por tamano o intervalo de buffer antes de entregarlos (entrega casi en tiempo real, no en milisegundos), puede transformarlos con Lambda y puede leer desde un Kinesis data stream. Puede convertir JSON a Apache Parquet u ORC antes de guardar en S3; para ello necesita un esquema en el AWS Glue Data Catalog y, si la entrada es CSV, una transformacion previa con Lambda a JSON. Para Redshift entrega primero en S3 y luego ejecuta COPY.",
+      "clave_examen": "'Load streaming data into S3/Redshift/OpenSearch with minimal administration' = Firehose; 'convert to Parquet on delivery' = Firehose + esquema en Glue Data Catalog; 'multiple custom consumers or replay' = Data Streams.",
+      "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/record-format-conversion.html"
+    },
+    {
+      "id": "analitica-t6",
+      "titulo": "Que cinta elegir: Data Streams, Firehose, MSK y Flink",
+      "analogia": "Ademas de la cinta continua y la que descarga sola, hay una cinta de otro fabricante compatible con sus propias piezas (Kafka) y operarios que procesan las piezas mientras pasan por la cinta (Flink).",
+      "concepto": "Kinesis Data Streams: ingesta en tiempo real con shards, varios consumidores y retencion. Firehose: entrega gestionada a destinos, sin consumidores propios. Amazon MSK: Apache Kafka administrado (clusters aprovisionados o serverless); permite usar aplicaciones y herramientas de Kafka existentes sin cambiar el codigo. Amazon Managed Service for Apache Flink: procesa y analiza datos en streaming con Java, Scala, Python o SQL (por ejemplo ETL en streaming o analitica de series de tiempo). Si la empresa ya usa Kafka, MSK; si no, Kinesis suele ser mas simple.",
+      "clave_examen": "'Existing Apache Kafka application, no code changes' = MSK; 'continuous SQL/Flink processing of a stream' = Managed Service for Apache Flink.",
+      "fuente": "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html"
+    },
+    {
+      "id": "analitica-t7",
+      "titulo": "Athena: la lupa y por que cuesta menos con Parquet y particiones",
+      "analogia": "La lupa de Athena cobra por cuantas cajas hay que abrir para encontrar la respuesta. Si las cajas estan ordenadas en pasillos por fecha (particiones) y empacadas por columnas (Parquet), la lupa abre muy pocas.",
+      "concepto": "Athena es una consulta SQL sin servidores sobre datos en S3 y se factura por los datos que escanea cada consulta. Para bajar costo y tiempo: usar formatos columnares (Parquet u ORC) que leen solo las columnas necesarias, comprimir, particionar los datos (por ejemplo por fecha) para que las consultas filtren por particion y evitar archivos diminutos. La transformacion de CSV a Parquet es el ejemplo clasico de la guia SAA-C03.",
+      "clave_examen": "'Reduce Athena query cost / improve performance' = convertir a Parquet/ORC + particionar + comprimir; no cambiar a un cluster.",
+      "fuente": "https://docs.aws.amazon.com/athena/latest/ug/performance-tuning.html https://aws.amazon.com/athena/pricing/"
+    },
+    {
+      "id": "analitica-t8",
+      "titulo": "Glue y Lake Formation: transformar, catalogar y repartir llaves",
+      "analogia": "El etiquetador (Glue) recorre las cajas con su crawler y anota en el cuaderno lo que encontro; ademas arma una linea que reempaca las cajas en otro formato. Un guardia de la bodega (Lake Formation) decide quien puede abrir que columnas y que filas.",
+      "concepto": "AWS Glue es el servicio de integracion de datos: crawlers descubren esquemas y llenan el Data Catalog, y los trabajos ETL (sin servidores) transforman datos entre formatos, por ejemplo CSV a Parquet. AWS Lake Formation gobierna y asegura un data lake en S3: ofrece permisos de grano fino a nivel de base de datos, tabla, columna, fila y celda sobre el Data Catalog, que se aplican en Athena, Redshift Spectrum, EMR, Glue y Quick, y registra auditoria en CloudTrail. Puede compartir datos entre cuentas.",
+      "clave_examen": "'Column/row-level access for analysts across Athena, Redshift Spectrum and EMR' = Lake Formation; 'convert formats / serverless ETL' = Glue job.",
+      "fuente": "https://docs.aws.amazon.com/lake-formation/latest/dg/what-is-lake-formation.html"
+    },
+    {
+      "id": "analitica-t9",
+      "titulo": "Redshift y EMR: almacen historico vs cuadrilla grande",
+      "analogia": "Redshift es el almacen historico donde los datos ya estan ordenados por columnas para analizar anos de informacion; la cuadrilla grande de EMR se contrata para procesar toneladas con sus propias herramientas (Spark, Hadoop). En la cuadrilla, unos obreros guardan material en estanterias (core) y otros son temporales sin estanteria (task).",
+      "concepto": "Amazon Redshift es un data warehouse relacional con procesamiento masivamente paralelo y almacenamiento columnar para consultas analiticas (OLAP), que puede cargar datos de S3 con COPY y consultar datos en S3 con Redshift Spectrum. Amazon EMR es una plataforma de clusters administrada para Hadoop y Spark. El nodo primario administra el cluster, los nodos core guardan datos en HDFS y los nodos task solo agregan computo; por eso los nodos task son los candidatos a Spot, mientras que usar Spot en core arriesga perder datos. Elegir: SQL analitico repetido y de alta concurrencia = Redshift; procesamiento a gran escala con frameworks de codigo abierto o control del cluster = EMR.",
+      "clave_examen": "'Cut EMR cost' = nodos task en Spot, primary y core On-Demand, clusters transitorios; 'warehouse with SQL BI' = Redshift; 'query S3 from Redshift without loading' = Spectrum.",
+      "fuente": "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-master-core-task-nodes.html"
+    },
+    {
+      "id": "analitica-t10",
+      "titulo": "OpenSearch y Quick: buscar y mostrar",
+      "analogia": "OpenSearch es el buscador de la planta: indexa registros y piezas para encontrar cualquiera al instante. Quick es el tablero de la pared, que puede guardar una copia en memoria de los datos para responder rapido.",
+      "concepto": "Amazon OpenSearch Service sirve para busqueda de texto y analitica de registros casi en tiempo real; Firehose puede entregarle datos directamente. Amazon Quick (antes QuickSight) crea tableros: en un dataset se elige importar los datos a SPICE, un motor en memoria que acelera las consultas y se puede reutilizar sin repetir el costo de consultar la fuente, o usar una consulta directa. La capacidad de SPICE se asigna por Region.",
+      "clave_examen": "'Full-text search / log analytics dashboards' = OpenSearch; 'business dashboards with fast response' = Quick con SPICE.",
+      "fuente": "https://docs.aws.amazon.com/quicksuite/latest/userguide/spice.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "analitica-p1",
+      "despues_de": "analitica-t2",
+      "pregunta_libre": "Los productores escriben 5 MB/s en un stream provisionado y dos aplicaciones lo leen cada una completo con GetRecords compartido. ¿Cuantos shards hacen falta como minimo?",
+      "respuesta": "Escritura: 5 / 1 = 5. Lectura total: 5 MB/s x 2 consumidores = 10 MB/s, entre 2 MB/s por shard = 5. El maximo es 5 shards.",
+      "nucleo": "5 shards (maximo entre escritura y lectura)"
+    },
+    {
+      "id": "analitica-p2",
+      "despues_de": "analitica-t5",
+      "pregunta_libre": "¿Que necesita Firehose para convertir JSON a Parquet al entregar en S3 y que hace falta si los datos llegan en CSV?",
+      "respuesta": "Un esquema definido en una tabla del AWS Glue Data Catalog. Si la entrada es CSV, hay que transformarla antes a JSON con una funcion Lambda.",
+      "nucleo": "Esquema en Glue Data Catalog; CSV -> JSON con Lambda"
+    },
+    {
+      "id": "analitica-p3",
+      "despues_de": "analitica-t7",
+      "pregunta_libre": "Una consulta de Athena sobre CSV en S3 escanea todo el conjunto aunque solo use dos columnas y un dia. ¿Que haces para reducir costo y tiempo?",
+      "respuesta": "Convertir los datos a un formato columnar (Parquet/ORC), comprimirlos y particionarlos por fecha para que la consulta solo lea las columnas y particiones necesarias.",
+      "nucleo": "Parquet/ORC + particiones por fecha"
+    },
+    {
+      "id": "analitica-p4",
+      "despues_de": "analitica-t9",
+      "pregunta_libre": "En un cluster de EMR, ¿que nodos pueden ir en Spot con menor riesgo y cuales no?",
+      "respuesta": "Los nodos task pueden ir en Spot porque no guardan datos en HDFS. Los nodos primario y core deberian ser On-Demand: terminar nodos core arriesga perder datos de HDFS.",
+      "nucleo": "Task en Spot; primario y core On-Demand"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Kinesis Data Streams",
+      "b": "Amazon Data Firehose",
+      "a_es": "Cinta continua con carriles: varios operarios y se puede rebobinar",
+      "b_es": "Cinta que descarga sola en la bodega, sin operarios",
+      "como_distinguir": "¿Hay consumidores propios y reproceso (Data Streams) o solo entregar a S3/Redshift/OpenSearch sin administrar (Firehose)?"
+    },
+    {
+      "a": "Athena",
+      "b": "Redshift",
+      "a_es": "Lupa que revisa las cajas de la bodega sin moverlas, se cobra por lo escaneado",
+      "b_es": "Almacen historico enorme con datos ya ordenados por columnas",
+      "como_distinguir": "¿Consulta ocasional (ad hoc) sobre S3 sin infraestructura (Athena) o analitica compleja, repetida y concurrente sobre un warehouse (Redshift)?"
+    },
+    {
+      "a": "Glue (trabajo ETL)",
+      "b": "EMR",
+      "a_es": "Linea de reempaque administrada por la planta, sin cuadrillas",
+      "b_es": "Cuadrilla grande contratada con sus propias herramientas (Spark, Hadoop)",
+      "como_distinguir": "¿ETL sin servidores y sin administrar cluster (Glue) o control del cluster y frameworks de codigo abierto (EMR)?"
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "analitica-m1",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A company ingests 5 MB/s of clickstream data into an Amazon Kinesis data stream in provisioned mode. Three independent applications must each read the complete stream with low latency. With shared-throughput consumers, the stream would need eight shards to meet the read throughput. Which solution meets the requirements with the FEWEST shards?",
+      "enunciado_es": "Una empresa ingiere 5 MB/s de datos de clickstream en un data stream de Amazon Kinesis en modo aprovisionado. Tres aplicaciones independientes deben leer cada una el stream completo con baja latencia. Con consumidores de rendimiento compartido, el stream necesitaría ocho shards para cubrir el rendimiento de lectura. ¿Qué solución cumple los requisitos con la MENOR cantidad de shards?",
+      "opciones": {
+        "A": "Keep eight shards and use shared-throughput consumers with the GetRecords API.",
+        "B": "Use five shards and register the three applications as enhanced fan-out consumers.",
+        "C": "Use two shards and increase the data retention period to seven days.",
+        "D": "Use five shards and have the three applications read with GetRecords at the same time."
+      },
+      "opciones_es": {
+        "A": "Mantener ocho shards y usar consumidores de rendimiento compartido con la API GetRecords.",
+        "B": "Usar cinco shards y registrar las tres aplicaciones como consumidores de enhanced fan-out.",
+        "C": "Usar dos shards y aumentar el período de retención de datos a siete días.",
+        "D": "Usar cinco shards y hacer que las tres aplicaciones lean con GetRecords al mismo tiempo."
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "each read the complete stream / FEWEST shards",
+      "explicacion": "Cada carril aguanta 1 MB/s de escritura, asi que 5 MB/s piden 5 carriles. Con carril exclusivo (enhanced fan-out) cada operario tiene su propia capacidad de lectura y no comparte los 2 MB/s del carril, por lo que no hacen falta carriles extra solo para leer.",
+      "distractores": {
+        "A": "Funciona, pero usa 8 carriles: los tres operarios comparten la lectura de cada carril.",
+        "C": "Dos carriles no alcanzan para 5 MB/s de escritura; la retencion no agrega capacidad.",
+        "D": "Con cinco carriles compartidos la lectura total (15 MB/s) supera los 10 MB/s disponibles y habria errores de lectura."
+      },
+      "regla": "Varias aplicaciones leyendo el mismo stream a plena velocidad -> enhanced fan-out; los shards se dimensionan por la escritura (1 MB/s por shard) y no por cada lector.",
+      "fuente": "https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html"
+    },
+    {
+      "id": "analitica-m2",
+      "dominio": "SAA-3",
+      "seleccion": 2,
+      "enunciado": "An application sends JSON log records to a Firehose stream. The company wants the records delivered to Amazon S3 in Apache Parquet format with the least operational overhead and no custom conversion code. Which TWO actions are required? (Select TWO)",
+      "enunciado_es": "Una aplicación envía registros de log en JSON a un stream de Firehose. La empresa quiere que los registros se entreguen en Amazon S3 en formato Apache Parquet con la menor carga operativa y sin código de conversión personalizado. ¿Cuáles DOS acciones son necesarias? (Elige DOS)",
+      "opciones": {
+        "A": "Enable record format conversion on the Firehose stream with Parquet as the output format.",
+        "B": "Define a table with the record schema in the AWS Glue Data Catalog and reference it in the Firehose stream.",
+        "C": "Deploy an Amazon EMR cluster that converts the files after they arrive in S3.",
+        "D": "Replace Firehose with a Kinesis data stream and write a consumer that creates Parquet files.",
+        "E": "Run an Athena query every hour that rewrites the data as CSV."
+      },
+      "opciones_es": {
+        "A": "Habilitar la conversión de formato de registros en el stream de Firehose con Parquet como formato de salida.",
+        "B": "Definir en el AWS Glue Data Catalog una tabla con el esquema de los registros y referenciarla en el stream de Firehose.",
+        "C": "Desplegar un clúster de Amazon EMR que convierta los archivos después de que lleguen a S3.",
+        "D": "Reemplazar Firehose por un data stream de Kinesis y escribir un consumidor que cree archivos Parquet.",
+        "E": "Ejecutar cada hora una consulta de Athena que reescriba los datos como CSV."
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "Parquet / no custom conversion code / least operational overhead",
+      "explicacion": "La cinta que descarga sola puede reempacar las cajas en Parquet al entregarlas, pero necesita el cuaderno de etiquetas (Glue Data Catalog) para saber como esta organizado cada registro. Con esas dos piezas no se escribe codigo ni se administra un cluster.",
+      "distractores": {
+        "C": "Un cluster de EMR agrega administracion y costo para algo que Firehose hace solo.",
+        "D": "Un consumidor propio exige escribir y mantener codigo, justo lo que se quiere evitar.",
+        "E": "Reescribir como CSV no cumple lo pedido: CSV es un formato por filas y se necesita Parquet, que es columnar."
+      },
+      "regla": "Convertir JSON a Parquet al entregar en S3 -> Firehose con conversion de formato + esquema en Glue Data Catalog; si la entrada es CSV, Lambda primero.",
+      "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/record-format-conversion.html"
+    },
+    {
+      "id": "analitica-m3",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A data team stores several terabytes of daily sales data as CSV files in Amazon S3 and queries it with Amazon Athena. Most queries filter on one day and read only three of 40 columns, but each query scans the entire dataset, so costs are high and queries are slow. Which solution reduces cost and improves performance with the LEAST effort?",
+      "enunciado_es": "Un equipo de datos almacena varios terabytes de ventas diarias como archivos CSV en Amazon S3 y los consulta con Amazon Athena. La mayoría de las consultas filtra por un día y lee solo tres de 40 columnas, pero cada consulta escanea todo el conjunto de datos, por lo que los costos son altos y las consultas lentas. ¿Qué solución reduce el costo y mejora el rendimiento con el MENOR esfuerzo?",
+      "opciones": {
+        "A": "Use an AWS Glue ETL job to convert the data to Apache Parquet and partition it by date.",
+        "B": "Load the CSV files into an Amazon RDS for MySQL database and query them there.",
+        "C": "Move the CSV files to the S3 Glacier Deep Archive storage class.",
+        "D": "Increase the Athena query timeout and run the queries at night."
+      },
+      "opciones_es": {
+        "A": "Usar un trabajo ETL de AWS Glue para convertir los datos a Apache Parquet y particionarlos por fecha.",
+        "B": "Cargar los archivos CSV en una base de datos Amazon RDS for MySQL y consultarlos ahí.",
+        "C": "Mover los archivos CSV a la clase de almacenamiento S3 Glacier Deep Archive.",
+        "D": "Aumentar el tiempo de espera de las consultas de Athena y ejecutarlas por la noche."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "scans the entire dataset / three of 40 columns / filter on one day",
+      "explicacion": "La lupa cobra por cajas abiertas. Si las cajas se reempacan por columnas (Parquet) y se ordenan en pasillos por fecha (particiones), la lupa abre solo las columnas y el dia que se piden; la linea de reempaque es un trabajo ETL de Glue.",
+      "distractores": {
+        "B": "Cargar terabytes en RDS agrega administracion y no esta pensado para analitica de este volumen.",
+        "C": "Deep Archive es para archivo con recuperacion lenta; no se puede consultar de forma interactiva.",
+        "D": "Cambiar el horario y el timeout no reduce los datos escaneados, que es lo que se cobra."
+      },
+      "regla": "Athena caro y lento sobre CSV -> convertir a Parquet/ORC y particionar con un trabajo de Glue; contraste: no se resuelve con mas tiempo ni con otra base de datos.",
+      "fuente": "https://docs.aws.amazon.com/athena/latest/ug/performance-tuning.html"
+    },
+    {
+      "id": "analitica-m4",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A company has a data lake in Amazon S3 cataloged in the AWS Glue Data Catalog. Analysts in different departments query it with Amazon Athena and Amazon Redshift Spectrum. Each department must see only specific columns and only the rows for its own region, and the security team wants one central place to define and audit these permissions. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa tiene un data lake en Amazon S3 catalogado en el AWS Glue Data Catalog. Los analistas de distintos departamentos lo consultan con Amazon Athena y Amazon Redshift Spectrum. Cada departamento debe ver solo columnas específicas y solo las filas de su propia región, y el equipo de seguridad quiere un lugar central para definir y auditar estos permisos. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Use AWS Lake Formation to grant column-level permissions and row-level data filters on the Data Catalog tables.",
+        "B": "Create one S3 bucket per department and copy the permitted data into each bucket.",
+        "C": "Write IAM policies that allow access to individual columns of the S3 objects.",
+        "D": "Enable Amazon Macie on the bucket to restrict which columns each analyst can read."
+      },
+      "opciones_es": {
+        "A": "Usar AWS Lake Formation para otorgar permisos a nivel de columna y filtros de datos a nivel de fila sobre las tablas del Data Catalog.",
+        "B": "Crear un bucket de S3 por departamento y copiar en cada uno los datos permitidos.",
+        "C": "Escribir políticas de IAM que permitan el acceso a columnas individuales de los objetos de S3.",
+        "D": "Habilitar Amazon Macie en el bucket para restringir qué columnas puede leer cada analista."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "specific columns and rows for its own region / one central place to define and audit",
+      "explicacion": "El guardia de la bodega (Lake Formation) reparte llaves por columna, fila y celda sobre el cuaderno de etiquetas, y esas reglas se aplican en Athena y Redshift Spectrum con auditoria central.",
+      "distractores": {
+        "B": "Duplicar datos en un bucket por departamento multiplica el almacenamiento y la administracion, y no centraliza permisos.",
+        "C": "IAM controla acceso a objetos o prefijos de S3, no a columnas dentro de un archivo.",
+        "D": "Macie es el perro rastreador que descubre datos sensibles; no restringe quien lee que columnas."
+      },
+      "regla": "Permisos por columna/fila/celda en un data lake con auditoria central -> Lake Formation; contraste: IAM y bucket policies llegan hasta objeto o prefijo.",
+      "fuente": "https://docs.aws.amazon.com/lake-formation/latest/dg/what-is-lake-formation.html"
+    },
+    {
+      "id": "analitica-m5",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A company runs a nightly Apache Spark job on an Amazon EMR cluster. The job tolerates the loss of individual worker nodes because it can retry tasks, and the cluster stores its input and output in Amazon S3. The company wants to reduce compute cost without risking the loss of data stored in HDFS on the cluster. Which configuration is MOST cost-effective?",
+      "enunciado_es": "Una empresa ejecuta cada noche un trabajo de Apache Spark en un clúster de Amazon EMR. El trabajo tolera la pérdida de nodos trabajadores individuales porque puede reintentar tareas, y el clúster guarda sus entradas y salidas en Amazon S3. La empresa quiere reducir el costo de cómputo sin arriesgar la pérdida de datos almacenados en HDFS del clúster. ¿Qué configuración es la MÁS rentable?",
+      "opciones": {
+        "A": "Run the primary and core nodes On-Demand and add task nodes on Spot Instances.",
+        "B": "Run all nodes, including core nodes, on Spot Instances.",
+        "C": "Run all nodes On-Demand and purchase a Compute Savings Plan.",
+        "D": "Run the primary node on Spot Instances and the core and task nodes On-Demand."
+      },
+      "opciones_es": {
+        "A": "Ejecutar los nodos primario y core On-Demand y agregar nodos task en Spot Instances.",
+        "B": "Ejecutar todos los nodos, incluidos los core, en Spot Instances.",
+        "C": "Ejecutar todos los nodos On-Demand y comprar un Compute Savings Plan.",
+        "D": "Ejecutar el nodo primario en Spot Instances y los nodos core y task On-Demand."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "reduce compute cost / without risking the loss of data stored in HDFS",
+      "explicacion": "En la cuadrilla, los obreros core guardan material en estanterias (HDFS) y el capataz (primario) coordina: si se van, se pierde material. Los obreros task son temporales y sin estanteria: son los que se contratan al precio de remate.",
+      "distractores": {
+        "B": "Terminar nodos core arriesga perder datos de HDFS, justo lo que se quiere evitar.",
+        "C": "Es seguro pero mas caro que usar Spot en los nodos task, que toleran perdida.",
+        "D": "El nodo primario es el capataz de todo el cluster; ponerlo en Spot arriesga todo el trabajo y deja sin proteccion a los otros."
+      },
+      "regla": "Ahorrar en EMR sin perder datos -> task nodes en Spot, primario y core On-Demand; contraste: Spot en core puede perder datos de HDFS.",
+      "fuente": "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-master-core-task-nodes.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "ia-ml",
+    "pregunta": "Si llega una grabacion de voz a la agencia de interpretes, ¿cual especialista la pasa a texto y cual lee ese texto en voz alta?"
+  },
+  "reglas": [
+    "Tiempo real con varios consumidores y reproceso -> Kinesis Data Streams; entrega gestionada a S3/Redshift/OpenSearch sin codigo -> Firehose.",
+    "Shards: 1 MB/s o 1,000 registros/s de escritura y 2 MB/s de lectura cada uno; muchos lectores a plena velocidad -> enhanced fan-out, no mas shards.",
+    "Trafico impredecible -> on-demand; trafico predecible o claves desiguales (hot shard) -> provisionado.",
+    "Athena caro o lento -> Parquet/ORC + particiones + compresion; CSV a Parquet con un trabajo de Glue.",
+    "Permisos por columna, fila o celda sobre un data lake -> Lake Formation; contraste: IAM y bucket policies llegan hasta objeto o prefijo.",
+    "EMR barato -> nodos task en Spot, primario y core On-Demand; Redshift = warehouse columnar; Spectrum consulta S3 desde Redshift.",
+    "Aplicacion Kafka existente -> MSK; procesamiento continuo de streams con SQL o Flink -> Managed Service for Apache Flink."
+  ],
+  "elementos_nuevos": {
+    "Partition key (Kinesis)": "La etiqueta pegada a cada pieza que decide en que carril de la cinta cae",
+    "Hot shard": "Un carril saturado porque casi todas las piezas llevan la misma etiqueta, mientras los demas van vacios",
+    "Enhanced fan-out": "Carril de lectura exclusivo para cada operario, para que no compartan la capacidad de revision del carril",
+    "Retencion del stream": "Cuanto tiempo guarda la cinta las piezas para poder rebobinar (desde 24 horas hasta 365 dias)",
+    "Amazon Data Firehose: conversion de formato": "La tolva reempaca las cajas en Parquet u ORC antes de descargarlas, usando el cuaderno de etiquetas",
+    "Parquet / ORC (formato columnar)": "Cajas empacadas por columnas: la lupa abre solo las columnas que necesita",
+    "Particiones (por fecha)": "Bodega ordenada en pasillos por fecha para que la lupa solo recorra el pasillo pedido",
+    "Lake Formation": "Guardia de la bodega que reparte llaves por columna, fila y celda y deja el registro de quien abrio que",
+    "Amazon MSK": "Cinta de otro fabricante (Apache Kafka) administrada por la planta, compatible con sus propias piezas y herramientas",
+    "Managed Service for Apache Flink": "Operarios que procesan y analizan las piezas mientras pasan por la cinta, con SQL o codigo",
+    "Redshift Spectrum": "El almacen historico consulta las cajas de la bodega S3 sin traerlas adentro",
+    "Nodos primary / core / task de EMR": "Capataz que coordina / obreros con estanteria que guardan material (HDFS) / obreros temporales sin estanteria",
+    "SPICE (Quick)": "Copia en memoria de los datos del tablero para que las graficas respondan al instante"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain3.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-in-scope-services.html",
+    "https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html",
+    "https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html",
+    "https://docs.aws.amazon.com/firehose/latest/dev/what-is-this-service.html",
+    "https://docs.aws.amazon.com/firehose/latest/dev/record-format-conversion.html",
+    "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html",
+    "https://docs.aws.amazon.com/managed-flink/latest/java/what-is.html",
+    "https://docs.aws.amazon.com/athena/latest/ug/performance-tuning.html",
+    "https://aws.amazon.com/athena/pricing/",
+    "https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html",
+    "https://docs.aws.amazon.com/lake-formation/latest/dg/what-is-lake-formation.html",
+    "https://docs.aws.amazon.com/redshift/latest/dg/c_redshift_system_overview.html",
+    "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-what-is-emr.html",
+    "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-master-core-task-nodes.html",
+    "https://docs.aws.amazon.com/quicksuite/latest/userguide/spice.html"
+  ]
+}

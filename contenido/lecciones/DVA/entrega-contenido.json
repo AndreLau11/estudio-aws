@@ -1,0 +1,405 @@
+{
+  "modulo": "entrega-contenido",
+  "examen": "DVA",
+  "orden": 17,
+  "titulo": "Entrega de contenido para el desarrollador: caché de CloudFront, URLs y cookies firmadas, OAC y Route 53",
+  "imagen": "Cadena de franquicias",
+  "dominios": [
+    "DVA-2",
+    "DVA-3",
+    "DVA-4"
+  ],
+  "objetivo": "Controlar la caché de CloudFront desde la aplicación (TTL, cache key, invalidación o nombres versionados), proteger contenido con URLs o cookies firmadas y OAC, y apuntar nombres con Route 53 (alias, ponderado, failover).",
+  "tareas_guia": [
+    "Task 2.1 Autenticación y autorización: presigned URLs de CloudFront (URLs y cookies firmadas)",
+    "Task 4.3 Optimizar aplicaciones: caché con CloudFront (TTL, cache key, invalidación)",
+    "Task 3.3 Despliegue gradual: registros ponderados y failover de Route 53 (solo lo necesario)"
+  ],
+  "calentamiento": [
+    {
+      "id": "ent-c1",
+      "pregunta": "Una franquicia ya tiene el producto en el estante cuando llega el cliente. ¿Cómo se llama ese caso en CloudFront?",
+      "opciones": {
+        "A": "Cache hit",
+        "B": "Cache miss",
+        "C": "Invalidation"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "Si la franquicia tiene el producto en el estante es un cache hit; si tiene que pedirlo a la fábrica, un cache miss."
+    },
+    {
+      "id": "ent-c2",
+      "pregunta": "La fábrica manda con cada producto una etiqueta \"puede estar en el estante 1 hora\". ¿Qué encabezado HTTP lleva esa instrucción?",
+      "opciones": {
+        "A": "Cache-Control: max-age=3600",
+        "B": "Authorization",
+        "C": "Content-Length"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "Cache-Control con max-age (o s-maxage) le dice a la franquicia cuánto tiempo puede guardar el producto."
+    },
+    {
+      "id": "ent-c3",
+      "pregunta": "Quieres darle a un cliente un cupón que abre un solo producto durante una hora. ¿Qué entregas?",
+      "opciones": {
+        "A": "Un brazalete (cookie firmada) para toda el área",
+        "B": "Un cupón (URL firmada) para ese producto",
+        "C": "Una nueva fábrica"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "La URL firmada controla el acceso a un archivo individual; la cookie firmada abre varios archivos."
+    },
+    {
+      "id": "ent-c4",
+      "pregunta": "Quieres que la guía telefónica envíe example.com (el nombre raíz) a una franquicia de CloudFront. ¿Qué registro usas?",
+      "opciones": {
+        "A": "CNAME",
+        "B": "Registro alias de Route 53",
+        "C": "Un health check"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "Un alias se puede crear en la raíz del dominio (zone apex); un CNAME no."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "ent-t1",
+      "titulo": "Cache hit, miss y expiración",
+      "analogia": "La franquicia guarda el producto en el estante hasta que vence; entonces pregunta a la fábrica si hay uno más nuevo.",
+      "concepto": "CloudFront guarda un archivo en un edge location hasta que expira. Al expirar, la siguiente solicitud se reenvía al origen para verificar si hay una versión nueva: si el caché ya tiene la última, el origen devuelve 304 Not Modified; si no, devuelve el archivo nuevo con 200. Si no usas una cache policy, el TTL por defecto es de 24 horas.",
+      "clave_examen": "\"Origin is hit on every request / slow\" -> revisar TTL y cache key; \"304 Not Modified\" = el caché ya tenía la última versión.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html"
+    },
+    {
+      "id": "ent-t2",
+      "titulo": "TTL: quién manda, la política o tus encabezados",
+      "analogia": "La etiqueta que la fábrica pega en cada producto (Cache-Control) y el reglamento de la franquicia (TTL mínimo, máximo y por defecto) deciden cuánto dura en el estante.",
+      "concepto": "Para todos los archivos de un path pattern cambias Minimum TTL, Maximum TTL y Default TTL (en la cache policy del behavior). Para un archivo individual haces que tu origen agregue un encabezado Cache-Control con max-age o s-maxage, o un encabezado Expires. Si el Minimum TTL es mayor que 0, CloudFront guarda el contenido al menos ese tiempo aunque el origen mande Cache-Control: no-cache. Cambiar los TTL o los encabezados no afecta a los objetos que ya están en el caché: conservan la duración con la que se guardaron.\n```\nCache-Control: max-age=3600\n```",
+      "clave_examen": "\"Cache duration for ONE object\" -> Cache-Control/Expires desde el origen. \"For all objects of a path\" -> TTL de la cache policy.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html"
+    },
+    {
+      "id": "ent-t3",
+      "titulo": "Cache key y cache policy",
+      "analogia": "La cache key es la etiqueta con la que la franquicia distingue una copia de otra; mientras más datos del pedido incluyas, más copias distintas y menos aciertos.",
+      "concepto": "La cache key es el identificador único de cada objeto en el caché y determina si una solicitud es un cache hit: ocurre cuando genera la misma cache key que una anterior y el objeto está en el caché. Con una cache policy eliges qué encabezados HTTP, cookies y query strings entran en la cache key; AWS la presenta como la forma de mejorar el cache hit ratio. La misma política define los TTL y la compresión. Incluir en la cache key valores que no cambian la respuesta (por ejemplo cookies de seguimiento) genera copias duplicadas.",
+      "clave_examen": "\"Low cache hit ratio because every request has a different query string/cookie\" -> cache policy que solo incluya en la cache key lo que cambia la respuesta.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cache-key-understand-cache-policy.html"
+    },
+    {
+      "id": "ent-t4",
+      "titulo": "Invalidación vs nombres versionados",
+      "analogia": "Retirar el producto viejo del estante (invalidación) o ponerle un nombre nuevo al producto nuevo para que nadie confunda el viejo.",
+      "concepto": "Para quitar un archivo del caché antes de que expire puedes invalidarlo (la siguiente solicitud vuelve al origen) o usar nombres de archivo versionados (por ejemplo app.v2.js). Si actualizas archivos con frecuencia, AWS recomienda usar principalmente versionado: controlas qué archivo devuelve una solicitud aunque el usuario tenga una versión en caché local o en un proxy corporativo (con invalidación podría ver la versión vieja hasta que expire allí), los logs de acceso muestran los nombres, y permite servir versiones distintas a usuarios distintos y volver atrás con facilidad.",
+      "clave_examen": "\"Deploy updates often; users still see the old file\" -> nombres versionados (o invalidar si es puntual). La invalidación no limpia cachés del navegador ni de proxies.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html"
+    },
+    {
+      "id": "ent-t5",
+      "titulo": "URL firmada vs cookie firmada",
+      "analogia": "El cupón sirve para un solo producto; el brazalete abre toda el área de socios sin cambiar el nombre de ninguna puerta.",
+      "concepto": "Las URLs firmadas y las cookies firmadas ofrecen la misma función básica: controlar quién accede a tu contenido en CloudFront. Usa URL firmada para restringir archivos individuales (por ejemplo una descarga de instalador) o si el cliente no soporta cookies. Usa cookie firmada para dar acceso a varios archivos restringidos (todos los archivos de un video HLS, el área de suscriptores) o si no quieres cambiar tus URLs actuales. Si una URL ya trae los parámetros Expires, Policy, Signature, Key-Pair-Id o Hash-Algorithm, CloudFront la trata como firmada y no mira las cookies.",
+      "clave_examen": "\"One file download for a limited time\" -> signed URL. \"All files in the subscribers area, URLs must not change\" -> signed cookies.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html"
+    },
+    {
+      "id": "ent-t6",
+      "titulo": "Quién firma: trusted key group",
+      "analogia": "Solo quien tenga el sello privado puede emitir cupones o brazaletes; la franquicia guarda la parte pública del sello para comprobarlos.",
+      "concepto": "Para crear URLs o cookies firmadas necesitas un signer: un trusted key group que creas en CloudFront o una cuenta de AWS con un key pair de CloudFront. AWS recomienda trusted key groups. Al agregar el signer a la distribución, CloudFront empieza a exigir URLs o cookies firmadas; tu código firma una parte de la URL o de la cookie con la clave privada del par, y CloudFront compara la firma con la clave pública. La URL firmada incluye una política en JSON (canned o custom) con la fecha de vencimiento. Solo quien firma (tu backend) usa la clave privada.",
+      "clave_examen": "\"Which signer is recommended\" -> trusted key group. La firma se genera en tu backend con la clave privada.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-trusted-signers.html"
+    },
+    {
+      "id": "ent-t7",
+      "titulo": "Cookies firmadas: cómo se entregan",
+      "analogia": "Tu aplicación decide si el cliente merece el brazalete y se lo coloca con tres sellos; desde entonces el navegador lo muestra en cada pedido.",
+      "concepto": "Con cookies firmadas tu aplicación decide si el usuario debe tener acceso (por ejemplo tras pagar o iniciar sesión) y envía tres encabezados Set-Cookie al visor, porque cada Set-Cookie contiene un solo par nombre-valor y una cookie firmada de CloudFront requiere tres. Debes enviarlos antes de que el visor pida el contenido privado. El navegador agrega esos pares en el encabezado Cookie de cada solicitud y CloudFront valida la firma con la clave pública; si es inválida, rechaza la solicitud. Si pones una vigencia corta, puedes enviar de nuevo los tres Set-Cookie en solicitudes posteriores. Normalmente la distribución tiene al menos dos cache behaviors: uno público y uno que exige autenticación.",
+      "clave_examen": "\"Signed cookies require three Set-Cookie headers\" y se envían antes del primer pedido de contenido privado.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-signed-cookies.html"
+    },
+    {
+      "id": "ent-t8",
+      "titulo": "OAC: solo CloudFront lee el bucket",
+      "analogia": "Solo la franquicia, con su credencial, puede pedirle a la bodega de la fábrica; el público no entra directo.",
+      "concepto": "CloudFront envía solicitudes autenticadas a un origen S3 con origin access control (OAC) u origin access identity (OAI). AWS recomienda OAC: funciona con todos los buckets en todas las Regiones, con SSE-KMS y con solicitudes dinámicas PUT y DELETE, algo que OAI no soporta o requiere workarounds. En el bucket pones una bucket policy que permita al principal de servicio cloudfront.amazonaws.com acceder, con una condición AWS:SourceArn que limite el acceso a la distribución que tiene ese origen. Con OAC el Object Ownership del bucket debe ser Bucket owner enforced (el valor por defecto en buckets nuevos).",
+      "clave_examen": "\"Only CloudFront may read the private bucket; objects use SSE-KMS\" -> OAC (no OAI) + bucket policy con cloudfront.amazonaws.com y AWS:SourceArn.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html"
+    },
+    {
+      "id": "ent-t9",
+      "titulo": "Route 53: alias en la raíz del dominio",
+      "analogia": "En la guía telefónica, la línea de la marca principal puede apuntar directo a una franquicia de la cadena; una línea normal de redirección (CNAME) no puede ocupar ese lugar.",
+      "concepto": "Los registros alias son una extensión de Route 53 para enrutar tráfico a recursos de AWS como distribuciones de CloudFront, buckets de S3 o APIs de API Gateway, y de un registro a otro dentro de la zona hospedada. A diferencia de un CNAME, un alias se puede crear en el nodo superior del espacio de nombres (zone apex): no puedes crear un CNAME para example.com, pero sí un alias para example.com hacia www.example.com si ese registro no es un CNAME.",
+      "clave_examen": "\"Point example.com (apex) to a CloudFront distribution or API\" -> alias record, no CNAME.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html"
+    },
+    {
+      "id": "ent-t10",
+      "titulo": "Route 53: ponderado y failover",
+      "analogia": "El operador reparte clientes entre sucursales en proporciones que tú fijas, o los manda a la sucursal de respaldo cuando la principal está cerrada.",
+      "concepto": "Con ruteo ponderado creas registros con el mismo nombre y tipo, uno por recurso, cada uno con un peso relativo; el tráfico que recibe cada uno es su peso como parte del total (pesos de 1 y 255 envían 1/256 del tráfico al primero). Sirve para balancear carga y para probar versiones nuevas de software, y puedes cambiar el balance poco a poco. Con failover defines un registro principal y uno secundario: el tráfico va al principal mientras esté sano y al secundario si no.",
+      "clave_examen": "\"Send a small percentage of DNS traffic to a new version\" -> weighted routing. \"Standby site when primary is unhealthy\" -> failover.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-weighted.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "ent-p1",
+      "despues_de": "ent-t2",
+      "pregunta_libre": "Un archivo debe quedarse una hora en el caché de CloudFront, pero otros archivos del mismo path deben durar un día. ¿Cómo lo configuras?",
+      "respuesta": "Haces que el origen agregue Cache-Control: max-age=3600 (o s-maxage, o Expires) a ese archivo, y fijas el TTL del resto en la cache policy del behavior.",
+      "nucleo": "Cache-Control max-age en ese archivo; TTL de la política para el resto"
+    },
+    {
+      "id": "ent-p2",
+      "despues_de": "ent-t4",
+      "pregunta_libre": "Subes app.js con cambios cada día y los usuarios, incluso detrás de un proxy corporativo, siguen viendo la versión vieja. ¿Qué haces?",
+      "respuesta": "Usar nombres de archivo versionados (app.v2.js): controlas qué archivo se sirve aunque haya copias en navegadores o proxies; la invalidación no limpia esas copias.",
+      "nucleo": "nombres versionados en lugar de invalidar"
+    },
+    {
+      "id": "ent-p3",
+      "despues_de": "ent-t7",
+      "pregunta_libre": "Tienes una zona de suscriptores con cientos de archivos y no quieres cambiar las URLs. ¿Qué usas y qué envía tu aplicación tras validar al usuario?",
+      "respuesta": "Cookies firmadas. La aplicación envía tres encabezados Set-Cookie antes de que el visor pida el contenido privado.",
+      "nucleo": "cookies firmadas; tres Set-Cookie"
+    },
+    {
+      "id": "ent-p4",
+      "despues_de": "ent-t8",
+      "pregunta_libre": "Quieres que solo tu distribución de CloudFront lea un bucket de S3 cuyos objetos usan SSE-KMS. ¿Qué configuras?",
+      "respuesta": "Un OAC en el origen S3 y una bucket policy que permita a cloudfront.amazonaws.com acceder con la condición AWS:SourceArn de tu distribución (OAI no soporta SSE-KMS).",
+      "nucleo": "OAC + bucket policy con SourceArn"
+    }
+  ],
+  "pares": [
+    {
+      "a": "URL firmada",
+      "b": "Cookie firmada",
+      "a_es": "Cupón para un archivo (cambia la URL)",
+      "b_es": "Brazalete para muchos archivos (no cambia las URLs)",
+      "como_distinguir": "¿Un archivo individual o cliente sin cookies? URL firmada. ¿Varios archivos sin cambiar URLs? Cookie firmada."
+    },
+    {
+      "a": "Invalidación",
+      "b": "Nombres versionados",
+      "a_es": "Retirar el producto viejo del estante",
+      "b_es": "Ponerle un nombre nuevo al producto",
+      "como_distinguir": "¿Cambios frecuentes y cachés de navegador o proxy? Versionar. ¿Retirar algo puntual del caché de CloudFront? Invalidar."
+    },
+    {
+      "a": "Registro alias",
+      "b": "CNAME",
+      "a_es": "Línea de la guía que apunta directo a un recurso de AWS, también en la raíz",
+      "b_es": "Redirección a otro nombre; no vale en la raíz del dominio",
+      "como_distinguir": "¿Apuntas el apex (example.com) a CloudFront o API Gateway? Alias."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "ent-m1",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "A web application deploys a new version of its JavaScript bundle several times a day to an Amazon S3 bucket served through Amazon CloudFront. Some users, including some behind corporate proxies, keep receiving the old bundle after each deployment. Which approach is recommended to ensure every user gets the new file?",
+      "enunciado_es": "Una aplicación web despliega varias veces al día una nueva versión de su bundle de JavaScript en un bucket de Amazon S3 servido con Amazon CloudFront. Algunos usuarios, incluso detrás de proxies corporativos, siguen recibiendo el bundle viejo tras cada despliegue. ¿Qué enfoque se recomienda para que todos reciban el archivo nuevo?",
+      "opciones": {
+        "A": "Use versioned file names, such as app.v2.js, and reference the new name in the HTML",
+        "B": "Create an invalidation for /* after every deployment and keep the same file name",
+        "C": "Set the maximum TTL of the cache behavior to 0 for all objects",
+        "D": "Use signed cookies so each user gets a new copy"
+      },
+      "opciones_es": {
+        "A": "Usar nombres de archivo versionados, como app.v2.js, y referenciar el nombre nuevo en el HTML",
+        "B": "Crear una invalidación de /* tras cada despliegue y conservar el mismo nombre",
+        "C": "Fijar el TTL máximo del cache behavior en 0 para todos los objetos",
+        "D": "Usar cookies firmadas para que cada usuario obtenga una copia nueva"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "several times a day, behind corporate proxies",
+      "explicacion": "Con un nombre nuevo, cada petición pide un producto distinto, así que no importa qué copia vieja guarde un proxy; la invalidación solo limpia los estantes de la franquicia.",
+      "distractores": {
+        "B": "La invalidación no limpia copias en navegadores o proxies corporativos, y no es lo que AWS recomienda para cambios frecuentes.",
+        "C": "Apagar la caché elimina el beneficio de CloudFront y no limpia copias de proxies.",
+        "D": "Las cookies firmadas controlan acceso, no versiones de archivos."
+      },
+      "regla": "Actualizaciones frecuentes de archivos estáticos -> nombres versionados; invalidación para casos puntuales.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html"
+    },
+    {
+      "id": "ent-m2",
+      "dominio": "DVA-2",
+      "seleccion": 1,
+      "enunciado": "A video streaming site stores HLS videos in Amazon S3 behind Amazon CloudFront. Each video consists of hundreds of segment files. Only paying subscribers may watch, and the developer does not want to change the existing URLs of the files. Which solution meets these requirements?",
+      "enunciado_es": "Un sitio de video guarda videos HLS en Amazon S3 detrás de Amazon CloudFront. Cada video tiene cientos de archivos de segmentos. Solo los suscriptores que pagan pueden verlos y el desarrollador no quiere cambiar las URLs existentes de los archivos. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "CloudFront signed cookies set by the application after the user is authenticated",
+        "B": "A CloudFront signed URL generated separately for each segment file",
+        "C": "An Amazon S3 bucket policy that allows public read access",
+        "D": "A Route 53 weighted routing policy"
+      },
+      "opciones_es": {
+        "A": "Cookies firmadas de CloudFront que la aplicación emite tras autenticar al usuario",
+        "B": "Una URL firmada de CloudFront generada por separado para cada archivo de segmento",
+        "C": "Una bucket policy de Amazon S3 que permita lectura pública",
+        "D": "Una política de ruteo ponderado de Route 53"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "many files, do not change URLs",
+      "explicacion": "El brazalete (cookie firmada) abre toda el área de socios sin cambiar el nombre de ninguna puerta.",
+      "distractores": {
+        "B": "Las URLs firmadas cambian la URL y son para archivos individuales.",
+        "C": "El acceso público no restringe a suscriptores.",
+        "D": "El ruteo DNS no controla quién ve el contenido."
+      },
+      "regla": "Muchos archivos restringidos y URLs sin cambio -> cookies firmadas; un archivo -> URL firmada.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html"
+    },
+    {
+      "id": "ent-m3",
+      "dominio": "DVA-2",
+      "seleccion": 2,
+      "enunciado": "A developer serves private images from an Amazon S3 bucket through Amazon CloudFront. Objects are encrypted with SSE-KMS. Only the CloudFront distribution may read the bucket; direct access to S3 must be blocked. Which TWO actions meet these requirements? (Select TWO.)",
+      "enunciado_es": "Un desarrollador sirve imágenes privadas de un bucket de Amazon S3 mediante Amazon CloudFront. Los objetos están cifrados con SSE-KMS. Solo la distribución de CloudFront puede leer el bucket y se debe bloquear el acceso directo a S3. ¿Qué DOS acciones cumplen? (Elige DOS.)",
+      "opciones": {
+        "A": "Create an origin access control (OAC) and attach it to the S3 origin",
+        "B": "Add a bucket policy that allows the cloudfront.amazonaws.com service principal with an AWS:SourceArn condition for the distribution",
+        "C": "Use an origin access identity (OAI), because it supports SSE-KMS",
+        "D": "Make the bucket public and rely on the CloudFront signed URLs",
+        "E": "Set the minimum TTL of the cache policy to 0"
+      },
+      "opciones_es": {
+        "A": "Crear un origin access control (OAC) y asociarlo al origen S3",
+        "B": "Agregar una bucket policy que permita al principal de servicio cloudfront.amazonaws.com con una condición AWS:SourceArn de la distribución",
+        "C": "Usar un origin access identity (OAI), porque soporta SSE-KMS",
+        "D": "Hacer público el bucket y confiar en las URLs firmadas de CloudFront",
+        "E": "Fijar en 0 el TTL mínimo de la cache policy"
+      },
+      "correctas": [
+        "A",
+        "B"
+      ],
+      "palabra_decisiva": "only CloudFront, SSE-KMS",
+      "explicacion": "La franquicia recibe su credencial (OAC) y la bodega anota en su lista que solo atiende a esa franquicia (bucket policy con SourceArn).",
+      "distractores": {
+        "C": "OAI no soporta SSE-KMS o requiere workarounds; AWS recomienda OAC.",
+        "D": "Un bucket público permite el acceso directo, justo lo que se debe evitar.",
+        "E": "El TTL no controla quién puede leer el bucket."
+      },
+      "regla": "Origen S3 privado detrás de CloudFront -> OAC + bucket policy con cloudfront.amazonaws.com y SourceArn.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html"
+    },
+    {
+      "id": "ent-m4",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "An application serves product images through Amazon CloudFront. The cache hit ratio is low because the image URLs include a tracking query string (utm_campaign) that changes for every campaign, and the origin returns the same image regardless of that value. What should the developer change?",
+      "enunciado_es": "Una aplicación sirve imágenes de producto mediante Amazon CloudFront. El cache hit ratio es bajo porque las URLs incluyen una query string de seguimiento (utm_campaign) que cambia en cada campaña, y el origen devuelve la misma imagen sin importar ese valor. ¿Qué debe cambiar el desarrollador?",
+      "opciones": {
+        "A": "Use a cache policy whose cache key does not include the utm_campaign query string",
+        "B": "Add the query string to the cache key of every request",
+        "C": "Create an invalidation after each campaign",
+        "D": "Move the images to Amazon Route 53 alias records"
+      },
+      "opciones_es": {
+        "A": "Usar una cache policy cuya cache key no incluya la query string utm_campaign",
+        "B": "Agregar la query string a la cache key de cada solicitud",
+        "C": "Crear una invalidación después de cada campaña",
+        "D": "Mover las imágenes a registros alias de Amazon Route 53"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "low cache hit ratio, same image regardless of the query string",
+      "explicacion": "Si la etiqueta de cada copia incluye un dato que no cambia el producto, la franquicia guarda copias duplicadas y casi nunca acierta; se quita ese dato de la etiqueta.",
+      "distractores": {
+        "B": "Eso crearía aún más copias distintas y bajaría el ratio de aciertos.",
+        "C": "La invalidación quita objetos, no mejora los aciertos.",
+        "D": "Route 53 no guarda imágenes."
+      },
+      "regla": "Bajo cache hit ratio -> cache policy que incluya en la cache key solo lo que cambia la respuesta.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cache-key-understand-cache-policy.html"
+    },
+    {
+      "id": "ent-m5",
+      "dominio": "DVA-3",
+      "seleccion": 1,
+      "enunciado": "A company wants example.com, the root of its domain, to resolve to an Amazon CloudFront distribution. The domain uses an Amazon Route 53 public hosted zone, and the team does not want to maintain the IP addresses of the distribution. Which record should the developer create?",
+      "enunciado_es": "Una empresa quiere que example.com, la raíz de su dominio, resuelva a una distribución de Amazon CloudFront. El dominio usa una zona hospedada pública de Amazon Route 53 y el equipo no quiere mantener las direcciones IP de la distribución. ¿Qué registro debe crear el desarrollador?",
+      "opciones": {
+        "A": "An alias record for example.com that points to the distribution",
+        "B": "A CNAME record for example.com that points to the distribution domain name",
+        "C": "A weighted record with a weight of 0",
+        "D": "A failover record with no health check"
+      },
+      "opciones_es": {
+        "A": "Un registro alias para example.com que apunte a la distribución",
+        "B": "Un registro CNAME para example.com que apunte al nombre de dominio de la distribución",
+        "C": "Un registro ponderado con peso 0",
+        "D": "Un registro de failover sin health check"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "root of the domain (zone apex)",
+      "explicacion": "La línea principal de la guía telefónica puede apuntar directo a la franquicia con un alias; una redirección CNAME no puede ocupar la raíz.",
+      "distractores": {
+        "B": "No se puede crear un CNAME en la raíz del dominio (zone apex).",
+        "C": "Un peso 0 deja de enviar tráfico a ese recurso.",
+        "D": "El failover protege contra caídas pero no resuelve el problema del apex."
+      },
+      "regla": "Raíz del dominio hacia un recurso de AWS (CloudFront, API Gateway) -> registro alias, no CNAME.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cifrado",
+    "pregunta": "Cuando la fábrica manda productos delicados por la cadena de franquicias, ¿quién guarda las llaves maestras sin entregarlas nunca, y cómo se pone un candado pequeño a cada caja sin pasar la caja por el cerrajero?"
+  },
+  "reglas": [
+    "Cache hit = misma cache key y objeto en el caché; la cache policy define qué entra en la cache key y los TTL (por defecto 24 h sin política).",
+    "Duración de un objeto: Cache-Control max-age/s-maxage o Expires desde el origen; cambiar TTL no afecta objetos ya en caché.",
+    "Cambios frecuentes en archivos -> nombres versionados; invalidación = quitar del caché de CloudFront (no limpia navegadores ni proxies).",
+    "URL firmada = archivo individual o cliente sin cookies; cookie firmada (tres Set-Cookie) = varios archivos sin cambiar URLs.",
+    "Signer recomendado: trusted key group; la clave privada firma en tu backend, CloudFront valida con la pública.",
+    "Origen S3 privado: OAC (no OAI) + bucket policy con cloudfront.amazonaws.com y AWS:SourceArn; OAC soporta SSE-KMS.",
+    "Route 53: alias en la raíz del dominio (CNAME no); ponderado = % para probar versiones; failover = principal y secundario."
+  ],
+  "elementos_nuevos": {
+    "Cache key": "La etiqueta con la que la franquicia distingue una copia de otra en el estante (qué datos del pedido cuentan)",
+    "Cache policy": "El reglamento de la franquicia: qué datos del pedido forman la etiqueta y cuánto dura el producto en el estante",
+    "Trusted key group": "El grupo de sellos oficiales autorizados para firmar cupones y brazaletes",
+    "Cookie firmada (tres Set-Cookie)": "El brazalete que se coloca con tres sellos",
+    "Origin access control (OAC)": "La credencial que solo la franquicia presenta en la bodega de la fábrica para pedir productos",
+    "Registro ponderado": "El operador reparte clientes entre sucursales en la proporción que tú fijas",
+    "Failover (Route 53)": "El operador manda a la sucursal de respaldo cuando la principal está cerrada"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain2.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain4.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-the-cache-key.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cache-key-understand-cache-policy.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-trusted-signers.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-signed-urls.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-signed-cookies.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-weighted.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-failover.html"
+  ]
+}

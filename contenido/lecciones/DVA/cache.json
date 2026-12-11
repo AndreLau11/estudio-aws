@@ -1,0 +1,362 @@
+{
+  "modulo": "cache",
+  "examen": "DVA",
+  "orden": 11,
+  "titulo": "Caché para el desarrollador: lazy loading, write-through, TTL y DAX",
+  "imagen": "Post-its en el escritorio",
+  "dominios": ["DVA-1", "DVA-4"],
+  "objetivo": "Elegir la estrategia de caché y el servicio correctos según el almacén y el patrón de acceso, y saber qué datos viejos o faltantes esperar con cada estrategia.",
+  "tareas_guia": [
+    "Task 1.3 Almacenes de datos: elegir una estrategia de caché según el almacén (lazy loading, write-through, TTL)",
+    "Task 4.3 Optimizar: caché (ElastiCache, DAX) para reducir latencia y carga"
+  ],
+  "calentamiento": [
+    {
+      "id": "cac-c1",
+      "pregunta": "Pides una respuesta, la encuentras pegada en un post-it y no tienes que ir al archivero. ¿Cómo se llama?",
+      "opciones": {
+        "A": "Cache hit",
+        "B": "Cache miss",
+        "C": "Failover"
+      },
+      "correctas": ["A"],
+      "explicacion": "Cache hit: el post-it está pegado y la respuesta sale al instante."
+    },
+    {
+      "id": "cac-c2",
+      "pregunta": "Quieres que un post-it se despegue solo después de un tiempo. ¿Qué le pones?",
+      "opciones": {
+        "A": "Un TTL",
+        "B": "Un respaldo",
+        "C": "Un índice"
+      },
+      "correctas": ["A"],
+      "explicacion": "El TTL hace que el post-it expire y se despegue solo."
+    },
+    {
+      "id": "cac-c3",
+      "pregunta": "Escribes el post-it solo cuando alguien pregunta y no estaba. ¿Qué estrategia es?",
+      "opciones": {
+        "A": "Lazy loading",
+        "B": "Write-through",
+        "C": "Replicación"
+      },
+      "correctas": ["A"],
+      "explicacion": "Lazy loading: el post-it se escribe cuando hay un miss."
+    },
+    {
+      "id": "cac-c4",
+      "pregunta": "Escribes el post-it cada vez que cambias la ficha en el archivero. ¿Qué estrategia es?",
+      "opciones": {
+        "A": "Write-through",
+        "B": "Lazy loading",
+        "C": "TTL"
+      },
+      "correctas": ["A"],
+      "explicacion": "Write-through: cada escritura en la base actualiza también el post-it."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cac-t1",
+      "titulo": "ElastiCache: los post-its de la oficina",
+      "analogia": "Post-its con las respuestas que más se piden, para no ir al archivero cada vez.",
+      "concepto": "Amazon ElastiCache es un servicio web para configurar, administrar y escalar un almacén de datos o caché en memoria distribuido. Funciona con los motores Valkey, Memcached y Redis OSS y se puede operar de dos formas: una caché serverless (sin aprovisionar instancias ni configurar nodos o clústeres) o un clúster basado en nodos. Se usa delante de una base de datos para responder con latencia baja a lecturas repetidas.",
+      "clave_examen": "'Reduce database load for repeated reads' -> poner una caché delante; la decisión es la estrategia (lazy loading, write-through, TTL).",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html"
+    },
+    {
+      "id": "cac-t2",
+      "titulo": "Lazy loading: pegar el post-it cuando alguien pregunta",
+      "analogia": "Si el post-it no está, vas al archivero, copias la respuesta, la pegas y la entregas.",
+      "concepto": "Lazy loading carga datos en la caché solo cuando se piden. Un hit ocurre cuando el dato está y no ha expirado; un miss cuando no está o expiró: la aplicación lee de la base y actualiza la caché.\n```python\ndef get_customer(id):\n    rec = cache.get(id)\n    if rec is None:                 # cache miss\n        rec = db.query(id)          # ir a la base\n        cache.set(id, rec, ex=300)  # llenar la caché con TTL\n    return rec\n```\nVentajas: solo se cachea lo que se pide y la falla de un nodo no es fatal (más latencia mientras se rellena). Desventajas: cada miss cuesta tres viajes (caché, base, escritura en caché) y los datos pueden quedar viejos, porque nada actualiza la caché cuando cambia la base.",
+      "clave_examen": "'Cache only what is requested and tolerate some stale data' -> lazy loading, normalmente con TTL.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cac-t3",
+      "titulo": "Write-through: escribir el post-it con cada cambio",
+      "analogia": "Cada vez que cambias la ficha en el archivero, cambias también el post-it.",
+      "concepto": "Write-through agrega o actualiza datos en la caché cada vez que se escribe en la base. Ventajas: los datos de la caché nunca están viejos y la penalidad se paga al escribir (cada escritura son dos viajes: caché y base), algo que los usuarios suelen tolerar mejor que la lentitud al leer. Desventajas: puede faltar datos (un nodo nuevo o vacío no los tiene hasta que se escriban) y la caché se puede llenar de datos que nunca se leen.",
+      "clave_examen": "'Cache must always reflect the latest write' -> write-through; si además se quiere evitar datos de más, combinar con TTL.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cac-t4",
+      "titulo": "TTL: lo mejor de las dos estrategias",
+      "analogia": "El post-it se despega solo después de un tiempo: así no se queda para siempre con información vieja ni se llena la oficina.",
+      "concepto": "El TTL (time to live) es un valor entero con los segundos hasta que la clave expira; Valkey y Redis OSS aceptan segundos o milisegundos, y Memcached segundos. Agregar un TTL a cada escritura combina las ventajas de lazy loading (no falla con nodos vacíos) y de write-through (datos frescos) y evita llenar la caché de datos de más. Cuando la aplicación intenta leer una clave expirada, se trata como un miss y se vuelve a cargar.",
+      "clave_examen": "'Data should expire after N seconds to limit staleness' -> TTL en cada escritura a la caché.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cac-t5",
+      "titulo": "Memcached o Valkey/Redis OSS",
+      "analogia": "Post-its simples y desechables vs post-its con respaldo y orden.",
+      "concepto": "Según la guía, elige Memcached si necesitas el modelo más simple posible, nodos grandes con varios núcleos o hilos, poder agregar y quitar nodos según la demanda, y cachear objetos. Elige Valkey o Redis OSS si necesitas las funciones más ricas que ofrecen esos motores (estructuras de datos, réplicas y más; la guía las detalla por versión). Los tres son almacenes de clave-valor en memoria.",
+      "clave_examen": "'Simplest possible, multithreaded, scale nodes in and out, cache objects' -> Memcached. Funciones avanzadas o estructuras de datos -> Valkey/Redis OSS.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html"
+    },
+    {
+      "id": "cac-t6",
+      "titulo": "DAX: el mostrador delante de la pared",
+      "analogia": "El mostrador de respuestas rápidas delante de la pared de casilleros: contesta sin ir a la pared.",
+      "concepto": "DynamoDB Accelerator (DAX) es un servicio de caché compatible con DynamoDB: reduce los tiempos de respuesta de las lecturas eventualmente consistentes de milisegundos de un dígito a microsegundos. Es compatible con la API de DynamoDB, así que requiere cambios funcionales mínimos en una aplicación existente, y reduce la necesidad de sobreaprovisionar unidades de lectura en cargas intensivas o con ráfagas, sobre todo con lecturas repetidas de claves individuales. Se ejecuta en una VPC.",
+      "clave_examen": "'DynamoDB reads in microseconds with minimal code changes' -> DAX (apuntar el cliente al endpoint del clúster DAX).",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html"
+    },
+    {
+      "id": "cac-t7",
+      "titulo": "DAX: libreta de casilleros y libreta de consultas",
+      "analogia": "Una libreta con casilleros sueltos y otra con resultados de consultas; ambas se despegan por tiempo.",
+      "concepto": "Un clúster DAX tiene dos cachés: la caché de ítems (GetItem y BatchGetItem, indexada por clave primaria) y la caché de consultas (resultados de Query y Scan). En un miss, DAX pide a DynamoDB con una lectura eventualmente consistente, guarda el resultado y lo devuelve. La caché de ítems tiene un TTL de 5 minutos por defecto; un ítem que supera el TTL cuenta como miss en la siguiente lectura.",
+      "clave_examen": "Si alguien actualiza la tabla sin pasar por DAX, DAX puede devolver el valor anterior hasta que venza el TTL del ítem.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.concepts.html"
+    },
+    {
+      "id": "cac-t8",
+      "titulo": "DAX: escrituras y consistencia",
+      "analogia": "El mostrador anota en su libreta lo que se guarda a través de él, pero no anota las lecturas exactas: esas las manda directo a la pared.",
+      "concepto": "En DAX, PutItem, UpdateItem, DeleteItem y BatchWriteItem son operaciones write-through: primero se escriben en la tabla y luego en la caché. Si la solicitud pide lecturas fuertemente consistentes, DAX la pasa a DynamoDB y el resultado no se guarda en la caché. La replicación entre los nodos del clúster es eventualmente consistente (normalmente menos de un segundo), así que dos clientes pueden leer valores distintos de la misma clave; la aplicación debe tolerar datos eventualmente consistentes. Si las solicitudes superan la capacidad de un nodo, DAX devuelve ThrottlingException.",
+      "clave_examen": "Requisito de lecturas fuertemente consistentes -> DAX no las cachea; usa la tabla directamente o no uses DAX para esa ruta.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html"
+    },
+    {
+      "id": "cac-t9",
+      "titulo": "DAX o ElastiCache: según el almacén",
+      "analogia": "Si el archivo de atrás es la pared de casilleros, el mostrador hecho para ella; para cualquier otra cosa, los post-its generales.",
+      "concepto": "DAX está hecho para DynamoDB: mantiene la API de DynamoDB y casi no exige cambios al código. ElastiCache es una caché de propósito general: sirve delante de cualquier almacén (por ejemplo una base relacional), para resultados calculados o sesiones, pero el código debe encargarse de llenar y mantener la caché con una estrategia (lazy loading, write-through, TTL). Para contenido estático cerca de los usuarios, la caché adecuada es la de la red de entrega de contenido (CloudFront), que se estudia en otro módulo.",
+      "clave_examen": "Lecturas repetidas de claves en DynamoDB -> DAX. Resultados de consultas SQL o sesiones -> ElastiCache.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cac-p1",
+      "despues_de": "cac-t2",
+      "pregunta_libre": "Describe los pasos de lazy loading cuando hay un cache miss.",
+      "respuesta": "La aplicación pide el dato a la caché y recibe null; lo lee de la base de datos; lo escribe en la caché (con TTL) y lo devuelve.",
+      "nucleo": "Caché vacía, leer la base, escribir en la caché"
+    },
+    {
+      "id": "cac-p2",
+      "despues_de": "cac-t3",
+      "pregunta_libre": "Menciona dos desventajas de write-through.",
+      "respuesta": "Cada escritura son dos viajes (caché y base), y la caché puede llenarse de datos que nunca se leen; además un nodo nuevo o vacío no tiene datos hasta que se escriban.",
+      "nucleo": "Penalidad de escritura; datos de más; nodos vacíos"
+    },
+    {
+      "id": "cac-p3",
+      "despues_de": "cac-t7",
+      "pregunta_libre": "Otro proceso actualiza un ítem directamente en DynamoDB, sin pasar por DAX. ¿Qué lee una aplicación que consulta DAX?",
+      "respuesta": "Puede leer el valor anterior hasta que venza el TTL del ítem en la caché (5 minutos por defecto).",
+      "nucleo": "Valor viejo hasta el TTL"
+    },
+    {
+      "id": "cac-p4",
+      "despues_de": "cac-t8",
+      "pregunta_libre": "¿DAX cachea una lectura fuertemente consistente?",
+      "respuesta": "No: la pasa a DynamoDB y el resultado se devuelve sin guardarse en la caché.",
+      "nucleo": "No; pasa a DynamoDB"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Lazy loading",
+      "b": "Write-through",
+      "a_es": "Pegas el post-it solo cuando alguien pregunta; puede quedar viejo",
+      "b_es": "Pegas el post-it cada vez que cambias la ficha; siempre al día pero escribes de más",
+      "como_distinguir": "¿Priorizas no cachear de más y toleras datos viejos? Lazy loading. ¿Necesitas datos siempre al día? Write-through. Ambos mejoran con TTL."
+    },
+    {
+      "a": "DAX",
+      "b": "ElastiCache",
+      "a_es": "Mostrador hecho para la pared de casilleros, con su misma API",
+      "b_es": "Post-its generales que llenas tú, delante de cualquier almacén",
+      "como_distinguir": "¿El almacén es DynamoDB y quieres cambios mínimos? DAX. ¿Otro almacén, sesiones o resultados calculados? ElastiCache."
+    },
+    {
+      "a": "Memcached",
+      "b": "Valkey / Redis OSS",
+      "a_es": "Post-its simples, multihilo, que se agregan y quitan",
+      "b_es": "Post-its con más funciones y estructuras",
+      "como_distinguir": "¿Lo más simple, objetos y escalar nodos? Memcached. ¿Funciones avanzadas? Valkey o Redis OSS."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cac-m1",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A web application reads product details from a relational database. The same products are requested repeatedly, the data changes only occasionally, and a few minutes of stale data are acceptable. The team does not want to fill the cache with products nobody requests. Which caching approach should the developer implement?",
+      "enunciado_es": "Una aplicación web lee detalles de productos de una base de datos relacional. Los mismos productos se piden repetidamente, los datos cambian solo ocasionalmente y se aceptan unos minutos de datos viejos. El equipo no quiere llenar la caché con productos que nadie pide. ¿Qué enfoque de caché debe implementar el desarrollador?",
+      "opciones": {
+        "A": "Lazy loading with a TTL on each cached item",
+        "B": "Write-through for every product in the database",
+        "C": "No cache; increase the instance size of the database",
+        "D": "A cache with no TTL and no invalidation"
+      },
+      "opciones_es": {
+        "A": "Lazy loading con un TTL en cada elemento cacheado",
+        "B": "Write-through para todos los productos de la base de datos",
+        "C": "Sin caché; aumentar el tamaño de la instancia de la base de datos",
+        "D": "Una caché sin TTL y sin invalidación"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "not fill the cache, stale acceptable",
+      "explicacion": "Se pega el post-it solo cuando alguien pregunta y se despega solo tras unos minutos: nada de más y poca antigüedad.",
+      "distractores": {
+        "B": "Write-through puebla la caché con datos que quizá nadie lea.",
+        "C": "No reduce lecturas repetidas y cuesta más.",
+        "D": "Sin TTL ni invalidación, los datos viejos se quedan indefinidamente."
+      },
+      "regla": "Cachear solo lo pedido y tolerar datos viejos acotados -> lazy loading con TTL.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cac-m2",
+      "dominio": "DVA-1",
+      "seleccion": 1,
+      "enunciado": "A cart service caches customer carts in Amazon ElastiCache. Users must always see their latest cart right after an update, and the team accepts a bit of extra latency when updating. Which strategy meets the requirement?",
+      "enunciado_es": "Un servicio de carritos guarda en Amazon ElastiCache los carritos de clientes. Los usuarios deben ver siempre su carrito más reciente justo después de una actualización, y el equipo acepta algo más de latencia al actualizar. ¿Qué estrategia cumple el requisito?",
+      "opciones": {
+        "A": "Write-through: update the cache every time the database is written",
+        "B": "Lazy loading only, without TTL",
+        "C": "A long TTL and refresh once per day",
+        "D": "Read from a replica node only"
+      },
+      "opciones_es": {
+        "A": "Write-through: actualizar la caché cada vez que se escribe en la base de datos",
+        "B": "Solo lazy loading, sin TTL",
+        "C": "Un TTL largo y refrescar una vez al día",
+        "D": "Leer solo de un nodo réplica"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "always see the latest, accepts extra latency on update",
+      "explicacion": "Se cambia el post-it cada vez que se cambia la ficha: nunca está viejo, a cambio de escribir en dos lugares.",
+      "distractores": {
+        "B": "Lazy loading sin TTL deja datos viejos hasta un miss.",
+        "C": "Un TTL largo prolonga los datos viejos.",
+        "D": "Una réplica no actualiza la caché cuando cambia la base."
+      },
+      "regla": "Datos siempre al día en la caché -> write-through (penalidad en la escritura).",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cac-m3",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "A read-heavy application repeatedly reads the same items from an Amazon DynamoDB table. The team needs response times in microseconds and wants to change as little application code as possible. What should the developer use?",
+      "enunciado_es": "Una aplicación con muchas lecturas lee repetidamente los mismos ítems de una tabla de Amazon DynamoDB. El equipo necesita tiempos de respuesta en microsegundos y quiere cambiar el menor código posible. ¿Qué debe usar el desarrollador?",
+      "opciones": {
+        "A": "Amazon DynamoDB Accelerator (DAX)",
+        "B": "A global secondary index on the table",
+        "C": "A custom cache in Amazon ElastiCache populated by new application code",
+        "D": "A higher number of provisioned read capacity units"
+      },
+      "opciones_es": {
+        "A": "Amazon DynamoDB Accelerator (DAX)",
+        "B": "Un índice secundario global en la tabla",
+        "C": "Una caché propia en Amazon ElastiCache poblada con código nuevo de la aplicación",
+        "D": "Un mayor número de unidades de capacidad de lectura provisionadas"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "microseconds, DynamoDB, change as little code as possible",
+      "explicacion": "El mostrador hecho para la pared de casilleros habla su mismo idioma (la API de DynamoDB), así que casi no hay que cambiar el código.",
+      "distractores": {
+        "B": "Un índice ofrece otra forma de consultar; no baja la latencia a microsegundos.",
+        "C": "ElastiCache exige escribir la lógica de llenado y mantenimiento de la caché.",
+        "D": "Más capacidad evita throttling, pero no pasa de milisegundos a microsegundos."
+      },
+      "regla": "DynamoDB con lecturas repetidas, microsegundos y cambios mínimos -> DAX.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html"
+    },
+    {
+      "id": "cac-m4",
+      "dominio": "DVA-4",
+      "seleccion": 2,
+      "enunciado": "A developer adds an Amazon DynamoDB Accelerator (DAX) cluster in front of a DynamoDB table. Which TWO behaviors should the developer expect? (Select TWO.)",
+      "enunciado_es": "Un desarrollador agrega un clúster de Amazon DynamoDB Accelerator (DAX) delante de una tabla de DynamoDB. ¿Qué DOS comportamientos debe esperar el desarrollador? (Elige DOS.)",
+      "opciones": {
+        "A": "Strongly consistent reads are passed through to DynamoDB and are not cached by DAX",
+        "B": "The item cache has a default TTL of 5 minutes",
+        "C": "DAX caches the results of strongly consistent reads",
+        "D": "DAX only works with Scan operations",
+        "E": "Items in the DAX item cache never expire"
+      },
+      "opciones_es": {
+        "A": "Las lecturas fuertemente consistentes se pasan a DynamoDB y DAX no las guarda en caché",
+        "B": "La caché de ítems tiene un TTL por defecto de 5 minutos",
+        "C": "DAX guarda en caché los resultados de las lecturas fuertemente consistentes",
+        "D": "DAX solo funciona con operaciones Scan",
+        "E": "Los ítems de la caché de ítems de DAX nunca expiran"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "expected behaviors of DAX",
+      "explicacion": "El mostrador no anota las lecturas exactas y despega sus anotaciones a los 5 minutos si no se cambia el TTL.",
+      "distractores": {
+        "C": "DAX no cachea las lecturas fuertemente consistentes; las pasa de largo.",
+        "D": "DAX acelera GetItem, BatchGetItem, Query y Scan.",
+        "E": "Los ítems expiran al superar el TTL."
+      },
+      "regla": "DAX: lecturas fuertes pasan a DynamoDB sin cachearse; caché de ítems con TTL de 5 minutos por defecto.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.concepts.html"
+    },
+    {
+      "id": "cac-m5",
+      "dominio": "DVA-4",
+      "seleccion": 1,
+      "enunciado": "A team needs the simplest possible in-memory cache for objects, with multithreaded large nodes, and wants to add and remove nodes as demand changes. Which Amazon ElastiCache engine fits best?",
+      "enunciado_es": "Un equipo necesita la caché en memoria más simple posible para objetos, con nodos grandes multihilo, y quiere agregar y quitar nodos según cambie la demanda. ¿Qué motor de Amazon ElastiCache encaja mejor?",
+      "opciones": {
+        "A": "Memcached",
+        "B": "Valkey with replication groups",
+        "C": "Redis OSS with cluster mode enabled",
+        "D": "Amazon DynamoDB Accelerator (DAX)"
+      },
+      "opciones_es": {
+        "A": "Memcached",
+        "B": "Valkey con grupos de replicación",
+        "C": "Redis OSS con modo clúster habilitado",
+        "D": "Amazon DynamoDB Accelerator (DAX)"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "simplest possible, multithreaded, add and remove nodes",
+      "explicacion": "Post-its simples y desechables, con escritorios que se agregan y quitan: Memcached.",
+      "distractores": {
+        "B": "Valkey ofrece más funciones y modelo más complejo de lo que se pide.",
+        "C": "Redis OSS en modo clúster agrega complejidad que el enunciado no necesita.",
+        "D": "DAX es para DynamoDB, no un motor de ElastiCache."
+      },
+      "regla": "Memcached = modelo más simple, multihilo, escalar nodos hacia dentro y fuera, objetos.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "mensajeria",
+    "pregunta": "Dos servicios no deben esperarse entre sí. ¿Dejas la carta en un apartado postal para que alguien la retire o mandas una circular a todos, y qué pasa con la carta si quien la retira se cae a mitad del trabajo?"
+  },
+  "reglas": [
+    "Lazy loading: carga al hacer miss, cachea solo lo pedido, miss cuesta tres viajes y puede quedar viejo.",
+    "Write-through: caché siempre al día, escrituras con dos viajes, puede cachear datos que nadie lee y los nodos nuevos empiezan vacíos.",
+    "TTL en cada escritura combina ambas estrategias y limita la antigüedad; una clave expirada cuenta como miss.",
+    "Memcached = simple, multihilo, escalar nodos y objetos; Valkey/Redis OSS = más funciones.",
+    "DAX = caché para DynamoDB (microsegundos, API compatible, cambios mínimos); ElastiCache = caché general delante de cualquier almacén.",
+    "DAX: caché de ítems (GetItem/BatchGetItem) y de consultas (Query/Scan), TTL de 5 minutos por defecto, escrituras write-through, lecturas fuertemente consistentes no se cachean.",
+    "Si alguien escribe en DynamoDB sin pasar por DAX, la caché puede devolver el valor anterior hasta que expire."
+  ],
+  "elementos_nuevos": {
+    "Penalización por miss (tres viajes)": "Cuando el post-it no está: se pregunta al escritorio, se va al archivero y se vuelve a pegar el post-it",
+    "Lecturas fuertes que pasan de largo en DAX": "El mostrador no anota en su libreta las lecturas exactas: las manda a la pared y devuelve la respuesta sin guardarla",
+    "Estrategia de llenado de caché": "La regla que decide cuándo se escribe cada post-it: solo cuando preguntan, con cada cambio o con fecha de caducidad"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03-domain1.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.concepts.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html"
+  ]
+}

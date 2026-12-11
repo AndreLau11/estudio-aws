@@ -1,0 +1,392 @@
+{
+  "modulo": "rds",
+  "examen": "SAA",
+  "orden": 11,
+  "titulo": "Bases relacionales: RDS y Aurora",
+  "imagen": "Archivero con secretaria",
+  "dominios": ["SAA-1", "SAA-2", "SAA-3", "SAA-4"],
+  "objetivo": "Disenar una base relacional en AWS: elegir Multi-AZ, replicas de lectura, Aurora y Global Database segun disponibilidad, rendimiento y costo, y proteger conexiones, respaldos y cifrado.",
+  "tareas_guia": [
+    "2.1 Disenar arquitecturas escalables y desacopladas: cuando usar read replicas",
+    "2.2 Disenar arquitecturas altamente disponibles y tolerantes a fallas: conceptos de proxy (por ejemplo Amazon RDS Proxy), estrategias de failover, implementar respaldos",
+    "3.3 Determinar soluciones de base de datos de alto rendimiento: conexiones y proxies, replicacion (read replicas), planificacion de capacidad (instance types, Provisioned IOPS), motor y tipo de base de datos adecuados (Aurora, DynamoDB)",
+    "4.3 Disenar bases de datos optimizadas en costo: politicas de respaldo y retencion, serverless, migrar esquemas y datos entre motores",
+    "1.3 Determinar controles de seguridad de datos: cifrado en reposo, respaldos y replicacion",
+    "Lista in-scope (Database): Amazon Aurora, Amazon Aurora Serverless, Amazon RDS"
+  ],
+  "calentamiento": [
+    {
+      "id": "rds-c1",
+      "pregunta": "La secretaria titular del archivero falla. ¿Quien toma el puesto de inmediato y sola?",
+      "opciones": {"A": "La secretaria suplente en otro barrio (Multi-AZ)", "B": "Las fotocopias para consulta (read replica)", "C": "Nadie: hay que esperar al lunes"},
+      "correctas": ["A"],
+      "explicacion": "La suplente sentada en otro barrio (Multi-AZ) toma el puesto automaticamente. Las fotocopias son solo para consultar."
+    },
+    {
+      "id": "rds-c2",
+      "pregunta": "Hay una fila enorme de gente que solo quiere consultar fichas. ¿Como la reparto sin cargar a la titular?",
+      "opciones": {"A": "Mas fotocopias del archivero para consultar (read replicas)", "B": "Mas suplentes dormidas en otro barrio", "C": "Un archivero mas pequeno"},
+      "correctas": ["A"],
+      "explicacion": "Las fotocopias para consultar (read replicas) reparten las lecturas. La suplente de Multi-AZ no atiende, solo espera."
+    },
+    {
+      "id": "rds-c3",
+      "pregunta": "Mil visitas llegan a la vez y cada una abre su propio turno con la secretaria. ¿Que ordena la fila?",
+      "opciones": {"A": "Una recepcionista que reutiliza los turnos abiertos (RDS Proxy)", "B": "Un archivero de lujo", "C": "Una foto del archivero (snapshot)"},
+      "correctas": ["A"],
+      "explicacion": "La recepcionista (RDS Proxy) mantiene un conjunto de turnos abiertos y los comparte, para que la secretaria no se sature."
+    },
+    {
+      "id": "rds-c4",
+      "pregunta": "Quieres volver a como estaba el archivero hace 20 minutos. ¿Que necesitas?",
+      "opciones": {"A": "Las fotos programadas y el registro de cambios (respaldos automaticos con restauracion a un punto en el tiempo)", "B": "Una fotocopia para consulta", "C": "Una suplente mas"},
+      "correctas": ["A"],
+      "explicacion": "Los respaldos automaticos mas el registro de cambios permiten volver a un momento exacto dentro del periodo de retencion."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "rds-t1",
+      "titulo": "Repaso: RDS, Aurora y la base en EC2",
+      "analogia": "RDS es el archivero con secretaria que lo mantiene: tu consultas, ella hace parches y copias. Aurora es el archivero de lujo con seis copias en tres barrios. Tener el archivero dentro de un carro alquilado (EC2) significa ser tu propia secretaria.",
+      "concepto": "Amazon RDS administra parches, copias de seguridad y deteccion de fallas de motores como MySQL, PostgreSQL, MariaDB, Oracle, SQL Server y Db2. Aurora es un motor relacional compatible con MySQL y PostgreSQL con almacenamiento distribuido propio. Una base instalada en EC2 solo aporta el hardware: el sistema operativo, el motor, los respaldos y la alta disponibilidad son tuyos. Para cambiar de motor (migracion heterogenea) se usan AWS SCT para el esquema y AWS DMS para los datos; en una migracion homogenea basta DMS.",
+      "clave_examen": "'Minimizar la administracion de la base relacional' = RDS o Aurora. 'Necesita acceso al sistema operativo o un motor no soportado' = EC2. 'Cambiar de motor' = SCT + DMS.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html"
+    },
+    {
+      "id": "rds-t2",
+      "titulo": "Multi-AZ: instancia en espera o cluster con dos suplentes que leen",
+      "analogia": "Con una suplente (Multi-AZ DB instance) la secretaria de reemplazo solo espera y tarda un poco en tomar el puesto. Con dos suplentes en otros barrios (Multi-AZ DB cluster) las dos atienden consultas mientras esperan y el relevo es mas rapido.",
+      "concepto": "Multi-AZ DB instance: una instancia en espera en otra AZ con replicacion sincrona; el failover tarda tipicamente de 60 a 120 segundos y la espera no atiende lecturas. Multi-AZ DB cluster: dos instancias en espera, que ademas atienden trafico de lectura, y failover tipico de menos de 35 segundos; el tiempo depende del retraso de replica de las dos instancias restantes. En ambos, el objetivo es alta disponibilidad ante la caida de una AZ, no escalar el rendimiento de escritura, y no protegen contra la caida de toda una Region.",
+      "clave_examen": "'Alta disponibilidad con failover rapido y lecturas desde las suplentes' = Multi-AZ DB cluster. 'Alta disponibilidad simple' = Multi-AZ DB instance. 'Mas rendimiento de lectura solamente' = read replicas.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts-failover.html"
+    },
+    {
+      "id": "rds-t3",
+      "titulo": "Read replicas: escalar lecturas y apoyar la recuperacion",
+      "analogia": "Las fotocopias para consulta se actualizan con un pequeno retraso respecto al archivero original, por eso no son una suplente automatica. Se pueden pedir en otro barrio o en otra ciudad, y en caso de desastre una fotocopia se puede ascender a archivero independiente.",
+      "concepto": "Una read replica se actualiza de forma asincrona. En una misma Region se pueden crear hasta 15 replicas desde una instancia (MySQL, MariaDB y PostgreSQL); Oracle y SQL Server admiten hasta 5 y Db2 hasta 3. Las replicas entre Regiones existen para varios motores (no para SQL Server ni RDS Custom) y tienen mas retraso porque las redes entre centros de datos son mas largas; RDS no garantiza mas de cinco replicas entre Regiones. Una replica se puede promover a instancia independiente; en PostgreSQL, si se elimina la fuente de una replica entre Regiones, la replica no se promueve sola y hay que promoverla manualmente.",
+      "clave_examen": "'Cargas de reportes o muchas lecturas' = read replicas. 'DR en otra Region con RPO bajo' = replica entre Regiones promovida (o Aurora Global Database). 'Failover automatico en la misma Region' = Multi-AZ, no read replica.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.XRgn.html"
+    },
+    {
+      "id": "rds-t4",
+      "titulo": "Aurora: seis copias, replicas que son suplentes y endpoints",
+      "analogia": "El archivero de lujo guarda seis copias de cada ficha en tres barrios y puede perder dos copias sin dejar de escribir. Sus fotocopias (Aurora Replicas) son a la vez suplentes: se ordenan por prioridad, y hay ventanillas distintas para escribir, para consultar y a la medida.",
+      "concepto": "Aurora replica cada segmento del volumen seis veces en tres AZ y tolera la perdida de hasta dos copias para escritura y tres para lectura. Un cluster admite hasta 15 Aurora Replicas, ideales en AZ distintas, y cada instancia tiene un nivel de prioridad de promocion: si el escritor falla, se promueve la replica de mayor prioridad, con failover tipico de unos 30 segundos. El endpoint de lector reparte conexiones entre las replicas disponibles, y un custom endpoint permite apuntar a un subconjunto. El volumen puede crecer hasta 256 TiB en versiones recientes (material antiguo dice 128 TiB).",
+      "clave_examen": "'Mas de una replica de lectura con failover automatico sin perder datos' = Aurora. 'Dirigir reportes a replicas especificas' = custom endpoint. 'Failover mas rapido' = Aurora Replicas en AZ distintas.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html"
+    },
+    {
+      "id": "rds-t5",
+      "titulo": "Aurora Global Database: el archivero de lujo en otra ciudad",
+      "analogia": "El archivero de lujo tiene una copia completa en otra ciudad que se actualiza en menos de un segundo con infraestructura dedicada. Si la ciudad principal se cae, se asciende la copia a titular en menos de un minuto; si el cambio es planeado, no se pierde ninguna ficha.",
+      "concepto": "Aurora Global Database replica entre Regiones con una latencia tipica de menos de un segundo y soporta hasta 10 clusters secundarios (materiales antiguos dicen 5). En un switchover planeado el RPO es 0; en un failover administrado tras una caida el RPO es un valor distinto de cero medido en segundos y depende del retraso de replicacion, y la promocion de la secundaria a lectura-escritura tarda menos de un minuto. Para el failover o switchover administrado entre Regiones, ambos clusters deben tener las mismas versiones mayor y menor del motor. Para Aurora PostgreSQL existe el parametro rds.global_db_rpo para limitar el RPO, con valores desde 20 segundos.",
+      "clave_examen": "'DR multi-Region con RPO de segundos y RTO de menos de un minuto para Aurora' = Aurora Global Database. 'Lecturas locales de baja latencia en otra Region' = secundaria de Global Database.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html"
+    },
+    {
+      "id": "rds-t6",
+      "titulo": "Aurora Serverless v2 e I/O-Optimized: pagar solo lo que conviene",
+      "analogia": "El archivero que solo abre cuando hay consultas se apaga si nadie viene y no se paga la secretaria mientras duerme. Pero conviene dejar siempre despiertas a la titular y a una suplente. Y si la cuenta por consulta supera una cuarta parte del gasto, la tarifa plana sale mejor.",
+      "concepto": "Aurora Serverless v2 permite escalar hasta 0 ACU con pausa y reanudacion automaticas, configurando SecondsUntilAutoPause entre 300 y 86,400 segundos; no se cobra capacidad de instancia mientras esta en pausa. AWS recomienda mantener aprovisionados el escritor y una replica de prioridad 0 o 1 para no pausar y poder hacer failover, y no usar el endpoint de lector para lecturas sensibles a latencia con auto-pause. Aurora I/O-Optimized no cobra por solicitudes de E/S y puede ahorrar hasta 40 % cuando el gasto en E/S supera cerca del 25 % del gasto total; Standard suele costar menos por debajo. Se puede pasar de Standard a I/O-Optimized una vez cada 30 dias.",
+      "clave_examen": "'Base de desarrollo o con cargas intermitentes e impredecibles' = Aurora Serverless v2 (con pausa). 'Gasto en E/S mayor a ~25 % del total' = I/O-Optimized.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html"
+    },
+    {
+      "id": "rds-t7",
+      "titulo": "RDS Proxy: la recepcionista que ordena la fila",
+      "analogia": "La recepcionista reutiliza los turnos abiertos en vez de abrir uno nuevo por visita. Si la secretaria cambia, la recepcionista cambia al nuevo sitio sin sacar a la gente de la fila: solo se cancelan las visitas que estaban a mitad de una consulta.",
+      "concepto": "RDS Proxy mantiene un pool de conexiones que comparte entre aplicaciones, lo que ayuda con picos y con funciones Lambda que abren conexiones cortas y frecuentes. Reduce el tiempo de failover hasta un 66 % en Multi-AZ porque evita las cachés de DNS: conecta con la instancia en espera sin cerrar las conexiones inactivas y solo cancela las que estaban en medio de una transaccion o sentencia. Puede exigir autenticacion IAM a los clientes y conectarse a la base con IAM o con credenciales de Secrets Manager. Tambien acorta el cambio con Blue/Green Deployments al eliminar la espera de propagacion DNS.",
+      "clave_examen": "'Lambda o muchas conexiones agotan la base' = RDS Proxy. 'Reducir el tiempo de failover para las aplicaciones' = RDS Proxy.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html"
+    },
+    {
+      "id": "rds-t8",
+      "titulo": "Respaldos, PITR y retencion",
+      "analogia": "La secretaria toma fotos programadas y anota los cambios, asi puedes volver a cualquier minuto dentro del periodo de retencion; pero cada restauracion arma un archivero nuevo, no revive el viejo. Las fotos manuales se quedan hasta que las tires.",
+      "concepto": "El periodo de retencion de respaldos automaticos es de 0 a 35 dias; 0 desactiva los respaldos automaticos. El valor por defecto es 1 dia desde la API o la CLI y 7 dias desde la consola. La restauracion a un punto en el tiempo (PITR) esta limitada a la ventana de retencion y crea una instancia nueva dejando la original intacta. Los snapshots manuales no estan sujetos al periodo de retencion y no expiran. Mas dias de retencion y mas snapshots significan mas costo de almacenamiento.",
+      "clave_examen": "'Restaurar a un momento exacto de hace unas horas' = PITR. 'Conservar un respaldo meses o anos' = snapshot manual o AWS Backup. 'Retencion maxima automatica' = 35 dias.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.BackupRetention.html"
+    },
+    {
+      "id": "rds-t9",
+      "titulo": "Cifrado en reposo: se decide al abrir el archivero",
+      "analogia": "El candado de las fichas se pone cuando se abre el archivero y cubre fichas, fotos y fotocopias. Para uno que ya existe sin candado hay que sacar una foto, copiarla poniendole candado y abrir un archivero nuevo desde esa copia.",
+      "concepto": "Una instancia RDS solo se puede cifrar al crearla: el cifrado en reposo cubre los datos, los respaldos automaticos, las read replicas y los snapshots. Para cifrar una instancia existente se toma un snapshot, se copia el snapshot con cifrado habilitado (indicando una llave de KMS) y se restaura una instancia desde la copia; lo ideal es evitar escrituras mientras se crea el snapshot. Una instancia restaurada desde un snapshot cifrado queda cifrada y no se puede restaurar un snapshot sin cifrar a una instancia cifrada. En Aurora el cluster se cifra restaurando el snapshot sin cifrar con una llave de KMS. Al copiar entre Regiones hay que usar una llave de KMS de la Region de destino. Un Blue/Green Deployment tambien permite cifrar con una llave distinta en el entorno verde.",
+      "clave_examen": "'Cifrar una base RDS existente' = snapshot, copia cifrada, restauracion y cambio de endpoint. 'Copiar snapshot cifrado a otra Region' = llave de KMS de la Region destino.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html"
+    },
+    {
+      "id": "rds-t10",
+      "titulo": "Blue/Green Deployments: un archivero gemelo para probar el cambio",
+      "analogia": "Antes de cambiar la version del sistema de fichas se arma un archivero gemelo sincronizado, se prueba ahi y despues se cambian los dos de golpe en un corte breve; si algo no sale bien, el cambio se deshace y el archivero viejo sigue ahi.",
+      "concepto": "Blue/Green Deployments crea un entorno verde (staging) donde se puede subir la version mayor o menor del motor, cambiar parametros o la configuracion del sistema de archivos sin tocar produccion. El switchover implica una breve inactividad, normalmente de menos de un minuto, y se revierte si supera el tiempo limite (300 segundos por defecto). Conviene tener el retraso de replica cercano a cero, cambiar en el horario de menor trafico y evitar transacciones largas. Soporta RDS for MariaDB, MySQL y PostgreSQL. Las instancias del entorno azul anterior se conservan y generan costo.",
+      "clave_examen": "'Actualizar el motor o parametros con el minimo de inactividad y posibilidad de revertir' = Blue/Green Deployment.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments-switching.html"
+    },
+    {
+      "id": "rds-t11",
+      "titulo": "Capacidad: almacenamiento que crece y IOPS que se compran",
+      "analogia": "El archivero puede agregar gavetas solo cuando se llena, hasta un tope que tu defines, sin cobro extra por la funcion. Y si necesitas muchas consultas por segundo, se contratan operaciones garantizadas aparte (IOPS aprovisionadas).",
+      "concepto": "RDS storage autoscaling aumenta el almacenamiento automaticamente hasta un umbral maximo, que debe ser al menos 10 % mayor que lo asignado (AWS recomienda 26 % o mas); no tiene cargo adicional y solo pagas el almacenamiento aprovisionado. Los tipos de almacenamiento son gp3 (recomendado de uso general, hasta 500 IOPS por GiB) y Provisioned IOPS: io2 Block Express (recomendado, hasta 256,000 IOPS) e io1 (generacion anterior). Las instancias se pueden pagar on-demand o reservadas y el tamano de la clase de instancia se ajusta a la carga.",
+      "clave_examen": "'Evitar quedarse sin disco sin intervencion' = storage autoscaling. 'Base de datos critica con muchas IOPS sostenidas' = Provisioned IOPS (io2 Block Express).",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "rds-p1",
+      "despues_de": "rds-t2",
+      "pregunta_libre": "Una base RDS for PostgreSQL de produccion necesita failover automatico en menos de 35 segundos y que las instancias en espera atiendan lecturas. ¿Que configuras?",
+      "respuesta": "Un Multi-AZ DB cluster: dos instancias en espera en otras AZ que tambien atienden lecturas, con failover tipico de menos de 35 segundos.",
+      "nucleo": "Multi-AZ DB cluster"
+    },
+    {
+      "id": "rds-p2",
+      "despues_de": "rds-t3",
+      "pregunta_libre": "Un equipo de BI satura la base de produccion con consultas. ¿Que agregas y por que no sirve Multi-AZ DB instance para esto?",
+      "respuesta": "Read replicas para mandar los reportes ahi. En un Multi-AZ DB instance la instancia en espera no atiende lecturas: solo da alta disponibilidad.",
+      "nucleo": "Read replicas; la espera de Multi-AZ instance no lee"
+    },
+    {
+      "id": "rds-p3",
+      "despues_de": "rds-t7",
+      "pregunta_libre": "Cientos de funciones Lambda abren una conexion cada una y la base de datos agota sus conexiones. ¿Que solucion y que beneficio extra trae en un failover?",
+      "respuesta": "RDS Proxy: comparte un pool de conexiones y, ademas, reduce el tiempo de failover (hasta 66 % en Multi-AZ) porque conecta con la instancia en espera sin cerrar las conexiones inactivas.",
+      "nucleo": "RDS Proxy; failover mas corto"
+    },
+    {
+      "id": "rds-p4",
+      "despues_de": "rds-t9",
+      "pregunta_libre": "Una instancia RDS ya esta en produccion sin cifrar y debe cifrarse. ¿Se puede activar el cifrado en esa instancia? ¿Cual es el camino?",
+      "respuesta": "No: solo se puede cifrar al crearla. Se toma un snapshot, se copia con cifrado habilitado indicando una llave de KMS, se restaura una instancia nueva desde la copia y se cambia la aplicacion al nuevo endpoint.",
+      "nucleo": "Snapshot, copia cifrada, restaurar y cambiar"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Multi-AZ",
+      "b": "Read replica",
+      "a_es": "Suplente en otro barrio: sincrona, alta disponibilidad",
+      "b_es": "Fotocopia para consultar: asincrona, mas rendimiento de lectura",
+      "como_distinguir": "¿Quiero que el servicio siga si falla un barrio? Multi-AZ. ¿Quiero repartir lecturas? Read replica."
+    },
+    {
+      "a": "Multi-AZ DB instance",
+      "b": "Multi-AZ DB cluster",
+      "a_es": "Una suplente que espera; relevo de 60 a 120 segundos",
+      "b_es": "Dos suplentes que tambien atienden consultas; relevo tipico de menos de 35 segundos",
+      "como_distinguir": "¿Necesito lecturas desde la espera y un failover rapido? Cluster."
+    },
+    {
+      "a": "Aurora Global Database",
+      "b": "Read replica entre Regiones (RDS)",
+      "a_es": "Archivero de lujo con copia en otra ciudad actualizada en menos de un segundo",
+      "b_es": "Fotocopia en otra ciudad con mas retraso, que se asciende a mano",
+      "como_distinguir": "¿Aurora con RPO de segundos y RTO de minuto? Global Database. ¿Motor RDS comun? Read replica entre Regiones."
+    },
+    {
+      "a": "Aurora Serverless v2",
+      "b": "Aurora aprovisionado",
+      "a_es": "Archivero que abre y cierra solo, incluso a cero",
+      "b_es": "Archivero con tamano fijo y reservable",
+      "como_distinguir": "¿Carga intermitente o impredecible? Serverless v2. ¿Carga estable y constante? Aprovisionado con reservas."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "rds-m1",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A company runs a production Amazon RDS for PostgreSQL DB instance with Multi-AZ. The application needs automatic failover that typically completes in under 35 seconds, and the company also wants the standby instances to serve read traffic to offload the writer. The company wants to keep the solution inside Amazon RDS (not Aurora). Which deployment meets these requirements?",
+      "enunciado_es": "Una empresa ejecuta una instancia de producción de Amazon RDS for PostgreSQL con Multi-AZ. La aplicación necesita un failover automático que normalmente se complete en menos de 35 segundos, y la empresa también quiere que las instancias en espera atiendan tráfico de lectura para descargar al escritor. La empresa quiere mantener la solución dentro de Amazon RDS (no Aurora). ¿Qué despliegue cumple estos requisitos?",
+      "opciones": {
+        "A": "A Multi-AZ DB cluster deployment with two readable standby instances.",
+        "B": "A Multi-AZ DB instance deployment with one standby instance.",
+        "C": "A Single-AZ DB instance with one read replica in another Region.",
+        "D": "A Multi-AZ DB instance deployment plus manual promotion of a read replica during failures."
+      },
+      "opciones_es": {
+        "A": "Un despliegue Multi-AZ DB cluster con dos instancias en espera legibles.",
+        "B": "Un despliegue Multi-AZ DB instance con una instancia en espera.",
+        "C": "Una instancia DB Single-AZ con una read replica en otra Región.",
+        "D": "Un despliegue Multi-AZ DB instance más la promoción manual de una read replica durante las fallas."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "under 35 seconds + standby serves reads",
+      "explicacion": "Dos suplentes en otros barrios que ademas atienden consultas (Multi-AZ DB cluster) dan un relevo tipico de menos de 35 segundos. La suplente unica del Multi-AZ DB instance solo espera y tarda de 60 a 120 segundos.",
+      "distractores": {
+        "B": "La espera no atiende lecturas y su failover tipico es de 60 a 120 segundos.",
+        "C": "Single-AZ no da failover automatico y una replica entre Regiones se promueve a mano.",
+        "D": "Agrega una promocion manual que alarga la recuperacion y mas piezas que operar."
+      },
+      "regla": "Failover tipico menor de 35 s + lecturas desde las suplentes dentro de RDS -> Multi-AZ DB cluster; Multi-AZ DB instance = 60-120 s sin lecturas.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts-failover.html"
+    },
+    {
+      "id": "rds-m2",
+      "dominio": "SAA-2",
+      "seleccion": 1,
+      "enunciado": "A company runs a customer-facing application on Amazon Aurora MySQL in eu-west-1. The company must be able to recover in another AWS Region with a recovery point objective of a few seconds and a recovery time objective of under a few minutes, and wants users in another Region to read data with low latency. Which solution meets these requirements with the LEAST operational overhead?",
+      "enunciado_es": "Una empresa ejecuta una aplicación de cara al cliente en Amazon Aurora MySQL en eu-west-1. La empresa debe poder recuperarse en otra Región de AWS con un objetivo de punto de recuperación de unos pocos segundos y un objetivo de tiempo de recuperación de pocos minutos, y quiere que usuarios de otra Región lean datos con baja latencia. ¿Qué solución cumple estos requisitos con el MENOR esfuerzo operativo?",
+      "opciones": {
+        "A": "Copy automated snapshots to the second Region every hour.",
+        "B": "Create an Aurora Global Database with a secondary cluster in the second Region.",
+        "C": "Use AWS DMS to continuously replicate to a self-managed MySQL on EC2 in the second Region.",
+        "D": "Deploy Aurora Replicas in the second AZ of eu-west-1."
+      },
+      "opciones_es": {
+        "A": "Copiar los snapshots automáticos a la segunda Región cada hora.",
+        "B": "Crear una Aurora Global Database con un cluster secundario en la segunda Región.",
+        "C": "Usar AWS DMS para replicar continuamente a un MySQL autoadministrado en EC2 en la segunda Región.",
+        "D": "Desplegar Aurora Replicas en la segunda AZ de eu-west-1."
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "another Region + RPO seconds + low-latency reads there",
+      "explicacion": "El archivero de lujo con copia en otra ciudad (Global Database) se actualiza en menos de un segundo, se asciende en menos de un minuto y sirve consultas locales. Las demas opciones no dan segundos de RPO ni lecturas en la otra ciudad.",
+      "distractores": {
+        "A": "Un snapshot por hora implica RPO de hasta una hora y restaurar tarda mucho mas que minutos.",
+        "C": "Funciona pero agrega una base autoadministrada y mucho trabajo; no es la de menor esfuerzo.",
+        "D": "Las replicas en otra AZ protegen ante la caida de un barrio, no de toda una ciudad (Region)."
+      },
+      "regla": "Aurora + DR entre Regiones con RPO de segundos y RTO de minuto + lecturas locales -> Aurora Global Database.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html"
+    },
+    {
+      "id": "rds-m3",
+      "dominio": "SAA-3",
+      "seleccion": 1,
+      "enunciado": "A serverless application uses AWS Lambda functions to query an Amazon RDS for MySQL Multi-AZ DB instance. During traffic spikes the database runs out of connections, and during failovers users see long connection errors. The company wants to fix both problems without rewriting the application. Which solution should a solutions architect recommend?",
+      "enunciado_es": "Una aplicación serverless usa funciones de AWS Lambda para consultar una instancia Multi-AZ de Amazon RDS for MySQL. Durante los picos de tráfico la base de datos se queda sin conexiones, y durante los failovers los usuarios ven errores de conexión prolongados. La empresa quiere resolver ambos problemas sin reescribir la aplicación. ¿Qué solución debería recomendar un arquitecto de soluciones?",
+      "opciones": {
+        "A": "Add three read replicas and point the Lambda functions at them.",
+        "B": "Place an Amazon RDS Proxy in front of the database and connect the Lambda functions through the proxy.",
+        "C": "Increase the instance class and set a higher max_connections value.",
+        "D": "Migrate the database to Amazon DynamoDB."
+      },
+      "opciones_es": {
+        "A": "Agregar tres read replicas y apuntar las funciones Lambda a ellas.",
+        "B": "Colocar un Amazon RDS Proxy delante de la base de datos y conectar las funciones Lambda a través del proxy.",
+        "C": "Aumentar la clase de instancia y establecer un valor mayor de max_connections.",
+        "D": "Migrar la base de datos a Amazon DynamoDB."
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "connections exhausted + long failover errors + no rewrite",
+      "explicacion": "La recepcionista (RDS Proxy) comparte un conjunto de turnos abiertos entre todas las visitas y, si la secretaria cambia, pasa a la suplente sin sacar de la fila a quienes estaban esperando.",
+      "distractores": {
+        "A": "Las replicas reparten lecturas, no reducen la cantidad de conexiones ni aceleran el failover del escritor.",
+        "C": "Agrandar la instancia ayuda a medias y no resuelve la reconexion lenta durante el failover.",
+        "D": "Es una reescritura completa a otro tipo de base de datos."
+      },
+      "regla": "Lambda o picos de conexiones y failovers lentos -> RDS Proxy; sin reescribir la aplicacion.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html"
+    },
+    {
+      "id": "rds-m4",
+      "dominio": "SAA-1",
+      "seleccion": 2,
+      "enunciado": "A company has an existing Amazon RDS for MySQL DB instance in production that was created without encryption. A new compliance rule requires encryption at rest with an AWS KMS key. Which TWO steps should a solutions architect take to meet the requirement? (Select TWO)",
+      "enunciado_es": "Una empresa tiene una instancia existente de Amazon RDS for MySQL en producción que se creó sin cifrado. Una nueva regla de cumplimiento exige cifrado en reposo con una llave de AWS KMS. ¿Qué DOS pasos debería tomar un arquitecto de soluciones para cumplir el requisito? (Elige DOS)",
+      "opciones": {
+        "A": "Take a snapshot of the DB instance.",
+        "B": "Copy the snapshot with encryption enabled using a KMS key, and restore a new DB instance from the encrypted copy.",
+        "C": "Modify the existing DB instance and turn on the storage encryption setting.",
+        "D": "Restore the unencrypted snapshot to a new DB instance and specify a KMS key in the restore request.",
+        "E": "Attach an IAM policy that requires encryption to the DB instance."
+      },
+      "opciones_es": {
+        "A": "Tomar un snapshot de la instancia de base de datos.",
+        "B": "Copiar el snapshot con el cifrado habilitado usando una llave de KMS, y restaurar una nueva instancia de base de datos a partir de la copia cifrada.",
+        "C": "Modificar la instancia existente y activar la opción de cifrado del almacenamiento.",
+        "D": "Restaurar el snapshot sin cifrar a una nueva instancia de base de datos y especificar una llave de KMS en la solicitud de restauración.",
+        "E": "Asociar a la instancia de base de datos una política de IAM que exija cifrado."
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "existing unencrypted instance + encryption at rest",
+      "explicacion": "El candado de las fichas se pone al abrir el archivero: para uno ya abierto se saca una foto, se copia la foto poniendole candado (con la llave del cerrajero) y se abre un archivero nuevo desde esa copia.",
+      "distractores": {
+        "C": "El cifrado de una instancia RDS solo se puede habilitar al crearla.",
+        "D": "No se puede restaurar un snapshot sin cifrar a una instancia cifrada de RDS; hay que cifrar la copia primero (la restauracion con llave aplica a Aurora).",
+        "E": "Una politica de IAM controla permisos, no cifra los datos en reposo."
+      },
+      "regla": "Cifrar una instancia RDS existente -> snapshot, copiar el snapshot con cifrado y restaurar; en Aurora, restaurar el snapshot indicando la llave de KMS.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html"
+    },
+    {
+      "id": "rds-m5",
+      "dominio": "SAA-4",
+      "seleccion": 1,
+      "enunciado": "A company runs several Amazon Aurora PostgreSQL development and test databases that are used only during working hours and sit idle at night and on weekends. Developers can tolerate a short delay when the database resumes after idling. The company wants to minimize cost without managing instance start and stop schedules. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa ejecuta varias bases de datos de desarrollo y pruebas en Amazon Aurora PostgreSQL que solo se usan en horario laboral y permanecen inactivas por la noche y los fines de semana. Los desarrolladores pueden tolerar una breve demora cuando la base se reanuda tras estar inactiva. La empresa quiere minimizar el costo sin administrar horarios de encendido y apagado de instancias. ¿Qué solución cumple estos requisitos?",
+      "opciones": {
+        "A": "Aurora Serverless v2 with a minimum capacity of 0 ACUs and automatic pause.",
+        "B": "Provisioned Aurora instances with Reserved Instances.",
+        "C": "Aurora Global Database with a secondary Region.",
+        "D": "Provisioned Aurora instances with three Aurora Replicas for the same workload."
+      },
+      "opciones_es": {
+        "A": "Aurora Serverless v2 con una capacidad mínima de 0 ACU y pausa automática.",
+        "B": "Instancias Aurora aprovisionadas con Reserved Instances.",
+        "C": "Aurora Global Database con una Región secundaria.",
+        "D": "Instancias Aurora aprovisionadas con tres Aurora Replicas para la misma carga."
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "idle at night and weekends + tolerate resume delay + no schedules",
+      "explicacion": "El archivero que solo abre cuando hay consultas se apaga solo si nadie viene (escala a cero) y no se paga la secretaria dormida; la demora al despertar es aceptable.",
+      "distractores": {
+        "B": "Las reservas dan descuento por uso constante; una base inactiva de noche seguiria pagandose.",
+        "C": "Global Database agrega una Region completa y costo; no es para desarrollo ni reduce el gasto.",
+        "D": "Mas replicas siempre encendidas elevan el costo."
+      },
+      "regla": "Cargas intermitentes de desarrollo o prueba con tolerancia a la reanudacion -> Aurora Serverless v2 con minimo 0 ACU y auto-pause; carga estable -> aprovisionado con reservas.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "dynamodb",
+    "pregunta": "El archivero relaciona fichas entre si y escala con replicas. ¿Y si solo necesitas ir directo a un casillero por su numero de pasillo, a gran escala, sin servidores ni conexiones que administrar y con la pared copiada en varias ciudades?"
+  },
+  "reglas": [
+    "Alta disponibilidad -> Multi-AZ (sincrona); lecturas -> read replicas (asincronas); Multi-AZ DB cluster: failover tipico menor de 35 s con espera legible, Multi-AZ DB instance: 60-120 s sin lecturas.",
+    "Hasta 15 read replicas en MySQL, MariaDB y PostgreSQL (5 en Oracle y SQL Server); entre Regiones hay mas retraso y se promueven a mano en PostgreSQL.",
+    "Aurora: 6 copias en 3 AZ, hasta 15 replicas con prioridad de promocion, endpoint de lector y custom endpoints.",
+    "DR entre Regiones con RPO de segundos y RTO de minuto en Aurora -> Global Database; switchover planeado RPO 0, failover administrado RPO en segundos.",
+    "Lambda o muchas conexiones y failover lento -> RDS Proxy (hasta 66 % menos tiempo de failover; IAM y Secrets Manager).",
+    "RDS solo se cifra al crearse: instancia existente -> snapshot, copia cifrada y restauracion; copiar entre Regiones requiere llave de KMS del destino.",
+    "Respaldos automaticos 0-35 dias (1 por API/CLI, 7 por consola); PITR crea una instancia nueva; snapshots manuales no expiran.",
+    "Aurora Serverless v2 (hasta 0 ACU con pausa) para cargas intermitentes; I/O-Optimized cuando el gasto en E/S pasa de ~25 % del total."
+  ],
+  "elementos_nuevos": {
+    "Multi-AZ DB instance vs cluster": "Una suplente que solo espera (relevo de 60 a 120 s) vs dos suplentes que tambien atienden consultas (relevo tipico de menos de 35 s)",
+    "Endpoints de Aurora (escritor, lector, custom)": "Ventanillas del archivero de lujo: una para escribir, una que reparte las consultas entre las fotocopias y otras a la medida para un grupo de fotocopias",
+    "Prioridad de promocion (tier) de Aurora": "Orden en que las fotocopias del archivero de lujo suplen a la titular",
+    "Aurora Global Database": "El archivero de lujo con una copia completa en otra ciudad que se actualiza en menos de un segundo y se asciende en menos de un minuto",
+    "Switchover vs failover administrado (Global Database)": "Cambio planeado de titular sin perder ninguna ficha vs ascenso por emergencia donde pueden faltar los ultimos segundos",
+    "ACU (Aurora Serverless v2) y auto-pause": "Unidad de tamano del archivero que abre solo; con auto-pause se apaga del todo si nadie consulta",
+    "Blue/Green Deployment (RDS)": "Un archivero gemelo sincronizado donde se prueba el cambio y al que se pasa de golpe con un corte breve",
+    "PITR (restauracion a un punto en el tiempo)": "Volver a cualquier minuto del periodo de retencion armando un archivero nuevo con las fotos y el registro de cambios",
+    "Periodo de retencion de respaldos (0-35 dias)": "Cuantos dias guarda la secretaria sus fotos automaticas antes de tirarlas",
+    "Cifrado de RDS fijado al crear": "El candado de las fichas se pone al abrir el archivero; uno ya abierto exige copiar y abrir otro",
+    "Storage autoscaling": "El archivero agrega gavetas solo cuando se llena, hasta un tope que tu defines",
+    "Provisioned IOPS (io2 Block Express / io1) y gp3": "Operaciones por segundo garantizadas (compradas aparte) vs un rendimiento base de uso general"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain3.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain2.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/solutions-architect-associate-03-domain4.html",
+    "https://docs.aws.amazon.com/aws-certification/latest/solutions-architect-associate-03/saa-03-in-scope-services.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts-failover.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.XRgn.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.StorageReliability.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.BackupRetention.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments-switching.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html"
+  ]
+}
