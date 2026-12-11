@@ -100,6 +100,21 @@ EA.confetti = (n = 120) => {
   if (vacio) requestAnimationFrame(fx);
 };
 EA.toast = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2700); };
+// Confirmacion dentro de la pagina (confirm() del navegador esta bloqueado en algunos visores, p. ej. el artifact de claude.ai)
+EA.confirmar = texto => new Promise(res => {
+  const bg = document.createElement('div'); bg.className = 'modal-bg';
+  const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog');
+  const p = document.createElement('p'); p.textContent = texto;
+  const row = document.createElement('div'); row.className = 'row';
+  const si = document.createElement('button'); si.className = 'btn'; si.textContent = 'Sí';
+  const no = document.createElement('button'); no.className = 'btn ghost'; no.textContent = 'Cancelar';
+  const fin = v => { document.removeEventListener('keydown', tecla); bg.remove(); res(v); };
+  const tecla = e => { if (e.key === 'Escape') fin(false); };
+  si.onclick = () => fin(true); no.onclick = () => fin(false);
+  bg.onclick = e => { if (e.target === bg) fin(false); };
+  document.addEventListener('keydown', tecla);
+  row.append(si, no); m.append(p, row); bg.append(m); document.body.append(bg); si.focus();
+});
 EA.floatXP = (n, el) => {
   const d = document.createElement('div'); d.className = 'xpfloat'; d.textContent = '+' + n + ' XP';
   let x = innerWidth / 2 - 30, y = innerHeight / 2;

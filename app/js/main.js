@@ -14,8 +14,8 @@ EA.ir = (nombre) => {
 };
 
 // confirmar antes de salir de un simulacro en curso
-function nav(destino) {
-  if (EA.bloqueo && !confirm(EA.bloqueo)) return;
+async function nav(destino) {
+  if (EA.bloqueo && !(await EA.confirmar(EA.bloqueo))) return;
   if (!EA.P) return EA.ir('perfiles');
   EA.ir(destino);
 }

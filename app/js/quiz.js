@@ -130,7 +130,7 @@ function pregunta(S, q) {
     '<div class="row">' + [['seguro', '💪 Seguro'], ['dudo', '🤔 Dudo'], ['no se', '🤷 No se']].map(([c, tx]) => '<button class="btn cf" data-c="' + c + '" disabled>' + tx + '</button>').join('') + '</div></div>';
   const card = document.getElementById('qc');
   activarES(card, q);
-  EA.$('#qSalir').onclick = () => { if (confirm('¿Salir? Lo ya respondido queda guardado.')) (cfg.salir || salirDef)(); };
+  EA.$('#qSalir').onclick = async () => { if (await EA.confirmar('¿Salir? Lo ya respondido queda guardado.')) (cfg.salir || salirDef)(); };
   const chk = () => {
     const ready = sel.length === q.n;
     EA.$$('.cf', card).forEach(x => { x.disabled = !ready; });
@@ -213,7 +213,7 @@ Quiz.libre = (p, o) => {
     '<div class="q">' + t(p.preg) + '</div><textarea id="resp" placeholder="Escribe tu respuesta con tus palabras, sin mirar..."></textarea>' +
     '<div class="row"><button class="btn" id="revelar" disabled>Revelar la respuesta modelo</button><button class="btn ghost" id="nome">No me acuerdo</button></div></div>';
   const card = document.getElementById('qc'), ta = EA.$('#resp');
-  if (o.salir) EA.$('#qSalir').onclick = () => { if (confirm('¿Salir? Lo ya respondido queda guardado.')) o.salir(); };
+  if (o.salir) EA.$('#qSalir').onclick = async () => { if (await EA.confirmar('¿Salir? Lo ya respondido queda guardado.')) o.salir(); };
   ta.oninput = () => { EA.$('#revelar').disabled = ta.value.trim().length < 3; };
   const revelar = () => {
     SND.tap(); const texto = ta.value.trim();
@@ -289,13 +289,13 @@ function examen(cfg) {
     EA.$('#bFlag').onclick = () => { S.flag[S.i] = !S.flag[S.i]; pintaSel(); };
     EA.$('#bPrev').onclick = () => { S.i--; render(); };
     const nx = EA.$('#bNext'); if (nx) nx.onclick = () => { S.i++; render(); };
-    const fn = () => {
+    const fn = async () => {
       const u = S.resp.filter(r => !r.length).length;
-      if (confirm(u ? 'Tienes ' + u + ' sin responder. ¿Finalizar de todos modos?' : '¿Terminar el simulacro?')) terminar(false);
+      if (await EA.confirmar(u ?'Tienes ' + u + ' sin responder. ¿Finalizar de todos modos?' : '¿Terminar el simulacro?')) terminar(false);
     };
     if (EA.$('#bFin')) EA.$('#bFin').onclick = fn;
     EA.$('#bFin2').onclick = fn;
-    EA.$('#bSal').onclick = () => { if (confirm('¿Salir sin terminar? Este intento no se guarda.')) { EA.limpiar(); (cfg.salir || salirDef)(); } };
+    EA.$('#bSal').onclick = async () => { if (await EA.confirmar('¿Salir sin terminar? Este intento no se guarda.')) { EA.limpiar(); (cfg.salir || salirDef)(); } };
   }
   function terminar(auto) {
     if (S.fin) return; S.fin = true; EA.limpiar();
