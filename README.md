@@ -1,0 +1,56 @@
+# EstudioAWS
+
+App de estudio **offline** para certificaciones de AWS, en español, con lecciones basadas en analogías ("la ciudad"), repaso espaciado, simulacros por dominio y medición en frío.
+
+HTML + CSS + JavaScript sin dependencias ni CDNs. Funciona abriendo el archivo directamente (`file://`), sin servidor ni internet.
+
+## Certificaciones
+
+| Examen | Código | Lecciones | Estado |
+|---|---|---|---|
+| Cloud Practitioner | CLF-C02 | 29 | Activo |
+| Solutions Architect – Associate | SAA-C03 | 28 | Activo |
+| Developer – Associate | DVA-C03 | 24 | Activo |
+| Security – Specialty | SCS-C03 | 23 | Activo (banco de práctica pendiente) |
+
+## Cómo usarla
+
+1. Descarga o clona el repo.
+2. Abre `app/index.html` con doble clic (Chrome o Edge).
+3. Crea un perfil y elige un examen.
+
+El avance se guarda en el navegador (localStorage). Desde **Perfil → Datos** se puede exportar e importar para cambiar de equipo.
+
+## Qué trae cada examen
+
+- **Recorrido:** una lección por módulo, con calentamiento, tarjetas, práctica, pares y mini examen, cada dato con fuente oficial de AWS.
+- **Simulacros:** banco de práctica + mini exámenes, con los pesos por dominio de la guía oficial.
+- **Repaso:** repetición espaciada de lo fallado.
+- **Medición en frío:** 65 preguntas reservadas que nunca se ven en la práctica, para medir si estás listo.
+- **Cheat-sheet y estadísticas** por dominio y por módulo.
+- Botón **ES** para ver en español las preguntas que están en inglés.
+
+## Estructura
+
+```
+app/          la app (index.html, js/, css/, data/ generada por el build)
+contenido/    fuente editable: analogias.json, examenes.json, lecciones/<EXAMEN>/, preguntas/<EXAMEN>/
+docs/         especificaciones (ESPEC-CONTENIDO, ESPEC-APP), guía de la app (APP.md) y progreso
+tools/        build.mjs: valida el contenido y genera app/data/
+```
+
+## Regenerar los datos
+
+Requiere Node.js.
+
+```
+node tools/build.mjs --estricto
+```
+
+Valida todos los JSON de `contenido/` (estructura, ids, cuotas por dominio, solapes) y regenera `app/data/*.js`.
+
+## Fuentes
+
+Las lecciones y la medición en frío se apoyan solo en documentación oficial (`docs.aws.amazon.com`, `aws.amazon.com`), verificada a diciembre de 2026. Lo no confirmado se marca como tal y no se afirma.
+
+Los bancos de práctica provienen de simulaciones personales y son de **uso privado**; no redistribuir.
