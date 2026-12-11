@@ -229,3 +229,4 @@ Downloads\EstudioAWS-v9.zip (1212 KB). Pendiente SCS: decision ordenar/relaciona
 
 ## 2026-12-11 Artifact privado (claude.ai, cuenta Digifact)
 - https://claude.ai/artifact/738ppmK72NJqGnAGqKFR1G (v1). Publicado desde app/ (index.html + css, js, data). Para actualizar: republicar el mismo index.html con files de app/ (en otra conversacion pasar la URL como url). Compartir: menu Share del artifact (alcance segun politica de la organizacion). Alternativa personal en exploracion: Cloudflare Pages + Access.
+- IDEA (Hector, sin aprobar): comparar avances entre todos (ranking compartido) usando estado compartido del artifact. Hoy los perfiles viven en localStorage de cada navegador (nadie ve los de otros). PIN por perfil solo si hay PC compartida.
