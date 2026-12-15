@@ -11,13 +11,59 @@ const main = () => EA.main();
 const salirDef = () => EA.ir('inicio');
 const FALLO = [['lectura', '👀 No vi la condicion'], ['concepto', '📖 No conocia el tema'], ['par', '🔀 Confundi dos servicios']];
 
+// ---------- barajado de opciones (logica pura, probada con node en tmp/shuffle) ----------
+// Al mostrar una pregunta se baraja el orden de las opciones; la clave original (A, B, C...) es el id estable de la opcion:
+// data-k, seleccion, calificacion, correctas, distractores y lo guardado usan SIEMPRE la clave original. Solo la letra
+// VISIBLE cambia (A, B, C... segun la posicion mostrada), y las letras que nombran explicaciones/distractores/reglas se reescriben.
+/*SHUF-INI*/
+const LETRAS = 'ABCDEFGH';
+// Opciones que no se mueven (quedan al final): "All/None of the above", "Todas/Ninguna de las anteriores", etc.
+const OP_FIJA = /^\s*(?:(?:all|none|both)(?: of)? (?:the )?(?:above|these|them)\b|(?:all|none) (?:of )?the (?:given|listed) (?:options|choices|answers)|(?:todas|ninguna|ambas)(?: de)?(?: las)? anteriores|todas las (?:opciones|respuestas) (?:dadas|anteriores)|ninguna de (?:las|los) (?:opciones|anteriores)|ninguna es correcta|todas son correctas)/i;
+// Orden de claves originales para mostrar: Fisher-Yates sobre las movibles; las fijas van al final en su orden original.
+function ordenarOpciones(q, rnd) {
+  const ks = Object.keys(q.op).sort();
+  const fija = k => OP_FIJA.test(q.op[k]) || !!(q.opes && q.opes[k] && OP_FIJA.test(q.opes[k]));
+  const mov = ks.filter(k => !fija(k)), fin = ks.filter(fija);
+  for (let i = mov.length - 1; i > 0; i--) { const j = Math.floor((rnd || Math.random)() * (i + 1)); const x = mov[i]; mov[i] = mov[j]; mov[j] = x; }
+  return mov.concat(fin);
+}
+// clave original -> letra mostrada
+function mapaLetras(ord) { const m = {}; ord.forEach((k, i) => { m[k] = LETRAS[i] || k; }); return m; }
+// Reescribe SOLO patrones claros de letra de opcion (con la letra original) a la letra mostrada. Una sola pasada con marcas
+// (\u0001X\u0002) para no reemplazar dos veces. Solo cambia letras que son claves de la pregunta.
+function reescribirLetras(txt, mapa) {
+  if (!txt || typeof txt !== 'string') return txt || '';
+  const sw = l => (mapa[l] ? '\u0001' + mapa[l] + '\u0002' : l);
+  const lista = s => s.replace(/\b[A-H]\b/g, sw);
+  let s = txt;
+  // opcion B / opciones A y D / option C / respuestas A, B y C
+  s = s.replace(/\b((?:[Oo]pci[oó]n(?:es)?|[Oo]ptions?|[Rr]espuestas?|[Aa]lternativas?|[Aa]nswers?|[Ll]etras?|[Cc]hoices?|[Dd]istractor(?:es)?)\s+\(?)([A-H]\b\)?(?:\s*(?:,|y|o|e|u|and|or|&|\/)\s*[A-H]\b\)?)*)/g, (m, a, b) => a + lista(b));
+  // (A) (B)
+  s = s.replace(/\(([A-H])\)/g, (m, l) => '(' + sw(l) + ')');
+  // Igual que A / Mismo problema que B
+  s = s.replace(/\b((?:[Ii]gual|[Mm]ismo (?:problema|error|fallo)|[Ll]o mismo|[Ii]d[eé]ntic[oa]) que )([A-H])\b(?![\w+\-\/.])/g, (m, a, l) => a + sw(l));
+  // la correcta A / incorrecta B
+  s = s.replace(/\b((?:in)?[Cc]orrectas? )([A-H])\b(?![\w+\-\/.])/g, (m, a, l) => a + sw(l));
+  // la D / por eso A
+  s = s.replace(/\b([Ll]a |[Pp]or eso )([A-H])\b(?![\w+\-\/.])/g, (m, a, l) => a + sw(l));
+  // Entre B y C: B exige..., C exige... -> en ese texto, las letras sueltas tambien son opciones
+  const par = s.match(/\b[Ee]ntre ([A-H]) y ([A-H])\b/);
+  if (par) s = s.replace(/(?<![\w\u0001+\-\/.])([A-H])(?![\w\u0002+\-\/'.]|\.\d)/g, (m, l, i) => (l === par[1] || l === par[2]) && !/plan $/i.test(s.slice(Math.max(0, i - 5), i)) ? sw(l) : l);
+  return s.replace(/\u0001/g, '').replace(/\u0002/g, '');
+}
+/*SHUF-FIN*/
+Quiz.barajar = { ordenarOpciones, mapaLetras, reescribirLetras, OP_FIJA };
+// Contexto de visualizacion de una pregunta: orden mostrado + mapa de letras (ord se puede pasar para repetir un orden ya usado)
+const vista = (q, ord) => { ord = ord && ord.length === Object.keys(q.op).length ? ord : ordenarOpciones(q); return { ord, mapa: mapaLetras(ord) }; };
+
 function chipsQ(cfg, q, pos, total) {
   return '<div class="chips"><span class="chip">' + esc(cfg.titulo || 'Pregunta') + ' ' + pos + '/' + total + '</span>' +
     (q.mods || []).map(m => '<span class="chip">' + esc(EA.modNombre(m)) + '</span>').join('') +
     (q.upd ? '<span class="chip warn">' + esc(q.upd) + '</span>' : '') + '</div>';
 }
-function htmlOpciones(q) {
-  return Object.keys(q.op).map(k => '<button class="opt" data-k="' + esc(k) + '"><b>' + esc(k) + '</b><span class="ot">' + esc(q.op[k]) + '</span></button>').join('');
+// v = vista(q): se pintan en el orden barajado; data-k lleva la clave ORIGINAL, la letra visible es la nueva
+function htmlOpciones(q, v) {
+  return v.ord.map(k => '<button class="opt" data-k="' + esc(k) + '"><b>' + esc(v.mapa[k]) + '</b><span class="ot">' + esc(q.op[k]) + '</span></button>').join('');
 }
 // Enunciado + boton opcional para verlo (y sus opciones) en espanol. Solo aparece si la pregunta tiene traduccion.
 function htmlEnun(q, estilo) {
@@ -39,23 +85,25 @@ function activarES(card, q) {
   };
 }
 // sel: opciones que eligio el usuario; si fallo, sus distractores salen primero y destacados ("Por que tu opcion no era")
-function htmlExplica(q, imagen, sel) {
-  const li = k => '<li><b>' + esc(k) + ')</b> ' + esc(q.dis[k]) + '</li>';
-  const propios = (sel || []).filter(k => q.dis && q.dis[k] && !q.cor.includes(k));
-  const resto = Object.keys(q.dis || {}).filter(k => !propios.includes(k));
+function htmlExplica(q, imagen, sel, v) {
+  const rl = x => reescribirLetras(x, v.mapa);
+  const li = k => '<li><b>' + esc(v.mapa[k] || k) + ')</b> ' + esc(rl(q.dis[k])) + '</li>';
+  const pos = k => v.ord.indexOf(k) < 0 ? 99 : v.ord.indexOf(k);
+  const propios = (sel || []).filter(k => q.dis && q.dis[k] && !q.cor.includes(k)).sort((a, b) => pos(a) - pos(b));
+  const resto = Object.keys(q.dis || {}).filter(k => !propios.includes(k)).sort((a, b) => pos(a) - pos(b));
   const dis = (propios.length ? '<div class="mio"><h4>Por que tu opcion no era</h4><ul class="dis">' + propios.map(li).join('') + '</ul></div>' : '') + (resto.length ? '<ul class="dis">' + resto.map(li).join('') + '</ul>' : '');
   return (q.pal ? '<div class="key">Palabra decisiva: <b>' + esc(q.pal) + '</b></div>' : '') +
-    '<div class="analog"><h4>🏙️ ' + esc(imagen || imgsDe(q) || 'Explicacion') + '</h4>' + t(q.exp) + '</div>' +
+    '<div class="analog"><h4>🏙️ ' + esc(imagen || imgsDe(q) || 'Explicacion') + '</h4>' + t(rl(q.exp)) + '</div>' +
     dis +
-    (q.regla ? '<div class="rule">📌 ' + esc(q.regla) + '</div>' : '') +
+    (q.regla ? '<div class="rule">📌 ' + esc(rl(q.regla)) + '</div>' : '') +
     (q.fuente && /^https?:/.test(q.fuente) ? '<div class="hint small">Fuente: <a href="' + esc(q.fuente) + '" target="_blank" rel="noopener">' + esc(q.fuente) + '</a></div>' : '');
 }
 // Recuadro discreto con lo que pensaste la ultima vez que fallaste esta pregunta (solo si hay razonamiento guardado)
-function htmlRecuerdo(q) {
+function htmlRecuerdo(q, v) {
   const it = EA.P && EA.P.items && EA.P.items[q.id];
   if (!it || !it.razon || it.ultimo !== 'fail') return '';
   const ks = String(it.elegida || '').split(',').filter(k => q.op && q.op[k]);
-  const eleg = ks.length ? 'elegiste <b>' + ks.map(k => esc(k) + ') ' + esc(q.op[k])).join(' + ') + '</b> y ' : '';
+  const eleg = ks.length ? 'elegiste <b>' + ks.map(k => esc(v.mapa[k] || k) + ') ' + esc(q.op[k])).join(' + ') + '</b> y ' : '';
   return '<div class="recuerdo">La ultima vez ' + eleg + 'pensaste: «' + esc(it.razon) + '»' + (it.tipo_error ? ' (error de ' + esc(it.tipo_error) + ')' : '') + '. ¿Sigues pensando igual?</div>';
 }
 function marcar(card, q, sel) {
@@ -66,8 +114,8 @@ function marcar(card, q, sel) {
   });
 }
 // Bloque de reconsolidacion (obligatorio al fallar): razonamiento escrito + tipo de error
-function bloqueRecons(card, q, sel, alRevelar) {
-  const elig = sel.length ? sel.map(k => k + ') ' + q.op[k]).join(' + ') : '(sin responder)';
+function bloqueRecons(card, q, sel, alRevelar, v) {
+  const elig = sel.length ? sel.map(k => (v.mapa[k] || k) + ') ' + q.op[k]).join(' + ') : '(sin responder)';
   card.insertAdjacentHTML('beforeend',
     '<div class="recons" style="margin-top:14px"><div class="verdict bad">❌ Incorrecta</div>' +
     '<div>Antes de ver la correcta: <b>¿por que elegiste ' + esc(elig) + '?</b></div>' +
@@ -124,13 +172,14 @@ function paso(S) {
 function pregunta(S, q) {
   const cfg = S.cfg, nota = cfg.nota !== false;
   let sel = [], conf = null, lastBtn = null;
+  const v = vista(q); // orden barajado fijo mientras la pregunta esta en pantalla (el boton ES no lo cambia)
   main().innerHTML = '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><span></span><button class="btn ghost sm" id="qSalir">✕ Salir</button></div>' +
-    chipsQ(cfg, q, S.pos + 1, S.items.length) + htmlRecuerdo(q) + htmlEnun(q) + htmlOpciones(q) +
+    chipsQ(cfg, q, S.pos + 1, S.items.length) + htmlRecuerdo(q, v) + htmlEnun(q) + htmlOpciones(q, v) +
     '<div class="hint" id="cfhint" style="margin-top:10px">' + (q.n > 1 ? 'Elige ' + q.n + ' opciones' : 'Elige una opcion') + ' y luego responde diciendo que tan seguro estas:</div>' +
     '<div class="row">' + [['seguro', '💪 Seguro'], ['dudo', '🤔 Dudo'], ['no se', '🤷 No se']].map(([c, tx]) => '<button class="btn cf" data-c="' + c + '" disabled>' + tx + '</button>').join('') + '</div></div>';
   const card = document.getElementById('qc');
   activarES(card, q);
-  EA.$('#qSalir').onclick = () => { if (confirm('¿Salir? Lo ya respondido queda guardado.')) (cfg.salir || salirDef)(); };
+  EA.$('#qSalir').onclick = async () => { if (await EA.confirmar('¿Salir? Lo ya respondido queda guardado.')) (cfg.salir || salirDef)(); };
   const chk = () => {
     const ready = sel.length === q.n;
     EA.$$('.cf', card).forEach(x => { x.disabled = !ready; });
@@ -151,7 +200,7 @@ function pregunta(S, q) {
     if (nota) EA.tocar();
     if (!ok) {
       SND.bad(); card.classList.add('shake');
-      if (nota) { EA.combo = 0; EA.hud(); bloqueRecons(card, q, sel, (te, razon) => revelar(false, te, razon)); }
+      if (nota) { EA.combo = 0; EA.hud(); bloqueRecons(card, q, sel, (te, razon) => revelar(false, te, razon), v); }
       else revelar(false, null, '');
     } else {
       SND.ok(); card.classList.add('pop');
@@ -175,7 +224,7 @@ function pregunta(S, q) {
     S.res.push({ id: q.id, ok, conf, te, mods: q.mods, dominio: q.dominio });
     const ultima = S.pos + 1 >= S.items.length;
     card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px">' + (ok ? '<div class="verdict ok">✅ Correcta</div>' : (nota ? '' : '<div class="verdict bad">❌ Todavia no, y esta bien: es calentamiento</div>')) +
-      htmlExplica(q, cfg.imagen, ok ? [] : sel) + '<div class="row"><button class="btn" id="next">' + (ultima ? 'Ver resultado' : 'Siguiente →') + '</button></div></div>');
+      htmlExplica(q, cfg.imagen, ok ? [] : sel, v) + '<div class="row"><button class="btn" id="next">' + (ultima ? 'Ver resultado' : 'Siguiente →') + '</button></div></div>');
     EA.hud();
     const nx = document.getElementById('next');
     nx.onclick = () => {
@@ -213,7 +262,7 @@ Quiz.libre = (p, o) => {
     '<div class="q">' + t(p.preg) + '</div><textarea id="resp" placeholder="Escribe tu respuesta con tus palabras, sin mirar..."></textarea>' +
     '<div class="row"><button class="btn" id="revelar" disabled>Revelar la respuesta modelo</button><button class="btn ghost" id="nome">No me acuerdo</button></div></div>';
   const card = document.getElementById('qc'), ta = EA.$('#resp');
-  if (o.salir) EA.$('#qSalir').onclick = () => { if (confirm('¿Salir? Lo ya respondido queda guardado.')) o.salir(); };
+  if (o.salir) EA.$('#qSalir').onclick = async () => { if (await EA.confirmar('¿Salir? Lo ya respondido queda guardado.')) o.salir(); };
   ta.oninput = () => { EA.$('#revelar').disabled = ta.value.trim().length < 3; };
   const revelar = () => {
     SND.tap(); const texto = ta.value.trim();
@@ -244,7 +293,7 @@ Quiz.libre = (p, o) => {
 // ---------- modo examen (simulacros): sin explicaciones hasta el final, con cronometro ----------
 function examen(cfg) {
   const items = cfg.items, N = items.length;
-  const S = { i: 0, resp: items.map(() => []), flag: items.map(() => false), t0: Date.now(), dur: Math.round((cfg.minutos || 90) * 60), fin: false };
+  const S = { i: 0, vistas: items.map(() => null), resp: items.map(() => []), flag: items.map(() => false), t0: Date.now(), dur: Math.round((cfg.minutos || 90) * 60), fin: false };
   const resta = () => S.dur - Math.floor((Date.now() - S.t0) / 1000);
   const pintaTimer = () => {
     const el = document.getElementById('timer'); if (!el) return;
@@ -258,12 +307,13 @@ function examen(cfg) {
 
   function render() {
     const q = items[S.i];
+    const v = S.vistas[S.i] || (S.vistas[S.i] = vista(q)); // se baraja al mostrarla por primera vez y se conserva al volver a ella
     window.scrollTo(0, 0);
     main().innerHTML = '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><span class="timer" id="timer">⏱ ' + EA.mmss(resta()) + '</span>' +
       '<span class="chip">' + esc(cfg.titulo || 'Simulacro') + ' · ' + (S.i + 1) + '/' + N + '</span><button class="btn ghost sm" id="bFlag"></button></div>' +
       '<div class="hint">Modo examen: sin explicaciones hasta el final. Puedes volver a cualquier pregunta.</div>' +
       (q.upd ? '<div class="chips" style="margin-top:8px"><span class="chip warn">' + esc(q.upd) + '</span></div>' : '') +
-      htmlEnun(q, 'margin-top:10px') + htmlOpciones(q) +
+      htmlEnun(q, 'margin-top:10px') + htmlOpciones(q, v) +
       '<div class="hint" id="cfhint">' + (q.n > 1 ? 'Elige ' + q.n + ' opciones' : 'Elige una opcion') + '</div>' +
       '<div class="row sp"><button class="btn ghost" id="bPrev"' + (S.i === 0 ? ' disabled' : '') + '>← Anterior</button>' +
       (S.i < N - 1 ? '<button class="btn" id="bNext">Siguiente →</button>' : '<button class="btn ok" id="bFin">Finalizar</button>') + '</div>' +
@@ -289,18 +339,18 @@ function examen(cfg) {
     EA.$('#bFlag').onclick = () => { S.flag[S.i] = !S.flag[S.i]; pintaSel(); };
     EA.$('#bPrev').onclick = () => { S.i--; render(); };
     const nx = EA.$('#bNext'); if (nx) nx.onclick = () => { S.i++; render(); };
-    const fn = () => {
+    const fn = async () => {
       const u = S.resp.filter(r => !r.length).length;
-      if (confirm(u ? 'Tienes ' + u + ' sin responder. ¿Finalizar de todos modos?' : '¿Terminar el simulacro?')) terminar(false);
+      if (await EA.confirmar(u ?'Tienes ' + u + ' sin responder. ¿Finalizar de todos modos?' : '¿Terminar el simulacro?')) terminar(false);
     };
     if (EA.$('#bFin')) EA.$('#bFin').onclick = fn;
     EA.$('#bFin2').onclick = fn;
-    EA.$('#bSal').onclick = () => { if (confirm('¿Salir sin terminar? Este intento no se guarda.')) { EA.limpiar(); (cfg.salir || salirDef)(); } };
+    EA.$('#bSal').onclick = async () => { if (await EA.confirmar('¿Salir sin terminar? Este intento no se guarda.')) { EA.limpiar(); (cfg.salir || salirDef)(); } };
   }
   function terminar(auto) {
     if (S.fin) return; S.fin = true; EA.limpiar();
     const seg = Math.min(S.dur, Math.round((Date.now() - S.t0) / 1000));
-    const det = items.map((q, i) => ({ id: q.id, ok: igual(S.resp[i], q.cor), sel: S.resp[i].slice(), mods: q.mods, dominio: q.dominio, resp: S.resp[i].length > 0 }));
+    const det = items.map((q, i) => ({ id: q.id, ok: igual(S.resp[i], q.cor), sel: S.resp[i].slice(), ord: (S.vistas[i] || (S.vistas[i] = vista(q))).ord, mods: q.mods, dominio: q.dominio, resp: S.resp[i].length > 0 }));
     EA.tocar();
     det.forEach(d => EA.SRS.reg(d.id, d.ok, {}));
     EA.contarPregunta(N); EA.guardar();
@@ -346,9 +396,9 @@ Quiz.revision = (res, alFinal, salir) => {
   const paso1 = () => {
     if (i >= fall.length) return alFinal();
     window.scrollTo(0, 0);
-    const d = fall[i], q = EA.Q[d.id];
+    const d = fall[i], q = EA.Q[d.id], v = vista(q, d.ord); // mismo orden con el que se respondio el simulacro
     main().innerHTML = '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><div class="chips"><span class="chip">Revision ' + (i + 1) + '/' + fall.length + '</span>' + (q.mods || []).map(m => '<span class="chip">' + esc(EA.modNombre(m)) + '</span>').join('') + '</div>' +
-      '<button class="btn ghost sm" id="qSalir">Terminar revision</button></div>' + htmlEnun(q) + htmlOpciones(q) + '</div>';
+      '<button class="btn ghost sm" id="qSalir">Terminar revision</button></div>' + htmlEnun(q) + htmlOpciones(q, v) + '</div>';
     const card = document.getElementById('qc');
     activarES(card, q);
     EA.$$('.opt', card).forEach(b => { b.disabled = true; b.classList.toggle('sel', d.sel.includes(b.dataset.k)); });
@@ -356,10 +406,10 @@ Quiz.revision = (res, alFinal, salir) => {
     bloqueRecons(card, q, d.sel, (te, razon) => {
       marcar(card, q, d.sel);
       EA.SRS.anotar(q.id, te, razon, d.sel); if (te === 'par') EA.SRS.agendarPar(q); EA.guardar();
-      card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px">' + htmlExplica(q, null, d.sel) + '<div class="row"><button class="btn" id="next">' + (i + 1 >= fall.length ? 'Terminar revision' : 'Siguiente →') + '</button></div></div>');
+      card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px">' + htmlExplica(q, null, d.sel, v) + '<div class="row"><button class="btn" id="next">' + (i + 1 >= fall.length ? 'Terminar revision' : 'Siguiente →') + '</button></div></div>');
       EA.$('#next').onclick = () => { SND.tap(); i++; paso1(); };
       EA.$('#next').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
+    }, v);
   };
   paso1();
 };

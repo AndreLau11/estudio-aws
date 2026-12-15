@@ -1,4 +1,5 @@
-/* EstudioAWS - glosario: expande cada sigla al RENDERIZAR como "SIGLA (nombre: que es)".
+/* EstudioAWS - glosario: al RENDERIZAR marca cada sigla (subrayado punteado + tooltip "nombre: que es") y la lista
+   en el bloque "Glosario" al pie de la pantalla (#glosario-pie, fuera de #app), sin meter texto entre parentesis.
    El contenido no se toca. Datos: window.DATA_GLOSARIO (app/data/glosario.js, generado por tools/build.mjs desde contenido/glosario.json).
    Funciona sobre el DOM ya pintado (MutationObserver en #app): cubre enunciados, opciones, tarjetas, explicaciones, reglas, cheat-sheet,
    en ingles y espanol (boton ES incluido). No toca code/pre/a/svg/inputs ni lo que lleve la clase .noexp; la evaluacion de respuestas
@@ -53,8 +54,7 @@ function expande(texto) {
       const a = norm(antes.slice(-(nuc.length + 12))), d = norm(desp.slice(0, nuc.length + 12));
       if (a.endsWith(nuc) || d.startsWith(nuc)) continue;
     }
-    const g = G[sig];
-    out += texto.slice(ult, fin) + '\u0001' + g.nombre + ': ' + g.que + '\u0002';
+    out += texto.slice(ult, i) + '\u0001' + sig + '\u0003' + m[0] + '\u0002';
     ult = fin; n++;
   }
   if (!n) return null;
@@ -72,8 +72,9 @@ function procesaTexto(nodo) {
   r.texto.split(/(\u0001[^\u0002]*\u0002)/).forEach(parte => {
     if (!parte) return;
     if (parte.charCodeAt(0) === 1) {
-      const s = document.createElement('span'); s.className = 'sg';
-      s.textContent = ' (' + parte.slice(1, -1) + ')';
+      const [sig, txt] = parte.slice(1, -1).split('\u0003'), g = G[sig];
+      const s = document.createElement('abbr'); s.className = 'sg'; s.dataset.g = sig;
+      s.title = g.nombre + ': ' + g.que; s.textContent = txt;
       frag.appendChild(s);
     } else frag.appendChild(document.createTextNode(parte));
   });
@@ -91,6 +92,26 @@ function recorre(raiz) {
   lista.forEach(procesaTexto);
 }
 
+// bloque "Glosario" al pie: siglas de la pantalla actual, en orden de aparicion
+function pie(raiz) {
+  let el = document.getElementById('glosario-pie');
+  if (!el) { el = document.createElement('aside'); el.id = 'glosario-pie'; el.className = 'card noexp'; raiz.after(el); }
+  const vistas = [];
+  raiz.querySelectorAll('.sg[data-g]').forEach(a => { if (!vistas.includes(a.dataset.g)) vistas.push(a.dataset.g); });
+  const firma = vistas.join('|');
+  if (el.dataset.firma === firma) return;
+  el.dataset.firma = firma; el.hidden = !vistas.length; el.textContent = '';
+  if (!vistas.length) return;
+  const h = document.createElement('h4'); h.textContent = 'Glosario';
+  const dl = document.createElement('dl');
+  vistas.forEach(k => {
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = G[k].nombre + ': ' + G[k].que;
+    dl.append(dt, dd);
+  });
+  el.append(h, dl);
+}
+
 G_API.iniciar = () => {
   const raiz = EA.main();
   if (!raiz || G_API.obs) return;
@@ -102,10 +123,11 @@ G_API.iniciar = () => {
         if (m.type === 'characterData') { if (m.target.isConnected) procesaTexto(m.target); }
         else m.addedNodes.forEach(n => { if (n.isConnected) recorre(n); });
       }
+      pie(raiz);
     } catch (e) { /* el glosario nunca debe romper la app */ }
     obs.observe(raiz, cfg);
   });
-  recorre(raiz);
+  recorre(raiz); pie(raiz);
   obs.observe(raiz, cfg);
 };
 })();

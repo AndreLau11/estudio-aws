@@ -13,12 +13,22 @@ const META_OPC = [{ tipo: 'min', valor: 10 }, { tipo: 'min', valor: 20 }, { tipo
 const metaTxt = m => m.valor + (m.tipo === 'min' ? ' min' : ' preguntas');
 const SEM = pct => (pct >= 80 ? 'g' : pct >= 60 ? 'y' : 'r');
 
-function descargar(nombre, obj) {
-  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+// En el artifact de claude.ai la descarga directa esta bloqueada: se usa la capacidad "downloads"; en local, el enlace de siempre
+async function descargar(nombre, obj) {
+  const txt = JSON.stringify(obj, null, 2);
+  const cl = window.claude && typeof window.claude.use === 'function' ? window.claude : null;
+  if (cl) {
+    const dl = await cl.use('downloads').catch(() => null);
+    if (!dl) throw new Error('Este visor no permite descargar archivos.');
+    try { await dl.save({ filename: nombre, data: txt }); return true; }
+    catch (e) { if (e && e.code === 'declined') return false; throw new Error(e && e.message || 'No se pudo descargar'); }
+  }
+  const blob = new Blob([txt], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = nombre;
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  return true;
 }
 function leerArchivo(file) {
   return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => rej(fr.error); fr.readAsText(file); });
@@ -172,9 +182,9 @@ function tabRepaso(body) {
     '<div class="card"><h3>Items en el motor de repaso</h3><div class="hint">' + Object.keys(P.items).length + ' registrados · escalera 1 → 3 → 7 → 14 → 30 dias</div></div>';
   EA.$('#go').onclick = () => EA.Repaso.iniciar(10);
   const th = EA.$('#thAdd');
-  if (th) th.onclick = () => {
+  if (th) th.onclick = async () => {
     const p = EA.fallosTHPend().length;
-    if (!p || !confirm('Agregar al repaso ' + p + ' preguntas que fallaste en Tutorials Dojo? Quedaran como falladas (vencen hoy y vuelven a 1 dia si fallas de nuevo). Solo se aplica a este perfil y a este examen.')) return;
+    if (!p || !(await EA.confirmar('Agregar al repaso ' + p + ' preguntas que fallaste en Tutorials Dojo? Quedaran como falladas (vencen hoy y vuelven a 1 dia si fallas de nuevo). Solo se aplica a este perfil y a este examen.'))) return;
     const n = EA.agregarFallosTH(); EA.toast(n + ' preguntas agregadas al repaso'); P0.examen();
   };
 }
@@ -271,10 +281,12 @@ P0.perfil = () => {
   ligarMeta(main(), () => EA.ir('perfil'));
   EA.$$('[data-tema]').forEach(b => b.onclick = () => { EA.aj.tema = b.dataset.tema; EA.guardarAjustes(); EA.aplicarTema(); EA.ir('perfil'); });
   const msg = t => { EA.$('#msg').textContent = t; };
-  EA.$('#exp').onclick = () => {
+  EA.$('#exp').onclick = async () => {
     EA.guardar();
-    descargar('estudioaws-avance-' + P.nombre.replace(/[^\w-]+/g, '_') + '-' + EA.hoy() + '.json', { tipo: 'estudioaws-avance', version: 2, exportado: new Date().toISOString(), perfil: P });
-    msg('Listo: se descargo el archivo de avance.');
+    try {
+      const ok = await descargar('estudioaws-avance-' + P.nombre.replace(/[^\w-]+/g, '_') + '-' + EA.hoy() + '.json', { tipo: 'estudioaws-avance', version: 2, exportado: new Date().toISOString(), perfil: P });
+      msg(ok ? 'Listo: se descargo el archivo de avance.' : 'Descarga cancelada.');
+    } catch (e) { msg('No se pudo exportar: ' + e.message); }
   };
   EA.$('#impB').onclick = () => EA.$('#imp').click();
   EA.$('#imp').onchange = async ev => {
@@ -286,13 +298,16 @@ P0.perfil = () => {
       const nombre = o.perfil.nombre.trim().slice(0, 24);
       if (!nombre) throw new Error('El archivo no trae nombre de perfil');
       o.perfil.nombre = nombre;
-      if (EA.existePerfil(nombre) && !confirm('Ya existe un perfil «' + nombre + '». ¿Reemplazar su avance con el del archivo?')) { msg('Importacion cancelada.'); ev.target.value = ''; return; }
+      if (EA.existePerfil(nombre) && !(await EA.confirmar('Ya existe un perfil «' + nombre + '». ¿Reemplazar su avance con el del archivo?'))) { msg('Importacion cancelada.'); ev.target.value = ''; return; }
       EA.importarPerfil(o.perfil); EA.entrar(nombre);
       EA.toast('Avance importado: ' + nombre); EA.ir('perfil');
     } catch (e) { msg('No se pudo importar: ' + e.message); }
     ev.target.value = '';
   };
-  EA.$('#expT').onclick = () => { descargar('estudioaws-tarjeta-' + P.nombre.replace(/[^\w-]+/g, '_') + '.json', mia); msg('Listo: se descargo tu tarjeta.'); };
+  EA.$('#expT').onclick = async () => {
+    try { const ok = await descargar('estudioaws-tarjeta-' + P.nombre.replace(/[^\w-]+/g, '_') + '.json', mia); msg(ok ? 'Listo: se descargo tu tarjeta.' : 'Descarga cancelada.'); }
+    catch (e) { msg('No se pudo exportar: ' + e.message); }
+  };
   EA.$('#impTB').onclick = () => EA.$('#impT').click();
   EA.$('#impT').onchange = async ev => {
     let n = 0, mal = 0;
@@ -308,8 +323,8 @@ P0.perfil = () => {
     EA.toast('Tarjetas importadas: ' + n + (mal ? ' (' + mal + ' invalidas)' : ''));
     ev.target.value = ''; EA.ir('perfil');
   };
-  EA.$('#borrar').onclick = () => {
-    if (!confirm('¿Eliminar el perfil «' + P.nombre + '» y todo su avance de este navegador? (Exporta antes si quieres conservarlo.)')) return;
+  EA.$('#borrar').onclick = async () => {
+    if (!(await EA.confirmar('¿Eliminar el perfil «' + P.nombre + '» y todo su avance de este navegador? (Exporta antes si quieres conservarlo.)'))) return;
     EA.eliminarPerfil(P.nombre); EA.ir('perfiles');
   };
 };
