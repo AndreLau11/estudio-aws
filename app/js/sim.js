@@ -120,6 +120,7 @@ Sim.html = () => {
   const dom = EA.dominados(), umbral = EA.umbralSim(), disp = EA.disponibles.length;
   if (!EA.simDesbloqueado()) {
     return '<div class="card"><h2>Parte 2 — Simulacros 🔒</h2><p>Se desbloquea al conquistar suficientes temas del recorrido. Ya llevas <b>' + dom + '</b> temas conquistados: sigue avanzando y los simulacros se abriran solos.</p>' +
+      '<p class="hint">Se abren al conquistar el 70 % de los temas. Mientras, tu rutina es el repaso de hoy y una leccion al dia.</p>' +
       '<p class="hint">Domina un modulo con su mini examen (80 %). Tambien puedes saltar con «examen directo» si ya lo sabes.</p></div>';
   }
   const E = Sim.etapas();
@@ -133,14 +134,14 @@ Sim.html = () => {
   const poolN = Sim.pool().length;
   const desc = k => c[k].n + ' preguntas · ' + c[k].min + ' min · meta ' + c[k].meta + ' %';
   const doms = Sim.dominiosActivos();
-  let html = '<h2>Parte 2 — Simulacros</h2><p class="hint">Cuatro escalones. Cada uno se abre al aprobar el anterior. Sin explicaciones hasta el final.</p>';
+  let html = '<h2>Parte 2 — Simulacros</h2><p class="hint">Cuatro escalones: dominio → medio → completo → medicion en frio. Cada uno se abre al aprobar el anterior. Con cronometro y sin explicaciones hasta el final; si sales a mitad, ese intento no se guarda.</p>';
   html += est('dom', '1. Por dominio', c.dom.n + ' preguntas · ' + c.dom.min + ' min · meta ' + c.dom.meta + ' % en cada dominio',
     '<div class="pills">' + doms.map(d => { const r = Sim.reg('dom:' + d); return '<button class="pill" data-sim="dom" data-dom="' + d + '">' + (r.aprobado ? '✅ ' : '') + esc(EA.dom[d].nombre) + (r.intentos ? ' · ' + r.mejor + ' %' : '') + '</button>'; }).join('') + '</div>');
   html += est('medio', '2. Simulacro medio', desc('medio'), E.medio.abierto ? '<button class="btn" data-sim="medio">' + (Sim.reg('medio').intentos ? 'Otro intento' : 'Empezar') + '</button>' : '');
   html += est('completo', '3. Simulacro completo', desc('completo') + (poolN < c.completo.n ? ' (hoy hay ' + poolN + ' preguntas: se arma con ' + poolN + ')' : ''), E.completo.abierto ? '<button class="btn" data-sim="completo">' + (Sim.reg('completo').intentos ? 'Otro intento' : 'Empezar') + '</button>' : '');
   const nuevas = Sim.nuevas().length;
   const falta = Math.max(0, c.frio.n - nuevas);
-  html += est('frio', '4. Medicion en frio', c.frio.n + ' preguntas nunca vistas · ' + c.frio.min + ' min · meta ' + c.frio.meta + ' % = «Listo para agendar»' + (falta ? '<br><b>Faltan ' + falta + ' preguntas nuevas</b> (hay ' + nuevas + ' sin ver de ' + Sim.reservadas().length + ' reservadas). Se agregan al sumar bancos medicion-*.json en contenido/preguntas/' + EA.exId + '/.' : '<br>Banco reservado: ' + nuevas + ' preguntas sin ver (solo se usan aqui).'),
+  html += est('frio', '4. Medicion en frio', c.frio.n + ' preguntas nunca vistas (hazla al final: mide lo que de verdad sabes) · ' + c.frio.min + ' min · meta ' + c.frio.meta + ' % = «Listo para agendar»' + (falta ? '<br><b>Faltan ' + falta + ' preguntas nuevas</b> (hay ' + nuevas + ' sin ver de ' + Sim.reservadas().length + ' reservadas). Se agregan al sumar bancos medicion-*.json en contenido/preguntas/' + EA.exId + '/.' : '<br>Banco reservado: ' + nuevas + ' preguntas sin ver (solo se usan aqui).'),
     E.frio.abierto ? '<button class="btn" data-sim="frio"' + (falta ? ' disabled' : '') + '>' + (Sim.reg('frio').intentos ? 'Otro intento' : 'Empezar') + '</button>' : '');
   if (Sim.listo()) html = '<div class="card" style="border-color:var(--ok)"><div class="verdict ok">🎓 Listo para agendar el examen real</div><div class="hint">Medicion en frio con ' + Sim.reg('frio').mejor + ' %.</div></div>' + html;
   const fuera = EA.todasQ.filter(q => q.fuera);
@@ -170,7 +171,8 @@ Repaso.iniciar = (n, examen) => { // examen: opcional, desde el inicio (sin exam
   const due = EA.SRS.vencidos();
   if (!due.length) { EA.toast('No tienes repasos pendientes hoy 🎉'); return; }
   const items = EA.SRS.intercalar(due.slice(0, n || 10));
-  EA.Quiz.iniciar({ titulo: 'Repaso de hoy', items, modo: 'practica', tipo: 'repaso', salir: Repaso.salir });
+  EA.Quiz.iniciar({ titulo: 'Repaso de hoy', items, modo: 'practica', tipo: 'repaso', salir: Repaso.salir,
+    alTerminar: res => { EA.marcaDia('repaso'); EA.Quiz.resumenGenerico(res, { salir: Repaso.salir }); } }); // terminar la tanda marca el repaso del dia en la rutina
 };
 // Examen con el que toca el regreso relampago: el ultimo que se estudio si tiene falladas; si no, el primero que las tenga.
 Repaso.relampagoExamen = () => {

@@ -174,7 +174,7 @@ function pregunta(S, q) {
   let sel = [], conf = null, lastBtn = null;
   const v = vista(q); // orden barajado fijo mientras la pregunta esta en pantalla (el boton ES no lo cambia)
   main().innerHTML = '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><span></span><button class="btn ghost sm" id="qSalir">✕ Salir</button></div>' +
-    chipsQ(cfg, q, S.pos + 1, S.items.length) + htmlRecuerdo(q, v) + htmlEnun(q) + htmlOpciones(q, v) +
+    chipsQ(cfg, q, S.pos + 1, S.items.length) + (cfg.ayuda && S.pos === 0 ? '<div class="hint ayuda">' + esc(cfg.ayuda) + '</div>' : '') + htmlRecuerdo(q, v) + htmlEnun(q) + htmlOpciones(q, v) +
     '<div class="hint" id="cfhint" style="margin-top:10px">' + (q.n > 1 ? 'Elige ' + q.n + ' opciones' : 'Elige una opcion') + ' y luego responde diciendo que tan seguro estas:</div>' +
     '<div class="row">' + [['seguro', '💪 Seguro'], ['dudo', '🤔 Dudo'], ['no se', '🤷 No se']].map(([c, tx]) => '<button class="btn cf" data-c="' + c + '" disabled>' + tx + '</button>').join('') + '</div></div>';
   const card = document.getElementById('qc');

@@ -138,6 +138,7 @@ function tarj(S) {
 // ---------- 3. Pares ----------
 function pares(S) {
   marca(S, 'pares');
+  EA.marcaDia('leccion'); // rutina: terminar las tarjetas cuenta como leccion del dia
   const L = S.L;
   main().innerHTML = '<div class="card">' + cabecera(S, 'pares') + '<h2>Pares que se confunden</h2><p class="hint">En el examen suelen ofrecerte dos opciones parecidas. Mira en que se distinguen.</p>' +
     L.pares.map(p => '<div class="analog"><div class="pair"><div><b>' + esc(p.a) + '</b>' + esc(p.a_es) + '</div><div><b>' + esc(p.b) + '</b>' + esc(p.b_es) + '</div></div><div class="key">' + esc(p.como_distinguir) + '</div></div>').join('') +
@@ -153,12 +154,12 @@ function mini(S) {
   if (S.via !== 'directo') marca(S, 'mini');
   const L = S.L;
   const items = EA.SRS.intercalar(L.mini_examen.map(q => EA.Q[q.id]));
-  EA.Quiz.iniciar({ titulo: 'Mini examen', items, modo: 'practica', tipo: 'mini', imagen: L.imagen, salir: volver, alTerminar: res => resultadoMini(S, res) });
+  EA.Quiz.iniciar({ titulo: 'Mini examen', items, modo: 'practica', tipo: 'mini', ayuda: items.length + ' preguntas, de una vez; 80 % conquista el tema.', imagen: L.imagen, salir: volver, alTerminar: res => resultadoMini(S, res) });
 }
 function resultadoMini(S, res) {
   const ms = S.ms, L = S.L;
   ms.intentos = (ms.intentos || 0) + 1; ms.mejor = Math.max(ms.mejor || 0, res.pct);
-  EA.guardar();
+  EA.marcaDia('leccion'); // rutina: un mini examen terminado cuenta como leccion del dia (guarda)
   window.scrollTo(0, 0);
   if (res.pct >= 80) return dominado(S, res);
   main().innerHTML = '<div class="card"><div class="verdict bad">Mini examen: ' + res.ok + '/' + res.total + ' (' + res.pct + ' %)</div>' +

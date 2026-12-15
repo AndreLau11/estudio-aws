@@ -64,9 +64,169 @@ P0.perfiles = () => {
   EA.$('#pn').onkeydown = e => { if (e.key === 'Enter') crear(); };
 };
 
+// ---------- Rutina (tarjeta del inicio) y guia del metodo ----------
+// Marcas por perfil en P.rut (fechas AAAA-MM-DD; semanal guarda el lunes de la semana) y P.guia (fecha en que se abrio la guia).
+// La hora local se lee con EA.ahora() y el dia con EA.hoy() (asi se pueden simular en pruebas).
+const R = EA.Rutina = { HORA_NOCHE: 19, XP_NOCHE: 5, XP_SEMANAL: 20 };
+R.examenBase = () => { const P = EA.P; return P.ultimoExamen && EA.EX[P.ultimoExamen] ? P.ultimoExamen : (EA.exId && EA.EX[EA.exId] ? EA.exId : EA.ids[0]); };
+// Examen con mas reglas #nocturno marcadas (si no hay ninguna, el base)
+R.cheatExamen = () => {
+  let mejor = R.examenBase(), n0 = 0, total = 0;
+  EA.ids.forEach(id => {
+    const rg = EA.P.ex[id].reglas, n = Object.keys(rg).filter(k => rg[k] === 'nocturno').length;
+    total += n; if (n > n0) { n0 = n; mejor = id; }
+  });
+  return { id: mejor, n: total };
+};
+// Zona mas debil = dominio con menor % en Estadisticas (EA.statsDominios, el mismo calculo); solo dominios con simulacro armable
+R.zonaDebil = id => EA.conExamen(id, () => {
+  const sd = EA.statsDominios(), act = EA.Sim.dominiosActivos();
+  let best = null;
+  act.forEach(d => {
+    if (!sd[d] || !sd[d].vistos) return;
+    const p = EA.pct(sd[d].ok, sd[d].vistos);
+    if (!best || p < best.pct) best = { id: d, nombre: EA.dom[d].nombre, pct: p };
+  });
+  if (!best && act.length) best = { id: act[0], nombre: EA.dom[act[0]].nombre, pct: null };
+  return best;
+});
+// Tema con peor resultado en el mini examen (menor "mejor mini" entre los que ya intentaste)
+R.peorMini = id => EA.conExamen(id, () => {
+  let best = null;
+  EA.D.modulos.forEach(m => {
+    const ms = EA.P.mods[m.id];
+    if (!m.tiene_leccion || !ms || !ms.intentos) return;
+    if (!best || ms.mejor < best.mejor) best = { id: m.id, imagen: m.imagen, mejor: ms.mejor };
+  });
+  return best;
+});
+R.estado = () => {
+  const P = EA.P, hoy = EA.hoy(), semana = EA.lunesDe(hoy);
+  let venc = 0, mayor = null, mayorN = 0;
+  EA.ids.forEach(id => { const n = EA.conExamen(id, () => EA.SRS.vencidos().length); venc += n; if (n > mayorN) { mayorN = n; mayor = id; } });
+  const base = R.examenBase(), cheat = R.cheatExamen();
+  const e = {
+    hoy, semana, venc, repasoExamen: mayor, base, cheat,
+    noche: EA.ahora().getHours() >= R.HORA_NOCHE, domingo: EA.diaSemana(hoy) === 0,
+    repasoOk: venc === 0 || P.rut.repaso === hoy, leccionOk: P.rut.leccion === hoy,
+    nocheOk: P.rut.noche === hoy, semanalOk: P.rut.semanal === semana
+  };
+  if (e.domingo) {
+    e.simAbierto = EA.conExamen(base, () => EA.simDesbloqueado());
+    if (e.simAbierto) e.zona = R.zonaDebil(base); else e.mini = R.peorMini(base);
+  }
+  return e;
+};
+// "Hecho" de la noche (una vez por dia) o del domingo (una vez por semana): marca y da XP una sola vez.
+// Devuelve los XP dados (0 si ya estaba marcado o no toca).
+R.hecho = k => {
+  const e = R.estado();
+  if (k === 'noche') {
+    if (!e.noche || e.nocheOk) return 0;
+    EA.marcaDia('noche', e.hoy); EA.xp(R.XP_NOCHE); return R.XP_NOCHE;
+  }
+  if (k === 'semanal') {
+    if (!e.domingo || e.semanalOk) return 0;
+    EA.marcaDia('semanal', e.semana); EA.xp(R.XP_SEMANAL); return R.XP_SEMANAL;
+  }
+  return 0;
+};
+R.html = e => {
+  const cod = id => esc(EA.EX[id].D.examen.codigo);
+  const fila = (ok, txt, ayuda, btns, apagada) => '<li class="rut-i' + (ok ? ' hecho' : '') + (apagada ? ' apagada' : '') + '"><span class="rut-chk" aria-hidden="true">' + (ok ? '✅' : '⬜') + '</span>' +
+    '<div class="rut-t"><b>' + txt + '</b><span class="sr"> (' + (ok ? 'hecho' : 'pendiente') + ')</span>' + (ayuda ? '<div class="hint">' + ayuda + '</div>' : '') + '</div>' + (btns ? '<div class="rut-b">' + btns + '</div>' : '') + '</li>';
+  const b = (id, tx, cls, dis) => '<button class="btn sm' + (cls ? ' ' + cls : '') + '" data-rut="' + id + '"' + (dis ? ' disabled' : '') + '>' + tx + '</button>';
+  let h = '<div class="card rutina" id="rutina"><div class="row sp" style="margin-top:0"><h3 style="margin:0">📋 Tu rutina de hoy</h3><button class="btn ghost sm" data-rut="guia">❓ Cómo estudiar</button></div>';
+  if (e.domingo && !e.semanalOk) h += '<div class="rut-aviso" role="status">📅 Hoy es domingo: toca tu repaso semanal.</div>';
+  if (e.noche && !e.nocheOk) h += '<div class="rut-aviso" role="status">🌙 Es de noche: 5 min de Cheat-sheet #nocturno y a dormir.</div>';
+  h += '<ul class="rut">';
+  h += fila(e.repasoOk, 'Repaso de hoy (' + e.venc + ')', e.venc ? 'Hazlo primero: son las preguntas que toca repasar hoy.' : 'Nada pendiente hoy.', b('repaso', 'Repasar', '', !e.venc));
+  h += fila(e.leccionOk, '1 lección (15-20 min)', 'Con su mini examen de 5 al final, de una vez.', b('leccion', 'Ir al recorrido'));
+  if (e.noche) {
+    h += fila(e.nocheOk, '5 min de Cheat-sheet #nocturno', e.cheat.n ? 'Tienes ' + e.cheat.n + ' regla(s) marcadas #nocturno.' : 'Aún no marcas ninguna: márcalas con #nocturno en el Cheat-sheet.', b('cheat', 'Abrir Cheat-sheet', 'ghost') + b('hnoche', e.nocheOk ? 'Hecho ✓' : 'Hecho (+' + R.XP_NOCHE + ' XP)', '', e.nocheOk));
+  } else {
+    h += fila(false, '5 min de Cheat-sheet #nocturno', 'Se activa desde las ' + R.HORA_NOCHE + ':00.', '', true);
+  }
+  if (e.domingo) {
+    const hc = b('hsem', e.semanalOk ? 'Hecho ✓' : 'Hecho (+' + R.XP_SEMANAL + ' XP)', '', e.semanalOk);
+    if (e.simAbierto) {
+      const z = e.zona;
+      h += fila(e.semanalOk, 'Repaso semanal: simulacro por dominio de tu zona más débil + revisa el semáforo en Estadísticas',
+        z ? 'Tu zona más débil en ' + cod(e.base) + ': <b>' + esc(z.nombre) + '</b>' + (z.pct == null ? ' (aún sin datos: empieza por ahí)' : ' (' + z.pct + ' %)') + '.' : 'Aún no hay un dominio con simulacro armable.',
+        (z ? b('sim', 'Simulacro de esa zona') : '') + b('est', 'Ver semáforo', 'ghost') + hc);
+    } else {
+      const m = e.mini;
+      h += fila(e.semanalOk, 'Repaso semanal: Repaso de hoy completo + vuelve a hacer el mini del tema con peor resultado',
+        m ? 'Tema con peor resultado en ' + cod(e.base) + ': <b>' + esc(m.imagen) + '</b> (mejor mini: ' + m.mejor + ' %). Los simulacros se abren al conquistar más temas.' : 'Aún no has hecho ningún mini examen. Los simulacros se abren al conquistar más temas.',
+        (m ? b('mini', 'Mini de ese tema') : '') + hc);
+    }
+  }
+  h += '</ul>' + (e.domingo ? '' : '<div class="hint">Los domingos se suma el repaso semanal.</div>') + '</div>';
+  return h;
+};
+R.wire = root => {
+  const e = R.estado(), refrescar = () => EA.ir('inicio');
+  const acc = {
+    guia: () => EA.ir('guia'),
+    repaso: () => EA.Repaso.iniciar(10, e.repasoExamen),
+    leccion: () => EA.entrarExamen(e.base),
+    cheat: () => { EA.setExamen(e.cheat.id); EA.ui.tab = 'cheat'; EA.ui.filtroCheat = 'nocturno'; EA.ir('examen'); },
+    sim: () => { EA.setExamen(e.base); EA.ui.tab = 'sim'; EA.Sim.iniciar('dom', e.zona.id); },
+    est: () => { EA.setExamen(e.base); EA.ui.tab = 'est'; EA.ir('examen'); },
+    mini: () => { EA.setExamen(e.base); EA.ui.tab = 'rec'; EA.Lesson.examenDirecto(e.mini.id); },
+    hnoche: () => { if (R.hecho('noche')) { SND.ok(); EA.toast('🌙 ¡Listo por hoy! +' + R.XP_NOCHE + ' XP'); } refrescar(); },
+    hsem: () => { if (R.hecho('semanal')) { SND.ok(); EA.toast('📅 ¡Repaso semanal hecho! +' + R.XP_SEMANAL + ' XP'); } refrescar(); }
+  };
+  EA.$$('[data-rut]', root).forEach(b => b.onclick = () => { SND.tap(); const f = acc[b.dataset.rut]; if (f) f(); });
+};
+
+// La guia se abre sola la primera vez que un perfil entra al inicio (P.guia vacio); despues solo con el boton ❓
+EA.guiaPendiente = () => !!EA.P && !EA.P.guia;
+P0.guia = () => {
+  const P = EA.P; if (!P) return EA.ir('perfiles');
+  if (!P.guia) { P.guia = EA.hoy(); EA.guardar(); }
+  const C = EA.Sim.CFG;
+  const paso = (n, tit, lineas) => '<div class="card paso"><h3><span class="chip">' + n + '</span> ' + tit + '</h3><ul class="gl">' + lineas.map(x => '<li>' + x + '</li>').join('') + '</ul></div>';
+  main().innerHTML = '<div class="row sp" style="margin-top:0"><h2 style="margin:0">❓ Cómo estudiar</h2><button class="btn ghost sm" id="gOk1">Entendido</button></div>' +
+    '<p class="hint">Un método corto: avanzas por temas, repasas cada día y te mides al final.</p>' +
+    '<div class="card rutina"><h3>📋 Tu rutina</h3><ul class="gl">' +
+    '<li><b>Cada día:</b> el <b>Repaso de hoy</b> primero y <b>1 lección</b> (15-20 min).</li>' +
+    '<li><b>Cada noche (desde las ' + R.HORA_NOCHE + ':00):</b> 5 min de Cheat-sheet <b>#nocturno</b> y pulsa «Hecho».</li>' +
+    '<li><b>Domingo, sí o sí:</b> repaso semanal. Haz un simulacro por dominio de tu zona más débil y revisa el semáforo en Estadísticas. Si los simulacros aún están cerrados: Repaso de hoy completo y vuelve a hacer el mini del tema con peor resultado.</li>' +
+    '</ul><p class="hint">En el inicio, «Tu rutina de hoy» te marca ✅ lo que ya hiciste.</p></div>' +
+    paso(1, 'Lección', [
+      'Cada tema: <b>analogía</b> → <b>tarjetas</b> → <b>práctica</b> → <b>mini examen de 5 preguntas</b>, que se hace <b>de una vez</b> al final.',
+      'Con <b>80 %</b> (4 de 5) el tema queda <b>conquistado</b>: se enciende su edificio y se despeja el camino siguiente.',
+      'Si no llegas: repasa las tarjetas y reintenta. Las que fallaste vuelven mañana a tu repaso. Si ya lo sabes, usa «Examen directo».',
+      'Si sales a mitad de las tarjetas, vuelves justo donde ibas («Continuar la lección»). Si sales a mitad del mini examen o de «¿Qué sabes?», ese bloque empieza de nuevo (las respuestas del mini ya dadas sí cuentan en tu repaso).'
+    ]) +
+    paso(2, 'Repaso de hoy', [
+      'Es <b>tu único repaso</b>: ahí vuelven las preguntas que ya respondiste, justo cuando toca.',
+      'Repetición espaciada: al acertar vuelve a los <b>1, 3, 7, 14 y 30 días</b>; si fallas (o aciertas diciendo «No sé») vuelve a <b>1 día</b>.',
+      'Hazlo <b>cada día, primero</b>. Cada tanda trae hasta 10 preguntas.'
+    ]) +
+    paso(3, 'Cheat-sheet', [
+      'Al conquistar un tema, sus reglas de examen pasan aquí.',
+      'Marca <b>#nocturno</b> las que quieras releer antes de dormir, <b>✓</b> las que ya sabes y <b>#dominada</b> las firmes. Tocar la misma marca otra vez la quita.'
+    ]) +
+    paso(4, 'Simulacros', [
+      'Se abren al conquistar el <b>70 %</b> de los temas con lección.',
+      'Por escalones, cada uno se abre al aprobar el anterior: <b>por dominio</b> (meta ' + C.dom.meta + ' %) → <b>medio</b> (' + C.medio.meta + ' %) → <b>completo</b> (' + C.completo.meta + ' %).',
+      'Con cronómetro y sin explicaciones hasta el final. Si sales a mitad, ese intento no se guarda.'
+    ]) +
+    paso(5, 'Medición en frío', [
+      'Es el último escalón: preguntas <b>que nunca has visto</b>, así que mide lo que de verdad sabes. Hazla al final, no para practicar.',
+      '<b>80 % o más:</b> agenda el examen. <b>70-80 %:</b> una semana más de repaso dirigido a tus temas más flojos. <b>Menos de 70 %:</b> repaso dirigido y un nuevo diagnóstico.'
+    ]) +
+    '<div class="row"><button class="btn" id="gOk">Entendido</button></div>';
+  const salir = () => EA.ir(EA.ui.desde && EA.pantallas[EA.ui.desde] && EA.ui.desde !== 'guia' ? EA.ui.desde : 'inicio');
+  EA.$('#gOk').onclick = salir; EA.$('#gOk1').onclick = salir;
+};
+
 // ---------- 2. Inicio (dashboard principal) ----------
 P0.inicio = () => {
   const P = EA.P; if (!P) return EA.ir('perfiles');
+  if (EA.guiaPendiente()) { EA.ui.desde = 'inicio'; return EA.ir('guia'); } // primera vez de este perfil: se abre la guia (una sola vez)
   EA.ui.desde = 'inicio';
   // El inicio no depende del examen abierto: cada cifra se calcula con el examen que toca (EA.conExamen).
   const venc = {}; let vencTotal = 0;
@@ -74,6 +234,7 @@ P0.inicio = () => {
   const ex = window.DATA_EXAMENES ? window.DATA_EXAMENES.examenes : EA.ids.map(id => EA.EX[id].D.examen);
   const rv = EA.rachaVisible();
   let h = '<h2 style="margin:4px 0 12px">Hola, ' + esc(P.emoji) + ' ' + esc(P.nombre) + '</h2>';
+  h += R.html(R.estado());
   if (EA.rachaEnRiesgo()) h += '<div class="streakwarn">🔥 Tu racha de ' + rv + ' dias se pierde hoy si no estudias algo. ' + (P.racha.congelador ? '(Tienes ❄️ un congelador por si falla un dia)' : '') + '</div>';
   if (EA.Repaso.relampagoPendiente()) h += '<div class="card" style="border-color:var(--gold)"><h3>⚡ Regreso relampago</h3><p>Llevas ' + EA.diasEntre(P.ultimaVisita, EA.hoy()) + ' dias sin entrar. Calienta con 3 preguntas que habias fallado.</p><div class="row"><button class="btn" id="rel">Empezar (2 min)</button></div></div>';
   const varios = EA.ids.length > 1;
@@ -93,6 +254,7 @@ P0.inicio = () => {
   h += '<div class="card"><h3>🏅 Insignias</h3>' + EA.INSIGNIAS.map(i => '<span class="badge' + (P.insignias[i.id] ? '' : ' off') + '" title="' + esc(i.d) + '">' + i.ico + ' ' + esc(i.n) + '</span>').join('') + '</div>';
   h += '<div class="row"><button class="btn ghost" id="datos">🙂 Perfil y datos</button><button class="btn ghost" id="cambiar">Cambiar de perfil</button></div>';
   main().innerHTML = h;
+  R.wire(EA.$('#rutina'));
   if (EA.$('#rel')) EA.$('#rel').onclick = () => EA.Repaso.relampago();
   EA.$$('[data-rep]').forEach(b => b.onclick = () => EA.Repaso.iniciar(10, b.dataset.rep));
   EA.$$('[data-ex]').forEach(b => b.onclick = () => { SND.tap(); EA.entrarExamen(b.dataset.ex); });
@@ -186,7 +348,7 @@ function tabRepaso(body) {
   const porMod = {};
   due.forEach(d => { const k = (d.mods && d.mods[0]) || '?'; porMod[k] = (porMod[k] || 0) + 1; });
   const dias = Object.keys(prox).map(Number).sort((a, b) => a - b);
-  body.innerHTML = '<h2>Repaso de hoy</h2><div class="card"><div class="row sp" style="margin-top:0"><div><div class="big">' + due.length + '</div><div class="hint">pendientes hoy</div></div><button class="btn" id="go"' + (due.length ? '' : ' disabled') + '>Repasar ahora</button></div>' +
+  body.innerHTML = '<h2>Repaso de hoy</h2><p class="hint">Es tu único repaso: hazlo cada día, primero. Al acertar, la pregunta vuelve a los 1, 3, 7, 14 y 30 días; si fallas, vuelve a 1 día.</p><div class="card"><div class="row sp" style="margin-top:0"><div><div class="big">' + due.length + '</div><div class="hint">pendientes hoy</div></div><button class="btn" id="go"' + (due.length ? '' : ' disabled') + '>Repasar ahora</button></div>' +
     (due.length ? '<div class="hint" style="margin-top:8px">' + Object.keys(porMod).map(k => esc(EA.modNombre(k)) + ': ' + porMod[k]).join(' · ') + '</div>' : '<p class="hint">Cuando respondas preguntas, las que toque repasar apareceran aqui: 1, 3, 7, 14 y 30 dias despues. Si fallas una, vuelve a 1 dia.</p>') + '</div>' +
     thCard() +
     '<div class="card"><h3>Lo que viene</h3>' + (dias.length ? dias.map(d => '<div class="hint">' + (d === 1 ? 'Manana' : 'En ' + d + ' dias') + ': <b>' + prox[d] + '</b></div>').join('') : '<div class="hint">Nada programado en los proximos 14 dias.</div>') + '</div>' +
@@ -222,7 +384,7 @@ function tabCheat(body) {
     n += rs.length;
     return '<div class="card"><h3>' + emo(m.id) + ' ' + esc(m.imagen) + '</h3>' + rs.map(x => '<div class="regla"><div class="txt">' + esc(x.r) + '</div><div class="row" style="margin-top:0">' + ESTADOS_REGLA.map(([k, lb]) => '<button class="rglbtn' + (x.s === k ? ' on' : '') + '" data-k="' + esc(x.k) + '" data-s="' + k + '">' + lb + '</button>').join('') + '</div></div>').join('') + '</div>';
   }).join('');
-  body.innerHTML = '<h2>Cheat-sheet</h2><p class="hint">Reglas de los modulos dominados. Marca <b>#nocturno</b> las que quieras repasar antes de dormir.</p><div class="pills">' + pills.map(([k, lb]) => '<button class="pill' + (k === filtro ? ' on' : '') + '" data-f="' + k + '">' + lb + '</button>').join('') + '</div>' + (n ? cuerpo : '<div class="card"><p class="hint">No hay reglas con ese filtro.</p></div>');
+  body.innerHTML = '<h2>Cheat-sheet</h2><p class="hint">Reglas de los temas conquistados. Marca <b>#nocturno</b> las que quieras releer antes de dormir, <b>✓</b> las que ya sabes y <b>#dominada</b> las firmes.</p><div class="pills">' + pills.map(([k, lb]) => '<button class="pill' + (k === filtro ? ' on' : '') + '" data-f="' + k + '">' + lb + '</button>').join('') + '</div>' + (n ? cuerpo : '<div class="card"><p class="hint">No hay reglas con ese filtro.</p></div>');
   EA.$$('[data-f]', body).forEach(b => b.onclick = () => { EA.ui.filtroCheat = b.dataset.f; tabCheat(body); });
   EA.$$('.rglbtn', body).forEach(b => b.onclick = () => {
     SND.tap(); const k = b.dataset.k;

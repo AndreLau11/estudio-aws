@@ -21,6 +21,10 @@ EA.sumaDias = (f, n) => {
   const t = new Date(Date.UTC(y, m - 1, d + n));
   return t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate());
 };
+// Dia de la semana (0 = domingo) y lunes de la semana de una fecha AAAA-MM-DD (solo aritmetica de fechas, sin hora)
+EA.diaSemana = f => { const [y, m, d] = f.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+EA.lunesDe = f => EA.sumaDias(f, -((EA.diaSemana(f) + 6) % 7));
+EA.ahora = () => new Date();
 EA.barajar = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 EA.pct = (a, b) => (b ? Math.round(a * 100 / b) : 0);
 EA.mmss = s => { s = Math.max(0, Math.round(s)); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); };
@@ -202,7 +206,8 @@ function plantilla(nombre, emoji) {
     racha: { n: 0, ultimo: null, congelador: 0 },
     meta: { tipo: 'preg', valor: 10 },
     dia: { fecha: h, preg: 0, seg: 0, xp: 0, metaOk: false },
-    ex, insignias: {}, ultimaVisita: null, relampago: null, ultimoExamen: null
+    ex, insignias: {}, ultimaVisita: null, relampago: null, ultimoExamen: null,
+    guia: null, rut: {}
   };
 }
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -263,6 +268,10 @@ function completar(P) {
   P.meta = { tipo: P.meta.tipo === 'min' ? 'min' : 'preg', valor: Math.max(1, num(P.meta.valor) || 10) };
   P.dia = { fecha: fechaOk(P.dia.fecha, h), preg: num(P.dia.preg), seg: num(P.dia.seg), xp: num(P.dia.xp), metaOk: !!P.dia.metaOk };
   P.ultimaVisita = fechaOk(P.ultimaVisita, null); P.relampago = fechaOk(P.relampago, null);
+  // guia: fecha en que se abrio la guia del metodo (null = aun no); rut: marcas de la rutina (un perfil viejo no las trae)
+  P.guia = fechaOk(P.guia, null);
+  const r0 = objeto(P.rut); P.rut = {};
+  ['repaso', 'leccion', 'noche', 'semanal'].forEach(k => { P.rut[k] = fechaOk(r0[k], null); });
   const ex = {};
   Object.keys(P.ex).forEach(id => { if (/^[A-Za-z0-9_-]{1,12}$/.test(id)) ex[id] = saneaEx(objeto(P.ex[id]), h); });
   Object.keys(base.ex).forEach(id => { if (!ex[id]) ex[id] = saneaEx({}, h); }); // un avance por cada examen cargado
@@ -347,6 +356,8 @@ EA.tocar = () => {
   }
   P.ultimaVisita = h; P.ultimoExamen = EA.exId;
 };
+// Marca de la rutina (repaso | leccion | noche | semanal): guarda la fecha de hoy (semanal guarda el lunes de la semana)
+EA.marcaDia = (k, valor) => { const P = EA.P; if (!P) return; if (!P.rut) P.rut = {}; P.rut[k] = valor || EA.hoy(); EA.guardar(); };
 EA.contarPregunta = n => { EA.rollDia(); EA.P.dia.preg += (n == null ? 1 : n); EA.revisarMeta(); };
 EA.metaProgreso = () => {
   const P = EA.P; EA.rollDia();

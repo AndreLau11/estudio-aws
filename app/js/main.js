@@ -33,6 +33,7 @@ function boot() {
   }
   document.getElementById('bHome').onclick = () => nav('inicio');
   document.getElementById('bPerfil').onclick = () => nav('perfil');
+  document.getElementById('bGuia').onclick = () => nav('guia');
   document.getElementById('mute').onclick = () => { EA.aj.mute = !EA.aj.mute; EA.guardarAjustes(); EA.hud(); };
   if (EA.Glosario) EA.Glosario.iniciar();
   EA.ir('perfiles');
