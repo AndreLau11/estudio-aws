@@ -171,6 +171,8 @@ function resultadoMini(S, res) {
 function dominado(S, res) {
   const ms = S.ms, L = S.L;
   const nuevo = ms.estado !== 'dominado';
+  const zAntes = nuevo ? EA.zonasCompletas() : [];
+  let zonas = [];
   let xp1 = 0, xp2 = 0;
   if (nuevo) { ms.estado = 'dominado'; ms.dominado = EA.hoy(); xp1 = 50; }
   if (S.via === 'leccion' && !ms.leccionOk) { ms.leccionOk = true; xp2 = 30; }
@@ -179,12 +181,14 @@ function dominado(S, res) {
     SND.lvl(); EA.confetti(200);
     EA.dar('primer-modulo');
     if (EA.dominados() * 2 >= EA.disponibles.length) EA.dar('mapa-50');
+    zonas = EA.zonasNuevas(zAntes); // hito de zona: una sola vez (queda marcada en el perfil)
+    if (zonas.length) setTimeout(() => { SND.lvl(); if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) EA.confetti(260); EA.toast('🏆 ¡Zona ' + zonas[0].nombre + ' completa!'); }, 1500);
   }
   if (xp2) setTimeout(() => EA.xp(xp2), 400);
   if (xp1) setTimeout(() => EA.xp(xp1), 1000);
   EA.guardar();
   main().innerHTML = '<div class="card"><div class="verdict ok">' + (nuevo ? '🏢 ¡Edificio encendido!' : '✅ Aprobado de nuevo') + ' · ' + res.ok + '/' + res.total + ' (' + res.pct + ' %)</div>' +
-    '<p>Dominaste <b>' + esc(L.imagen) + '</b>.' + (nuevo ? ' <span class="combo">+' + (xp1 + xp2) + ' XP</span> (' + (xp2 ? 'leccion completada 30 + ' : '') + 'edificio 50).' : '') + '</p>' +
+    zonas.map(z => '<div class="zona-hito" role="status">🏆 ¡Zona ' + esc(z.nombre) + ' completa!</div>').join('') + '<p>Dominaste <b>' + esc(L.imagen) + '</b>.' + (nuevo ? ' <span class="combo">+' + (xp1 + xp2) + ' XP</span> (' + (xp2 ? 'leccion completada 30 + ' : '') + 'edificio 50).' : '') + '</p>' +
     '<div class="analog"><h4>📌 Estas reglas ya estan en tu cheat-sheet</h4>' + L.reglas.map(r => '<div class="rule">' + esc(r) + '</div>').join('') + '</div>' +
     '<div class="row"><button class="btn" id="av">Ver el avance del siguiente modulo →</button><button class="btn ghost" id="vv">Volver al recorrido</button></div></div>';
   EA.$('#av').onclick = () => { marca(S, 'fin'); fin(S); };

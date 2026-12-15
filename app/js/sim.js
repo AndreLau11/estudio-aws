@@ -119,8 +119,8 @@ Sim.html = () => {
   if (!P.sim._premio) P.sim._premio = {};
   const dom = EA.dominados(), umbral = EA.umbralSim(), disp = EA.disponibles.length;
   if (!EA.simDesbloqueado()) {
-    return '<div class="card"><h2>Parte 2 — Simulacros 🔒</h2><p>Se desbloquea cuando domines el 70 % de los modulos disponibles: <b>' + dom + ' de ' + umbral + '</b> (de ' + disp + ' modulos con leccion; en total son ' + EA.D.modulos.length + ').</p>' +
-      '<div class="bar"><i style="width:' + Math.min(100, EA.pct(dom, umbral)) + '%"></i></div><p class="hint">Domina un modulo con su mini examen (80 %). Tambien puedes saltar con «examen directo» si ya lo sabes.</p></div>';
+    return '<div class="card"><h2>Parte 2 — Simulacros 🔒</h2><p>Se desbloquea al conquistar suficientes temas del recorrido. Ya llevas <b>' + dom + '</b> temas conquistados: sigue avanzando y los simulacros se abriran solos.</p>' +
+      '<p class="hint">Domina un modulo con su mini examen (80 %). Tambien puedes saltar con «examen directo» si ya lo sabes.</p></div>';
   }
   const E = Sim.etapas();
   const c = cfgDe();

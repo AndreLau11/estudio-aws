@@ -47,11 +47,12 @@ const SRS = EA.SRS = {
     if (it.ultimo === 'fail') { it.rep = true; return true; }
     return false;
   },
+  // El repaso solo trae preguntas tipo examen (en ingles); la practica libre (en espanol) se queda en la leccion
   vencidos() {
     const P = EA.P, h = EA.hoy();
     return Object.keys(P.items).filter(id => {
       const it = P.items[id], def = EA.item(id);
-      return def && !def.fuera && SRS.libre(def, it) && it.prox && it.prox <= h;
+      return def && def.tipo === 'q' && !def.fuera && SRS.libre(def, it) && it.prox && it.prox <= h;
     }).sort((a, b) => P.items[a].prox.localeCompare(P.items[b].prox)).map(id => EA.item(id));
   },
   fallados() {
@@ -62,7 +63,7 @@ const SRS = EA.SRS = {
   proximos(dias) { // cuantos vencen en cada uno de los proximos dias
     const P = EA.P, h = EA.hoy(), r = {};
     Object.keys(P.items).forEach(id => {
-      const d = EA.item(id); if (!d || d.fuera || !SRS.libre(d, P.items[id])) return;
+      const d = EA.item(id); if (!d || d.tipo !== 'q' || d.fuera || !SRS.libre(d, P.items[id])) return;
       const dd = EA.diasEntre(h, P.items[id].prox);
       if (dd > 0 && dd <= dias) r[dd] = (r[dd] || 0) + 1;
     });
@@ -131,6 +132,43 @@ EA.siguienteConLeccion = id => {
   const ms = EA.D.modulos, i = ms.findIndex(m => m.id === id);
   for (let j = i + 1; j < ms.length; j++) if (ms[j].tiene_leccion) return ms[j];
   return null;
+};
+
+// ---------- mapa con niebla ----------
+// Visibles: todo lo conquistado + el modulo actual (primero sin dominar) + NIEBLA_EXTRA mas. Lo demas es niebla:
+// no se muestra nombre, numero ni cuantos quedan. 'prep' (sin leccion) no cuenta para la ventana.
+EA.NIEBLA_EXTRA = 2;
+EA.niebla = est => {
+  est = est || EA.estados();
+  const ms = EA.D.modulos; let pend = 0, limite = ms.length - 1;
+  for (let i = 0; i < ms.length; i++) {
+    if (est[ms[i].id] === 'dom' || est[ms[i].id] === 'prep') continue;
+    pend++; if (pend === 1 + EA.NIEBLA_EXTRA) { limite = i; break; }
+  }
+  const visibles = ms.filter((m, i) => est[m.id] === 'dom' || i <= limite);
+  return { visibles, ids: visibles.map(m => m.id), niebla: ms.length - visibles.length };
+};
+// Contador en positivo: temas conquistados (modulos dominados, tambien los saltados con examen directo) y preguntas respondidas
+EA.logros = () => ({ temas: EA.dominados(), resp: EA.P.total.resp });
+// Zonas = dominios del examen. Una zona esta completa cuando todos los modulos con leccion que la tocan estan dominados.
+EA.zonasCompletas = () => {
+  const P = EA.P, ids = [];
+  (EA.D.examen.dominios || []).forEach(d => {
+    const ms = EA.disponibles.filter(m => ((EA.D.lecciones[m.id] || {}).dominios || []).includes(d.id));
+    if (ms.length && ms.every(m => P.mods[m.id] && P.mods[m.id].estado === 'dominado')) ids.push(d.id);
+  });
+  return ids;
+};
+// Marca las zonas completas que aun no tienen marca. Devuelve las que hay que celebrar: las que NO estaban completas
+// antes de este modulo (las que ya lo estaban, de un perfil viejo, se marcan en silencio).
+EA.zonasNuevas = antes => {
+  const Z = EA.P.zonas, hoy = EA.hoy(), cel = [];
+  EA.zonasCompletas().forEach(id => {
+    if (Z[id]) return;
+    Z[id] = hoy;
+    if (!(antes || []).includes(id)) cel.push(EA.dom[id] || { id, nombre: id });
+  });
+  return cel;
 };
 
 // ---------- estadisticas ----------

@@ -77,13 +77,13 @@ P0.inicio = () => {
   if (EA.rachaEnRiesgo()) h += '<div class="streakwarn">🔥 Tu racha de ' + rv + ' dias se pierde hoy si no estudias algo. ' + (P.racha.congelador ? '(Tienes ❄️ un congelador por si falla un dia)' : '') + '</div>';
   if (EA.Repaso.relampagoPendiente()) h += '<div class="card" style="border-color:var(--gold)"><h3>⚡ Regreso relampago</h3><p>Llevas ' + EA.diasEntre(P.ultimaVisita, EA.hoy()) + ' dias sin entrar. Calienta con 3 preguntas que habias fallado.</p><div class="row"><button class="btn" id="rel">Empezar (2 min)</button></div></div>';
   const varios = EA.ids.length > 1;
-  h += '<div class="card"><div class="row sp" style="margin-top:0"><div><h3 style="margin:0">🔁 Repaso de hoy (' + vencTotal + ')</h3><div class="hint">' + (vencTotal ? 'Preguntas y practicas que toca repasar hoy' + (varios ? ': ' + EA.ids.map(id => esc(EA.EX[id].D.examen.codigo) + ' ' + venc[id]).join(' · ') : '') + '.' : 'Nada pendiente hoy. Lo que respondas hoy volvera mas adelante.') + '</div></div><div class="row" style="margin-top:0">' +
+  h += '<div class="card"><div class="row sp" style="margin-top:0"><div><h3 style="margin:0">🔁 Repaso de hoy (' + vencTotal + ')</h3><div class="hint">' + (vencTotal ? 'Preguntas que toca repasar hoy' + (varios ? ': ' + EA.ids.map(id => esc(EA.EX[id].D.examen.codigo) + ' ' + venc[id]).join(' · ') : '') + '.' : 'Nada pendiente hoy. Lo que respondas hoy volvera mas adelante.') + '</div></div><div class="row" style="margin-top:0">' +
     EA.ids.map(id => '<button class="btn" id="rep-' + id + '" data-rep="' + id + '"' + (venc[id] ? '' : ' disabled') + '>Repasar' + (varios ? ' ' + esc(EA.EX[id].D.examen.codigo) + ' (' + venc[id] + ')' : '') + '</button>').join('') + '</div></div></div>';
   h += '<div class="card"><h3>Examenes</h3>';
   ex.forEach(e => {
     if (EA.EX[e.id]) { // examen activo y con datos
-      const av = EA.conExamen(e.id, EA.avance), listo = EA.conExamen(e.id, EA.Sim.listo);
-      h += '<div class="card" style="margin:8px 0"><div class="row sp" style="margin-top:0"><div><b>' + esc(e.nombre) + '</b> <span class="chip">' + esc(e.codigo) + '</span><div class="hint">' + av.dom + ' de ' + av.total + ' modulos dominados · ' + av.disp + ' con leccion' + (listo ? ' · 🎓 Listo para agendar' : '') + '</div></div><div class="big">' + av.pct + ' %</div></div><div class="bar ok"><i style="width:' + av.pct + '%"></i></div><div class="row"><button class="btn" id="ex-' + e.id + '" data-ex="' + e.id + '">Entrar al recorrido</button></div></div>';
+      const lg = EA.conExamen(e.id, EA.logros), listo = EA.conExamen(e.id, EA.Sim.listo);
+      h += '<div class="card" style="margin:8px 0"><div class="row sp" style="margin-top:0"><div><b>' + esc(e.nombre) + '</b> <span class="chip">' + esc(e.codigo) + '</span><div class="hint">' + lg.temas + ' temas conquistados · ' + lg.resp + ' preguntas respondidas' + (listo ? ' · 🎓 Listo para agendar' : '') + '</div></div><div class="big" title="temas conquistados">⭐ ' + lg.temas + '</div></div><div class="row"><button class="btn" id="ex-' + e.id + '" data-ex="' + e.id + '">Entrar al recorrido</button></div></div>';
     } else {
       h += '<div class="card" style="margin:8px 0;opacity:.55"><div class="row sp" style="margin-top:0"><div><b>🔒 ' + esc(e.nombre) + '</b> <span class="chip">' + esc(e.codigo) + '</span><div class="hint">Proximamente</div></div></div></div>';
     }
@@ -113,9 +113,9 @@ P0.examen = () => {
   const P = EA.P; if (!P) return EA.ir('perfiles');
   EA.ui.desde = 'examen';
   const tab = EA.ui.tab || 'rec';
-  const av = EA.avance(), venc = EA.SRS.vencidos().length;
-  main().innerHTML = '<div class="row sp" style="margin-top:0"><div><h2 style="margin:0">' + esc(EA.D.examen.nombre) + '</h2><div class="hint">' + esc(EA.D.examen.codigo) + ' · ' + av.dom + '/' + av.total + ' modulos dominados (' + av.disp + ' con leccion) · ' + av.pct + ' %</div></div><button class="btn ghost sm" id="bIni">← Inicio</button></div>' +
-    '<div class="bar ok" style="margin:8px 0 12px"><i style="width:' + av.pct + '%"></i></div>' +
+  const lg = EA.logros(), venc = EA.SRS.vencidos().length;
+  main().innerHTML = '<div class="row sp" style="margin-top:0"><div><h2 style="margin:0">' + esc(EA.D.examen.nombre) + '</h2><div class="hint">' + esc(EA.D.examen.codigo) + ' · ⭐ ' + lg.temas + ' temas conquistados · ' + lg.resp + ' preguntas respondidas</div></div><button class="btn ghost sm" id="bIni">← Inicio</button></div>' +
+    '<div style="margin:8px 0 12px"></div>' +
     '<div class="tabs">' + TABS.map(([k, lb]) => '<button class="tab' + (k === tab ? ' on' : '') + '" data-tab="' + k + '">' + lb + (k === 'rep' && venc ? ' (' + venc + ')' : '') + '</button>').join('') + '</div><div id="tabBody"></div>';
   EA.$('#bIni').onclick = () => EA.ir('inicio');
   EA.$$('.tab').forEach(b => b.onclick = () => { SND.tap(); EA.ui.tab = b.dataset.tab; P0.examen(); });
@@ -150,22 +150,33 @@ function modalMod(id) {
   if (EA.$('#mDir', bg)) EA.$('#mDir', bg).onclick = () => { cerrar(); EA.Lesson.examenDirecto(id); };
 }
 
+// Mapa con niebla: se ve lo conquistado, el modulo actual y 1-2 mas; el resto son nodos de niebla (sin nombre, numero ni total)
+const NIEBLA_VISTA = 3; // nodos de niebla que se dibujan como maximo (no dicen cuanto camino queda)
 function tabRecorrido(body) {
-  const est = EA.estados();
+  const est = EA.estados(), nb = EA.niebla(est), lg = EA.logros();
   const OFF = [0, 40, 60, 40, 0, -40, -60, -40];
   const stIco = { prep: '🚧', bloq: '🔒', dom: '✅' };
-  const nodes = EA.D.modulos.map((m, i) => {
+  // los que aparecen ahora y no estaban en el dibujo anterior de esta sesion: la niebla se corre con una animacion corta
+  const antes = (EA.ui.vistos || {})[EA.exId];
+  const nuevos = antes ? nb.ids.filter(id => !antes.includes(id)) : [];
+  (EA.ui.vistos || (EA.ui.vistos = {}))[EA.exId] = nb.ids;
+  const nFog = Math.min(nb.niebla, NIEBLA_VISTA);
+  const pos = nb.visibles.map(m => EA.D.modulos.indexOf(m));
+  const nodes = nb.visibles.map((m, k) => {
+    const e = est[m.id], i = pos[k];
+    return '<button class="node ' + e + (nuevos.includes(m.id) ? ' revela' : '') + '" data-m="' + m.id + '" style="transform:translateX(' + OFF[k % 8] + 'px)"><span class="dot">' + (stIco[e] || emo(m.id)) + '</span><span class="lbl">' + (i + 1) + '. ' + esc(m.nombre.split(':')[0]) + '</span><span class="sub">' + esc(m.imagen) + (e === 'prep' ? ' · en preparacion' : '') + '</span></button>' + (k < nb.visibles.length - 1 || nFog ? '<span class="sep"></span>' : '');
+  }).join('') + Array.from({ length: nFog }, (_, j) => '<div class="node niebla" aria-hidden="true" style="transform:translateX(' + OFF[(nb.visibles.length + j) % 8] + 'px)"><span class="dot">☁️</span><span class="lbl">&nbsp;</span></div>' + (j < nFog - 1 ? '<span class="sep"></span>' : '')).join('');
+  const city = nb.visibles.map(m => {
     const e = est[m.id];
-    return '<button class="node ' + e + '" data-m="' + m.id + '" style="transform:translateX(' + OFF[i % 8] + 'px)"><span class="dot">' + (stIco[e] || emo(m.id)) + '</span><span class="lbl">' + (i + 1) + '. ' + esc(m.nombre.split(':')[0]) + '</span><span class="sub">' + esc(m.imagen) + (e === 'prep' ? ' · en preparacion' : '') + '</span></button>' + (i < EA.D.modulos.length - 1 ? '<span class="sep"></span>' : '');
-  }).join('');
-  const city = EA.D.modulos.map(m => {
-    const e = est[m.id];
-    return '<button class="bld ' + (e === 'dom' ? 'on' : e === 'curso' ? 'curso' : e === 'prep' ? 'prep' : '') + '" data-m="' + m.id + '"><span class="em">' + emo(m.id) + '</span>' + esc(m.imagen) + '<b>' + esc(m.id) + (e === 'dom' ? ' · encendido' : e === 'prep' ? ' · en preparacion' : '') + '</b></button>';
-  }).join('');
-  body.innerHTML = '<h2>Parte 1 — Recorrido por la ciudad</h2><p class="hint">Domina cada modulo con su mini examen (80 %) para encender su edificio y abrir el siguiente. ' + (EA.D.modulos.length - EA.disponibles.length ? 'Los modulos «en preparacion» todavia no tienen leccion y no bloquean el camino.' : '') + '</p>' +
-    '<div class="card"><div class="path">' + nodes + '</div></div>' +
+    return '<button class="bld ' + (e === 'dom' ? 'on' : e === 'curso' ? 'curso' : e === 'prep' ? 'prep' : '') + (nuevos.includes(m.id) ? ' revela' : '') + '" data-m="' + m.id + '"><span class="em">' + emo(m.id) + '</span>' + esc(m.imagen) + '<b>' + esc(m.id) + (e === 'dom' ? ' · encendido' : e === 'prep' ? ' · en preparacion' : '') + '</b></button>';
+  }).join('') + Array.from({ length: nFog }, () => '<div class="bld niebla" aria-hidden="true"><span class="em">☁️</span>&nbsp;<b>&nbsp;</b></div>').join('');
+  const zc = EA.zonasCompletas().map(id => EA.dom[id]).filter(Boolean);
+  body.innerHTML = '<h2>Parte 1 — Recorrido por la ciudad</h2><div class="logro" role="status">⭐ ' + lg.temas + ' temas conquistados · ' + lg.resp + ' preguntas respondidas</div>' +
+    (zc.length ? '<div class="zonas">' + zc.map(d => '<span class="chip ok">🏆 Zona ' + esc(d.nombre) + '</span>').join(' ') + '</div>' : '') +
+    '<p class="hint">Domina cada modulo con su mini examen (80 %) para encender su edificio y despejar la niebla del siguiente. ' + (EA.D.modulos.length - EA.disponibles.length ? 'Los modulos «en preparacion» todavia no tienen leccion y no bloquean el camino.' : '') + '</p>' +
+    '<div class="card"><div class="path">' + nodes + '</div>' + (nFog ? '<p class="hint niebla-txt">☁️ Mas camino por descubrir…</p>' : '') + '</div>' +
     '<div class="card"><div style="font-weight:700;margin-bottom:8px">🏙️ Tu ciudad <span class="hint">(cada edificio se enciende al dominar su modulo)</span></div><div class="city">' + city + '</div></div>';
-  EA.$$('[data-m]', body).forEach(b => b.onclick = () => { SND.tap(); modalMod(b.dataset.m); });
+  EA.$$('button[data-m]', body).forEach(b => b.onclick = () => { SND.tap(); modalMod(b.dataset.m); });
 }
 
 function tabSim(body) { body.innerHTML = EA.Sim.html(); EA.Sim.wire(body); }
@@ -261,6 +272,7 @@ function tarjetaDe(P) {
 }
 // % de un examen en una tarjeta (nueva o vieja, que solo traia pctCLF); null si la tarjeta no lo tiene
 const pctDe = (c, id) => (c.examenes && c.examenes[id] ? { pct: +c.examenes[id].pct || 0, listo: !!c.examenes[id].listo } : id === 'CLF' && c.pctCLF !== undefined ? { pct: +c.pctCLF || 0, listo: !!c.listo } : null);
+EA.tarjetaDe = tarjetaDe; // lo usa js/compartido.js (Avance del grupo)
 P0.perfil = () => {
   const P = EA.P; if (!P) return EA.ir('perfiles');
   const l = EA.nivel(P.xp);

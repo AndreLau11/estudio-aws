@@ -189,10 +189,10 @@ EA.rango = l => RANGOS[Math.min(l - 1, RANGOS.length - 1)];
 // (mods, items, sim, simHist, reglas, errores, total). Un perfil v1 (un solo examen, CLF) se migra solo en completar().
 // Para no tocar el resto del codigo, P.mods / P.items / P.sim / P.simHist / P.reglas / P.errores / P.total son accesores
 // (no enumerables, no se guardan) que apuntan al avance del examen actual (EA.exId): ver ligarExamen().
-const KEX = ['mods', 'items', 'sim', 'simHist', 'reglas', 'errores', 'total'];
+const KEX = ['mods', 'items', 'sim', 'simHist', 'reglas', 'errores', 'total', 'zonas'];
 const KB = 'estudioaws:respaldo-v1:'; // copia del perfil tal como estaba antes de pasarlo al formato por examen
 function plantillaEx() {
-  return { mods: {}, items: {}, sim: {}, simHist: [], reglas: {}, errores: { lectura: 0, concepto: 0, par: 0 }, total: { resp: 0, ok: 0 } };
+  return { mods: {}, items: {}, sim: {}, simHist: [], reglas: {}, errores: { lectura: 0, concepto: 0, par: 0 }, total: { resp: 0, ok: 0 }, zonas: {} };
 }
 function plantilla(nombre, emoji) {
   const h = EA.hoy();
@@ -217,6 +217,8 @@ function saneaEx(B, h) {
     simHist: Array.isArray(B.simHist) ? B.simHist : [],
     errores: Object.assign({}, base.errores, objeto(B.errores)), total: Object.assign({}, base.total, objeto(B.total))
   };
+  // zonas (dominios) ya celebradas: { <idDominio>: 'AAAA-MM-DD' }; un perfil viejo no la trae y queda vacia
+  r.zonas = {}; Object.keys(objeto(B.zonas)).forEach(k => { if (/^[A-Za-z0-9_-]{1,16}$/.test(k)) r.zonas[k] = fechaOk(B.zonas[k], h); });
   r.th = fechaOk(B.th, null); // fecha en que se agregaron los fallos de Tutorials Dojo al repaso (opcional)
   r.errores = { lectura: num(r.errores.lectura), concepto: num(r.errores.concepto), par: num(r.errores.par) };
   r.total = { resp: num(r.total.resp), ok: num(r.total.ok) };
