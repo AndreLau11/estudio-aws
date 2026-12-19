@@ -159,6 +159,7 @@ function mini(S) {
 function resultadoMini(S, res) {
   const ms = S.ms, L = S.L;
   ms.intentos = (ms.intentos || 0) + 1; ms.mejor = Math.max(ms.mejor || 0, res.pct);
+  EA.Cola.entrarLeccion(S.id); // colas (solo SCS): las reglas de la leccion entran a la noche y a la semana, apruebe o no (tambien con examen directo)
   EA.marcaDia('leccion'); // rutina: un mini examen terminado cuenta como leccion del dia (guarda)
   window.scrollTo(0, 0);
   if (res.pct >= 80) return dominado(S, res);

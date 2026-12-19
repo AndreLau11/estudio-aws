@@ -24,6 +24,9 @@ const SRS = EA.SRS = {
     else if (nuevo) { it.nivel = 0; it.prox = EA.sumaDias(h, NIV[0]); }
     else if (it.prox <= h) { it.nivel = Math.min(it.nivel + 1, NIV.length - 1); it.prox = EA.sumaDias(h, NIV[it.nivel]); }
     P.total.resp++; if (ok) P.total.ok++;
+    // Colas automaticas (solo examenes en EA.COLAS): fallada, o acertada con "Dudo"/"No se", entra al repaso nocturno y al semanal.
+    // ex.sinCola lo pone el propio repaso nocturno/semanal al registrar su fallo (ahi la cola ya se maneja aparte).
+    if ((!ok || ex.dudoso) && !ex.sinCola && EA.Cola.activo()) EA.Cola.fallo(id);
     return it;
   },
   // Guarda el tipo de error y el razonamiento escrito (reconsolidacion)
@@ -102,6 +105,135 @@ const SRS = EA.SRS = {
     if (base.length < n) base = base.concat(EA.barajar(EA.todasQ.filter(q => !q.fuera && !base.includes(q))));
     return SRS.intercalar(base.slice(0, n));
   }
+};
+
+// ---------- colas automaticas: repaso nocturno y semanal (solo examenes en EA.COLAS, hoy SCS) ----------
+// Estado por perfil y examen (P.ex[<ID>]):
+//   reglas   { "<modulo>:<indice>": { noc, sem, dom, fallos, falloSemana } }   (noc/sem/dom = fecha o null)
+//   falladas { "<id pregunta>":     { noc, sem, fallos, falloSemana } }
+//   tanda    { noc|sem: { f: fecha, lista: [token], hechas: [token] } }  tanda del dia en curso (para reanudar sin repetir)
+// noc = en la cola nocturna desde esa fecha; sem = en la semanal desde esa fecha; dom = dominada desde esa fecha.
+// Un token identifica un elemento de una tanda: "q:<id pregunta>", "r:<modulo>:<indice>" (regla), "d:<modulo>:<indice>" (dominada).
+const Cola = EA.Cola = { NOCHE_MAX: 15, RONDA: 5, SEM_MAX: 30, DOM_N: 10, AVISO: 30, DIAS_FALLO: 7 };
+Cola.activo = id => EA.COLAS.indexOf(id || EA.exId) >= 0;
+Cola.ex = id => { const x = EA.P.ex[id || EA.exId]; if (!x.tanda) x.tanda = {}; if (!x.falladas) x.falladas = {}; return x; };
+// Marca visible de una regla en el Cheat-sheet: 'dominada' | 'nocturno' | 'ok' (solo espera el domingo) | ''
+Cola.marca = e => (!e ? '' : e.dom ? 'dominada' : e.noc ? 'nocturno' : e.sem ? 'ok' : '');
+// Las reglas de una leccion entran con noc = hoy y sem = hoy (las que ya tienen estado no cambian). Devuelve cuantas entraron.
+Cola.entrarLeccion = (mod, id) => {
+  id = id || EA.exId;
+  if (!Cola.activo(id)) return 0;
+  const L = EA.EX[id].D.lecciones[mod]; if (!L) return 0;
+  const R = Cola.ex(id).reglas, h = EA.hoy(); let n = 0;
+  (L.reglas || []).forEach((x, i) => {
+    const k = mod + ':' + i;
+    if (!R[k]) { R[k] = { noc: h, sem: h, dom: null, fallos: 0, falloSemana: null }; n++; }
+  });
+  return n;
+};
+// Una respuesta mala (fallada, o acertada con "Dudo"/"No se") entra a las dos colas. Si ya estaba en la noche conserva su fecha.
+Cola.fallo = (qid, id) => {
+  id = id || EA.exId;
+  if (!Cola.activo(id)) return false;
+  const C = EA.EX[id], def = C.Q[qid] || C.PR[qid];
+  if (!def || def.fuera) return false;
+  const F = Cola.ex(id).falladas, h = EA.hoy();
+  const f = F[qid] || (F[qid] = { noc: null, sem: null, fallos: 0, falloSemana: null });
+  if (!f.noc) f.noc = h;
+  if (!f.sem) f.sem = h;
+  f.fallos++; f.falloSemana = h;
+  return true;
+};
+// Elemento listo para mostrar a partir de su token (null si el dato ya no existe)
+Cola.item = (tok, id) => {
+  id = id || EA.exId;
+  const C = EA.EX[id], x = Cola.ex(id), t = tok.charAt(0), rest = tok.slice(2);
+  if (t === 'q') {
+    const def = C.Q[rest] || C.PR[rest];
+    return def && !def.fuera ? { t, tok, id: rest, def, mods: def.mods || [], e: x.falladas[rest] || null } : null;
+  }
+  const j = rest.lastIndexOf(':'), mod = rest.slice(0, j), i = +rest.slice(j + 1), L = C.D.lecciones[mod], txt = L && L.reglas && L.reglas[i];
+  if (!txt) return null;
+  return { t, tok, key: rest, mod, i, txt, preg: (window.DATA_SCS_REGLAS || {})[rest] || '', mods: [mod], e: x.reglas[rest] || null };
+};
+const porFecha = (a, b, campo) => String(a.e[campo]).localeCompare(String(b.e[campo])) || a.tok.localeCompare(b.tok);
+// Todo lo que esta en una cola, ya en orden de prioridad. k = 'noc' | 'sem' | 'dom' (dominadas, sin orden)
+//  noc: la mas antigua primero. sem: primero lo que fallo en los ultimos 7 dias, despues por antiguedad.
+// Devuelve { preg: [items de preguntas], reglas: [items de reglas] }
+Cola.elegibles = (k, id) => {
+  id = id || EA.exId;
+  const x = Cola.ex(id), h = EA.hoy();
+  const arma = (obj, pref) => Object.keys(obj).filter(key => obj[key][k]).map(key => Cola.item(pref + ':' + key, id)).filter(Boolean);
+  const reciente = it => (it.e.falloSemana && EA.diasEntre(it.e.falloSemana, h) < Cola.DIAS_FALLO ? 0 : 1);
+  const orden = (a, b) => (k === 'sem' ? reciente(a) - reciente(b) || porFecha(a, b, 'sem') : porFecha(a, b, k));
+  const preg = k === 'dom' ? [] : arma(x.falladas, 'q').sort(orden);
+  const reglas = arma(x.reglas, k === 'dom' ? 'd' : 'r');
+  if (k !== 'dom') reglas.sort(orden);
+  return { preg, reglas };
+};
+const sinElementos = (lista, excl) => lista.filter(it => !excl || excl.indexOf(it.tok) < 0);
+// Cuantos hay en cada cola, completos (sin tope): { p: preguntas, r: reglas }
+Cola.cuenta = (k, id) => { const e = Cola.elegibles(k, id); return { p: e.preg.length, r: e.reglas.length }; };
+// Intercala cada bloque por separado (no mas de 2 seguidas del mismo modulo) y los une: preguntas, luego reglas (nunca una regla antes que una pregunta)
+const unir = (...bloques) => [].concat(...bloques.map(b => EA.SRS.intercalar(b))).map(it => it.tok);
+// Nueva tanda de la noche: hasta `cupo` (15; en "una ronda mas", 5): primero las preguntas, despues las reglas hasta completar. excl = tokens ya hechos hoy.
+Cola.armarNoche = (id, cupo, excl) => {
+  const e = Cola.elegibles('noc', id), pg = sinElementos(e.preg, excl), rg = sinElementos(e.reglas, excl);
+  const ps = pg.slice(0, cupo), rs = rg.slice(0, cupo - ps.length);
+  return { tokens: unir(ps, rs), disponibles: pg.length + rg.length };
+};
+// Nueva tanda del domingo: hasta 30 (preguntas con sem, luego reglas con sem) y despues 10 reglas dominadas al azar
+Cola.armarSem = (id, excl) => {
+  const e = Cola.elegibles('sem', id), pg = sinElementos(e.preg, excl), rg = sinElementos(e.reglas, excl);
+  const ps = pg.slice(0, Cola.SEM_MAX), rs = rg.slice(0, Cola.SEM_MAX - ps.length);
+  const dm = EA.barajar(sinElementos(Cola.elegibles('dom', id).reglas, excl)).slice(0, Cola.DOM_N);
+  return { tokens: unir(ps, rs, dm), disponibles: pg.length + rg.length };
+};
+// Tanda de hoy (la que ya se empezo) o null
+Cola.tanda = (k, id) => { const t = Cola.ex(id).tanda[k]; return t && t.f === EA.hoy() ? t : null; };
+// Lo que toca hacer ahora en la cola k: { tokens, p, r, d, enCurso, total }. Si ya hay una tanda de hoy en curso devuelve lo que le falta;
+// si no, la tanda que se armaria (sin guardarla). tokens ya es la lista en el orden en que se mostrara.
+Cola.plan = (k, id) => {
+  id = id || EA.exId;
+  const t = Cola.tanda(k, id);
+  let tokens, enCurso = false;
+  if (t && t.lista.length) { tokens = t.lista.filter(x => t.hechas.indexOf(x) < 0 && Cola.item(x, id)); enCurso = true; }
+  else tokens = (k === 'noc' ? Cola.armarNoche(id, Cola.NOCHE_MAX) : Cola.armarSem(id)).tokens;
+  const n = c => tokens.filter(x => x.charAt(0) === c).length, tot = Cola.cuenta(k, id);
+  return { tokens, p: n('q'), r: n('r'), d: n('d'), enCurso, total: tot.p + tot.r };
+};
+// Guarda una tanda nueva (o agrega una ronda a la de hoy) y devuelve la tanda
+Cola.abrirTanda = (k, id, tokens, agregar) => {
+  const x = Cola.ex(id);
+  let t = Cola.tanda(k, id);
+  if (!t) t = x.tanda[k] = { f: EA.hoy(), lista: [], hechas: [] };
+  t.lista = agregar ? t.lista.concat(tokens) : tokens.slice();
+  if (!agregar) t.hechas = [];
+  EA.guardar();
+  return t;
+};
+// Resultado de un elemento en la noche (k = 'noc') o el domingo (k = 'sem'). ok = lo sabia.
+// Noche: OK -> sale de la noche (sigue en la semanal); mal -> se queda con su fecha, fallos + 1.
+// Semana: pregunta OK -> sale de las dos colas; regla OK -> sale de las dos y queda dominada; mal -> vuelve a la noche, sigue en la semanal.
+// Dominada sorteada: OK no cambia; mal -> deja de estar dominada y vuelve a las dos colas.
+// Una pregunta con ❌ se registra ademas como fallo en el Repaso de hoy (ya sin pasar por la cola otra vez: sinCola).
+Cola.resolver = (k, it, ok, id) => {
+  id = id || EA.exId;
+  const e = it.e, h = EA.hoy();
+  if (!e) return;
+  if (it.t === 'd') {
+    if (!ok) { e.dom = null; e.noc = h; e.sem = h; }
+  } else if (ok) {
+    if (k === 'noc') e.noc = null;
+    else { e.sem = null; e.noc = null; if (it.t === 'r') e.dom = h; }
+  } else {
+    if (k === 'sem') e.noc = e.noc || h;
+    e.fallos++; e.falloSemana = h;
+    if (it.t === 'q') EA.SRS.reg(it.id, false, { sinCola: true });
+  }
+  const t = Cola.tanda(k, id);
+  if (t && t.hechas.indexOf(it.tok) < 0) t.hechas.push(it.tok);
+  EA.guardar();
 };
 
 // ---------- estado de modulos ----------
