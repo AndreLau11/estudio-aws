@@ -217,7 +217,7 @@ function pregunta(S, q) {
   function revelar(ok, te, razon) {
     marcar(card, q, sel);
     if (nota) {
-      EA.SRS.reg(q.id, ok, { conf, dudoso: ok && conf === 'no se' });
+      EA.SRS.reg(q.id, ok, { conf, dudoso: ok && (conf === 'no se' || conf === 'dudo') }); // acertada con "Dudo" o "No se" = insegura: vuelve en 1 dia
       if (!ok) { EA.SRS.anotar(q.id, te, razon, sel); if (te === 'par') EA.SRS.agendarPar(q); }
       EA.contarPregunta(1); EA.guardar();
     }
@@ -289,6 +289,116 @@ Quiz.libre = (p, o) => {
   EA.$('#revelar').onclick = revelar;
   EA.$('#nome').onclick = revelar;
 };
+
+// ---------- repaso nocturno y semanal (colas automaticas) ----------
+// Cada elemento (pregunta fallada, regla o regla dominada) se muestra SIN opciones: respondes de memoria, "Ver respuesta" y te calificas
+// (✅ La sabía / ❌ No la sabía). Las preguntas con opciones traen ademas "Ver opciones" (en otro orden): eliges y la app califica sola.
+// o: { titulo, items: [elementos de EA.Cola.item], califica(it, ok), alTerminar({ok, mal}), salir }
+const CHIP_COLA = { q: 'Pregunta fallada', r: 'Regla', d: 'Regla dominada' };
+Quiz.colas = o => {
+  const items = o.items, res = { ok: 0, mal: 0 };
+  let pos = 0;
+  const paso = () => {
+    if (pos >= items.length) return o.alTerminar(res);
+    const it = items[pos], q = it.t === 'q' && it.def.tipo === 'q' ? it.def : null, v = q ? vista(q) : null;
+    let hecho = false;
+    window.scrollTo(0, 0);
+    const enun = q ? htmlEnun(q) : '<div class="q">' + t(it.t === 'q' ? it.def.preg : (it.preg || 'Recuerda la regla de este tema.')) + '</div>';
+    main().innerHTML = '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><div class="chips" style="margin-bottom:0"><span class="chip">' + esc(o.titulo) + ' ' + (pos + 1) + '/' + items.length + '</span><span class="chip warn">' + CHIP_COLA[it.t] + '</span>' +
+      it.mods.map(m => '<span class="chip">' + esc(EA.modNombre(m)) + '</span>').join('') + '</div><button class="btn ghost sm" id="qSalir">✕ Salir</button></div>' +
+      enun + '<div id="zona"><textarea id="resp" placeholder="Escribe tu respuesta o piénsala, sin mirar..."></textarea><div class="row"><button class="btn" id="ver">Ver respuesta</button>' +
+      (q ? '<button class="btn ghost" id="verop">Ver opciones</button>' : '') + '</div></div></div>';
+    const card = document.getElementById('qc');
+    if (q) activarES(card, q);
+    EA.$('#qSalir').onclick = async () => { if (await EA.confirmar('¿Salir? Lo ya calificado queda guardado.')) (o.salir || salirDef)(); };
+    const calif = ok => { // un solo resultado por elemento
+      if (hecho) return false;
+      hecho = true; EA.tocar(); o.califica(it, ok);
+      if (ok) { res.ok++; SND.ok(); } else { res.mal++; SND.bad(); }
+      return true;
+    };
+    const siguiente = () => { SND.tap(); pos++; paso(); };
+    const cierraZona = () => { const z = document.getElementById('zona'); if (z) z.remove(); };
+    EA.$('#ver').onclick = () => {
+      SND.tap(); cierraZona();
+      let h = '<div style="margin-top:14px">';
+      if (q) h += htmlOpciones(q, v) + htmlExplica(q, null, [], v);
+      else if (it.t === 'q') h += '<div class="modelo"><div class="hint">Respuesta modelo</div>' + t(it.def.resp) + '</div>' + (it.def.nucleo ? '<div class="key">Lo minimo para contar como correcta: <b>' + esc(it.def.nucleo) + '</b></div>' : '');
+      else h += '<div class="rule">📌 ' + esc(it.txt) + '</div>';
+      h += '<div class="row"><button class="btn ok" id="siC">✅ La sabía</button><button class="btn bad" id="noC">❌ No la sabía</button></div>' +
+        '<div class="hint">Cuenta como ✅ si con tu respuesta habrías elegido la opción correcta en el examen.</div></div>';
+      card.insertAdjacentHTML('beforeend', h);
+      if (q) marcar(card, q, []);
+      EA.$('#siC').onclick = () => { if (calif(true)) siguiente(); };
+      EA.$('#noC').onclick = () => { if (calif(false)) siguiente(); };
+      const s = EA.$('#siC'); if (s.scrollIntoView) s.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    const vo = EA.$('#verop');
+    if (vo) vo.onclick = () => {
+      SND.tap(); cierraZona();
+      let sel = [];
+      card.insertAdjacentHTML('beforeend', '<div id="opc">' + htmlOpciones(q, v) + '<div class="hint" id="cfhint" style="margin-top:10px"></div></div>');
+      const hint = () => { document.getElementById('cfhint').textContent = (q.n > 1 ? 'Elige ' + q.n + ' opciones (' + sel.length + '/' + q.n + '): ' : 'Elige una opcion: ') + 'la app califica sola.'; };
+      hint();
+      EA.$$('.opt', card).forEach(b => b.onclick = () => {
+        if (hecho) return;
+        SND.tap(); const k = b.dataset.k;
+        if (sel.includes(k)) sel = sel.filter(x => x !== k);
+        else if (q.n === 1) sel = [k]; else if (sel.length < q.n) sel.push(k);
+        EA.$$('.opt', card).forEach(x => x.classList.toggle('sel', sel.includes(x.dataset.k)));
+        hint();
+        if (sel.length !== q.n) return;
+        const ok = igual(sel, q.cor);
+        calif(ok);
+        marcar(card, q, sel);
+        const ultima = pos + 1 >= items.length;
+        card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px"><div class="verdict ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✅ Correcta' : '❌ Incorrecta: vuelve a la noche') + '</div>' + htmlExplica(q, null, ok ? [] : sel, v) +
+          '<div class="row"><button class="btn" id="next">' + (ultima ? 'Terminar' : 'Siguiente →') + '</button></div></div>');
+        EA.$('#next').onclick = siguiente;
+        const nx = EA.$('#next'); if (nx.scrollIntoView) nx.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    };
+  };
+  paso();
+};
+
+// Arranca (o reanuda) la tanda de la noche (k = 'noc') o la del domingo (k = 'sem') del examen id, o una ronda mas de la noche (k = 'ronda').
+const Cola = EA.Cola;
+const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+Cola.iniciar = (k, id) => {
+  id = id || EA.exId;
+  if (!Cola.activo(id)) return;
+  EA.setExamen(id); EA.limpiar();
+  const sub = k === 'ronda' ? 'noc' : k, volver = () => EA.ir('inicio');
+  let tokens;
+  if (k === 'ronda') {
+    const t = Cola.tanda('noc', id);
+    tokens = Cola.armarNoche(id, Cola.RONDA, t ? t.hechas : []).tokens;
+    if (!tokens.length) { EA.toast('No quedan mas en la noche'); return volver(); }
+    Cola.abrirTanda('noc', id, tokens, true);
+  } else {
+    const pl = Cola.plan(sub, id);
+    if (!pl.tokens.length) { EA.toast(sub === 'noc' ? 'No hay nada en tu repaso nocturno' : 'No hay nada en tu repaso semanal'); return volver(); }
+    tokens = pl.tokens;
+    if (!pl.enCurso) Cola.abrirTanda(sub, id, tokens, false);
+  }
+  const items = tokens.map(x => Cola.item(x, id)).filter(Boolean);
+  Quiz.colas({ titulo: sub === 'noc' ? '🌙 Repaso nocturno' : '📅 Repaso semanal', items, salir: volver,
+    califica: (it, ok) => Cola.resolver(sub, it, ok, id),
+    alTerminar: res => finColas(sub, id, res, volver) });
+};
+function finColas(k, id, res, volver) {
+  const R = EA.Rutina, xp = k === 'noc' ? R.cerrar('noche') : R.cerrar('semanal');
+  const t = Cola.tanda(k, id), mas = k === 'noc' ? Cola.armarNoche(id, Cola.RONDA, t ? t.hechas : []) : null, q = Cola.cuenta(k, id);
+  window.scrollTo(0, 0);
+  main().innerHTML = '<div class="card"><div class="verdict ok">' + (k === 'noc' ? '🌙 Repaso nocturno terminado' : '📅 Repaso semanal terminado') + '</div>' +
+    '<p>✅ ' + res.ok + ' · ❌ ' + res.mal + (xp ? ' · <span class="combo">+' + xp + ' XP</span>' : '') + '</p>' +
+    '<p class="hint">' + (k === 'noc' ? 'Lo que supiste espera al domingo; lo que no, vuelve mañana primero.' : 'Lo que supiste ya es #dominada; lo que no, vuelve a la noche y sigue en el semanal.') +
+    (q.p + q.r ? ' En cola ahora: ' + plural(q.p, 'pregunta', 'preguntas') + ' y ' + plural(q.r, 'regla', 'reglas') + '.' : '') + '</p>' +
+    '<div class="row">' + (mas && mas.tokens.length ? '<button class="btn" id="mas">Una ronda más (' + mas.tokens.length + ')</button>' : '') + '<button class="btn ghost" id="vv">Volver al inicio</button></div></div>';
+  if (EA.$('#mas')) EA.$('#mas').onclick = () => Cola.iniciar('ronda', id);
+  EA.$('#vv').onclick = volver;
+}
 
 // ---------- modo examen (simulacros): sin explicaciones hasta el final, con cronometro ----------
 function examen(cfg) {

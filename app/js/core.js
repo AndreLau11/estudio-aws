@@ -193,10 +193,14 @@ EA.rango = l => RANGOS[Math.min(l - 1, RANGOS.length - 1)];
 // (mods, items, sim, simHist, reglas, errores, total). Un perfil v1 (un solo examen, CLF) se migra solo en completar().
 // Para no tocar el resto del codigo, P.mods / P.items / P.sim / P.simHist / P.reglas / P.errores / P.total son accesores
 // (no enumerables, no se guardan) que apuntan al avance del examen actual (EA.exId): ver ligarExamen().
-const KEX = ['mods', 'items', 'sim', 'simHist', 'reglas', 'errores', 'total', 'zonas'];
+const KEX = ['mods', 'items', 'sim', 'simHist', 'reglas', 'errores', 'total', 'zonas', 'falladas'];
 const KB = 'estudioaws:respaldo-v1:'; // copia del perfil tal como estaba antes de pasarlo al formato por examen
+// Examenes con repaso nocturno y semanal automaticos (colas): por ahora solo SCS. Ahi P.reglas y P.falladas llevan el estado
+// { noc, sem, dom, fallos, falloSemana } de cada regla y { noc, sem, fallos, falloSemana } de cada pregunta fallada (ver EA.Cola en srs.js).
+// En los demas examenes P.reglas sigue siendo la marca manual ('nocturno' | 'ok' | 'dominada').
+EA.COLAS = ['SCS'];
 function plantillaEx() {
-  return { mods: {}, items: {}, sim: {}, simHist: [], reglas: {}, errores: { lectura: 0, concepto: 0, par: 0 }, total: { resp: 0, ok: 0 }, zonas: {} };
+  return { mods: {}, items: {}, sim: {}, simHist: [], reglas: {}, errores: { lectura: 0, concepto: 0, par: 0 }, total: { resp: 0, ok: 0 }, zonas: {}, falladas: {}, tanda: {} };
 }
 function plantilla(nombre, emoji) {
   const h = EA.hoy();
@@ -214,8 +218,17 @@ const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const num = v => (Number.isFinite(+v) ? +v : 0);
 const fechaOk = (v, def) => (typeof v === 'string' && FECHA.test(v) ? v : def);
 const objeto = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-// Sanea el avance de un examen (puede venir de un archivo importado)
-function saneaEx(B, h) {
+// Estado de una regla (con dom) o de una pregunta fallada (sin dom) en las colas
+function estadoCola(v, conDom) {
+  v = objeto(v);
+  const e = { noc: fechaOk(v.noc, null), sem: fechaOk(v.sem, null) };
+  if (conDom) e.dom = fechaOk(v.dom, null);
+  e.fallos = Math.max(0, Math.min(9999, Math.floor(num(v.fallos)))); e.falloSemana = fechaOk(v.falloSemana, null);
+  return e;
+}
+const TOKEN = /^[qrd]:[A-Za-z0-9_.:-]{1,80}$/;
+// Sanea el avance de un examen (puede venir de un archivo importado; id = id del examen, para saber si lleva colas)
+function saneaEx(B, h, id) {
   const base = plantillaEx();
   const r = {
     mods: objeto(B.mods), items: objeto(B.items), sim: objeto(B.sim), reglas: objeto(B.reglas),
@@ -241,7 +254,40 @@ function saneaEx(B, h) {
     r.sim[k] = { mejor: num(s.mejor), aprobado: !!s.aprobado, intentos: num(s.intentos), fecha: fechaOk(s.fecha, h) };
   });
   r.simHist = r.simHist.slice(0, 30).map(x => { x = objeto(x); return { fecha: fechaOk(x.fecha, h), id: String(x.id || '').slice(0, 30), nombre: String(x.nombre || '').slice(0, 80), pct: num(x.pct), ok: num(x.ok), total: num(x.total), aprobado: !!x.aprobado, seg: num(x.seg) }; });
-  Object.keys(r.reglas).forEach(k => { if (!['nocturno', 'ok', 'dominada'].includes(r.reglas[k])) delete r.reglas[k]; });
+  r.falladas = {}; r.tanda = {};
+  if (EA.COLAS.includes(id)) {
+    // Formato nuevo (objetos). Migracion de las marcas viejas (una sola vez, porque el resultado ya es un objeto):
+    // 'nocturno' -> noc y sem = hoy; 'ok' -> sem = hoy; 'dominada' -> dom = hoy.
+    const rg = {};
+    Object.keys(r.reglas).forEach(k => {
+      if (!/^[A-Za-z0-9_-]{1,60}:\d{1,4}$/.test(k)) return;
+      const v = r.reglas[k];
+      if (v === 'nocturno') rg[k] = estadoCola({ noc: h, sem: h }, true);
+      else if (v === 'ok') rg[k] = estadoCola({ sem: h }, true);
+      else if (v === 'dominada') rg[k] = estadoCola({ dom: h }, true);
+      else if (v && typeof v === 'object') rg[k] = estadoCola(v, true);
+    });
+    r.reglas = rg;
+    const fl = objeto(B.falladas);
+    Object.keys(fl).forEach(k => { if (/^[A-Za-z0-9_.-]{1,80}$/.test(k)) r.falladas[k] = estadoCola(fl[k], false); });
+    ['noc', 'sem'].forEach(k => {
+      const t = objeto(objeto(B.tanda)[k]), lista = x => (Array.isArray(x) ? x.filter(s => typeof s === 'string' && TOKEN.test(s)).slice(0, 150) : []);
+      if (typeof t.f === 'string' && FECHA.test(t.f)) r.tanda[k] = { f: t.f, lista: lista(t.lista), hechas: lista(t.hechas) };
+    });
+    // 'colas' = fecha en que el perfil paso al formato de colas. Si no esta (perfil viejo o archivo exportado antes del cambio),
+    // las reglas de los temas ya conquistados que no tenian marca entran al semanal (sem = hoy), y esto no se repite.
+    r.colas = fechaOk(B.colas, null);
+    if (!r.colas) {
+      const lecs = (EA.EX && EA.EX[id] && EA.EX[id].D.lecciones) || {};
+      Object.keys(r.mods).forEach(m => {
+        if (r.mods[m].estado !== 'dominado' || !lecs[m]) return;
+        (lecs[m].reglas || []).forEach((x, i) => { if (!r.reglas[m + ':' + i]) r.reglas[m + ':' + i] = estadoCola({ sem: h }, true); });
+      });
+      r.colas = h;
+    }
+  } else {
+    Object.keys(r.reglas).forEach(k => { if (!['nocturno', 'ok', 'dominada'].includes(r.reglas[k])) delete r.reglas[k]; });
+  }
   return r;
 }
 function ligarExamen(P) {
@@ -273,8 +319,8 @@ function completar(P) {
   const r0 = objeto(P.rut); P.rut = {};
   ['repaso', 'leccion', 'noche', 'semanal'].forEach(k => { P.rut[k] = fechaOk(r0[k], null); });
   const ex = {};
-  Object.keys(P.ex).forEach(id => { if (/^[A-Za-z0-9_-]{1,12}$/.test(id)) ex[id] = saneaEx(objeto(P.ex[id]), h); });
-  Object.keys(base.ex).forEach(id => { if (!ex[id]) ex[id] = saneaEx({}, h); }); // un avance por cada examen cargado
+  Object.keys(P.ex).forEach(id => { if (/^[A-Za-z0-9_-]{1,12}$/.test(id)) ex[id] = saneaEx(objeto(P.ex[id]), h, id); });
+  Object.keys(base.ex).forEach(id => { if (!ex[id]) ex[id] = saneaEx({}, h, id); }); // un avance por cada examen cargado
   P.ex = ex;
   P.ultimoExamen = typeof P.ultimoExamen === 'string' && ex[P.ultimoExamen] ? P.ultimoExamen : null;
   Object.keys(P.insignias).forEach(k => { P.insignias[k] = fechaOk(P.insignias[k], h); });
