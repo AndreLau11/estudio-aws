@@ -132,7 +132,7 @@ EA.normQ = (q, origen, modsDef) => ({
   id: q.id, tipo: 'q', origen, mods: q.modulos || modsDef || [], dominio: q.dominio,
   n: q.seleccion || (q.correctas ? q.correctas.length : 1), enun: q.enunciado || q.pregunta || '',
   op: q.opciones, enes: q.enunciado_es || '', opes: q.opciones_es || null, cor: q.correctas, pal: q.palabra_decisiva || '', exp: q.explicacion || '',
-  dis: q.distractores || {}, regla: q.regla || '',
+  dis: q.distractores || {}, regla: q.regla || '', det: q.explicacion_detalle || '', disd: q.distractores_detalle || null,
   upd: q.estado === 'actualizada' ? (q.nota_actualizacion || 'Actualizada') : '',
   par: q.par_con || '', fuera: !!q.fuera_alcance, med: q.uso === 'medicion', fuente: q.fuente || (q.referencias && q.referencias[0]) || ''
 });

@@ -374,6 +374,8 @@ function procesarExamen(ex, generado) {
         ...(q.enunciado_es ? { enunciado_es: q.enunciado_es } : {}), ...(q.opciones_es ? { opciones_es: q.opciones_es } : {}),
         palabra_decisiva: q.palabra_decisiva || '', explicacion: q.explicacion,
         distractores: q.distractores || {}, regla: q.regla || '',
+        ...(q.explicacion_detalle ? { explicacion_detalle: q.explicacion_detalle } : {}),
+        ...(q.distractores_detalle ? { distractores_detalle: q.distractores_detalle } : {}),
         estado: q.estado, nota_actualizacion: q.nota_actualizacion || '',
         fuera_alcance: !!q.fuera_alcance, par_con: q.par_con || '', referencias: q.referencias || [],
         ...(esMed ? { uso: USO_MEDICION } : {})

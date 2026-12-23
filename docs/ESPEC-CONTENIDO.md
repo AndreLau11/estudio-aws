@@ -313,6 +313,14 @@ Distractores validos (in-scope pero equivocados en el caso): SCP vs boundary vs 
 
 Pedido de Hector: que las explicaciones de las preguntas se entiendan como si empezara de cero. Aplica a los bancos (`contenido/preguntas/<EXAMEN>/practica-test-*.json`); primero SCS. Solo cambian `explicacion`, `distractores` y `regla`. El enunciado, las opciones, las correctas, el dominio, los modulos, las referencias y la vigencia no se tocan.
 
+**No se pierde lo anterior (decidido 2026-12-23):** antes de reescribir, la `explicacion` y los `distractores` viejos se copian tal cual a `explicacion_detalle` y `distractores_detalle` (justo despues de `regla`). La app los muestra plegados en "📖 Mas detalle" debajo de la regla. Script: `node vivo-tmp/agrega-detalle.js <ref-git-anterior> <ids...>` (o hacerlo dentro del mismo script de reescritura).
+
+**Ajustes tras el piloto de 10 (2026-12-23):**
+- Las siglas se explican una vez, de preferencia en `🏠 Imaginalo` o en su primer paso; no se repite la explicacion en cada paso.
+- Distractores: hasta ~35 palabras (la forma "Si eliges esto → … → no cumple porque …" es una sola frase).
+- Seleccion multiple: un solo paso a paso con numeracion continua, y `✅ Por eso gana:` nombra las letras ("B y E: …").
+- Si la pregunta tiene dos modulos, la analogia es la del primer modulo.
+
 La app ya muestra cada salto de linea (`\n`) de `explicacion` como una linea aparte, y pinta por su cuenta la palabra decisiva, "Por que tu opcion no era" (los distractores de lo que eligio) y la regla con 📌. Por eso no se repiten esos bloques dentro de `explicacion`.
 
 ## `explicacion` (en este orden, separado por `\n`)
