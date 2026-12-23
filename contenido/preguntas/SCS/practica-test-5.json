@@ -37,13 +37,19 @@
         "F"
       ],
       "palabra_decisiva": "Encrypted snapshots with EBS default key cannot be shared",
-      "explicacion": "Piensa en una cerrajería: la caja fuerte (el snapshot) está cerrada con una llave de uso general que AWS no te deja prestar. Entonces haces una copia de la caja con una llave nueva tuya (una clave administrada por el cliente de KMS), le dices a la llave quién de la cuenta de seguridad puede usarla (la política de la clave) y por último compartes el snapshot. Por eso son estos tres pasos: sin la clave propia no se puede compartir, y sin permiso en la clave la otra cuenta no puede abrir la copia.",
+      "explicacion": "🏠 Imaginalo: una cerrajería. La caja fuerte (el snapshot) está cerrada con una llave de uso general que AWS no deja prestar. Hay que copiar la caja con una llave tuya, decirle a la llave quién puede usarla y compartir.\n⚙️ Paso a paso:\n1. Si creas una clave de KMS tuya y copias el snapshot cifrándolo con ella → la copia ya no usa la clave por defecto de EBS (AWS KMS).\n2. Si editas la key policy (lista de quién usa la clave) para dar acceso a la cuenta de seguridad → esa cuenta podrá abrir la copia (AWS KMS).\n3. Si compartes el snapshot cifrado con la cuenta de seguridad → ella lo ve y lo analiza (Amazon EBS).\n4. Resultado → el snapshot se comparte sin el error de la clave por defecto.\n✅ Por eso gana: A cambia la clave, C da permiso a la otra cuenta y F comparte el snapshot.",
       "distractores": {
+        "B": "Si eliges esto → creas un volumen cifrado a partir del snapshot → no cumple porque crear un volumen no comparte nada; lo que se comparte es el snapshot.",
+        "D": "⚠️ Trampa: Si eliges esto → haces otro snapshot y das solo kms:Decrypt → no cumple porque sigue con la clave por defecto, que no se puede compartir.",
+        "E": "Si eliges esto → copias los datos a un bucket de S3 → no cumple porque sale del flujo de snapshots y no resuelve el problema de la clave."
+      },
+      "regla": "Compartir un snapshot EBS cifrado con otra cuenta → copiarlo con una clave administrada por el cliente, dar permiso en la key policy y compartir.",
+      "explicacion_detalle": "Piensa en una cerrajería: la caja fuerte (el snapshot) está cerrada con una llave de uso general que AWS no te deja prestar. Entonces haces una copia de la caja con una llave nueva tuya (una clave administrada por el cliente de KMS), le dices a la llave quién de la cuenta de seguridad puede usarla (la política de la clave) y por último compartes el snapshot. Por eso son estos tres pasos: sin la clave propia no se puede compartir, y sin permiso en la clave la otra cuenta no puede abrir la copia.",
+      "distractores_detalle": {
         "B": "Crear un volumen cifrado no comparte nada; lo que se comparte es el snapshot.",
         "D": "No resuelve el cifrado: el volumen sigue con la clave por defecto, y dar solo kms:Decrypt es un permiso incompleto para compartir.",
         "E": "Mover los datos a S3 sale del flujo normal de snapshots y no resuelve el problema de la clave."
       },
-      "regla": "Compartir un snapshot EBS cifrado con otra cuenta -> copiarlo con una clave administrada por el cliente, dar permiso en la política de la clave y compartir.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html",
@@ -76,13 +82,19 @@
         "D"
       ],
       "palabra_decisiva": "if the root user credentials are compromised ... member accounts",
-      "explicacion": "Imagina un grupo corporativo: el reglamento del holding (una SCP) aplica a todas las empresas, incluido al dueño con llaves maestras de cada una. Si una SCP niega todas las acciones al usuario root de las cuentas miembro, aunque alguien robe sus credenciales, no podrá hacer nada con ellas. Por eso gana: la palabra decisiva es \"if the credentials are compromised\", y la MFA o desactivar claves no bloquean lo que el root puede hacer si ya lo alcanzaron.",
+      "explicacion": "🏠 Imaginalo: un grupo corporativo. El reglamento del holding vale para todas las empresas, incluso para el dueño que tiene las llaves maestras de cada una.\n⚙️ Paso a paso:\n1. Si una SCP (regla que pone el techo de permisos) niega todo al root (el dueño con acceso total) → las cuentas miembro no hacen nada como root (Organizations).\n2. Si alguien roba las credenciales del root de una cuenta miembro → puede entrar, pero cada acción queda negada por la SCP.\n3. Resultado → aunque las credenciales se filtren, no hay acceso no autorizado, filtración de datos ni actividad maliciosa.\n✅ Por eso gana: es la única que le quita poder al root aunque ya esté comprometido.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → activas MFA (segundo paso de verificación) en el root → no cumple porque no le quita permisos: si lo vulneran, sigue con acceso total.",
+        "B": "Si eliges esto → EventBridge con una Lambda que borra claves nuevas → no cumple porque no impide entrar por la consola y podría borrar claves ajenas.",
+        "C": "Si eliges esto → desactivas la clave de acceso del root → no cumple porque no frena el acceso por consola y el root conserva todos sus permisos."
+      },
+      "regla": "Limitar el root de las cuentas miembro aunque sus credenciales se filtren → SCP que niegue sus acciones.",
+      "explicacion_detalle": "Imagina un grupo corporativo: el reglamento del holding (una SCP) aplica a todas las empresas, incluido al dueño con llaves maestras de cada una. Si una SCP niega todas las acciones al usuario root de las cuentas miembro, aunque alguien robe sus credenciales, no podrá hacer nada con ellas. Por eso gana: la palabra decisiva es \"if the credentials are compromised\", y la MFA o desactivar claves no bloquean lo que el root puede hacer si ya lo alcanzaron.",
+      "distractores_detalle": {
         "A": "La MFA es buena práctica, pero no le quita permisos al usuario root; si lo vulneran, sigue teniendo acceso total.",
         "B": "Borrar claves de acceso nuevas no impide que el root entre por la consola, y además borraría claves de otros usuarios.",
         "C": "Desactivar la clave de acceso no afecta el acceso por consola; el usuario root conserva todos sus permisos."
       },
-      "regla": "Reducir el riesgo del usuario root en las cuentas miembro aunque sus credenciales se filtren -> SCP que niegue las acciones del root.",
       "estado": "actualizada",
       "nota_actualizacion": "Hoy AWS ofrece además el acceso root centralizado en Organizations (quitar las credenciales root de las cuentas miembro y hacer las tareas root con sesiones cortas desde la cuenta de administración), que reduce aún más el riesgo. La respuesta de TD (SCP) sigue siendo válida.",
       "referencias": [
@@ -117,13 +129,19 @@
         "C"
       ],
       "palabra_decisiva": "application teams independently provision IAM roles ... limited in scope ... privilege escalation",
-      "explicacion": "Imagina un edificio de oficinas: en vez de que el administrador entregue cada llave, deja que cada equipo fabrique sus propias llaves, pero con una regla: ninguna llave puede abrir más puertas que las del tope permitido (el permissions boundary). La SCP del holding obliga a que todo rol nuevo se cree con ese tope. Así los equipos trabajan solos y nadie puede darse más permisos de los autorizados. Por eso gana: la palabra decisiva es \"limited in scope ... privilege escalation\", y el tope lo impone la organización en todas las cuentas a la vez.",
+      "explicacion": "🏠 Imaginalo: un edificio de oficinas. En vez de que el administrador entregue cada llave, cada equipo fabrica las suyas, pero ninguna puede abrir más puertas que el tope permitido (el permissions boundary).\n⚙️ Paso a paso:\n1. Si defines un permissions boundary (tope máximo de permisos de un rol) → ningún rol creado con él puede tener más permisos que ese tope (AWS IAM).\n2. Si aplicas una SCP (techo de permisos de la organización) en la OU raíz que solo deja crear roles con ese tope → todo rol nuevo nace limitado (AWS Organizations).\n3. Si los equipos crean sus roles → lo hacen solos, sin esperar al equipo de seguridad.\n4. Resultado → los equipos son independientes y nadie puede darse más permisos de los autorizados.\n✅ Por eso gana: el tope lo impone la organización en todas las cuentas a la vez, sin plantillas que mantener.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → usas Service Catalog con plantillas de roles → no cumple porque hay que mantener plantillas por cada rol y los equipos no crean libremente.",
+        "B": "Si eliges esto → usas grupos y usuarios IAM → no cumple porque no limitan qué roles se crean ni evitan la escalada, y no escala a 1,200 cuentas.",
+        "D": "Si eliges esto → un grupo IAM con permiso de crear roles → no cumple porque no tiene tope y no evita la escalada de privilegios."
+      },
+      "regla": "Dejar que los equipos creen sus roles IAM sin escalar privilegios → permissions boundary exigido por una SCP en toda la organización.",
+      "explicacion_detalle": "Imagina un edificio de oficinas: en vez de que el administrador entregue cada llave, deja que cada equipo fabrique sus propias llaves, pero con una regla: ninguna llave puede abrir más puertas que las del tope permitido (el permissions boundary). La SCP del holding obliga a que todo rol nuevo se cree con ese tope. Así los equipos trabajan solos y nadie puede darse más permisos de los autorizados. Por eso gana: la palabra decisiva es \"limited in scope ... privilege escalation\", y el tope lo impone la organización en todas las cuentas a la vez.",
+      "distractores_detalle": {
         "A": "Funciona, pero hay que crear y mantener plantillas para cada rol que pida cada equipo; los equipos no pueden crear libremente sus propios roles.",
         "B": "Los grupos y usuarios IAM no limitan qué roles se crean ni evitan la escalada de privilegios, y crear usuarios no escala a 1,200 cuentas.",
         "D": "Es un grupo IAM con permisos de creación de roles sin tope, y no evita la escalada de privilegios."
       },
-      "regla": "Dejar que los equipos creen sus roles IAM sin escalar privilegios -> permissions boundary exigido por una SCP en toda la organización.",
       "estado": "vigente",
       "nota_actualizacion": "Debatible: Service Catalog con plantillas de roles aprobadas también es un patrón válido de AWS. TD elige SCP más permissions boundary porque da libertad a los equipos sin pedir plantillas nuevas. Para exigir el boundary, la SCP debe usar la condición iam:PermissionsBoundary al crear roles.",
       "referencias": [
@@ -156,13 +174,19 @@
         "C"
       ],
       "palabra_decisiva": "automatically rotated ... can be deactivated ... scheduled for deletion",
-      "explicacion": "En una cerrajería, la rotación automática es que el cerrajero cambie el interior de tu cerradura cada cierto tiempo sin que te enteres. Eso solo lo hace con las claves simétricas que KMS genera por ti y que son tuyas (administradas por el cliente). Las HMAC, las asimétricas y las de material importado no se rotan solas. Por eso gana: es la única opción donde se cumplen las tres cosas, rotar solo, poder desactivarla y poder programar su eliminación.",
+      "explicacion": "🏠 Imaginalo: una cerrajería. La rotación automática es que el cerrajero cambie el interior de tu cerradura cada cierto tiempo, sin que te enteres.\n⚙️ Paso a paso:\n1. Si creas una clave simétrica administrada por el cliente (clave tuya) con material que genera KMS → es una clave que KMS sabe rotar (AWS KMS).\n2. Si habilitas la rotación automática → KMS cambia el material de la clave por sí solo cada cierto tiempo (AWS KMS).\n3. Si la clave es tuya → puedes desactivarla o programar su eliminación cuando quieras (AWS KMS).\n4. Resultado → rota sola, se puede desactivar y se puede eliminar.\n✅ Por eso gana: es la única donde se cumplen las tres cosas a la vez.",
       "distractores": {
+        "A": "Si eliges esto → usas una clave HMAC (para firmar mensajes) → no cumple porque las claves HMAC no tienen rotación automática.",
+        "B": "⚠️ Trampa: Si eliges esto → una clave asimétrica con material importado → no cumple porque ni las asimétricas ni el material importado se rotan solos.",
+        "D": "Si eliges esto → una clave simétrica con material importado → no cumple porque el material importado no se rota solo; hay que rotarlo a mano."
+      },
+      "regla": "Rotación automática de claves KMS → clave simétrica administrada por el cliente con material generado por KMS.",
+      "explicacion_detalle": "En una cerrajería, la rotación automática es que el cerrajero cambie el interior de tu cerradura cada cierto tiempo sin que te enteres. Eso solo lo hace con las claves simétricas que KMS genera por ti y que son tuyas (administradas por el cliente). Las HMAC, las asimétricas y las de material importado no se rotan solas. Por eso gana: es la única opción donde se cumplen las tres cosas, rotar solo, poder desactivarla y poder programar su eliminación.",
+      "distractores_detalle": {
         "A": "Las claves HMAC no tienen rotación automática.",
         "B": "Las claves asimétricas no se rotan automáticamente, y con material importado tampoco.",
         "D": "El material importado no se rota automáticamente; hay que rotarlo a mano."
       },
-      "regla": "Rotación automática de claves KMS -> clave simétrica administrada por el cliente con material generado por KMS.",
       "estado": "actualizada",
       "nota_actualizacion": "En la documentación actual de KMS el periodo de rotación automática se puede configurar (por defecto 365 días) y también se puede rotar a pedido; el material importado, las claves asimétricas y las HMAC siguen sin rotación automática (ver nota de SCS-T2-37).",
       "referencias": [
@@ -197,13 +221,19 @@
         "C"
       ],
       "palabra_decisiva": "minimizing the likelihood of unintentional data exposure ... LEAST operational overhead",
-      "explicacion": "Piensa en una bodega de casilleros: Block Public Access es un candado maestro del edificio que cierra cualquier puerta que alguien haya abierto hacia la calle por error, sin importar lo que digan las llaves de cada casillero. Se activa una vez para toda la cuenta de AWS y se aplica a todos los buckets. Por eso gana: la palabra decisiva es \"unintentional exposure\" con \"least operational overhead\", y es un solo interruptor que impide el acceso público.",
+      "explicacion": "🏠 Imaginalo: una bodega de casilleros. Block Public Access es un candado maestro del edificio. Cierra cualquier puerta abierta a la calle por error, diga lo que diga cada casillero.\n⚙️ Paso a paso:\n1. Si activas S3 Block Public Access (bloqueo de acceso público) a nivel de cuenta → todos los buckets de la cuenta lo heredan (Amazon S3).\n2. Si alguien intenta hacer público un bucket o un objeto por error → S3 lo bloquea (Amazon S3).\n3. Resultado → menos exposición accidental, con un solo interruptor.\n✅ Por eso gana: es un solo interruptor para toda la cuenta que impide el acceso público.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → usas una regla de AWS Config → no cumple porque solo revisa si el bloqueo está encendido y avisa; no es el bloqueo.",
+        "B": "Si eliges esto → usas un Gateway endpoint de S3 → no cumple porque es un camino privado de red y no impide que alguien haga público un bucket.",
+        "D": "Si eliges esto → usas la regla s3-default-encryption-kms → no cumple porque trata del cifrado, no de la exposición pública, y solo avisa."
+      },
+      "regla": "Evitar exposición pública accidental de buckets con el menor esfuerzo → S3 Block Public Access a nivel de cuenta.",
+      "explicacion_detalle": "Piensa en una bodega de casilleros: Block Public Access es un candado maestro del edificio que cierra cualquier puerta que alguien haya abierto hacia la calle por error, sin importar lo que digan las llaves de cada casillero. Se activa una vez para toda la cuenta de AWS y se aplica a todos los buckets. Por eso gana: la palabra decisiva es \"unintentional exposure\" con \"least operational overhead\", y es un solo interruptor que impide el acceso público.",
+      "distractores_detalle": {
         "A": "La regla de Config solo revisa si el bloqueo está encendido y avisa; no es el bloqueo mismo.",
         "B": "El endpoint es un camino privado de red y no impide que alguien haga público un bucket.",
         "D": "Esa regla trata del cifrado, no de la exposición pública, y solo avisa."
       },
-      "regla": "Evitar exposición pública accidental de buckets con el menor esfuerzo -> S3 Block Public Access a nivel de cuenta.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html",
@@ -235,13 +265,19 @@
         "B"
       ],
       "palabra_decisiva": "existing and future accounts ... Development OU ... restrict to ap-southeast-1",
-      "explicacion": "Piensa en un grupo corporativo: si el reglamento del holding se pega en la puerta del departamento (la OU), rige para todas las empresas que ya están y también para las que lleguen después. Una SCP de tipo Deny con la condición aws:RequestedRegion niega todo lo que no sea ap-southeast-1, y el ArnNotLike deja una excepción para el rol de administración. Por eso gana: se asocia a la OU, no a cuentas sueltas, y usa Resource \"*\" para aplicarse a todo.",
+      "explicacion": "🏠 Imaginalo: un grupo corporativo. Si el reglamento del holding se pega en la puerta del departamento (la OU), rige para todas las empresas que ya están y para las que lleguen después.\n⚙️ Paso a paso:\n1. Si creas una SCP (techo de permisos de la organización) Deny con la condición aws:RequestedRegion distinta de ap-southeast-1 → niega todo lo que se pida en otra Región (AWS Organizations).\n2. Si agregas ArnNotLike con el rol TDojoAdminRole → el rol de administración queda como excepción (AWS Organizations).\n3. Si asocias la SCP a la OU Development (grupo de cuentas) y usas Resource * → rige para todas las cuentas de la OU, actuales y futuras.\n4. Resultado → en toda la OU solo se usa ap-southeast-1, de forma permanente.\n✅ Por eso gana: se asocia a la OU, no a cuentas sueltas, y usa Resource * para aplicarse a todo.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → pones el ARN de la OU en Resource → no cumple porque no es un recurso real de las cuentas y no negaría nada.",
+        "C": "Si eliges esto → asocias la SCP a cuentas sueltas sin excepción → no cumple porque no cubre cuentas futuras y bloquea incluso al administrador.",
+        "D": "Si eliges esto → asocias la SCP a cuentas sueltas → no cumple porque solo cubre las que ya existen, no las nuevas."
+      },
+      "regla": "Restringir Regiones a las cuentas existentes y futuras de una OU → SCP Deny con aws:RequestedRegion asociada a la OU.",
+      "explicacion_detalle": "Piensa en un grupo corporativo: si el reglamento del holding se pega en la puerta del departamento (la OU), rige para todas las empresas que ya están y también para las que lleguen después. Una SCP de tipo Deny con la condición aws:RequestedRegion niega todo lo que no sea ap-southeast-1, y el ArnNotLike deja una excepción para el rol de administración. Por eso gana: se asocia a la OU, no a cuentas sueltas, y usa Resource \"*\" para aplicarse a todo.",
+      "distractores_detalle": {
         "A": "Trampa: el campo Resource con el ARN de la OU no es un recurso real de las cuentas, así que la política no negaría nada.",
         "C": "Asociada a cuentas sueltas no cubre las cuentas futuras, y sin la excepción del rol de administración bloquea incluso al administrador.",
         "D": "Asociada a cuentas sueltas solo cubre las que ya existen, no las nuevas."
       },
-      "regla": "Restringir regiones a las cuentas existentes y futuras de una OU -> SCP Deny con aws:RequestedRegion asociada a la OU.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_examples_general.html",
@@ -278,13 +314,19 @@
         "C"
       ],
       "palabra_decisiva": "within a 30-minute timeframe ... without interactive sessions",
-      "explicacion": "Piensa en la sala de control de una ciudad: las cámaras mandan su video a la sala sin que nadie tenga que ir hasta cada calle. El agente de CloudWatch hace eso con los logs de las instancias: los manda a CloudWatch Logs casi en tiempo real. La otra forma es una tarea programada cada 30 minutos con EventBridge Scheduler que usa SendCommand de Systems Manager para subir los logs a S3. Por eso ganan estas dos: ambas mandan los logs en menos de 30 minutos y sin que nadie se conecte a las instancias.",
+      "explicacion": "🏠 Imaginalo: la sala de control de una ciudad. Las cámaras mandan su video a la sala sin que nadie vaya a cada calle.\n⚙️ Paso a paso:\n1. Si instalas el agente de CloudWatch y lo configuras para enviar los logs → los eventos llegan a CloudWatch Logs casi en tiempo real (Amazon CloudWatch Logs).\n2. Si programas EventBridge Scheduler (programador de tareas) cada 30 minutos con destino SendCommand → corre un comando en las instancias (AWS Systems Manager).\n3. Si ese comando sube los logs a un bucket de S3 → los logs nuevos llegan en menos de 30 minutos (Amazon S3).\n4. Resultado → el equipo ve los logs recientes sin conectarse a ninguna instancia.\n✅ Por eso gana: A manda los logs casi al instante y C los sube cada 30 minutos, ambas sin sesión interactiva.",
       "distractores": {
+        "B": "Si eliges esto → programas cada hora con StartAutomationExecution → no cumple porque corre cada hora y el plazo pedido es de 30 minutos.",
+        "D": "⚠️ Trampa: Si eliges esto → mandas logs a CloudWatch y los consultas con Athena → no cumple porque Athena consulta datos en S3, no logs dentro de CloudWatch Logs.",
+        "E": "Si eliges esto → usas un script con cron y Session Manager → no cumple porque Session Manager es una sesión interactiva, y se pidió evitarlas."
+      },
+      "regla": "Logs personalizados disponibles en menos de 30 minutos sin conectarse a las instancias → agente de CloudWatch hacia CloudWatch Logs, o SendCommand programado cada 30 minutos hacia S3.",
+      "explicacion_detalle": "Piensa en la sala de control de una ciudad: las cámaras mandan su video a la sala sin que nadie tenga que ir hasta cada calle. El agente de CloudWatch hace eso con los logs de las instancias: los manda a CloudWatch Logs casi en tiempo real. La otra forma es una tarea programada cada 30 minutos con EventBridge Scheduler que usa SendCommand de Systems Manager para subir los logs a S3. Por eso ganan estas dos: ambas mandan los logs en menos de 30 minutos y sin que nadie se conecte a las instancias.",
+      "distractores_detalle": {
         "B": "Corre cada hora, y el plazo pedido es de 30 minutos; además mezcla Automation y Run Command de forma incorrecta.",
         "D": "Athena consulta datos en S3, no los logs que están dentro de CloudWatch Logs.",
         "E": "Obtener los logs con Session Manager es justo una sesión interactiva, y el requisito dice que no se use."
       },
-      "regla": "Logs personalizados disponibles en menos de 30 minutos sin conectarse a las instancias -> agente de CloudWatch hacia CloudWatch Logs, o un SendCommand programado cada 30 minutos hacia S3.",
       "estado": "actualizada",
       "nota_actualizacion": "Amazon Linux 2 llega al fin de soporte (30 de junio de 2026, POR CONFIRMAR en la página de AWS); hoy se usaría Amazon Linux 2023. La idea de la respuesta no cambia.",
       "referencias": [
@@ -319,13 +361,19 @@
         "D"
       ],
       "palabra_decisiva": "files larger than 4 KB ... MINIMUM action elements ... symmetric key",
-      "explicacion": "Piensa en una cerrajería: la llave grande de la caja fuerte (la clave KMS) solo puede cifrar cosas pequeñas, de hasta 4 KB. Para un archivo grande, KMS entrega una llave de datos aparte con GenerateDataKey, el archivo se cifra con esa llave y la llave de datos se guarda sellada con la grande. Por eso hacen falta Encrypt, Decrypt, ReEncrypt, GenerateDataKey* y DescribeKey, y nada más. Gana la política que tiene justo eso: la palabra decisiva es \"larger than 4 KB\", que obliga a incluir GenerateDataKey*.",
+      "explicacion": "🏠 Imaginalo: una cerrajería. La llave grande (la clave KMS) solo cifra cosas pequeñas, hasta 4 KB. Para un archivo grande, KMS da una llave de datos aparte. Con ella se cifra el archivo y esa llave se guarda sellada con la grande.\n⚙️ Paso a paso:\n1. Si el archivo pesa más de 4 KB → se usa envelope encryption (cifrado de sobre: una llave de datos protegida por la clave KMS) (AWS KMS).\n2. Si la política da kms:GenerateDataKey* → KMS entrega la llave de datos con la que se cifra el archivo (AWS KMS).\n3. Si además da Encrypt, Decrypt, ReEncrypt* y DescribeKey → la Lambda puede cifrar, abrir, recifrar y consultar la clave (AWS KMS).\n4. Resultado → la función cifra y descifra archivos de más de 4 KB con los permisos mínimos.\n✅ Por eso gana: tiene justo las acciones necesarias, sin sobras.",
       "distractores": {
+        "A": "Si eliges esto → incluye kms:Sign → no cumple porque Sign es de claves asimétricas de firma y sobra con una clave simétrica; no es el mínimo.",
+        "B": "⚠️ Trampa: Si eliges esto → no incluye GenerateDataKey* → no cumple porque falta el permiso que cifra archivos de más de 4 KB; GetPublicKey es de claves asimétricas.",
+        "C": "Si eliges esto → usa CreateGrant y GenerateDataKeyWithoutPlaintext → no cumple porque CreateGrant sobra y esa acción no entrega la llave de datos en claro."
+      },
+      "regla": "Cifrar archivos de más de 4 KB con una clave KMS simétrica (cifrado de sobre) → permisos Encrypt, Decrypt, ReEncrypt*, GenerateDataKey* y DescribeKey.",
+      "explicacion_detalle": "Piensa en una cerrajería: la llave grande de la caja fuerte (la clave KMS) solo puede cifrar cosas pequeñas, de hasta 4 KB. Para un archivo grande, KMS entrega una llave de datos aparte con GenerateDataKey, el archivo se cifra con esa llave y la llave de datos se guarda sellada con la grande. Por eso hacen falta Encrypt, Decrypt, ReEncrypt, GenerateDataKey* y DescribeKey, y nada más. Gana la política que tiene justo eso: la palabra decisiva es \"larger than 4 KB\", que obliga a incluir GenerateDataKey*.",
+      "distractores_detalle": {
         "A": "Incluye kms:Sign, que sirve para claves asimétricas de firma y sobra con una clave simétrica; no es el mínimo.",
         "B": "Le falta GenerateDataKey*, que es lo que permite cifrar archivos de más de 4 KB; GetPublicKey es de claves asimétricas.",
         "C": "CreateGrant no hace falta, y GenerateDataKeyWithoutPlaintext no entrega la llave de datos en claro que se necesita para cifrar el archivo."
       },
-      "regla": "Cifrar archivos de más de 4 KB con una clave KMS simétrica (cifrado de sobre) -> permisos Encrypt, Decrypt, ReEncrypt*, GenerateDataKey* y DescribeKey.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/wellarchitected/latest/financial-services-industry-lens/use-envelope-encryption-with-customer-master-keys.html",
@@ -358,13 +406,19 @@
         "C"
       ],
       "palabra_decisiva": "90 days ... prefix ... MOST cost-effective",
-      "explicacion": "Piensa en una bodega de casilleros: cada cliente tiene su casillero (su prefijo) y el reglamento de la bodega dice que todo lo que lleve 90 días adentro se vacía solo. Eso es una regla de ciclo de vida (Lifecycle) de S3 con expiración a los 90 días y filtro por prefijo. Por eso gana: la palabra decisiva es \"most cost-effective\", y es una regla de configuración sin código, sin mover datos y sin costo extra de otros servicios.",
+      "explicacion": "🏠 Imaginalo: una bodega de casilleros. Cada cliente tiene su casillero (su prefijo). El reglamento dice que lo que lleve 90 días adentro se vacía solo.\n⚙️ Paso a paso:\n1. Si creas una regla de Lifecycle (ciclo de vida) de S3 con filtro por prefijo → solo aplica a los datos de ese cliente (Amazon S3).\n2. Si le pones expiración a los 90 días → S3 borra los objetos cuando cumplen 90 días (Amazon S3).\n3. Resultado → retención de 90 días automática, sin código y sin mover datos.\n✅ Por eso gana: es una regla de configuración, sin código y sin costo extra de otros servicios.",
       "distractores": {
+        "A": "Si eliges esto → migras los datos a EFS → no cumple porque es más caro y más trabajo, y no hace falta para borrar datos.",
+        "B": "⚠️ Trampa: Si eliges esto → una Lambda con eventos de Intelligent-Tiering → no cumple porque es código extra y esas transiciones no marcan los 90 días de retención.",
+        "D": "Si eliges esto → usas S3 Intelligent-Tiering → no cumple porque mueve objetos entre clases de almacenamiento para ahorrar, pero no los elimina."
+      },
+      "regla": "Borrar datos de un prefijo de S3 a los 90 días con el menor costo → regla de ciclo de vida de S3 con expiración y filtro por prefijo.",
+      "explicacion_detalle": "Piensa en una bodega de casilleros: cada cliente tiene su casillero (su prefijo) y el reglamento de la bodega dice que todo lo que lleve 90 días adentro se vacía solo. Eso es una regla de ciclo de vida (Lifecycle) de S3 con expiración a los 90 días y filtro por prefijo. Por eso gana: la palabra decisiva es \"most cost-effective\", y es una regla de configuración sin código, sin mover datos y sin costo extra de otros servicios.",
+      "distractores_detalle": {
         "A": "Migrar todo a EFS es más caro y mucho más trabajo, y no hace falta para borrar datos.",
         "B": "Armar una Lambda es código extra, y las transiciones de Intelligent-Tiering no marcan los 90 días de retención.",
         "D": "Intelligent-Tiering mueve los objetos entre clases de almacenamiento para ahorrar, pero no los elimina."
       },
-      "regla": "Borrar datos de un prefijo de S3 a los 90 días con el menor costo -> regla de ciclo de vida de S3 con expiración y filtro por prefijo.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-configuration-examples.html#lifecycle-config-conceptual-ex3",
@@ -396,13 +450,19 @@
         "B"
       ],
       "palabra_decisiva": "MFA enforced ... users cannot run AWS CLI commands ... keep MFA",
-      "explicacion": "Piensa en un edificio con control de acceso: la CLI no puede mostrar tu huella en la puerta, así que primero se pide en recepción un gafete temporal usando tu huella (la MFA) y luego se usa ese gafete. En AWS esa recepción es el comando aws sts get-session-token con --serial-number y --token-code: devuelve credenciales temporales que ya llevan la MFA. La política sigue igual. Por eso gana: es la forma más directa de mantener la MFA obligatoria y que la CLI funcione.",
+      "explicacion": "🏠 Imaginalo: un edificio de oficinas con control de acceso. La CLI no puede mostrar tu huella en la puerta. Primero pides un gafete temporal en recepción con tu huella (la MFA) y luego usas ese gafete.\n⚙️ Paso a paso:\n1. Si la política niega todo sin MFA y la CLI usa tus credenciales de siempre → esas llamadas no llevan MFA y se niegan (AWS IAM).\n2. Si corres aws sts get-session-token con --serial-number y --token-code → recibes credenciales temporales que ya llevan la MFA (AWS STS).\n3. Si usas esas credenciales en la CLI → aws:MultiFactorAuthPresent sale true y la política las deja pasar (AWS IAM).\n4. Resultado → la CLI funciona y la MFA sigue obligatoria, sin tocar la política.\n✅ Por eso gana: es la forma más directa de mantener la MFA y que la CLI funcione.",
       "distractores": {
+        "A": "Si eliges esto → quitas servicios del requisito de MFA y cambias la condición a true → no cumple porque debilita la seguridad y esa condición no tiene sentido.",
+        "C": "Si eliges esto → usas SAML y get-federation-token → no cumple porque get-federation-token es para usuarios federados, no para pasar la MFA de un usuario IAM.",
+        "D": "⚠️ Trampa: Si eliges esto → usas assume-role con MFA y NotAction → no cumple porque exige crear un rol y cambiar la política; no es lo directo."
+      },
+      "regla": "Usar la CLI cuando una política exige MFA → pedir credenciales temporales con aws sts get-session-token y los parámetros de MFA.",
+      "explicacion_detalle": "Piensa en un edificio con control de acceso: la CLI no puede mostrar tu huella en la puerta, así que primero se pide en recepción un gafete temporal usando tu huella (la MFA) y luego se usa ese gafete. En AWS esa recepción es el comando aws sts get-session-token con --serial-number y --token-code: devuelve credenciales temporales que ya llevan la MFA. La política sigue igual. Por eso gana: es la forma más directa de mantener la MFA obligatoria y que la CLI funcione.",
+      "distractores_detalle": {
         "A": "Quitar servicios del requisito de MFA debilita la seguridad, y poner la condición en true no tiene sentido.",
         "C": "SAML usa otras llamadas, y get-federation-token es para dar acceso a usuarios federados, no para pasar la MFA de un usuario IAM.",
         "D": "Trampa: funciona con roles, pero obliga a crear un rol, cambiar la política y más pasos; no es la solución directa."
       },
-      "regla": "Usar la CLI cuando una política exige MFA -> pedir credenciales temporales con aws sts get-session-token y los parámetros de MFA.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa.html#id_credentials_mfa-what-is-mfa",
@@ -435,13 +495,19 @@
         "D"
       ],
       "palabra_decisiva": "no sensitive credentials embedded directly in the CloudFormation template ... Secrets Manager",
-      "explicacion": "Piensa en una constructora con planos: en el plano nunca se escribe la combinación de la caja fuerte, se escribe \"ve a pedirla a la caja fuerte al momento de construir\". En CloudFormation eso es una referencia dinámica secretsmanager: la plantilla solo dice qué secreto leer y CloudFormation lo busca en Secrets Manager al desplegar. Por eso gana: las credenciales ya están en Secrets Manager y la plantilla nunca las lleva escritas.",
+      "explicacion": "🏠 Imaginalo: una constructora con planos. En el plano nunca se escribe la combinación de la caja fuerte. Se escribe: ve a pedirla a la caja fuerte cuando construyas.\n⚙️ Paso a paso:\n1. Si guardas las credenciales en Secrets Manager (la caja fuerte de secretos) → quedan fuera de la plantilla (AWS Secrets Manager).\n2. Si en la plantilla usas la referencia dinámica secretsmanager → la plantilla solo dice qué secreto leer y no lleva el valor (AWS CloudFormation).\n3. Si despliegas la pila → CloudFormation busca el valor en Secrets Manager en ese momento (AWS CloudFormation).\n4. Resultado → ninguna credencial queda escrita en la plantilla.\n✅ Por eso gana: las credenciales ya están en Secrets Manager y la plantilla nunca las lleva escritas.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → usas la referencia ssm-secure → no cumple porque lee de Parameter Store, no de Secrets Manager, donde están las credenciales.",
+        "B": "Si eliges esto → usas un parámetro de la plantilla cifrado con KMS → no cumple porque el parámetro recibe el valor al desplegar, y alguien debe manejar la credencial.",
+        "C": "Si eliges esto → guardas las credenciales en un bucket de S3 → no cumple porque CloudFormation no las lee así y quedarían fuera de Secrets Manager."
+      },
+      "regla": "No poner credenciales en una plantilla de CloudFormation → referencia dinámica {{resolve:secretsmanager:...}} a un secreto de Secrets Manager.",
+      "explicacion_detalle": "Piensa en una constructora con planos: en el plano nunca se escribe la combinación de la caja fuerte, se escribe \"ve a pedirla a la caja fuerte al momento de construir\". En CloudFormation eso es una referencia dinámica secretsmanager: la plantilla solo dice qué secreto leer y CloudFormation lo busca en Secrets Manager al desplegar. Por eso gana: las credenciales ya están en Secrets Manager y la plantilla nunca las lleva escritas.",
+      "distractores_detalle": {
         "A": "La referencia ssm-secure lee valores de Parameter Store, no de Secrets Manager donde están las credenciales.",
         "B": "Un parámetro de la plantilla recibe el valor al desplegar, y no existe un cifrado de KMS propio de parámetros que evite manejar el valor.",
         "C": "CloudFormation no lee un archivo de credenciales de S3 de esa manera, y las credenciales quedarían fuera de Secrets Manager."
       },
-      "regla": "No poner credenciales en una plantilla de CloudFormation -> referencia dinámica {{resolve:secretsmanager:...}} a un secreto de Secrets Manager.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/security-best-practices.html#creds",
@@ -474,13 +540,19 @@
         "C"
       ],
       "palabra_decisiva": "Unable to log into database ... endpoint works ... permissions are fine",
-      "explicacion": "Piensa en un taxi (la Lambda) que debe entrar a un condominio cerrado a visitar un departamento (la base de datos en EC2). El portero (el security group) tiene buena memoria: solo deja pasar a quien está en su lista. Si Secrets Manager y los permisos están bien, lo que falla es la red: la Lambda no puede llegar al puerto de la base de datos. La solución es dejar salir tráfico en el grupo de la Lambda hacia el grupo de la instancia y dejar entrar tráfico en el grupo de la instancia desde el grupo de la Lambda.",
+      "explicacion": "🏠 Imaginalo: un taxi (la Lambda) que debe entrar a un condominio cerrado a visitar un departamento (la base de datos en EC2). El portero (el security group) solo deja pasar a quien está en su lista.\n⚙️ Paso a paso:\n1. Si el endpoint de Secrets Manager y los permisos están bien → el fallo es de red: la Lambda no llega a la base de datos (Amazon VPC).\n2. Si el security group de la Lambda permite tráfico saliente hacia el security group de la EC2 → la Lambda puede salir hacia la base de datos (Amazon VPC).\n3. Si el security group de la EC2 permite tráfico entrante desde el security group de la Lambda → la base de datos acepta a la Lambda (Amazon VPC).\n4. Resultado → la Lambda inicia sesión y rota las credenciales.\n✅ Por eso gana: arregla el único tramo que falla, la red entre la Lambda y la instancia.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → pones las credenciales en el código de la Lambda → no cumple porque es mala práctica y no arregla la conexión de red.",
+        "B": "Si eliges esto → asocias una Elastic IP a la instancia → no cumple porque es pública y no arregla la regla de red de la subred privada.",
+        "D": "Si eliges esto → fuerzas otra rotación con rotate-secret → no cumple porque repite el mismo error mientras la Lambda no llegue a la base de datos."
+      },
+      "regla": "Falla de rotación de Secrets Manager con Unable to log into database si permisos y endpoint están bien → abrir los security groups entre la Lambda y la base de datos.",
+      "explicacion_detalle": "Piensa en un taxi (la Lambda) que debe entrar a un condominio cerrado a visitar un departamento (la base de datos en EC2). El portero (el security group) tiene buena memoria: solo deja pasar a quien está en su lista. Si Secrets Manager y los permisos están bien, lo que falla es la red: la Lambda no puede llegar al puerto de la base de datos. La solución es dejar salir tráfico en el grupo de la Lambda hacia el grupo de la instancia y dejar entrar tráfico en el grupo de la instancia desde el grupo de la Lambda.",
+      "distractores_detalle": {
         "A": "Poner las credenciales en el código es una mala práctica y no arregla la conexión de red.",
         "B": "Una IP elástica es pública y no resuelve la regla de red; la base de datos está en una subred privada.",
         "D": "Forzar otra rotación con rotate-secret repetiría el mismo error porque la Lambda sigue sin llegar a la base de datos."
       },
-      "regla": "Falla de rotación de Secrets Manager con 'Unable to log into database' si permisos y endpoint están bien -> abrir las reglas de los security groups entre la Lambda y la base de datos.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/secretsmanager/latest/userguide/troubleshoot_rotation.html#troubleshoot_rotation_setSecret",
@@ -515,13 +587,19 @@
         "D"
       ],
       "palabra_decisiva": "AssumeRole AccessDenied across accounts",
-      "explicacion": "Piensa en un edificio de oficinas con control de acceso: para que un empleado de una empresa entre a otra, se necesitan dos permisos. Primero, su propio gafete debe decir \"puedo pedir el pase de visitante de la empresa VISAYAS\" (el permiso sts:AssumeRole en tdLambdaRole). Segundo, la empresa VISAYAS debe tener una lista que diga \"acepto a tdLambdaRole\" (la política de confianza del rol destino). Si falta alguno de los dos, AssumeRole da AccessDenied. Por eso ganan estas dos revisiones.",
+      "explicacion": "🏠 Imaginalo: un edificio de oficinas con control de acceso. Para que un empleado de una empresa entre a otra hacen falta dos permisos. Su gafete debe decir que puede pedir el pase, y la otra empresa debe tener una lista que lo acepte.\n⚙️ Paso a paso:\n1. Si tdLambdaRole tiene el permiso sts:AssumeRole para el ARN de TDResourceAccessRole → la Lambda puede pedir ese rol (AWS IAM).\n2. Si la trust policy (lista de quién puede asumir el rol) del rol en VISAYAS nombra a tdLambdaRole como principal → la cuenta VISAYAS lo acepta (AWS IAM).\n3. Si falta cualquiera de los dos → AssumeRole da AccessDenied.\n4. Resultado → la Lambda asume el rol de la otra cuenta.\n✅ Por eso gana: D da el permiso de pedir el rol y A hace que el rol destino acepte a la Lambda.",
       "distractores": {
+        "B": "Si eliges esto → usas AWSLambdaBasicExecutionRole con AssumeRoleWithWebIdentity → no cumple porque esa acción es para identidades web y esa política solo da permisos de logs.",
+        "C": "⚠️ Trampa: Si eliges esto → revisas la Región del despliegue → no cumple porque IAM es global y los roles no dependen de la Región donde corre el código.",
+        "E": "Si eliges esto → restringes las acciones de tdLambdaRole → no cumple porque quitar permisos no ayuda a asumir otro rol."
+      },
+      "regla": "AssumeRole entre cuentas da AccessDenied → permiso sts:AssumeRole en el rol de origen + trust policy del rol destino que lo nombre.",
+      "explicacion_detalle": "Piensa en un edificio de oficinas con control de acceso: para que un empleado de una empresa entre a otra, se necesitan dos permisos. Primero, su propio gafete debe decir \"puedo pedir el pase de visitante de la empresa VISAYAS\" (el permiso sts:AssumeRole en tdLambdaRole). Segundo, la empresa VISAYAS debe tener una lista que diga \"acepto a tdLambdaRole\" (la política de confianza del rol destino). Si falta alguno de los dos, AssumeRole da AccessDenied. Por eso ganan estas dos revisiones.",
+      "distractores_detalle": {
         "B": "AssumeRoleWithWebIdentity es para identidades web, y la política AWSLambdaBasicExecutionRole solo da permisos para escribir logs.",
         "C": "IAM es global y los roles no dependen de la región donde corre el código.",
         "E": "Restringir las acciones del rol no ayuda a asumir otro rol; solo le quitaría permisos."
       },
-      "regla": "AssumeRole entre cuentas da AccessDenied -> permiso sts:AssumeRole en el rol de origen y la política de confianza del rol destino que lo nombre.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/tutorial_cross-account-with-roles.html",
@@ -554,13 +632,19 @@
         "A"
       ],
       "palabra_decisiva": "no one can delete or modify ... without affecting other IAM policies ... SCP at the root",
-      "explicacion": "Piensa en un grupo corporativo: el reglamento del holding (la SCP) prohíbe a todas las empresas hacer ciertas cosas, sin tocar nada más. Como FullAWSAccess ya permite todo, basta una regla de Deny que liste solo las acciones prohibidas, con Resource \"*\" para que valga en todos lados. Por eso gana la primera: un Deny con esas acciones y nada más. Las otras fallan porque ponen un Allow, que no prohíbe nada, o un NotAction, que prohíbe todo lo demás.",
+      "explicacion": "🏠 Imaginalo: un grupo corporativo. El reglamento del holding (la SCP) prohíbe a todas las empresas ciertas acciones, sin tocar nada más.\n⚙️ Paso a paso:\n1. Si FullAWSAccess ya permite todo → no hace falta otro Allow; solo falta prohibir lo que no se quiere (AWS Organizations).\n2. Si escribes una SCP con Effect Deny y listas solo las acciones de Inspector y WAF → esas acciones quedan prohibidas (AWS Organizations).\n3. Si pones Resource * y la SCP en la raíz → rige en todas las cuentas y recursos.\n4. Resultado → nadie borra evaluaciones de Inspector ni desactiva WAF, y lo demás sigue igual.\n✅ Por eso gana: es un Deny con esas acciones y nada más.",
       "distractores": {
+        "B": "Si eliges esto → pones ARN incompletos en Resource → no cumple porque no coinciden con los recursos reales y el Deny no se aplicaría.",
+        "C": "Si eliges esto → usas un Allow → no cumple porque una SCP con Allow no prohíbe nada y FullAWSAccess ya lo permite todo.",
+        "D": "⚠️ Trampa: Si eliges esto → usas NotAction → no cumple porque hace lo contrario: niega todo menos esas tres acciones."
+      },
+      "regla": "Prohibir acciones concretas en toda la organización sin tocar el resto → SCP Deny con Action y Resource * en la raíz.",
+      "explicacion_detalle": "Piensa en un grupo corporativo: el reglamento del holding (la SCP) prohíbe a todas las empresas hacer ciertas cosas, sin tocar nada más. Como FullAWSAccess ya permite todo, basta una regla de Deny que liste solo las acciones prohibidas, con Resource \"*\" para que valga en todos lados. Por eso gana la primera: un Deny con esas acciones y nada más. Las otras fallan porque ponen un Allow, que no prohíbe nada, o un NotAction, que prohíbe todo lo demás.",
+      "distractores_detalle": {
         "B": "Los ARN de Resource están incompletos y no coinciden con los recursos reales, así que el Deny no se aplicaría.",
         "C": "Una SCP con Allow no prohíbe nada; solo marca lo máximo que se puede permitir, y FullAWSAccess ya lo permite todo.",
         "D": "Trampa: NotAction hace lo contrario; niega todo menos esas tres acciones."
       },
-      "regla": "Prohibir acciones concretas en toda la organización sin tocar el resto -> SCP Deny con Action y Resource \"*\" en la raíz.",
       "estado": "actualizada",
       "nota_actualizacion": "Las acciones inspector:DeleteAssessmentTemplate y UpdateAssessmentTemplate son de Amazon Inspector Classic, que AWS retiró (el servicio actual es Amazon Inspector, sin plantillas de evaluación; POR CONFIRMAR la fecha en la documentación). Además wafv2:DisableWebACL no parece ser una acción real de WAFV2 (POR CONFIRMAR). Lo que se evalúa es la estructura de la SCP: Deny con Action y Resource \"*\".",
       "referencias": [
@@ -598,13 +682,19 @@
         "C"
       ],
       "palabra_decisiva": "retention of 12 months ... strict measures against any log alteration or deletion",
-      "explicacion": "Imagina la sala de control de una ciudad con una bodega de actas separada de las empresas: CloudTrail es quien escribe las actas de todas las cuentas y las deja en un bucket de S3 de la cuenta de seguridad. Para que nadie pueda borrar ni cambiar un acta durante 12 meses, el bucket usa S3 Object Lock en modo compliance, un candado que ni el administrador ni el usuario root pueden quitar antes de tiempo. Por eso ganan estas dos: una junta los logs en el lugar correcto y la otra los protege 12 meses.",
+      "explicacion": "🏠 Imaginalo: la sala de control de una ciudad con una bodega de actas separada de las empresas. CloudTrail escribe las actas y las deja en la bodega. Un candado impide alterarlas durante 12 meses.\n⚙️ Paso a paso:\n1. Si configuras trails de CloudTrail (registro de llamadas a la API) con destino un bucket de la cuenta de seguridad → los logs llegan a un solo lugar (CloudTrail).\n2. Si el bucket usa Object Lock compliance (candado que nadie quita antes de tiempo, ni root) con retención de 12 meses → ningún log se borra ni cambia (S3).\n3. Si la bucket policy permite PutObject desde la cuenta de administración → los trails pueden escribir en el bucket (Amazon S3).\n4. Resultado → logs centralizados y protegidos durante 12 meses.\n✅ Por eso gana: B junta los logs en la cuenta de seguridad y C los protege 12 meses con Object Lock compliance.",
       "distractores": {
+        "A": "Si eliges esto → usas CloudWatch Logs con retención de 365 días → no cumple porque no impide que alguien con permisos los modifique o los elimine antes.",
+        "D": "⚠️ Trampa: Si eliges esto → Object Lock en modo governance → no cumple porque usuarios con ciertos permisos pueden saltárselo; compliance no se puede saltar.",
+        "E": "Si eliges esto → usas FSx for Lustre con AWS Backup → no cumple porque es un sistema de archivos de alto rendimiento, no un lugar para logs de auditoría."
+      },
+      "regla": "Logs de varias cuentas que nadie pueda alterar ni borrar durante 12 meses → CloudTrail a un bucket de la cuenta de seguridad con S3 Object Lock en modo compliance.",
+      "explicacion_detalle": "Imagina la sala de control de una ciudad con una bodega de actas separada de las empresas: CloudTrail es quien escribe las actas de todas las cuentas y las deja en un bucket de S3 de la cuenta de seguridad. Para que nadie pueda borrar ni cambiar un acta durante 12 meses, el bucket usa S3 Object Lock en modo compliance, un candado que ni el administrador ni el usuario root pueden quitar antes de tiempo. Por eso ganan estas dos: una junta los logs en el lugar correcto y la otra los protege 12 meses.",
+      "distractores_detalle": {
         "A": "La retención de 365 días en CloudWatch Logs borra los logs a tiempo, pero no impide que alguien con permisos los modifique o los elimine antes.",
         "D": "El modo governance puede saltarse por usuarios con ciertos permisos, así que no cumple \"strict measures\"; compliance no se puede saltar.",
         "E": "FSx for Lustre es un sistema de archivos para cómputo de alto rendimiento, no un lugar para guardar logs de auditoría."
       },
-      "regla": "Logs de varias cuentas que nadie pueda alterar ni borrar durante 12 meses -> CloudTrail a un bucket de la cuenta de seguridad con S3 Object Lock en modo compliance.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/logging-with-S3.html",
@@ -637,13 +727,19 @@
         "C"
       ],
       "palabra_decisiva": "end-to-end encryption of all data in transit between the clients and the application",
-      "explicacion": "Piensa en un restaurante en hora pico: la puerta principal (el balanceador) tiene su candado TLS, pero si adentro el mesero entrega la comida por un pasillo abierto (hasta la instancia), no hay cifrado de extremo a extremo. Para cifrar todo el camino, el certificado debe estar en el balanceador y también instalado en las instancias. Un certificado de un tercero importado a ACM se asocia al ALB, y se instala en las instancias. Por eso gana: es la única opción que cifra los dos tramos, cliente a ALB y ALB a instancia.",
+      "explicacion": "🏠 Imaginalo: un restaurante en hora pico. La puerta principal (el balanceador) tiene su candado TLS. Pero si adentro la comida va por un pasillo abierto, no hay cifrado de extremo a extremo.\n⚙️ Paso a paso:\n1. Si importas a ACM (guarda certificados TLS) un certificado de un tercero y lo asocias al ALB → el tramo cliente a ALB va cifrado (AWS Certificate Manager).\n2. Si instalas el certificado también en las instancias EC2 → el tramo ALB a instancia va cifrado (Amazon EC2).\n3. Si entras por HTTPS y revisas el certificado en el navegador → confirmas que se usa.\n4. Resultado → todo el camino viaja cifrado.\n✅ Por eso gana: es la única que cifra los dos tramos, cliente a ALB y ALB a instancia.",
       "distractores": {
+        "A": "Si eliges esto → pides el certificado a IAM y lo exportas → no cumple porque IAM no emite certificados nuevos y no se exporta así para el ALB.",
+        "B": "⚠️ Trampa: Si eliges esto → guardas el certificado en Secrets Manager → no cumple porque guarda secretos y no emite ni asocia certificados al balanceador.",
+        "D": "Si eliges esto → creas una clave de KMS y la asocias al ALB → no cumple porque no es un certificado TLS y no cifra el tránsito."
+      },
+      "regla": "Cifrado de extremo a extremo con ALB → certificado en el ALB (por ACM) y también en las instancias.",
+      "explicacion_detalle": "Piensa en un restaurante en hora pico: la puerta principal (el balanceador) tiene su candado TLS, pero si adentro el mesero entrega la comida por un pasillo abierto (hasta la instancia), no hay cifrado de extremo a extremo. Para cifrar todo el camino, el certificado debe estar en el balanceador y también instalado en las instancias. Un certificado de un tercero importado a ACM se asocia al ALB, y se instala en las instancias. Por eso gana: es la única opción que cifra los dos tramos, cliente a ALB y ALB a instancia.",
+      "distractores_detalle": {
         "A": "IAM no emite certificados nuevos y no exportas el certificado de esa manera para el ALB.",
         "B": "Secrets Manager guarda secretos y no emite ni asocia certificados al balanceador.",
         "D": "Una clave de KMS no es un certificado TLS y no se asocia a un ALB para cifrar el tránsito."
       },
-      "regla": "Cifrado de extremo a extremo con ALB -> certificado en el ALB (por ACM) y también en las instancias.",
       "estado": "actualizada",
       "nota_actualizacion": "AWS anunció en 2025 certificados públicos de ACM exportables (POR CONFIRMAR en la documentación de ACM), con lo que ya no sería necesario importar uno de terceros para instalarlo en las instancias. La idea (cifrar en el ALB y hasta la instancia) no cambia.",
       "referencias": [
@@ -677,13 +773,19 @@
         "C"
       ],
       "palabra_decisiva": "credential report ... noncompliant after updates ... most likely cause",
-      "explicacion": "Piensa en una notaría con libro de actas: el reporte de credenciales de IAM es una foto de cómo estaban las credenciales en un momento, y el sistema solo toma una foto nueva cada 4 horas. Si pides el reporte antes, IAM te da la foto anterior. Esa foto vieja no refleja los cambios del consultor, y por eso los recursos aparecen como no conformes aunque ya estén corregidos. Por eso gana: la palabra decisiva es \"most likely\", y el límite de 4 horas explica el desfase.",
+      "explicacion": "🏠 Imaginalo: una notaría con libro de actas. El reporte de credenciales de IAM es una foto de cómo estaban las credenciales. El sistema solo toma una foto nueva cada 4 horas.\n⚙️ Paso a paso:\n1. Si pides GenerateCredentialReport antes de 4 horas desde el último → IAM te da el reporte anterior (AWS IAM).\n2. Si ese reporte es viejo → no refleja los cambios que hizo el consultor.\n3. Si las reglas de Config leen esa foto vieja → marcan recursos como no conformes aunque ya estén corregidos (AWS Config).\n4. Resultado → la causa más probable es que el reporte tenga menos de 4 horas.\n✅ Por eso gana: el límite de 4 horas explica el desfase entre los cambios y lo que ven las reglas.",
       "distractores": {
+        "A": "Si eliges esto → la frecuencia de las reglas es de 3 horas → no cumple porque solo retrasaría la evaluación y no explica por qué marca no conformes.",
+        "B": "⚠️ Trampa: Si eliges esto → falta el permiso GenerateCredentialReport → no cumple porque si faltara, la operación habría fallado con error y no habría reporte.",
+        "D": "Si eliges esto → falta el permiso ListAttachedGroupPolicies → no cumple porque lee políticas de grupo y no tiene que ver con el reporte de credenciales."
+      },
+      "regla": "Recursos no conformes justo después de cambiar IAM y generar el reporte de credenciales → el reporte solo se regenera cada 4 horas y puede ser el anterior.",
+      "explicacion_detalle": "Piensa en una notaría con libro de actas: el reporte de credenciales de IAM es una foto de cómo estaban las credenciales en un momento, y el sistema solo toma una foto nueva cada 4 horas. Si pides el reporte antes, IAM te da la foto anterior. Esa foto vieja no refleja los cambios del consultor, y por eso los recursos aparecen como no conformes aunque ya estén corregidos. Por eso gana: la palabra decisiva es \"most likely\", y el límite de 4 horas explica el desfase.",
+      "distractores_detalle": {
         "A": "Una frecuencia de 3 horas solo retrasaría la evaluación; no explica por qué marca no conformes a los recursos.",
         "B": "Si faltara el permiso, la operación habría fallado con error, no habría generado un reporte.",
         "D": "ListAttachedGroupPolicies es un permiso de lectura de políticas de grupo y no tiene que ver con el reporte de credenciales."
       },
-      "regla": "Recursos no conformes justo después de cambiar IAM y generar el reporte de credenciales -> el reporte solo se regenera cada 4 horas y puede ser el anterior.",
       "estado": "vigente",
       "nota_actualizacion": "Debatible: de las tres reglas de Config mencionadas, no todas dependen del reporte de credenciales; la respuesta de TD se basa en que IAM solo regenera ese reporte cada 4 horas.",
       "referencias": [
@@ -720,13 +822,19 @@
         "C"
       ],
       "palabra_decisiva": "accessible to customers over HTTPS ... SSH only from the security team",
-      "explicacion": "Piensa en un condominio cerrado: el security group es la puerta del departamento y tiene buena memoria, solo deja pasar a quien está en su lista. Los clientes entran por el puerto 443, que es HTTPS, desde cualquier lugar, porque es un servicio público. Para administrar, el puerto 22 (SSH) se deja solo para la red del equipo de seguridad. Por eso ganan estas dos reglas: abrir solo lo necesario, 443 para el público y 22 para quien administra.",
+      "explicacion": "🏠 Imaginalo: un condominio cerrado. El security group es la puerta del departamento: solo deja pasar a quien está en su lista. La lista debe llevar solo lo necesario.\n⚙️ Paso a paso:\n1. Si agregas una regla de entrada por el puerto 443 (HTTPS) desde 0.0.0.0/0 → los clientes de internet llegan al sistema con cifrado (Amazon VPC).\n2. Si agregas una regla de entrada por el puerto 22 (SSH) solo desde 192.168.2.0/24 → solo la red del equipo de seguridad administra por SSH (Amazon VPC).\n3. Si no abres el 80 ni el 3389 → no queda ninguna puerta de sobra.\n4. Resultado → servicio público por HTTPS y administración restringida.\n✅ Por eso gana: A abre SSH solo al equipo de seguridad y C abre HTTPS al público.",
       "distractores": {
+        "B": "Si eliges esto → abres el puerto 3389 → no cumple porque es RDP de Windows y las instancias son Linux.",
+        "D": "⚠️ Trampa: Si eliges esto → abres el puerto 80 al público → no cumple porque es HTTP sin cifrar y se pide HTTPS.",
+        "E": "Si eliges esto → abres el 443 solo desde 10.0.4.0/24 → no cumple porque deja fuera a los clientes de internet."
+      },
+      "regla": "Servicio público por HTTPS y administración restringida → 443 desde cualquier origen y SSH (22) solo desde la red autorizada.",
+      "explicacion_detalle": "Piensa en un condominio cerrado: el security group es la puerta del departamento y tiene buena memoria, solo deja pasar a quien está en su lista. Los clientes entran por el puerto 443, que es HTTPS, desde cualquier lugar, porque es un servicio público. Para administrar, el puerto 22 (SSH) se deja solo para la red del equipo de seguridad. Por eso ganan estas dos reglas: abrir solo lo necesario, 443 para el público y 22 para quien administra.",
+      "distractores_detalle": {
         "B": "El puerto 3389 es RDP de Windows y las instancias son Linux, así que no hace falta.",
         "D": "El puerto 80 es HTTP sin cifrar, y el requisito pide HTTPS.",
         "E": "El puerto 443 solo desde la subred de las propias instancias dejaría fuera a los clientes de internet."
       },
-      "regla": "Servicio público por HTTPS y administración restringida -> 443 desde cualquier origen y SSH (22) solo desde la red autorizada.",
       "estado": "vigente",
       "nota_actualizacion": "Debatible: el enunciado pide que el SSH llegue solo a través del bastion host, pero ninguna opción usa la subred o el security group del bastion como origen. TD elige la red del equipo de seguridad como la opción menos mala. En la práctica se permitiría el puerto 22 solo desde el security group del bastion.",
       "referencias": [
@@ -761,13 +869,19 @@
         "D"
       ],
       "palabra_decisiva": "CloudWatch agent running and configured ... not receiving logs",
-      "explicacion": "Piensa en una agencia de alquiler de carros: el carro (la instancia) tiene un mensajero (el agente) que ya está trabajando, pero no tiene gafete para entrar a la oficina que recibe los reportes (CloudWatch). Ese gafete es el rol IAM de la instancia, y la política CloudWatchAgentServerPolicy trae justo los permisos del agente para enviar logs y métricas. Por eso gana: el agente funciona y está bien configurado, entonces lo que falta es el permiso.",
+      "explicacion": "🏠 Imaginalo: una agencia de alquiler de carros. El carro (la instancia) lleva un mensajero (el agente) que ya trabaja, pero no tiene gafete para entrar a la oficina que recibe los reportes (CloudWatch).\n⚙️ Paso a paso:\n1. Si el agente corre y su configuración está bien → el fallo no es del agente ni de la configuración (agente de CloudWatch).\n2. Si la instancia no tiene permiso para enviar logs → CloudWatch rechaza lo que manda el agente (AWS IAM).\n3. Si adjuntas a la instancia un rol IAM con CloudWatchAgentServerPolicy (política con los permisos del agente) → el agente puede enviar logs y métricas (Amazon CloudWatch).\n4. Resultado → los logs de la aplicación llegan a CloudWatch.\n✅ Por eso gana: lo que falta es el permiso del rol de la instancia.",
       "distractores": {
+        "A": "Si eliges esto → cambias la trust policy para mandar logs a CloudTrail → no cumple porque la trust policy dice quién asume el rol, no qué puede hacer.",
+        "B": "Si eliges esto → cambias la trust policy y pasas los logs por S3 → no cumple porque la trust policy no da permiso de enviar logs.",
+        "C": "⚠️ Trampa: Si eliges esto → detienes e inicias el agente → no cumple porque reiniciar no arregla un permiso que falta."
+      },
+      "regla": "El agente de CloudWatch corre bien pero no llegan logs → revisar el rol IAM de la instancia: política CloudWatchAgentServerPolicy.",
+      "explicacion_detalle": "Piensa en una agencia de alquiler de carros: el carro (la instancia) tiene un mensajero (el agente) que ya está trabajando, pero no tiene gafete para entrar a la oficina que recibe los reportes (CloudWatch). Ese gafete es el rol IAM de la instancia, y la política CloudWatchAgentServerPolicy trae justo los permisos del agente para enviar logs y métricas. Por eso gana: el agente funciona y está bien configurado, entonces lo que falta es el permiso.",
+      "distractores_detalle": {
         "A": "La política de confianza dice quién puede asumir el rol, no qué puede hacer; CloudWatch no consume logs desde CloudTrail de esa forma.",
         "B": "La política de confianza no da permiso para enviar logs, y CloudWatch no ingiere logs de un bucket de esa forma.",
         "C": "Reiniciar el agente no arregla un permiso que falta."
       },
-      "regla": "El agente de CloudWatch corre bien pero no llegan logs -> revisar el rol IAM de la instancia: política CloudWatchAgentServerPolicy.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html",
@@ -799,13 +913,19 @@
         "A"
       ],
       "palabra_decisiva": "centralize ... normalize to OCSF ... SQL-based queries",
-      "explicacion": "Imagina una planta procesadora con cinta transportadora: las piezas llegan de distintas líneas en formatos distintos, y en la planta se reacomodan todas a un formato común antes de guardarlas. Amazon Security Lake es esa bodega de seguridad: junta logs de cuentas, de firewalls locales y de EKS, los normaliza a OCSF y los deja en tu cuenta. Con una cuenta de administrador delegado y Organizations se recogen todas las cuentas, y Athena permite consultarlos con SQL. Por eso gana: hace las tres cosas sin armar nada a mano.",
+      "explicacion": "🏠 Imaginalo: una planta procesadora con cinta transportadora. Las piezas llegan de líneas distintas, en formatos distintos. La planta las reacomoda a un formato común antes de guardarlas.\n⚙️ Paso a paso:\n1. Si configuras Security Lake (servicio que centraliza logs de seguridad) con una cuenta de administrador delegado → recoge los logs de las cuentas de la organización (Amazon Security Lake).\n2. Si agregas las fuentes (CloudTrail, firewalls locales, EKS) → las normaliza a OCSF, un formato estándar para eventos de seguridad (Amazon Security Lake).\n3. Si consultas con Athena (servicio que consulta datos con SQL) → analizas los logs normalizados con SQL (Amazon Athena).\n4. Resultado → un repositorio central, normalizado y consultable, sin armar nada a mano.\n✅ Por eso gana: hace las tres cosas con un servicio hecho para eso.",
       "distractores": {
+        "B": "Si eliges esto → usas GuardDuty, Lambda y QuickSight → no cumple porque es mucho trabajo a mano y GuardDuty solo cubre sus hallazgos, no firewalls ni EKS.",
+        "C": "⚠️ Trampa: Si eliges esto → usas Audit Manager → no cumple porque reúne evidencia de auditoría y no normaliza logs a OCSF.",
+        "D": "Si eliges esto → usas Glue y OpenSearch → no cumple porque exige mucho trabajo propio y no es un servicio hecho para OCSF."
+      },
+      "regla": "Centralizar y normalizar logs de seguridad a OCSF y consultarlos con SQL → Amazon Security Lake con administrador delegado + Athena.",
+      "explicacion_detalle": "Imagina una planta procesadora con cinta transportadora: las piezas llegan de distintas líneas en formatos distintos, y en la planta se reacomodan todas a un formato común antes de guardarlas. Amazon Security Lake es esa bodega de seguridad: junta logs de cuentas, de firewalls locales y de EKS, los normaliza a OCSF y los deja en tu cuenta. Con una cuenta de administrador delegado y Organizations se recogen todas las cuentas, y Athena permite consultarlos con SQL. Por eso gana: hace las tres cosas sin armar nada a mano.",
+      "distractores_detalle": {
         "B": "Armar Lambda y QuickSight a mano es mucho trabajo, y GuardDuty solo cubre sus propios hallazgos, no los firewalls ni EKS.",
         "C": "Audit Manager sirve para reunir evidencia de auditoría, no para normalizar logs a OCSF.",
         "D": "Glue y OpenSearch podrían hacerlo con mucho trabajo propio, pero no es un servicio ya hecho para OCSF y no da consultas SQL con Athena de forma directa."
       },
-      "regla": "Centralizar y normalizar logs de seguridad a OCSF y consultarlos con SQL -> Amazon Security Lake con administrador delegado y Athena.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/security-lake/latest/userguide/what-is-security-lake.html",
@@ -839,13 +959,19 @@
         "D"
       ],
       "palabra_decisiva": "intermittent authentication failures ... identity provider or AWS configurations",
-      "explicacion": "Piensa en un edificio con control de acceso: quien da el pase firmado es la recepción de otra empresa (el IdP SAML), y el edificio solo lo revisa en la puerta. Si el pase falla a veces, hay que mirar los dos registros: el de la recepción (los logs del IdP, para ver errores al emitir el token) y el de la puerta del edificio (CloudTrail, para ver qué solicitudes llegaron). Por eso gana esta opción: cruza los dos lados y así se sabe si el problema nace en el IdP o en AWS.",
+      "explicacion": "🏠 Imaginalo: un edificio con control de acceso. El pase firmado lo da la recepción de otra empresa (el IdP SAML) y el edificio solo lo revisa en la puerta. Si el pase falla a veces, hay que mirar los dos registros.\n⚙️ Paso a paso:\n1. Si analizas los logs del IdP SAML (el proveedor que emite el token de inicio de sesión) → ves si hubo errores al emitir el token (IdP SAML).\n2. Si revisas los logs de CloudTrail (registro de llamadas a la API de AWS) → ves qué solicitudes de acceso llegaron a AWS (AWS CloudTrail).\n3. Si comparas ambos registros → sabes de qué lado falla.\n4. Resultado → identificas si la causa raíz está en el IdP o en la configuración de AWS.\n✅ Por eso gana: es la única que cruza los dos lados del inicio de sesión.",
       "distractores": {
+        "A": "Si eliges esto → revisas métricas de CloudWatch y flow logs → no cumple porque muestran salud y tráfico de red, no por qué falla un inicio de sesión.",
+        "B": "Si eliges esto → usas el simulador de políticas y Trusted Advisor → no cumple porque el simulador evalúa permisos y la falla es de autenticación, antes de los permisos.",
+        "C": "⚠️ Trampa: Si eliges esto → usas AWS Config y GuardDuty → no cumple porque miden cumplimiento y amenazas, no explican por qué fallan los tokens SAML."
+      },
+      "regla": "Fallas de autenticación federada con un IdP SAML → revisar los logs del IdP (emisión de token) junto con CloudTrail (solicitudes de acceso).",
+      "explicacion_detalle": "Piensa en un edificio con control de acceso: quien da el pase firmado es la recepción de otra empresa (el IdP SAML), y el edificio solo lo revisa en la puerta. Si el pase falla a veces, hay que mirar los dos registros: el de la recepción (los logs del IdP, para ver errores al emitir el token) y el de la puerta del edificio (CloudTrail, para ver qué solicitudes llegaron). Por eso gana esta opción: cruza los dos lados y así se sabe si el problema nace en el IdP o en AWS.",
+      "distractores_detalle": {
         "A": "Las métricas y los flow logs muestran salud del servicio y tráfico de red, no por qué falla un inicio de sesión.",
         "B": "El simulador evalúa permisos de roles, pero el fallo es de autenticación, antes de llegar a los permisos.",
         "C": "Config y GuardDuty miden cumplimiento y amenazas; no explican por qué fallan los tokens SAML."
       },
-      "regla": "Fallas de autenticación federada con un IdP SAML -> revisar los logs del IdP (emisión de token) junto con CloudTrail (solicitudes de acceso).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html",
@@ -882,13 +1008,19 @@
         "D"
       ],
       "palabra_decisiva": "Insufficient delivery policy to s3 bucket ... AWS Config cannot write",
-      "explicacion": "Imagina una notaría que guarda sus actas en una bodega ajena. La bodega solo las recibe si su reglamento (la política del bucket) dice que el servicio config.amazonaws.com puede dejar actas, y si además le da los permisos concretos: dejar objetos (s3:PutObject*) y mirar quién tiene acceso (s3:GetBucketAcl). Como el error dice \"insufficient delivery policy\", falta ese permiso de entrega en el bucket. Por eso ganan estas dos: ambas arreglan el reglamento de la bodega.",
+      "explicacion": "🏠 Imaginalo: una notaría (AWS Config) guarda sus actas en una bodega ajena (el bucket). La bodega solo las recibe si su reglamento dice que la notaría puede dejarlas.\n⚙️ Paso a paso:\n1. Si el bucket td-demo no tiene permiso de entrega para AWS Config → Config no puede escribir y muestra \"Insufficient delivery policy\" (AWS Config).\n2. Si adjuntas una bucket policy con el principal de servicio config.amazonaws.com (la identidad con la que Config llama a S3) → S3 reconoce a AWS Config (Amazon S3).\n3. Si esa policy da s3:PutObject* (dejar objetos) y s3:GetBucketAcl (ver quién tiene acceso al bucket) → Config puede entregar snapshots y logs (Amazon S3).\n4. Resultado → la entrega de datos al bucket funciona.\n✅ Por eso gana: C da acceso al servicio y D da los permisos exactos de entrega, ambos en la bucket policy.",
       "distractores": {
+        "A": "Si eliges esto → pones el bucket en public-read-write → no cumple porque lo abre a todo Internet y no es la forma de dar acceso a un servicio.",
+        "B": "Si eliges esto → das config:ListDiscoveredResources al rol → no cumple porque sirve para listar recursos que Config ya descubrió, no para escribir en el bucket.",
+        "E": "⚠️ Trampa: Si eliges esto → adjuntas AmazonS3FullAccess al rol de Config → no cumple porque es demasiado amplio y lo que falta es la bucket policy de entrega."
+      },
+      "regla": "AWS Config no puede escribir en su bucket → bucket policy para config.amazonaws.com con s3:PutObject* y s3:GetBucketAcl.",
+      "explicacion_detalle": "Imagina una notaría que guarda sus actas en una bodega ajena. La bodega solo las recibe si su reglamento (la política del bucket) dice que el servicio config.amazonaws.com puede dejar actas, y si además le da los permisos concretos: dejar objetos (s3:PutObject*) y mirar quién tiene acceso (s3:GetBucketAcl). Como el error dice \"insufficient delivery policy\", falta ese permiso de entrega en el bucket. Por eso ganan estas dos: ambas arreglan el reglamento de la bodega.",
+      "distractores_detalle": {
         "A": "Trampa: abrir el bucket al público es peligroso y no es como se le da acceso a un servicio de AWS.",
         "B": "ListDiscoveredResources sirve para listar recursos que Config ya descubrió, no para escribir en el bucket.",
         "E": "Dar S3FullAccess es demasiado amplio, y lo que falta es la política de entrega en el bucket."
       },
-      "regla": "AWS Config no puede escribir en su bucket de S3 -> política del bucket para config.amazonaws.com con s3:PutObject* y s3:GetBucketAcl.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/config/latest/developerguide/s3-bucket-policy.html",
@@ -921,13 +1053,19 @@
         "D"
       ],
       "palabra_decisiva": "unauthorized login attempts ... Aurora MySQL ... LEAST effort",
-      "explicacion": "Piensa en la sala de control de una ciudad: para saber quién intentó entrar por la puerta de la base de datos, hay que encender el libro de visitas de esa puerta. En Aurora MySQL, ese libro es el registro de auditoría que se activa con el parámetro server_audit_logging y anota los inicios de sesión. Una Lambda puede revisar esas anotaciones y SNS manda el correo. Por eso gana: es la única opción que usa funciones integradas del motor para ver los inicios de sesión sin escribir scripts propios.",
+      "explicacion": "🏠 Imaginalo: la sala de control de una ciudad. Para saber quién intentó entrar por la puerta de la base de datos, hay que encender el libro de visitas de esa puerta.\n⚙️ Paso a paso:\n1. Si activas server_audit_logging en Aurora MySQL (registro de auditoría del motor) → anota los inicios de sesión, también los fallidos (Amazon Aurora).\n2. Si una Lambda procesa esos logs de auditoría → detecta los intentos no autorizados (AWS Lambda).\n3. Si la Lambda avisa por SNS (servicio que manda mensajes, como correos) → los interesados reciben el correo (Amazon SNS).\n4. Resultado → hay aviso por correo en cada intento no autorizado, sin scripts propios.\n✅ Por eso gana: usa funciones integradas del motor y solo agrega Lambda y SNS.",
       "distractores": {
+        "A": "Si eliges esto → usas AWS Config → no cumple porque revisa configuración, no los intentos de inicio de sesión dentro de la base de datos.",
+        "B": "⚠️ Trampa: Si eliges esto → usas CloudTrail y EventBridge → no cumple porque CloudTrail registra llamadas a la API de AWS, no los inicios de sesión dentro del motor.",
+        "C": "Si eliges esto → activas general_log y haces un script propio → no cumple porque es muy pesado y obliga a un script propio de análisis."
+      },
+      "regla": "Detectar intentos de login fallidos en Aurora MySQL con el menor esfuerzo → activar el audit log (server_audit_logging), procesarlo con Lambda y avisar con SNS.",
+      "explicacion_detalle": "Piensa en la sala de control de una ciudad: para saber quién intentó entrar por la puerta de la base de datos, hay que encender el libro de visitas de esa puerta. En Aurora MySQL, ese libro es el registro de auditoría que se activa con el parámetro server_audit_logging y anota los inicios de sesión. Una Lambda puede revisar esas anotaciones y SNS manda el correo. Por eso gana: es la única opción que usa funciones integradas del motor para ver los inicios de sesión sin escribir scripts propios.",
+      "distractores_detalle": {
         "A": "Config revisa configuración, no los intentos de inicio de sesión dentro de la base de datos.",
         "B": "CloudTrail registra llamadas a la API de AWS, no los inicios de sesión que pasan dentro del motor de la base de datos.",
         "C": "El general_log es muy pesado y obliga a hacer un script propio de análisis; es más trabajo."
       },
-      "regla": "Detectar intentos de login fallidos en Aurora MySQL con el menor esfuerzo -> activar el audit log (server_audit_logging), procesarlo con Lambda y avisar con SNS.",
       "estado": "vigente",
       "nota_actualizacion": "Debatible: si el log de auditoría se publica en CloudWatch Logs, un filtro de métrica con una alarma que avise por SNS evita escribir la Lambda. TD pide la Lambda.",
       "referencias": [
@@ -963,13 +1101,19 @@
         "C"
       ],
       "palabra_decisiva": "does not traverse the public internet ... Amazon S3 bucket ... multiple VPCs",
-      "explicacion": "Piensa en un condominio cerrado: para llegar a la bodega de casilleros (S3) sin salir a la calle, se construye un túnel privado directo desde el condominio a la bodega. Ese túnel es el Gateway VPC Endpoint de S3, y se anota en el mapa de rutas (la tabla de rutas) para que el tráfico a S3 vaya por él. Se crea uno en la VPC de cada cuenta. Por eso gana: el tráfico se queda dentro de la red de AWS y no hace falta internet ni NAT.",
+      "explicacion": "🏠 Imaginalo: un condominio cerrado. Para llegar a la bodega de casilleros (S3) sin salir a la calle, se construye un túnel privado directo.\n⚙️ Paso a paso:\n1. Si creas un Gateway VPC Endpoint de S3 (túnel privado y gratis a S3) en la VPC de cada cuenta → hay un camino privado hacia S3 (Amazon VPC).\n2. Si actualizas las tablas de rutas (el mapa de caminos de la VPC) → el tráfico hacia S3 va por el endpoint (Amazon VPC).\n3. Resultado → el tráfico se queda en la red de AWS, sin internet ni NAT.\n✅ Por eso gana: el tráfico nunca sale a internet y no hace falta NAT.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → usas un NAT gateway → no cumple porque saca el tráfico a internet para llegar a S3, justo lo que no se quiere.",
+        "B": "Si eliges esto → usas un interface endpoint de PrivateLink → no cumple porque también es privado, pero cuesta por hora y el gateway endpoint lo resuelve gratis.",
+        "D": "Si eliges esto → armas VPC peering → no cumple porque conecta VPC entre sí, pero S3 no es una VPC y por peering no se llega a S3."
+      },
+      "regla": "Acceso privado a S3 desde varias VPC de la misma Región sin pasar por internet → Gateway VPC Endpoint con rutas actualizadas en cada VPC.",
+      "explicacion_detalle": "Piensa en un condominio cerrado: para llegar a la bodega de casilleros (S3) sin salir a la calle, se construye un túnel privado directo desde el condominio a la bodega. Ese túnel es el Gateway VPC Endpoint de S3, y se anota en el mapa de rutas (la tabla de rutas) para que el tráfico a S3 vaya por él. Se crea uno en la VPC de cada cuenta. Por eso gana: el tráfico se queda dentro de la red de AWS y no hace falta internet ni NAT.",
+      "distractores_detalle": {
         "A": "Trampa: un NAT gateway saca el tráfico a internet para llegar a S3, que es justo lo que no se quiere.",
         "B": "Un interface endpoint de S3 también es privado, pero cuesta por hora y no hace falta cuando el gateway endpoint resuelve lo mismo gratis.",
         "D": "El peering conecta VPC entre sí, pero S3 no es una VPC y por peering no se llega a S3 en forma privada."
       },
-      "regla": "Acceso privado a S3 desde varias VPC en la misma región sin pasar por internet -> Gateway VPC Endpoint con rutas actualizadas en cada VPC.",
       "estado": "vigente",
       "nota_actualizacion": "Debatible: un interface endpoint de S3 (PrivateLink) también mantiene el tráfico privado. TD elige el gateway endpoint por ser gratuito y más simple dentro de la misma región.",
       "referencias": [
@@ -1003,13 +1147,19 @@
         "D"
       ],
       "palabra_decisiva": "first step ... enable Security Hub in the security account",
-      "explicacion": "Piensa en el cuerpo de seguridad de una ciudad: primero hay que abrir la oficina central antes de nombrarla jefa de las demás. Eso es activar Security Hub en la cuenta de seguridad. El orden completo es: 1) activarlo ahí, 2) designar esa cuenta como administradora, 3) activar Security Hub y GuardDuty en cada cuenta miembro con permisos de confianza, y 4) dar al administrador la capacidad de asumir los roles en las cuentas miembro. Por eso el primer paso es el que crea la oficina central.",
+      "explicacion": "🏠 Imaginalo: el cuerpo de seguridad de una ciudad. Primero se abre la oficina central y después se la nombra jefa de las demás.\n⚙️ Paso a paso:\n1. Si activas Security Hub (panel central de hallazgos) en la cuenta de seguridad → existe la oficina central (AWS Security Hub).\n2. Si después la designas administradora → puede ver las cuentas miembro (AWS Security Hub).\n3. Si luego activas Security Hub y GuardDuty en cada cuenta miembro con permisos de confianza → las cuentas miembro quedan listas (AWS IAM).\n4. Si al final el administrador puede asumir los roles en las cuentas miembro → los hallazgos empiezan a fluir.\n5. Resultado → el primer paso es el que crea la oficina central.\n✅ Por eso gana: D es el primero, porque sin oficina central no hay a quién nombrar administradora.",
       "distractores": {
+        "A": "Si eliges esto → das al administrador la capacidad de asumir roles → no cumple porque es el último paso y solo sirve cuando ya existen esos roles.",
+        "B": "⚠️ Trampa: Si eliges esto → activas los servicios en cada cuenta miembro → no cumple porque es el tercer paso: las cuentas miembro se preparan cuando ya hay administrador.",
+        "C": "Si eliges esto → designas la cuenta de seguridad como administradora → no cumple porque es el segundo paso: solo se puede después de activar Security Hub en esa cuenta."
+      },
+      "regla": "Centralizar hallazgos de GuardDuty en Security Hub con cuentas independientes → primero activar Security Hub en la cuenta de seguridad; luego designarla administradora.",
+      "explicacion_detalle": "Piensa en el cuerpo de seguridad de una ciudad: primero hay que abrir la oficina central antes de nombrarla jefa de las demás. Eso es activar Security Hub en la cuenta de seguridad. El orden completo es: 1) activarlo ahí, 2) designar esa cuenta como administradora, 3) activar Security Hub y GuardDuty en cada cuenta miembro con permisos de confianza, y 4) dar al administrador la capacidad de asumir los roles en las cuentas miembro. Por eso el primer paso es el que crea la oficina central.",
+      "distractores_detalle": {
         "A": "Es el último paso: solo tiene sentido cuando ya están los roles de las cuentas miembro.",
         "B": "Es el tercer paso: las cuentas miembro se preparan cuando ya existe un administrador.",
         "C": "Es el segundo paso: solo se puede designar administrador después de activar Security Hub en esa cuenta."
       },
-      "regla": "Centralizar hallazgos de GuardDuty en Security Hub con cuentas independientes -> primero activar Security Hub en la cuenta de seguridad; luego designarla administradora.",
       "estado": "actualizada",
       "nota_actualizacion": "Pregunta original de ordenar cuatro pasos (convertida a opción única: el primer paso). Orden según TD: 1 activar Security Hub en la cuenta de seguridad, 2 designarla administradora, 3 activar Security Hub y GuardDuty en las cuentas miembro con permisos de confianza, 4 dar al administrador la capacidad de asumir los roles. El producto se llama ahora AWS Security Hub CSPM junto a la nueva Security Hub (POR CONFIRMAR). Debatible: en cuentas independientes la unión suele hacerse por invitación y no por el flujo de roles que describe TD.",
       "referencias": [

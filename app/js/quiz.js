@@ -96,6 +96,10 @@ function htmlExplica(q, imagen, sel, v) {
     '<div class="analog"><h4>🏙️ ' + esc(imagen || imgsDe(q) || 'Explicacion') + '</h4>' + t(rl(q.exp)) + '</div>' +
     dis +
     (q.regla ? '<div class="rule">📌 ' + esc(rl(q.regla)) + '</div>' : '') +
+    // Explicacion anterior (mas larga) guardada al pasar la pregunta al formato facil: plegada, para quien quiera mas detalle
+    (q.det ? '<details class="det"><summary>📖 Más detalle</summary>' + t(rl(q.det)) +
+      (q.disd ? '<ul class="dis">' + Object.keys(q.disd).sort((a, b) => pos(a) - pos(b)).map(k => '<li><b>' + esc(v.mapa[k] || k) + ')</b> ' + esc(rl(q.disd[k])) + '</li>').join('') + '</ul>' : '') +
+      '</details>' : '') +
     (q.fuente && /^https?:/.test(q.fuente) ? '<div class="hint small">Fuente: <a href="' + esc(q.fuente) + '" target="_blank" rel="noopener">' + esc(q.fuente) + '</a></div>' : '');
 }
 // Recuadro discreto con lo que pensaste la ultima vez que fallaste esta pregunta (solo si hay razonamiento guardado)

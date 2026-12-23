@@ -34,13 +34,19 @@
         "C"
       ],
       "palabra_decisiva": "exfiltrate to an S3 bucket in another account ... without affecting other workloads",
-      "explicacion": "Piensa en un condominio cerrado: la garita (el proxy) deja salir a los vecinos, y un vecino tramposo podría mandar una caja a una bodega de otro dueño. La solución es darle a la aplicación un túnel privado directo a la bodega (el VPC Gateway endpoint) con una lista en la entrada del túnel que dice a qué bodegas y con qué credencial se puede pasar (la política del endpoint). Además, se le pide a la garita que ya no deje salir el tráfico hacia S3 por la calle pública (la configuración del proxy). Así el empleado no puede mandar la caja a otra cuenta y las demás cargas siguen funcionando.",
+      "explicacion": "🏠 Imaginalo: un condominio cerrado con una garita (el proxy) en la puerta. Un vecino tramposo podría mandar una caja a la bodega de otro dueño. Hace falta un túnel privado con lista de bodegas permitidas y que la garita no deje salir hacia S3.\n⚙️ Paso a paso:\n1. Si creas un Gateway endpoint (túnel privado a S3 dentro de tu VPC) → el tráfico hacia S3 ya no pasa por el proxy (VPC).\n2. Si le pones una endpoint policy (lista de lo que deja pasar el túnel) solo para tu usuario IAM y su bucket → nada va a otra cuenta (VPC endpoint).\n3. Si configuras el proxy para bloquear lo que sale hacia S3 → nadie usa la salida pública de la garita para llegar a S3 (servidor proxy).\n4. Resultado → el empleado no saca datos a un bucket ajeno y las otras cargas de la VPC siguen funcionando igual.\n✅ Por eso gana: B pone el túnel con su lista de permitidos y C cierra la salida por el proxy, sin tocar a las demás cargas.",
       "distractores": {
+        "A": "Si eliges esto → una NACL (filtro de red) en la subred del proxy bloquea S3 → no cumple porque corta S3 para todas las cargas del proxy.",
+        "D": "⚠️ Trampa: Si eliges esto → una NACL en la subred de la aplicación bloquea S3 → no cumple porque también corta el bucket legítimo que la aplicación necesita.",
+        "E": "Si eliges esto → la bucket policy acepta solo la IP privada → no cumple porque no controla un bucket de otra cuenta y S3 no ve IP privadas."
+      },
+      "regla": "Evitar que una instancia mande datos a un bucket de otra cuenta sin romper el resto → Gateway endpoint con endpoint policy + bloquear S3 en el proxy.",
+      "explicacion_detalle": "Piensa en un condominio cerrado: la garita (el proxy) deja salir a los vecinos, y un vecino tramposo podría mandar una caja a una bodega de otro dueño. La solución es darle a la aplicación un túnel privado directo a la bodega (el VPC Gateway endpoint) con una lista en la entrada del túnel que dice a qué bodegas y con qué credencial se puede pasar (la política del endpoint). Además, se le pide a la garita que ya no deje salir el tráfico hacia S3 por la calle pública (la configuración del proxy). Así el empleado no puede mandar la caja a otra cuenta y las demás cargas siguen funcionando.",
+      "distractores_detalle": {
         "A": "Una NACL en la subred del proxy corta S3 para todas las cargas que usan ese proxy, así que afecta a otros.",
         "D": "Una NACL en la subred de la aplicación bloquea todo S3, incluso el bucket legítimo que la aplicación necesita.",
         "E": "La política del bucket propio no controla un bucket de otra cuenta, y el tráfico a S3 no sale con la IP privada de la instancia."
       },
-      "regla": "Evitar que una instancia mande datos a un bucket de otra cuenta sin romper el resto -> VPC Gateway endpoint con política de endpoint y bloquear S3 en el proxy.",
       "estado": "vigente",
       "referencias": [
         "https://aws.amazon.com/premiumsupport/knowledge-center/iam-restrict-access-policy/",
@@ -73,13 +79,19 @@
         "C"
       ],
       "palabra_decisiva": "cryptographic erasure ... at least 7 days ... KMS custom key store",
-      "explicacion": "En una cerrajería, si tiras a la basura la única llave de una caja fuerte, nadie vuelve a abrirla: eso es el borrado criptográfico. En AWS KMS, las claves administradas por el cliente son las llaves que tú creas, y programar su eliminación (con espera mínima de 7 días) deja los datos cifrados con ellas ilegibles para siempre. Por eso esta opción gana: la palabra decisiva es \"cryptographic erasure\", y solo con una clave tuya puedes decidir cuándo destruirla.",
+      "explicacion": "🏠 Imaginalo: una cerrajería. Si tiras a la basura la única llave de una caja fuerte, nadie vuelve a abrirla. Eso es el borrado criptográfico: destruir la llave para que los datos queden ilegibles.\n⚙️ Paso a paso:\n1. Si cifras los datos con una customer managed key (clave de KMS que tú creas y controlas) → solo esa llave puede abrirlos (AWS KMS).\n2. Si, al acabar la retención, programas la eliminación de la llave (espera mínima de 7 días) → pasado ese plazo la llave se destruye (AWS KMS).\n3. Resultado → los datos cifrados quedan ilegibles para siempre, aunque el archivo siga existiendo.\n✅ Por eso gana: solo con una clave tuya decides cuándo destruirla, y eso es el borrado criptográfico.",
       "distractores": {
+        "A": "Si eliges esto → creas una clave HMAC → no cumple porque sirve para firmar y verificar mensajes, no para cifrar los datos de los pacientes.",
+        "B": "⚠️ Trampa: Si eliges esto → importas material de clave → no cumple porque no encaja con una clave del custom key store ni es lo que se pide.",
+        "D": "Si eliges esto → armas procedimientos break-glass (acceso de emergencia) al bucket → no cumple porque abre una puerta y no destruye ni vuelve ilegibles los datos."
+      },
+      "regla": "Borrado criptográfico de datos cifrados con KMS → clave administrada por el cliente y programar su eliminación.",
+      "explicacion_detalle": "En una cerrajería, si tiras a la basura la única llave de una caja fuerte, nadie vuelve a abrirla: eso es el borrado criptográfico. En AWS KMS, las claves administradas por el cliente son las llaves que tú creas, y programar su eliminación (con espera mínima de 7 días) deja los datos cifrados con ellas ilegibles para siempre. Por eso esta opción gana: la palabra decisiva es \"cryptographic erasure\", y solo con una clave tuya puedes decidir cuándo destruirla.",
+      "distractores_detalle": {
         "A": "Una clave HMAC sirve para firmar y verificar mensajes, no para cifrar los datos de los pacientes.",
         "B": "Importar material de clave no encaja con la clave creada en un custom key store, y no es lo que se pide para borrar.",
         "D": "Un acceso de emergencia al bucket abre una puerta, no destruye ni vuelve ilegibles los datos."
       },
-      "regla": "Borrado criptográfico de datos cifrados con KMS -> claves administradas por el cliente y programar su eliminación.",
       "estado": "vigente",
       "nota_actualizacion": "Debatible: la respuesta de TD es muy general. Lo que produce el borrado criptográfico es programar la eliminación de la clave administrada por el cliente (periodo de espera de 7 a 30 días), no el tipo de clave en sí.",
       "referencias": [
@@ -117,13 +129,19 @@
         "D"
       ],
       "palabra_decisiva": "Insufficient delivery policy to s3 bucket ... unable to write to bucket",
-      "explicacion": "Imagina una notaría que guarda sus actas en una bodega ajena. Para que la bodega las reciba, el reglamento de la bodega (la política del bucket) tiene que decir que la notaría, config.amazonaws.com, puede dejar actas. Además, quien configura la entrega necesita permiso para mirar quién tiene acceso (s3:GetBucketAcl) y para dejar objetos (s3:PutObject*). El error dice \"insufficient delivery policy\", o sea que falta permiso de entrega en el bucket, y estas dos revisiones atacan justo eso.",
+      "explicacion": "🏠 Imaginalo: una notaría (AWS Config) deja sus actas en una bodega ajena (el bucket). La bodega solo las recibe si su reglamento lo permite y quien entrega tiene permiso de dejar objetos.\n⚙️ Paso a paso:\n1. Si el bucket no deja entrar a AWS Config → Config no puede escribir y sale el error Insufficient delivery policy (AWS Config).\n2. Si la bucket policy permite al principal de servicio config.amazonaws.com (la identidad con la que Config llama a S3) → S3 reconoce a Config (Amazon S3).\n3. Si la entidad IAM tiene s3:GetBucketAcl (ver quién tiene acceso) y s3:PutObject* (dejar objetos) → Config puede entregar sus datos (Amazon S3).\n4. Resultado → la entrega al bucket funciona.\n✅ Por eso gana: C da acceso al servicio en la bucket policy y D da los permisos exactos de entrega.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → das config:PutDeliveryChannel (crear el canal de entrega) → no cumple porque falta el permiso de escribir en el bucket, no el canal.",
+        "B": "Si eliges esto → das BatchGetResourceConfig y GetResourceConfigHistory → no cumple porque sirven para leer configuraciones, no para entregarlas al bucket.",
+        "E": "Si eliges esto → creas una relación de confianza con config.amazonaws.com en un rol → no cumple porque el error habla de la política del bucket, no del rol."
+      },
+      "regla": "AWS Config no puede escribir en su bucket (insufficient delivery policy) → bucket policy para config.amazonaws.com + s3:GetBucketAcl y s3:PutObject*.",
+      "explicacion_detalle": "Imagina una notaría que guarda sus actas en una bodega ajena. Para que la bodega las reciba, el reglamento de la bodega (la política del bucket) tiene que decir que la notaría, config.amazonaws.com, puede dejar actas. Además, quien configura la entrega necesita permiso para mirar quién tiene acceso (s3:GetBucketAcl) y para dejar objetos (s3:PutObject*). El error dice \"insufficient delivery policy\", o sea que falta permiso de entrega en el bucket, y estas dos revisiones atacan justo eso.",
+      "distractores_detalle": {
         "A": "PutDeliveryChannel es para crear el canal de entrega, no el permiso de escritura que falta en el bucket.",
         "B": "BatchGetResourceConfig y GetResourceConfigHistory sirven para leer configuraciones, no para entregarlas al bucket.",
         "E": "La relación de confianza con config.amazonaws.com es de un rol, y el error habla de la política de entrega del bucket, no del rol."
       },
-      "regla": "AWS Config no puede escribir en su bucket (insufficient delivery policy) -> revisar la política del bucket para config.amazonaws.com y los permisos s3:GetBucketAcl y s3:PutObject*.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/config/latest/developerguide/s3-bucket-policy.html"
@@ -154,13 +172,19 @@
         "D"
       ],
       "palabra_decisiva": "review ... unused permissions ... last-accessed information",
-      "explicacion": "En un edificio de oficinas, el guardia puede revisar a cada empleado y ver qué llaves tiene y cuáles nunca ha usado; las que nunca usó se devuelven. En AWS, IAM Access Analyzer hace esa revisión: muestra la información de último acceso y señala los permisos sin usar. Por eso gana: la palabra decisiva es \"unused permissions\", y solo esta opción está hecha para ver qué permisos no se usan y quitarlos.",
+      "explicacion": "🏠 Imaginalo: un edificio de oficinas con control de acceso. El guardia revisa a cada empleado, ve qué llaves tiene y cuáles nunca usó. Las llaves sin uso se devuelven.\n⚙️ Paso a paso:\n1. Si usas IAM Access Analyzer (herramienta que revisa permisos) en tus usuarios → ve la información de último acceso, o sea cuándo se usó cada permiso (IAM Access Analyzer).\n2. Si un permiso no se usó en el periodo revisado → aparece señalado como permiso sin usar.\n3. Si quitas esos permisos → cada usuario queda solo con lo que realmente usa (IAM).\n4. Resultado → mínimo privilegio (solo los permisos necesarios) con la auditoría anual.\n✅ Por eso gana: es la opción hecha para mostrar qué permisos no se usan y quitarlos.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → usas CloudTrail (registro de llamadas a la API) → no cumple porque no da la lista de permisos sin usar; la armarías a mano.",
+        "B": "Si eliges esto → usas Trusted Advisor (revisor de buenas prácticas) → no cumple porque no analiza los permisos sin usar de cada usuario.",
+        "C": "Si eliges esto → usas AWS Config → no cumple porque registra cambios de configuración y no mide qué permisos se usan."
+      },
+      "regla": "Quitar permisos IAM que no se usan (mínimo privilegio) → IAM Access Analyzer con información de último acceso.",
+      "explicacion_detalle": "En un edificio de oficinas, el guardia puede revisar a cada empleado y ver qué llaves tiene y cuáles nunca ha usado; las que nunca usó se devuelven. En AWS, IAM Access Analyzer hace esa revisión: muestra la información de último acceso y señala los permisos sin usar. Por eso gana: la palabra decisiva es \"unused permissions\", y solo esta opción está hecha para ver qué permisos no se usan y quitarlos.",
+      "distractores_detalle": {
         "A": "CloudTrail registra lo que pasó, pero no te da la lista de permisos sin usar y tendrías que armarla a mano.",
         "B": "Trusted Advisor revisa buenas prácticas generales y no analiza los permisos sin usar de cada usuario.",
         "C": "Config registra cambios de configuración, no mide cuáles permisos se usan."
       },
-      "regla": "Quitar permisos IAM que no se usan (mínimo privilegio) -> IAM Access Analyzer con información de último acceso.",
       "estado": "vigente",
       "referencias": [
         "https://aws.amazon.com/iam/features/analyze-access/",
@@ -194,13 +218,19 @@
         "B"
       ],
       "palabra_decisiva": "which EC2 instances were launched using the compromised key pair",
-      "explicacion": "En una agencia de alquiler de carros, cada carro se entrega con una llave. Si te dicen que una llave se robó, le pides al registro de la agencia la lista de carros entregados con esa llave. En AWS, ese registro se consulta con describe-instances y el filtro key-name, que devuelve solo las instancias lanzadas con ese key pair en la región. Por eso gana: es la única opción que responde \"cuáles instancias\" directamente y sin tocar nada.",
+      "explicacion": "🏠 Imaginalo: una agencia de alquiler de carros. Si te dicen que una llave se robó, le pides al registro la lista de carros entregados con esa llave.\n⚙️ Paso a paso:\n1. Si un key pair (par de llaves para entrar por SSH a las instancias) se compromete → hay que saber qué instancias lo usan (Amazon EC2).\n2. Si corres aws ec2 describe-instances con el filtro key-name → EC2 devuelve solo las instancias lanzadas con ese key pair (AWS CLI).\n3. Si lo corres en la región de Ohio → ves las instancias de esa región.\n4. Resultado → tienes la lista exacta de instancias afectadas, sin tocar nada.\n✅ Por eso gana: es la única que responde cuáles instancias y solo lee, sin modificar nada.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → consultas los metadatos (169.254.169.254) por SSH → no cumple porque solo muestran datos de la instancia donde estás conectado, no de las demás.",
+        "C": "Si eliges esto → pides la huella con describe-key-pairs y se la mandas a Support → no cumple porque Support no busca las instancias; eso lo ves tú con describe-instances.",
+        "D": "Si eliges esto → creas un experimento de FIS (servicio que provoca fallos de prueba) → no cumple porque sirve para probar resiliencia, no para hacer inventario de instancias."
+      },
+      "regla": "Saber qué instancias EC2 usan un key pair comprometido → describe-instances con el filtro key-name (en la región correcta).",
+      "explicacion_detalle": "En una agencia de alquiler de carros, cada carro se entrega con una llave. Si te dicen que una llave se robó, le pides al registro de la agencia la lista de carros entregados con esa llave. En AWS, ese registro se consulta con describe-instances y el filtro key-name, que devuelve solo las instancias lanzadas con ese key pair en la región. Por eso gana: es la única opción que responde \"cuáles instancias\" directamente y sin tocar nada.",
+      "distractores_detalle": {
         "A": "Los metadatos solo muestran lo de la instancia donde estás conectado, no las demás instancias que usan esa llave.",
         "C": "describe-key-pairs da la huella de la llave, pero Support no te va a buscar las instancias; eso lo ves tú con describe-instances.",
         "D": "FIS sirve para provocar fallos en pruebas de resiliencia, no para hacer inventario de instancias."
       },
-      "regla": "Saber qué instancias EC2 usan un key pair comprometido -> describe-instances con el filtro key-name (en la región correcta).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/cli/latest/reference/ec2/describe-instances.html",
@@ -233,13 +263,19 @@
         "C"
       ],
       "palabra_decisiva": "neutralize the compromised access key ... prevent future similar incidents ... best practices",
-      "explicacion": "En la sala de urgencias, si un gafete de visitante fue robado, primero se anula del todo y luego a quien trabaja ahí se le da un gafete temporal propio, de los que vencen solos. En AWS, el gafete temporal es un rol IAM: la Lambda lo usa sin llevar ninguna clave guardada adentro. Por eso gana esta opción: elimina la clave robada, deja de depender de claves de larga duración y responde el reporte de abuso, que es lo que pide Trust & Safety.",
+      "explicacion": "🏠 Imaginalo: la sala de urgencias de un hospital. Si un gafete de visitante fue robado, se anula de inmediato. A quien trabaja allí se le da un gafete temporal propio, de los que vencen solos.\n⚙️ Paso a paso:\n1. Si eliminas la clave de acceso comprometida (llave de larga duración que no vence) → los atacantes pierden el acceso desde ya (IAM).\n2. Si creas un rol IAM (gafete temporal que vence solo) y se lo asignas a la Lambda → la función usa credenciales temporales y no guarda ninguna clave (AWS Lambda).\n3. Si respondes el reporte de abuso con estos pasos → Trust & Safety (equipo de AWS que recibe esos reportes) sabe que se corrigió.\n4. Resultado → clave neutralizada, sin claves de larga duración y reporte respondido.\n✅ Por eso gana: elimina la clave, cambia a un rol y contesta directo el reporte de abuso.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → guardas una clave nueva en Secrets Manager → no cumple porque sigue siendo de larga duración y no respondes el reporte directo.",
+        "B": "Si eliges esto → investigas con Detective y creas una clave nueva con rotación → no cumple porque vuelve a crear una clave estática, justo lo que hay que evitar.",
+        "D": "Si eliges esto → solo desactivas la clave y le das otra a la Lambda → no cumple porque la clave sigue existiendo y la nueva repite el riesgo."
+      },
+      "regla": "Clave de acceso IAM filtrada dentro de una Lambda → eliminarla, usar un rol IAM para la función y responder el reporte de abuso.",
+      "explicacion_detalle": "En la sala de urgencias, si un gafete de visitante fue robado, primero se anula del todo y luego a quien trabaja ahí se le da un gafete temporal propio, de los que vencen solos. En AWS, el gafete temporal es un rol IAM: la Lambda lo usa sin llevar ninguna clave guardada adentro. Por eso gana esta opción: elimina la clave robada, deja de depender de claves de larga duración y responde el reporte de abuso, que es lo que pide Trust & Safety.",
+      "distractores_detalle": {
         "A": "Trampa: guardar una clave nueva en Secrets Manager mejora el lugar donde vive, pero sigue siendo una clave de larga duración y no se responde directamente el reporte de abuso.",
         "B": "Investigar con Detective es buena idea, pero se vuelve a crear una clave estática, que es justo lo que no se debe repetir.",
         "D": "Solo desactivar no elimina la clave, y entregar una clave nueva a la Lambda repite el mismo riesgo en vez de usar un rol."
       },
-      "regla": "Clave de acceso IAM filtrada dentro de una Lambda -> eliminarla, usar un rol IAM para la función y responder el reporte de abuso.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/guardduty/latest/ug/compromised-creds.html",
@@ -279,13 +315,19 @@
         "F"
       ],
       "palabra_decisiva": "encrypted objects were not replicated ... unencrypted objects were",
-      "explicacion": "Piensa en una bodega de casilleros con un cerrajero: para mudar una caja sellada a otra bodega, el mensajero (el rol de replicación) necesita tres cosas. Primero, permiso para sacar la caja de la bodega de origen (s3:GetObjectVersionForReplication). Segundo, poder abrir el sello con la llave de origen (kms:Decrypt). Tercero, poder volver a sellarla con la llave del destino (kms:Encrypt). Como solo fallan los objetos cifrados, lo que falta son permisos de KMS: abrir con la llave de origen y sellar con la del destino.",
+      "explicacion": "🏠 Imaginalo: una bodega de casilleros con cerrajero. Para mudar una caja sellada, el mensajero (el rol IAM de replicación) la saca y abre el sello con la llave de origen. Luego la sella con la llave del destino.\n⚙️ Paso a paso:\n1. Si el rol tiene s3:GetObjectVersionForReplication → puede leer los objetos del bucket de origen para replicarlos (Amazon S3).\n2. Si el rol tiene kms:Decrypt en la clave de ap-southeast-1 → puede abrir los objetos cifrados del origen (AWS KMS).\n3. Si el rol tiene kms:Encrypt en la clave de ap-northeast-2 → puede cifrar la copia con la clave nueva del destino (AWS KMS).\n4. Resultado → los objetos con SSE-KMS (cifrado de S3 con llaves de KMS) también se replican.\n✅ Por eso gana: B saca los objetos, F los abre con la clave de origen y D los cifra con la clave del destino.",
       "distractores": {
+        "A": "Si eliges esto → replicas con la clave del origen → no cumple porque las claves de KMS son de una Región y el destino usa la clave nueva.",
+        "C": "⚠️ Trampa: Si eliges esto → das s3:GetObjectVersion → no cumple porque la replicación usa otra acción, la específica s3:GetObjectVersionForReplication.",
+        "E": "Si eliges esto → das kms:Encrypt en la clave de origen → no cumple porque el rol solo necesita abrir los objetos de origen, no cifrar con esa clave."
+      },
+      "regla": "Replicación S3 con objetos SSE-KMS que no se copian → GetObjectVersionForReplication + kms:Decrypt en la clave de origen + kms:Encrypt en la de destino.",
+      "explicacion_detalle": "Piensa en una bodega de casilleros con un cerrajero: para mudar una caja sellada a otra bodega, el mensajero (el rol de replicación) necesita tres cosas. Primero, permiso para sacar la caja de la bodega de origen (s3:GetObjectVersionForReplication). Segundo, poder abrir el sello con la llave de origen (kms:Decrypt). Tercero, poder volver a sellarla con la llave del destino (kms:Encrypt). Como solo fallan los objetos cifrados, lo que falta son permisos de KMS: abrir con la llave de origen y sellar con la del destino.",
+      "distractores_detalle": {
         "A": "Las claves de KMS son de una región, y en el destino se usa la clave nueva de ap-northeast-2, no la de origen.",
         "C": "s3:GetObjectVersion no es la acción que usa la replicación; se necesita la específica para replicación.",
         "E": "El rol solo abre los objetos de origen; no necesita cifrar con la clave de origen."
       },
-      "regla": "Replicación S3 con objetos SSE-KMS que no se copian -> rol con GetObjectVersionForReplication, kms:Decrypt en la clave de origen y kms:Encrypt en la clave de destino.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html",
@@ -319,13 +361,19 @@
         "A"
       ],
       "palabra_decisiva": "centrally enforce ... prevent the creation of noncompliant resources",
-      "explicacion": "Imagina un grupo corporativo con muchas empresas: el reglamento del holding (la SCP) prohíbe abrir una bodega o una tabla nueva que no use el candado aprobado. La llave maestra tiene además su propia lista de quién puede usarla (la política de clave de KMS). Con las dos piezas juntas se impide crear lo que no cumple y se controla quién usa la llave. Por eso gana: la palabra decisiva es \"prevent the creation\", y solo una SCP bloquea antes de crear, mientras que Config solo avisa después.",
+      "explicacion": "🏠 Imaginalo: una cerrajería con una llave maestra. La lista de la llave dice quién puede usarla. El reglamento del grupo de empresas prohíbe abrir bodegas o tablas sin ese candado.\n⚙️ Paso a paso:\n1. Si escribes la key policy (lista de quién usa la llave) con kms:Decrypt solo para S3, DynamoDB y Lambda → solo ellos usan la llave (AWS KMS).\n2. Si aplicas una SCP (techo de permisos de la organización) que niega crear buckets y tablas sin esa clave → se bloquea antes de crear (AWS Organizations).\n3. Resultado → todas las cuentas cifran con la misma clave y solo la usan quienes deben (mínimo privilegio).\n✅ Por eso gana: solo una SCP bloquea antes de crear, y la key policy limita quién usa la llave.",
       "distractores": {
+        "B": "Si eliges esto → pones una bucket policy y una SCP → no cumple porque falta la key policy que limita quién usa la llave.",
+        "C": "⚠️ Trampa: Si eliges esto → activas el cifrado y una regla de Config que alerta → no cumple porque Config avisa cuando el recurso ya existe, no lo impide.",
+        "D": "Si eliges esto → activas el cifrado y alertas con Config → no cumple porque no obliga a usar esa clave específica ni impide crear lo que no cumple."
+      },
+      "regla": "Imponer una clave KMS concreta en todas las cuentas y bloquear lo que no cumple → SCP preventiva + política de clave de mínimo privilegio.",
+      "explicacion_detalle": "Imagina un grupo corporativo con muchas empresas: el reglamento del holding (la SCP) prohíbe abrir una bodega o una tabla nueva que no use el candado aprobado. La llave maestra tiene además su propia lista de quién puede usarla (la política de clave de KMS). Con las dos piezas juntas se impide crear lo que no cumple y se controla quién usa la llave. Por eso gana: la palabra decisiva es \"prevent the creation\", y solo una SCP bloquea antes de crear, mientras que Config solo avisa después.",
+      "distractores_detalle": {
         "B": "La política del bucket solo cubre S3, bucket por bucket, y no se centraliza ni cubre DynamoDB.",
         "C": "Config solo avisa después de que el recurso ya existe, no impide crear recursos sin la clave.",
         "D": "Activar el cifrado y avisar con Config no obliga a usar esa clave específica ni impide crear lo que no cumple."
       },
-      "regla": "Imponer una clave KMS concreta en todas las cuentas y bloquear lo que no cumple -> SCP preventiva más política de clave de mínimo privilegio.",
       "estado": "vigente",
       "nota_actualizacion": "Debatible: la política de clave de la respuesta de TD menciona solo kms:Decrypt, y en la práctica S3 y DynamoDB también necesitan kms:GenerateDataKey y kms:Encrypt para cifrar. Se mantiene porque es la única opción que combina SCP preventiva con política de clave.",
       "referencias": [
@@ -361,13 +409,19 @@
         "C"
       ],
       "palabra_decisiva": "email service using Amazon SES to send ... TLS-encrypted",
-      "explicacion": "Piensa en una oficina de correos: SES es la ventanilla que envía las cartas, y las cartas salen con un sobre blindado (TLS) para que nadie las lea en el camino. El protocolo para enviar correo se llama SMTP, y el puerto 587 es uno de los que acepta SES para abrir una conexión que se convierte en cifrada (STARTTLS). Por eso gana esta pareja: lo que se pide es enviar campañas, y SMTP con el 587 es la forma de enviar con TLS.",
+      "explicacion": "🏠 Imaginalo: una cerrajería que le pone candado al sobre antes de mandarlo. El correo viaja con ese candado (TLS) para que nadie lo lea en el camino.\n⚙️ Paso a paso:\n1. Si quieres enviar campañas con Amazon SES → usas SMTP (el protocolo estándar para enviar correo) (Amazon SES).\n2. Si te conectas al endpoint SMTP por el puerto 587 → la conexión se vuelve cifrada con STARTTLS (Amazon SES).\n3. Resultado → las campañas salen cifradas con TLS.\n✅ Por eso gana: A es el protocolo para enviar correo y C es el puerto que abre la conexión cifrada.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas el puerto 143 → no cumple porque es de IMAP, que sirve para leer correo de un buzón y no para enviar campañas.",
+        "D": "Si eliges esto → usas POP3 → no cumple porque sirve para descargar correo recibido, no para enviarlo.",
+        "E": "Si eliges esto → usas el puerto 995 → no cumple porque es POP3 sobre TLS, también para leer correo y no para enviarlo."
+      },
+      "regla": "Enviar correo con Amazon SES cifrado con TLS → SMTP y un puerto SMTP como 587 (STARTTLS).",
+      "explicacion_detalle": "Piensa en una oficina de correos: SES es la ventanilla que envía las cartas, y las cartas salen con un sobre blindado (TLS) para que nadie las lea en el camino. El protocolo para enviar correo se llama SMTP, y el puerto 587 es uno de los que acepta SES para abrir una conexión que se convierte en cifrada (STARTTLS). Por eso gana esta pareja: lo que se pide es enviar campañas, y SMTP con el 587 es la forma de enviar con TLS.",
+      "distractores_detalle": {
         "B": "El puerto 143 es de IMAP, que sirve para leer correo de un buzón, no para enviar campañas.",
         "D": "POP3 sirve para descargar correo recibido, no para enviarlo.",
         "E": "El puerto 995 es de POP3 sobre TLS, también para leer correo y no para enviarlo."
       },
-      "regla": "Enviar correo con Amazon SES cifrado con TLS -> SMTP y un puerto SMTP como 587 (STARTTLS).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/ses/latest/DeveloperGuide/security.html",
@@ -400,13 +454,19 @@
         "D"
       ],
       "palabra_decisiva": "automatically analyze ... new member account ... MINIMAL complexity",
-      "explicacion": "Imagina el cuerpo de seguridad de una ciudad: el detective es Amazon GuardDuty, y nombras una oficina central (el administrador delegado) que manda sobre todas las empresas del grupo. Con el interruptor de auto-enable, cada empresa nueva llega ya con detective asignado, sin que nadie haga nada. Por eso gana esta opción: la palabra decisiva es \"minimal complexity\", y esta es la única que lo logra con una sola configuración, sin código ni servicios extra.",
+      "explicacion": "🏠 Imaginalo: el cuerpo de seguridad de la ciudad. El detective es GuardDuty. Una oficina central manda sobre todas las empresas del grupo, y cada empresa nueva llega ya con detective asignado.\n⚙️ Paso a paso:\n1. Si habilitas GuardDuty (servicio que busca actividad maliciosa) en us-east-1 → empieza a analizar cuentas (Amazon GuardDuty).\n2. Si designas la cuenta de seguridad como administrador delegado (cuenta que gestiona el servicio para toda la organización) → ve y administra todas las cuentas miembro (Amazon GuardDuty).\n3. Si activas auto-enable (activación automática) → cada cuenta nueva se analiza sin que nadie haga nada (Amazon GuardDuty).\n4. Resultado → detección en todas las cuentas con una sola configuración y sin código.\n✅ Por eso gana: logra la activación automática con una sola configuración, sin código ni servicios extra.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → habilitas Security Hub → no cumple porque reúne hallazgos de otros servicios y no analiza las cuentas para detectar amenazas.",
+        "B": "Si eliges esto → armas EventBridge y una Lambda para habilitar GuardDuty → no cumple porque es más complejo cuando el auto-enable ya lo hace solo.",
+        "C": "Si eliges esto → usas Control Tower con Account Factory Customization → no cumple porque es mucho más grande de lo necesario solo para activar GuardDuty."
+      },
+      "regla": "Detección de amenazas automática en cuentas nuevas con el mínimo esfuerzo → GuardDuty con administrador delegado y auto-enable.",
+      "explicacion_detalle": "Imagina el cuerpo de seguridad de una ciudad: el detective es Amazon GuardDuty, y nombras una oficina central (el administrador delegado) que manda sobre todas las empresas del grupo. Con el interruptor de auto-enable, cada empresa nueva llega ya con detective asignado, sin que nadie haga nada. Por eso gana esta opción: la palabra decisiva es \"minimal complexity\", y esta es la única que lo logra con una sola configuración, sin código ni servicios extra.",
+      "distractores_detalle": {
         "A": "Security Hub reúne hallazgos de otros servicios, pero no es el que analiza las cuentas para detectar amenazas.",
         "B": "Funciona, pero armar EventBridge y Lambda es más complejo cuando el auto-enable ya lo hace solo.",
         "C": "Control Tower es mucho más grande de lo que se necesita para solo activar GuardDuty en cuentas nuevas."
       },
-      "regla": "Detección de amenazas automática en cuentas nuevas con el mínimo esfuerzo -> GuardDuty con administrador delegado y auto-enable.",
       "estado": "vigente",
       "nota_actualizacion": "Variante de SCS-T1-10 (misma idea, otra región, otras opciones y enunciado distinto); no es el mismo texto, por eso se incluye.",
       "referencias": [
@@ -439,13 +499,19 @@
         "B"
       ],
       "palabra_decisiva": "SSH to the bastion using the corporate workstation ... apply security groups",
-      "explicacion": "Piensa en un condominio cerrado: el security group es la puerta de cada departamento y tiene buena memoria, solo deja pasar a quien está en su lista. El bastion es el departamento que recibe a los desarrolladores, así que su lista debe tener solo el rango de IP corporativo (puerto 22). El balanceador atiende a todo el público (80 y 443 desde cualquier origen), las instancias solo hablan con el balanceador (se referencia su security group) y la base de datos solo con las instancias y el bastion. Cada capa solo acepta a la capa de al lado, no a todo el mundo.",
+      "explicacion": "🏠 Imaginalo: un condominio cerrado donde cada departamento tiene su portero (el security group, firewall virtual que decide quién entra). Cada portero solo deja pasar a quien está en su lista. Cada capa solo recibe de la capa de al lado.\n⚙️ Paso a paso:\n1. Si td-sgBH acepta el puerto 22 solo desde el rango de IP corporativo → solo los desarrolladores, desde su estación, entran por SSH al bastion (security group).\n2. Si td-sgLB acepta 80 y 443 de cualquier origen y td-sgAPP solo de td-sgLB → el público llega al balanceador y las instancias solo hablan con él (Elastic Load Balancing).\n3. Si td-sgDB acepta el puerto 3306 solo desde td-sgAPP y td-sgBH → solo las instancias y el bastion llegan a la base de datos (Amazon RDS).\n4. Resultado → cada capa acepta únicamente a la capa de al lado.\n✅ Por eso gana: B es la única con SSH solo desde la IP corporativa y con la base de datos cerrada al balanceador.",
       "distractores": {
+        "A": "Si eliges esto → el bastion acepta SSH solo desde la VPC y la base de datos al balanceador → no cumple porque la estación corporativa queda fuera.",
+        "C": "⚠️ Trampa: Si eliges esto → las instancias aceptan 80 y 443 de cualquier origen → no cumple porque se salta el balanceador y las deja expuestas.",
+        "D": "Si eliges esto → el bastion acepta SSH solo desde la VPC → no cumple porque la estación corporativa está fuera de la VPC y no podría entrar."
+      },
+      "regla": "Cada capa recibe solo de la anterior por security group → SSH al bastion desde la IP corporativa, instancias desde el balanceador, base de datos desde instancias y bastion.",
+      "explicacion_detalle": "Piensa en un condominio cerrado: el security group es la puerta de cada departamento y tiene buena memoria, solo deja pasar a quien está en su lista. El bastion es el departamento que recibe a los desarrolladores, así que su lista debe tener solo el rango de IP corporativo (puerto 22). El balanceador atiende a todo el público (80 y 443 desde cualquier origen), las instancias solo hablan con el balanceador (se referencia su security group) y la base de datos solo con las instancias y el bastion. Cada capa solo acepta a la capa de al lado, no a todo el mundo.",
+      "distractores_detalle": {
         "A": "El bastion solo aceptaría tráfico desde la VPC, así que la estación corporativa, que está fuera, no podría entrar; además la base de datos no debe recibir tráfico del balanceador.",
         "C": "Trampa: dejar las instancias abiertas a cualquier origen salta el balanceador y las deja expuestas.",
         "D": "El bastion solo aceptaría tráfico desde dentro de la VPC, y la estación corporativa queda fuera."
       },
-      "regla": "Cada capa solo recibe de la capa anterior por su security group; el SSH al bastion solo desde la IP corporativa -> balanceador abierto al público, instancias desde el balanceador, base de datos desde instancias y bastion.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_SecurityGroups.html",
@@ -477,13 +543,19 @@
         "D"
       ],
       "palabra_decisiva": "man-in-the-middle ... CloudFront ... LEAST operational overhead",
-      "explicacion": "Piensa en una cadena de franquicias: antes de entregar cada producto al cliente, se le pega una etiqueta de seguridad. En CloudFront esas etiquetas son los encabezados de seguridad (como Strict-Transport-Security, que obliga al navegador a usar solo HTTPS). La política administrada SecurityHeadersPolicy ya trae el conjunto armado, solo hay que asociarla a la distribución. Por eso gana: la palabra decisiva es \"least operational overhead\", y no hay que programar ni crear nada.",
+      "explicacion": "🏠 Imaginalo: una cadena de franquicias. Antes de entregar cada producto, se le pega una etiqueta de seguridad que dice cómo debe tratarlo el cliente.\n⚙️ Paso a paso:\n1. Si CloudFront (la franquicia que reparte tu sitio) usa una response headers policy (encabezados que agrega a cada respuesta) → cada respuesta sale con etiquetas de seguridad (Amazon CloudFront).\n2. Si usas la política administrada SecurityHeadersPolicy, que ya trae el conjunto armado → incluye Strict-Transport-Security, que obliga al navegador a usar solo HTTPS (Amazon CloudFront).\n3. Si la asocias a la distribución → no programas ni armas nada a mano.\n4. Resultado → el navegador usa HTTPS, lo que frena los ataques de intermediario, con el menor esfuerzo.\n✅ Por eso gana: es la política ya hecha, sin código ni armado a mano.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → una CloudFront Function agrega los encabezados → no cumple porque hay que escribir y mantener código, y ya existe una política hecha.",
+        "B": "Si eliges esto → CORS-With-Preflight → no cumple porque sirve para permitir peticiones entre sitios (CORS), no para agregar encabezados de seguridad.",
+        "C": "Si eliges esto → AWS WAF con una política personalizada con X-XSS-Protection → no cumple porque WAF filtra solicitudes, y armarla a mano es más trabajo."
+      },
+      "regla": "Agregar encabezados de seguridad (HSTS, etc.) en CloudFront con el menor esfuerzo → política administrada SecurityHeadersPolicy.",
+      "explicacion_detalle": "Piensa en una cadena de franquicias: antes de entregar cada producto al cliente, se le pega una etiqueta de seguridad. En CloudFront esas etiquetas son los encabezados de seguridad (como Strict-Transport-Security, que obliga al navegador a usar solo HTTPS). La política administrada SecurityHeadersPolicy ya trae el conjunto armado, solo hay que asociarla a la distribución. Por eso gana: la palabra decisiva es \"least operational overhead\", y no hay que programar ni crear nada.",
+      "distractores_detalle": {
         "A": "Una función de CloudFront funciona, pero hay que escribir y mantener código; es más trabajo que usar una política ya hecha.",
         "B": "CORS-With-Preflight sirve para permitir peticiones entre sitios (CORS), no para agregar encabezados de seguridad.",
         "C": "WAF filtra solicitudes y no agrega encabezados; armar una política personalizada a mano es más trabajo y no cubre lo que pide la pregunta."
       },
-      "regla": "Agregar encabezados de seguridad (HSTS, etc.) en CloudFront con el menor esfuerzo -> política administrada SecurityHeadersPolicy.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-response-headers-policies.html#managed-response-headers-policies-security",
@@ -516,13 +588,19 @@
         "D"
       ],
       "palabra_decisiva": "manually verify the ID tokens and access tokens ... MOST secure",
-      "explicacion": "Un user pool de Cognito es como un club de socios: el carnet lleva un sello, y el portero comprueba el sello, que no esté vencido y que lo haya emitido este club. Leer el nombre del carnet no basta, porque cualquiera puede falsificar un carnet con un nombre bonito. La librería aws-jwt-verify hace todo: comprueba la firma con las claves públicas del user pool y revisa emisor, audiencia y vencimiento. Por eso gana: la palabra decisiva es \"most secure\", y es la única opción que verifica la firma además de las claims.",
+      "explicacion": "🏠 Imaginalo: un club de socios. El carnet lleva un sello. El portero revisa que el sello sea auténtico, que no esté vencido y que lo haya emitido este club. Leer el nombre del carnet no basta, porque cualquiera lo falsifica.\n⚙️ Paso a paso:\n1. Si usas el método verify de aws-jwt-verify (librería que verifica tokens de Cognito) → comprueba la firma del token con las claves públicas del user pool (Amazon Cognito).\n2. Si compara iss (emisor), aud (audiencia) y exp (vencimiento) → descarta tokens de otro emisor, de otra app o ya vencidos.\n3. Si tú revisas el sub (ID de usuario) del resultado → confirmas que es el usuario esperado.\n4. Resultado → los tokens manipulados o vencidos quedan descartados.\n✅ Por eso gana: es la única opción que verifica la firma además de los datos del token.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → llamas a GetUser y comparas el client_id → no cumple porque solo ve si el token sirve y no verifica la firma.",
+        "B": "Si eliges esto → decodificas el JWT y comparas sub, aud e iss → no cumple porque decodificar solo lee; sin verificar la firma no detectas un token manipulado.",
+        "C": "Si eliges esto → descargas la clave pública y buscas el Key ID → no cumple porque es un paso previo; falta verificar la firma y los datos."
+      },
+      "regla": "Verificar tokens de Cognito de forma segura → verificar la firma con las claves públicas del user pool y revisar iss, aud y exp (por ejemplo con aws-jwt-verify).",
+      "explicacion_detalle": "Un user pool de Cognito es como un club de socios: el carnet lleva un sello, y el portero comprueba el sello, que no esté vencido y que lo haya emitido este club. Leer el nombre del carnet no basta, porque cualquiera puede falsificar un carnet con un nombre bonito. La librería aws-jwt-verify hace todo: comprueba la firma con las claves públicas del user pool y revisa emisor, audiencia y vencimiento. Por eso gana: la palabra decisiva es \"most secure\", y es la única opción que verifica la firma además de las claims.",
+      "distractores_detalle": {
         "A": "GetUser solo confirma si el token sirve, y comparar el client_id no verifica la firma del token.",
         "B": "Decodificar un JWT solo lo lee; sin verificar la firma no se detecta un token manipulado.",
         "C": "Descargar la clave pública y buscar el Key ID es solo un paso previo; falta verificar la firma y las claims."
       },
-      "regla": "Verificar ID tokens y access tokens de Cognito de forma segura -> verificar la firma con las claves públicas del user pool y revisar iss, aud y exp (por ejemplo con aws-jwt-verify).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-with-identity-providers.html",
@@ -561,13 +639,19 @@
         "D"
       ],
       "palabra_decisiva": "credentials exposed in environment variables ... Fargate",
-      "explicacion": "Piensa en un puerto de carga: pegar la contraseña en un papel sobre el contenedor (la variable de entorno) la deja a la vista de todos. Lo correcto es guardarla en una caja fuerte, que en AWS es Secrets Manager, y dar al muelle un permiso (el rol de ejecución de la tarea) para ir a buscarla. La aplicación luego pide el secreto con GetSecretValue en el momento que lo necesita. Así las credenciales viajan cifradas, no quedan escritas a la vista y se pueden rotar.",
+      "explicacion": "🏠 Imaginalo: un puerto de carga. Pegar la contraseña en un papel sobre el contenedor (la variable de entorno) la deja a la vista. Hay que guardarla en una caja fuerte y darle al muelle permiso para ir a buscarla.\n⚙️ Paso a paso:\n1. Si guardas las credenciales como secretos en AWS Secrets Manager (la caja fuerte de secretos) → quedan cifradas y se pueden rotar (Secrets Manager).\n2. Si asignas un task execution role (rol que da permisos a la tarea de Fargate) con permiso para leer esos secretos → la tarea puede ir a buscarlos (AWS Fargate).\n3. Si la aplicación llama a GetSecretValue (API que entrega el secreto) → obtiene la credencial justo cuando la usa (Secrets Manager).\n4. Resultado → ya no hay credenciales a la vista en variables de entorno.\n✅ Por eso gana: B las guarda, C da el permiso a la tarea y D las pide al usarlas.",
       "distractores": {
+        "A": "Si eliges esto → usas un rol de la instancia de contenedor → no cumple porque eso es de ECS sobre EC2; en Fargate no hay instancias tuyas.",
+        "E": "⚠️ Trampa: Si eliges esto → entras por SSH y copias el secreto a una variable de entorno → no cumple porque Fargate no admite SSH y repites el problema.",
+        "F": "Si eliges esto → guardas un JSON en S3 → no cumple porque S3 no tiene rotación ni el manejo propio de un secreto."
+      },
+      "regla": "Credenciales expuestas en variables de entorno de Fargate → guardarlas en Secrets Manager y dar a la tarea un rol IAM para leerlas.",
+      "explicacion_detalle": "Piensa en un puerto de carga: pegar la contraseña en un papel sobre el contenedor (la variable de entorno) la deja a la vista de todos. Lo correcto es guardarla en una caja fuerte, que en AWS es Secrets Manager, y dar al muelle un permiso (el rol de ejecución de la tarea) para ir a buscarla. La aplicación luego pide el secreto con GetSecretValue en el momento que lo necesita. Así las credenciales viajan cifradas, no quedan escritas a la vista y se pueden rotar.",
+      "distractores_detalle": {
         "A": "El rol de la instancia de contenedor es de ECS sobre EC2; en Fargate no hay instancias tuyas.",
         "E": "Trampa: a Fargate no se entra por SSH, y escribir el secreto en una variable de entorno repite el problema original.",
         "F": "S3 no es un servicio para secretos: no tiene rotación ni el manejo propio de un secreto."
       },
-      "regla": "Credenciales expuestas en variables de entorno de Fargate -> guardarlas en Secrets Manager y dar a la tarea un rol IAM para leerlas.",
       "estado": "vigente",
       "nota_actualizacion": "Debatible: para llamar a GetSecretValue desde el código de la aplicación lo normal es el rol de la tarea (task role); el rol de ejecución (task execution role) se usa cuando ECS inyecta el secreto como variable desde la definición de la tarea. TD acepta el rol de ejecución.",
       "referencias": [
@@ -600,13 +684,19 @@
         "C"
       ],
       "palabra_decisiva": "AWS and on-premises servers ... up-to-date security patches ... compliance report",
-      "explicacion": "Imagina un laboratorio de sala limpia donde cada máquina debe tener sus vacunas al día y alguien lleva la lista de cuáles faltan. En AWS esa persona es Systems Manager Patch Manager: una política de parches dice qué instalar y cuándo, y el informe de cumplimiento muestra qué servidores están al día. Funciona igual con servidores en AWS y locales que tengan el agente de SSM. Por eso gana: es la única opción hecha para parchar y reportar cumplimiento en toda la flota, incluidos los servidores locales.",
+      "explicacion": "🏠 Imaginalo: un laboratorio de sala limpia donde cada máquina debe tener sus vacunas (los parches) al día. Alguien lleva la lista de las que faltan.\n⚙️ Paso a paso:\n1. Si creas una patch policy (regla que dice qué parches instalar y cuándo) en Systems Manager → Patch Manager parcha los servidores (AWS Systems Manager).\n2. Si los servidores tienen el agente de SSM, estén en AWS o en tu red local → todos entran en la política (SSM Agent).\n3. Si generas el informe de cumplimiento → ves qué servidores están al día y cuáles no (Patch Manager).\n4. Resultado → parches al día y reporte de cumplimiento para toda la flota.\n✅ Por eso gana: es la única hecha para parchar y reportar cumplimiento, también en servidores locales.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → usas License Manager → no cumple porque controla licencias de software, no parches de seguridad.",
+        "B": "Si eliges esto → usas Audit Manager y una regla de Config → no cumple porque no parchan, y redesplegar con una AMI no sirve en servidores locales.",
+        "D": "Si eliges esto → usas CloudTrail y una Lambda → no cumple porque CloudTrail registra llamadas a la API y no dice qué parches faltan."
+      },
+      "regla": "Parches al día y reporte de cumplimiento en servidores de AWS y locales → Systems Manager Patch Manager con patch policy e informe de cumplimiento.",
+      "explicacion_detalle": "Imagina un laboratorio de sala limpia donde cada máquina debe tener sus vacunas al día y alguien lleva la lista de cuáles faltan. En AWS esa persona es Systems Manager Patch Manager: una política de parches dice qué instalar y cuándo, y el informe de cumplimiento muestra qué servidores están al día. Funciona igual con servidores en AWS y locales que tengan el agente de SSM. Por eso gana: es la única opción hecha para parchar y reportar cumplimiento en toda la flota, incluidos los servidores locales.",
+      "distractores_detalle": {
         "A": "License Manager lleva el control de licencias de software, no de parches de seguridad.",
         "B": "Audit Manager y Config no parchan, y volver a desplegar con una AMI no se puede hacer con los servidores locales.",
         "D": "CloudTrail registra llamadas a la API, no dice qué parches faltan, y redesplegar no aplica a servidores locales."
       },
-      "regla": "Mantener parches al día y reportar cumplimiento en servidores de AWS y locales -> Systems Manager Patch Manager con patch policy e informe de cumplimiento.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager.html",
@@ -639,13 +729,19 @@
         "B"
       ],
       "palabra_decisiva": "CIS AWS Foundations Benchmarks ... automated compliance checks ... LEAST operational overhead",
-      "explicacion": "Piensa en una notaría con un libro de actas: Config es el que anota cómo está cada recurso, y Security Hub es el inspector que compara esas anotaciones con una lista de reglas conocida, como el estándar CIS. Primero se enciende Config para que registre todo, y luego se elige el estándar CIS en Security Hub, que ya trae las reglas y las evalúa solo. Por eso gana: es la forma más corta de tener las verificaciones CIS automáticas, sin escribir reglas a mano.",
+      "explicacion": "🏠 Imaginalo: una notaría con libro de actas. Config anota cómo está cada recurso. Security Hub es el inspector que compara esas notas con una lista de reglas, como la del estándar CIS (guía de buenas prácticas de seguridad).\n⚙️ Paso a paso:\n1. Si activas AWS Config y registras todos los recursos en todas las Regiones, incluidos los globales → Config anota cómo está cada recurso (AWS Config).\n2. Si habilitas Security Hub y eliges el estándar CIS AWS Foundations Benchmark → trae sus reglas ya armadas y las evalúa solo (AWS Security Hub).\n3. Resultado → verificaciones CIS automáticas y constantes, sin escribir reglas a mano.\n✅ Por eso gana: es la forma más corta de tener verificaciones CIS automáticas.",
       "distractores": {
+        "A": "Si eliges esto → activas Inspector con Security Hub → no cumple porque Inspector busca vulnerabilidades y sin Config el estándar CIS de Security Hub no evalúa.",
+        "C": "⚠️ Trampa: Si eliges esto → Inspector con el estándar FSBP → no cumple porque FSBP (buenas prácticas básicas de AWS) no es el CIS que se pidió.",
+        "D": "Si eliges esto → usas el conformance pack de CIS en Config → no cumple porque pierdes la vista central de Security Hub y lo administras a mano."
+      },
+      "regla": "Verificaciones CIS AWS Foundations automáticas con poco esfuerzo → AWS Config registrando todo + estándar CIS en Security Hub.",
+      "explicacion_detalle": "Piensa en una notaría con un libro de actas: Config es el que anota cómo está cada recurso, y Security Hub es el inspector que compara esas anotaciones con una lista de reglas conocida, como el estándar CIS. Primero se enciende Config para que registre todo, y luego se elige el estándar CIS en Security Hub, que ya trae las reglas y las evalúa solo. Por eso gana: es la forma más corta de tener las verificaciones CIS automáticas, sin escribir reglas a mano.",
+      "distractores_detalle": {
         "A": "Inspector escanea vulnerabilidades de instancias, imágenes y Lambda; no evalúa la configuración de la cuenta contra CIS, y sin Config el estándar de Security Hub no funciona.",
         "C": "Inspector no es para el estándar CIS de la cuenta, y el estándar FSBP no es el CIS que se pidió.",
         "D": "El conformance pack de CIS en Config funciona, pero se pierde la vista central y calificada de Security Hub y se administra a mano."
       },
-      "regla": "Verificaciones CIS AWS Foundations automáticas con poco esfuerzo -> AWS Config registrando todo y el estándar CIS habilitado en Security Hub.",
       "estado": "actualizada",
       "nota_actualizacion": "A fines de 2025 AWS renombró la parte de postura de seguridad como AWS Security Hub CSPM (existe una Security Hub nueva con hallazgos unificados); los estándares como CIS siguen ahí. POR CONFIRMAR el nombre exacto de la consola en la documentación antes de memorizarlo.",
       "referencias": [
@@ -680,13 +776,19 @@
         "D"
       ],
       "palabra_decisiva": "existing and future accounts ... at least one trail",
-      "explicacion": "Imagina un grupo corporativo con varias empresas: en vez de pedirle a cada una que lleve su propio libro de actas, el holding lleva un solo libro que anota lo de todas, incluidas las que se creen después. Ese libro es el organization trail de CloudTrail. Se crea o edita en la cuenta de administración y se aplica a toda la organización, así cada cuenta nueva ya queda cubierta. Por eso gana: la palabra decisiva es \"future accounts\", y solo el trail de organización las cubre sin hacer nada en cada cuenta.",
+      "explicacion": "🏠 Imaginalo: una sala de control de la ciudad. Una sola sala central ve las cámaras de todas las empresas del grupo, incluso las que se abran después.\n⚙️ Paso a paso:\n1. Si en la cuenta de administración editas el trail de CloudTrail (registro de llamadas a la API) para toda la organización → registra todas las cuentas miembro (AWS CloudTrail).\n2. Si lo aplicas a toda la organización → cada cuenta nueva queda cubierta sin hacer nada (AWS Organizations).\n3. Resultado → todas las cuentas, actuales y futuras, mandan sus logs al bucket central.\n✅ Por eso gana: solo el trail de la organización cubre las cuentas futuras sin tocar cada una.",
       "distractores": {
+        "A": "Si eliges esto → creas un trail a mano en cada cuenta → no cumple porque no cubre las cuentas futuras solo y es mucho trabajo.",
+        "B": "⚠️ Trampa: Si eliges esto → una regla de Config cloudtrail-enabled con aviso → no cumple porque solo detecta y avisa, no crea ningún trail.",
+        "C": "Si eliges esto → una SCP que niega borrar o detener trails → no cumple porque protege trails existentes pero no crea ninguno donde no existe."
+      },
+      "regla": "Asegurar un trail en cuentas existentes y futuras → organization trail desde la cuenta de administración.",
+      "explicacion_detalle": "Imagina un grupo corporativo con varias empresas: en vez de pedirle a cada una que lleve su propio libro de actas, el holding lleva un solo libro que anota lo de todas, incluidas las que se creen después. Ese libro es el organization trail de CloudTrail. Se crea o edita en la cuenta de administración y se aplica a toda la organización, así cada cuenta nueva ya queda cubierta. Por eso gana: la palabra decisiva es \"future accounts\", y solo el trail de organización las cubre sin hacer nada en cada cuenta.",
+      "distractores_detalle": {
         "A": "Crear el trail a mano en cada cuenta no cubre las futuras de forma automática y es mucho trabajo.",
         "B": "La regla de Config solo detecta y avisa; no crea ningún trail.",
         "C": "La SCP impide borrar o detener trails, pero no crea ninguno donde no existe."
       },
-      "regla": "Asegurar un trail en cuentas existentes y futuras de una organización -> organization trail creado desde la cuenta de administración.",
       "estado": "actualizada",
       "nota_actualizacion": "El examen dice 'cuenta maestra' (master); hoy se llama cuenta de administración (management account) y el trail de organización también puede crearse desde la cuenta de administrador delegado de CloudTrail.",
       "referencias": [
@@ -720,13 +822,19 @@
         "C"
       ],
       "palabra_decisiva": "before the Amazon VPC subnets are provisioned ... LEAST amount of effort",
-      "explicacion": "Piensa en una notaría: la evaluación proactiva de Config es preguntar a la notaría si un plano cumpliría el reglamento antes de construir, y la evaluación detectiva es revisar la obra ya terminada. Como la pregunta pide revisar antes de aprovisionar las subredes, se usa una regla administrada de Config con evaluación proactiva. Security Hub reúne los resultados en un solo lugar. Por eso gana: la palabra decisiva es \"before\", y no hay que programar nada.",
+      "explicacion": "🏠 Imaginalo: una notaría. La evaluación proactiva es preguntarle si un plano cumple el reglamento antes de construir. La detectiva es revisar la obra ya terminada.\n⚙️ Paso a paso:\n1. Si usas una regla administrada de Config (regla ya hecha por AWS) con evaluación proactiva → revisa la configuración antes de crear el recurso (AWS Config).\n2. Si la subred pedida asignaría IP públicas → la evaluación la marca como no cumple antes de aprovisionarla (AWS Config).\n3. Si usas Security Hub para ver los resultados → los hallazgos quedan en un solo lugar (AWS Security Hub).\n4. Resultado → hallazgos consolidados, sin programar nada y antes de que exista la subred.\n✅ Por eso gana: es la única regla ya hecha que evalúa antes de crear.",
       "distractores": {
+        "A": "Si eliges esto → armas Lambda y Step Functions → no cumple porque es más trabajo y no evalúa antes de crear la subred.",
+        "B": "⚠️ Trampa: Si eliges esto → usas la misma regla pero con evaluación detectiva → no cumple porque revisa recursos que ya existen, o sea llega tarde.",
+        "D": "Si eliges esto → una regla personalizada detectiva con Lambda → no cumple porque es más trabajo y además revisa después de crear."
+      },
+      "regla": "Revisar una configuración antes de crear el recurso con el menor esfuerzo → regla administrada de Config con evaluación proactiva + Security Hub.",
+      "explicacion_detalle": "Piensa en una notaría: la evaluación proactiva de Config es preguntar a la notaría si un plano cumpliría el reglamento antes de construir, y la evaluación detectiva es revisar la obra ya terminada. Como la pregunta pide revisar antes de aprovisionar las subredes, se usa una regla administrada de Config con evaluación proactiva. Security Hub reúne los resultados en un solo lugar. Por eso gana: la palabra decisiva es \"before\", y no hay que programar nada.",
+      "distractores_detalle": {
         "A": "Armar Lambda y Step Functions es más trabajo y no evalúa antes de crear la subred.",
         "B": "La evaluación detectiva revisa recursos que ya existen, así que llega tarde.",
         "D": "Una regla personalizada con Lambda es más trabajo y además es detectiva, o sea después de crear."
       },
-      "regla": "Revisar una configuración antes de crear el recurso con el menor esfuerzo -> regla administrada de Config con evaluación proactiva y Security Hub para consolidar.",
       "estado": "vigente",
       "nota_actualizacion": "Debatible: la evaluación proactiva no bloquea la creación; solo avisa si el recurso cumpliría. Para impedir de verdad se usan SCP o CloudFormation Hooks.",
       "referencias": [
@@ -760,13 +868,19 @@
         "B"
       ],
       "palabra_decisiva": "federated user ... federated-user/Bill ... bucket policy",
-      "explicacion": "Piensa en un edificio de oficinas: un usuario federado es un visitante con pase temporal, y en la lista de la puerta su nombre debe escribirse tal como aparece en el pase. Un visitante que sacó su pase con GetFederationToken aparece como arn:aws:sts::...:federated-user/Bill, y no como rol asumido ni como usuario IAM. La política de bucket con Deny sobre esa identidad le cierra solo esa bodega y no cambia ningún otro permiso suyo. Por eso gana: es la única que nombra la identidad correcta con un Deny acotado.",
+      "explicacion": "🏠 Imaginalo: un edificio de oficinas. Un usuario federado es un visitante con pase temporal. En la lista de la puerta su nombre se escribe tal como sale en el pase.\n⚙️ Paso a paso:\n1. Si Bill obtiene sus credenciales con GetFederationToken → su identidad es arn:aws:sts::cuenta:federated-user/Bill (AWS STS).\n2. Si la bucket policy pone un Deny sobre ese ARN con s3:* en el bucket → Bill pierde el acceso a ese bucket (Amazon S3).\n3. Si lo haces como un Deny en el bucket y no tocas sus políticas → sus demás permisos siguen igual.\n4. Resultado → Bill queda restringido solo en este bucket.\n✅ Por eso gana: es la única que nombra la identidad federada correcta con un Deny acotado.",
       "distractores": {
+        "A": "Si eliges esto → usas el formato assumed-role → no cumple porque es para roles asumidos y Bill obtiene sus credenciales con GetFederationToken.",
+        "C": "Si eliges esto → usas arn:aws:iam::cuenta:user/Bill → no cumple porque es un usuario IAM y el usuario federado tiene otra identidad.",
+        "D": "⚠️ Trampa: Si eliges esto → un Allow para toda la cuenta con una excepción → no cumple porque deja el bucket abierto y no es un Deny acotado."
+      },
+      "regla": "Restringir a un usuario federado en un bucket sin tocar sus otros permisos → Deny en la bucket policy con principal arn:aws:sts::cuenta:federated-user/nombre.",
+      "explicacion_detalle": "Piensa en un edificio de oficinas: un usuario federado es un visitante con pase temporal, y en la lista de la puerta su nombre debe escribirse tal como aparece en el pase. Un visitante que sacó su pase con GetFederationToken aparece como arn:aws:sts::...:federated-user/Bill, y no como rol asumido ni como usuario IAM. La política de bucket con Deny sobre esa identidad le cierra solo esa bodega y no cambia ningún otro permiso suyo. Por eso gana: es la única que nombra la identidad correcta con un Deny acotado.",
+      "distractores_detalle": {
         "A": "El formato assumed-role es para roles asumidos, y Bill obtiene sus credenciales con GetFederationToken, no asumiendo un rol.",
         "C": "Ese ARN es de un usuario IAM llamado Bill; el usuario federado tiene otra identidad (arn:aws:sts::...:federated-user/Bill).",
         "D": "Trampa: es un Allow para toda la cuenta con una excepción; deja la bodega demasiado abierta y no es el Deny acotado que se pide."
       },
-      "regla": "Restringir a un usuario federado (GetFederationToken) en un bucket sin tocar sus otros permisos -> Deny en la política del bucket con principal arn:aws:sts::cuenta:federated-user/nombre.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_getfederationtoken.html",
@@ -798,13 +912,19 @@
         "D"
       ],
       "palabra_decisiva": "key material must be expired automatically after 30 days",
-      "explicacion": "En una cerrajería, el interior de la cerradura (el material de clave) normalmente lo fabrica el cerrajero y dura lo que dure la cerradura. Si tú fabricas el interior en tu taller y se lo entregas (material de clave importado), puedes ponerle fecha de vencimiento: al llegar el día, KMS lo borra y la clave deja de servir. Por eso gana esta opción: la palabra decisiva es \"expired automatically\", y solo el material importado permite fijar una fecha de vencimiento.",
+      "explicacion": "🏠 Imaginalo: una cerrajería. El interior de la cerradura (el material de clave) normalmente lo fabrica el cerrajero y dura lo que dure la cerradura. Si lo fabricas tú y lo entregas, puedes ponerle fecha de vencimiento.\n⚙️ Paso a paso:\n1. Si creas una clave administrada por el cliente con material de clave importado (lo generas tú y lo subes) → KMS usa ese material (AWS KMS).\n2. Si fijas el vencimiento del material a 30 días → al llegar la fecha KMS lo borra y la clave deja de servir (AWS KMS).\n3. Resultado → el material de clave vence solo a los 30 días y los volúmenes EBS cifrados con él dejan de abrirse.\n✅ Por eso gana: solo el material importado permite fijar una fecha de vencimiento.",
       "distractores": {
+        "A": "Si eliges esto → usas una clave administrada de AWS → no cumple porque la maneja AWS y no puedes ponerle fecha de vencimiento al material.",
+        "B": "⚠️ Trampa: Si eliges esto → usas el AWS Encryption SDK → no cumple porque es una librería de cifrado y no hace vencer el material de KMS.",
+        "C": "Si eliges esto → usas material generado por KMS → no cumple porque no hay fecha de vencimiento que configurar para ese material."
+      },
+      "regla": "Material de clave que vence solo en una fecha fija → clave administrada por el cliente con material importado y fecha de vencimiento.",
+      "explicacion_detalle": "En una cerrajería, el interior de la cerradura (el material de clave) normalmente lo fabrica el cerrajero y dura lo que dure la cerradura. Si tú fabricas el interior en tu taller y se lo entregas (material de clave importado), puedes ponerle fecha de vencimiento: al llegar el día, KMS lo borra y la clave deja de servir. Por eso gana esta opción: la palabra decisiva es \"expired automatically\", y solo el material importado permite fijar una fecha de vencimiento.",
+      "distractores_detalle": {
         "A": "Las claves administradas de AWS las maneja AWS y no puedes ponerles una fecha de vencimiento del material.",
         "B": "El AWS Encryption SDK es una librería de cifrado del lado del cliente; no es lo que vence el material de clave de KMS.",
         "C": "Si KMS genera el material, no hay fecha de vencimiento que configurar para el material."
       },
-      "regla": "Material de clave que vence solo en una fecha fija -> clave administrada por el cliente con material importado y fecha de vencimiento.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/kms/latest/developerguide/importing-keys-delete-key-material.html",
@@ -840,13 +960,19 @@
         "E"
       ],
       "palabra_decisiva": "central repository ... secured against unauthorized modifications ... all accounts",
-      "explicacion": "Imagina un grupo corporativo con una sala de control: todas las empresas mandan sus actas a una sola bodega de actas, separada de las empresas, para que nadie pueda borrar las propias. Eso es el bucket de S3 en una cuenta de logging al que CloudTrail de cada cuenta puede escribir. Además, el trail de la organización junta todas las cuentas y la validación de integridad pone un sello firmado que delata cualquier hoja cambiada. Por eso ganan estas dos: una da el repositorio central y la otra da el trail de toda la organización con protección contra alteraciones.",
+      "explicacion": "🏠 Imaginalo: un grupo de empresas manda sus actas a una bodega aparte. Ninguna puede borrar las suyas y cada hoja lleva un sello que delata los cambios.\n⚙️ Paso a paso:\n1. Si creas un bucket en una cuenta de logging (cuenta aparte para registros) y autorizas a CloudTrail de las demás → todos los logs llegan a un solo lugar (S3).\n2. Si habilitas Organizations y creas un trail de la organización → CloudTrail (registro de llamadas a la API) cubre todas las cuentas con un solo trail.\n3. Si activas la validación de integridad de logs → CloudTrail firma un resumen cada hora y una hoja alterada ya no coincide con el sello (CloudTrail).\n4. Resultado → logs centrales, protegidos contra cambios y listos para que el SIEM (plataforma central de análisis de seguridad) los lea del bucket.\n✅ Por eso gana: C da el repositorio central y E da el trail de toda la organización con protección contra alteraciones.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → una SCP (techo de permisos de la organización) para habilitar CloudTrail → no cumple porque una SCP solo limita permisos, no enciende nada.",
+        "B": "Si eliges esto → Automated Forensics Orchestrator (herramienta que investiga actividad sospechosa) → no cumple porque analiza logs, pero no los centraliza ni los protege.",
+        "D": "Si eliges esto → server access logging del bucket → no cumple porque registra los accesos al bucket, no las llamadas a la API de las cuentas."
+      },
+      "regla": "CloudTrail de varias cuentas, central y protegido → bucket en cuenta de logging + trail de la organización con validación de integridad.",
+      "explicacion_detalle": "Imagina un grupo corporativo con una sala de control: todas las empresas mandan sus actas a una sola bodega de actas, separada de las empresas, para que nadie pueda borrar las propias. Eso es el bucket de S3 en una cuenta de logging al que CloudTrail de cada cuenta puede escribir. Además, el trail de la organización junta todas las cuentas y la validación de integridad pone un sello firmado que delata cualquier hoja cambiada. Por eso ganan estas dos: una da el repositorio central y la otra da el trail de toda la organización con protección contra alteraciones.",
+      "distractores_detalle": {
         "A": "Una SCP solo limita permisos, no habilita CloudTrail en las cuentas.",
         "B": "El orquestador forense analiza logs, pero no los centraliza ni los protege.",
         "D": "El server access logging registra los accesos al bucket, no las llamadas a la API de AWS de las cuentas."
       },
-      "regla": "Centralizar CloudTrail de varias cuentas, protegido contra alteraciones -> bucket en cuenta de logging y trail de organización con validación de integridad.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/enable-cloudtrail-logging-for-s3.html",
@@ -882,13 +1008,19 @@
         "E"
       ],
       "palabra_decisiva": "verified for authenticity ... Code signing enabled",
-      "explicacion": "Piensa en un taxi: la central solo acepta taxis con un sello de fábrica en la carrocería. En Lambda, ese sello se pone con AWS Signer, a partir de un perfil de firma. Primero se empaqueta el código en un archivo zip y se sube a S3, que es el formato que Signer firma. Después se firma con el perfil de Signer y Lambda revisa ese sello en cada despliegue. Por eso ganan estas dos: una prepara el paquete y la otra pone el sello que Lambda comprueba.",
+      "explicacion": "🏠 Imaginalo: un taxi. La central solo acepta taxis con un sello de fábrica en la carrocería. En Lambda, ese sello es la firma de código (code signing).\n⚙️ Paso a paso:\n1. Si empaquetas el código en un archivo zip y lo subes a S3 → queda en el formato que AWS Signer puede firmar (Amazon S3).\n2. Si firmas ese zip con un signing profile (perfil de firma) de AWS Signer → el paquete lleva el sello de que es auténtico (AWS Signer).\n3. Si despliegas con code signing habilitado → Lambda revisa el sello y rechaza el código manipulado (AWS Lambda).\n4. Resultado → solo corre código auténtico.\n✅ Por eso gana: E prepara el paquete zip y A pone el sello que Lambda comprueba.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → firmas a mano con una clave asimétrica de KMS → no cumple porque Lambda comprueba firmas de AWS Signer, no firmas hechas con KMS.",
+        "C": "Si eliges esto → empaquetas en una carpeta llamada lambda_handler → no cumple porque el paquete que se firma debe ser un archivo zip, no una carpeta.",
+        "D": "Si eliges esto → usas Amazon CodeGuru → no cumple porque busca vulnerabilidades en el código y no lo firma ni prueba su autenticidad."
+      },
+      "regla": "Asegurar que solo corra código auténtico en Lambda → empaquetar en zip en S3 y firmar con un perfil de AWS Signer.",
+      "explicacion_detalle": "Piensa en un taxi: la central solo acepta taxis con un sello de fábrica en la carrocería. En Lambda, ese sello se pone con AWS Signer, a partir de un perfil de firma. Primero se empaqueta el código en un archivo zip y se sube a S3, que es el formato que Signer firma. Después se firma con el perfil de Signer y Lambda revisa ese sello en cada despliegue. Por eso ganan estas dos: una prepara el paquete y la otra pone el sello que Lambda comprueba.",
+      "distractores_detalle": {
         "B": "Lambda comprueba firmas hechas con AWS Signer; firmar a mano con una clave de KMS no es lo que Lambda valida.",
         "C": "Una carpeta no es el formato que se firma; el paquete debe ser un archivo zip.",
         "D": "CodeGuru busca vulnerabilidades en el código, no lo firma ni prueba su autenticidad."
       },
-      "regla": "Asegurar que solo corra código auténtico en Lambda -> empaquetar en zip en S3 y firmar con un perfil de AWS Signer.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/lambda/latest/dg/configuration-codesigning.html",
@@ -921,13 +1053,19 @@
         "C"
       ],
       "palabra_decisiva": "private bucket becomes accessible over the internet",
-      "explicacion": "Piensa en una bodega de casilleros: un casillero que era privado y de pronto tiene la puerta abierta a la calle. GuardDuty S3 Protection tiene un tipo de hallazgo para cada cambio de este tipo, y el que dice \"Anonymous\" avisa que el bucket ahora puede ser abierto por cualquiera desde internet sin identificarse. Por eso gana: la palabra decisiva es \"accessible over the internet\", y esa es justo la idea de acceso anónimo.",
+      "explicacion": "🏠 Imaginalo: el cuerpo de seguridad de la ciudad. El detective (GuardDuty) tiene un aviso distinto para cada cambio. Uno dice que un casillero privado ahora tiene la puerta abierta a cualquiera de la calle.\n⚙️ Paso a paso:\n1. Si activas GuardDuty S3 Protection (vigilancia de GuardDuty sobre tus buckets) → GuardDuty vigila los cambios de acceso en los buckets (Amazon GuardDuty).\n2. Si un bucket privado pasa a aceptar peticiones de cualquiera sin identificarse (acceso anónimo) → GuardDuty genera el hallazgo Policy:S3/BucketAnonymousAccessGranted (Amazon GuardDuty).\n3. Resultado → te avisa justo cuando un bucket privado queda accesible desde internet.\n✅ Por eso gana: el hallazgo Anonymous es el que dice que cualquiera, desde internet, puede entrar sin identificarse.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → BucketPublicAccessGranted → no cumple porque suena parecido, pero el acceso anónimo desde internet lo describe el hallazgo que dice Anonymous.",
+        "B": "Si eliges esto → AccountBlockPublicAccessDisabled → no cumple porque avisa que se apagó el bloqueo de acceso público de la cuenta, no que un bucket ya sea accesible.",
+        "D": "Si eliges esto → BucketBlockPublicAccessDisabled → no cumple porque avisa que se apagó el bloqueo del bucket, un paso previo y no el acceso en sí."
+      },
+      "regla": "Detectar con GuardDuty que un bucket privado quedó accesible desde internet → Policy:S3/BucketAnonymousAccessGranted.",
+      "explicacion_detalle": "Piensa en una bodega de casilleros: un casillero que era privado y de pronto tiene la puerta abierta a la calle. GuardDuty S3 Protection tiene un tipo de hallazgo para cada cambio de este tipo, y el que dice \"Anonymous\" avisa que el bucket ahora puede ser abierto por cualquiera desde internet sin identificarse. Por eso gana: la palabra decisiva es \"accessible over the internet\", y esa es justo la idea de acceso anónimo.",
+      "distractores_detalle": {
         "A": "Trampa: el nombre suena a lo mismo, pero el hallazgo que describe el acceso anónimo desde internet es el que dice \"Anonymous\".",
         "B": "Avisa que se apagó el bloqueo de acceso público de la cuenta, no que el bucket ya sea accesible.",
         "D": "Avisa que se apagó el bloqueo de acceso público del bucket, que es un paso previo, no el acceso en sí."
       },
-      "regla": "Detectar que un bucket privado quedó accesible desde internet con GuardDuty -> Policy:S3/BucketAnonymousAccessGranted.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_finding-types-s3.html#policy-s3-bucketanonymousaccessgranted",
@@ -959,13 +1097,19 @@
         "D"
       ],
       "palabra_decisiva": "reduce false positives ... mining activities ... reduce management overhead",
-      "explicacion": "Piensa en el cuerpo de seguridad de una ciudad: si una fábrica autorizada hace mucho ruido, el detective deja de investigar cada vez que suena, porque le dejas una nota que dice que ese aviso se archiva solo. Esa nota es la regla de supresión de GuardDuty. Se etiqueta Mining a las instancias legítimas y la regla archiva solo los hallazgos de ese tipo con esa etiqueta. Por eso gana: la etiqueta cubre instancias nuevas sin tocar la regla, y no hay que escribir código.",
+      "explicacion": "🏠 Imaginalo: el cuerpo de seguridad de la ciudad. Si una fábrica autorizada hace mucho ruido, el detective deja una nota: ese aviso se archiva solo.\n⚙️ Paso a paso:\n1. Si etiquetas con Mining las instancias EC2 de minería legítimas → quedan identificadas (Amazon EC2).\n2. Si creas una suppression rule (regla de supresión que archiva hallazgos sola) → GuardDuty archiva los hallazgos que cumplan el filtro (Amazon GuardDuty).\n3. Si filtras por el tipo CryptoCurrency:EC2/BitcoinTool.B!DNS y por la etiqueta Mining → solo se silencia ese tipo en esas instancias.\n4. Resultado → menos falsos positivos y menos trabajo, y las instancias nuevas con la etiqueta quedan cubiertas.\n✅ Por eso gana: la etiqueta cubre instancias nuevas sin tocar la regla y no hay que escribir código.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → suprimes filtrando por ID de instancia → no cumple porque hay que actualizar la regla con cada instancia nueva, y da más trabajo.",
+        "B": "Si eliges esto → etiquetas y armas EventBridge con Lambda → no cumple porque GuardDuty sigue generando los hallazgos y armas más trabajo.",
+        "C": "Si eliges esto → aíslas instancias por el hallazgo MaliciousFile → no cumple porque es otro tipo de hallazgo y no reduce los falsos positivos de minería."
+      },
+      "regla": "Muchos falsos positivos de GuardDuty de una fuente autorizada → regla de supresión filtrando por tipo de hallazgo y por etiqueta de instancia.",
+      "explicacion_detalle": "Piensa en el cuerpo de seguridad de una ciudad: si una fábrica autorizada hace mucho ruido, el detective deja de investigar cada vez que suena, porque le dejas una nota que dice que ese aviso se archiva solo. Esa nota es la regla de supresión de GuardDuty. Se etiqueta Mining a las instancias legítimas y la regla archiva solo los hallazgos de ese tipo con esa etiqueta. Por eso gana: la etiqueta cubre instancias nuevas sin tocar la regla, y no hay que escribir código.",
+      "distractores_detalle": {
         "A": "Filtrar por ID de instancia obliga a actualizar la regla cada vez que hay una instancia nueva; da más trabajo.",
         "B": "Sigue generando los hallazgos y encima hay que armar EventBridge y Lambda; no reduce los falsos positivos ni el trabajo.",
         "C": "Aislar instancias por otro tipo de hallazgo no tiene nada que ver con los falsos positivos de minería."
       },
-      "regla": "Muchos falsos positivos de GuardDuty de una fuente autorizada -> regla de supresión filtrando por tipo de hallazgo y por etiqueta de instancia.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html",
@@ -999,13 +1143,19 @@
         "A"
       ],
       "palabra_decisiva": "log all DNS traffic ... query the requested DNS name ... source IP address",
-      "explicacion": "Imagina la sala de control de una ciudad que anota cada llamada telefónica: quién llamó y a qué número. En una VPC, Route 53 Resolver es la central que responde las consultas DNS, y su registro de consultas anota el nombre pedido y la IP de origen. Se envía a CloudWatch Logs y ahí se consulta con Logs Insights. Por eso gana: el registro de consultas de Resolver es la fuente hecha para esto y trae justo los dos datos que se piden.",
+      "explicacion": "🏠 Imaginalo: la sala de control de una ciudad que anota cada llamada: quién llamó y a qué número. En la VPC, Route 53 Resolver es la central que responde las consultas DNS (traducen un nombre a una IP).\n⚙️ Paso a paso:\n1. Si activas el query logging (registro de consultas) de Resolver en tus VPC → cada consulta DNS anota el nombre pedido y la IP de origen (Route 53).\n2. Si envías esos logs a CloudWatch Logs → quedan guardados y se pueden buscar (Amazon CloudWatch Logs).\n3. Si los consultas con Logs Insights (buscador de logs) → filtras por nombre DNS o por IP de origen (CloudWatch Logs Insights).\n4. Resultado → todo el tráfico DNS de la VPC queda registrado y consultable.\n✅ Por eso gana: es la fuente hecha para esto y trae justo los dos datos que se piden.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → mandas flow logs a OpenSearch → no cumple porque los flow logs guardan IP y puertos, pero no el nombre DNS que se consultó.",
+        "C": "Si eliges esto → usas Traffic Mirroring hacia CloudWatch Logs → no cumple porque no envía a CloudWatch Logs y es una solución mucho más pesada.",
+        "D": "Si eliges esto → activas un registro DNS en la VPN → no cumple porque la VPN no tiene esa función; el DNS se registra en Route 53 Resolver."
+      },
+      "regla": "Registrar y consultar el nombre DNS y la IP de origen de las consultas desde una VPC → query logging de Route 53 Resolver hacia CloudWatch Logs y Logs Insights.",
+      "explicacion_detalle": "Imagina la sala de control de una ciudad que anota cada llamada telefónica: quién llamó y a qué número. En una VPC, Route 53 Resolver es la central que responde las consultas DNS, y su registro de consultas anota el nombre pedido y la IP de origen. Se envía a CloudWatch Logs y ahí se consulta con Logs Insights. Por eso gana: el registro de consultas de Resolver es la fuente hecha para esto y trae justo los dos datos que se piden.",
+      "distractores_detalle": {
         "B": "Los flow logs guardan IPs y puertos, pero no el nombre DNS que se consultó.",
         "C": "Traffic Mirroring no envía a CloudWatch Logs (su destino es una interfaz o un balanceador) y es una solución mucho más pesada.",
         "D": "La VPN no tiene una función de registro DNS; el DNS se registra en Route 53 Resolver."
       },
-      "regla": "Registrar y consultar el nombre DNS y la IP de origen de las consultas desde una VPC -> query logging de Route 53 Resolver hacia CloudWatch Logs y Logs Insights.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-query-logs.html",
@@ -1038,13 +1188,19 @@
         "A"
       ],
       "palabra_decisiva": "DDoS testing ... violate the AWS Customer Agreement ... adhering to the terms",
-      "explicacion": "En un castillo, un simulacro de asedio no lo organiza cualquiera: si lo hace alguien sin permiso, puede parecer un ataque de verdad. AWS solo acepta las pruebas de DDoS que hace un socio autorizado del programa APN (AWS Partner Network), con reglas claras. Por eso gana esta opción: la palabra decisiva es \"adhering to the terms\", y es la única que cumple el acuerdo. Las otras opciones usan herramientas que no simulan DDoS y seguirían violando las reglas.",
+      "explicacion": "🏠 Imaginalo: un castillo. Un simulacro de asedio no lo organiza cualquiera: si lo hace alguien sin permiso, puede parecer un ataque de verdad.\n⚙️ Paso a paso:\n1. Si pruebas un DDoS por tu cuenta → violas el Acuerdo de Cliente de AWS (las reglas de uso del servicio).\n2. Si contratas a un APN Partner (socio autorizado del programa AWS Partner Network) → él hace la simulación con reglas claras y permitidas.\n3. Si la simulación pasa por AWS Shield Advanced (protección contra DDoS) → ves cómo responde, sin romper el acuerdo (AWS Shield Advanced).\n4. Resultado → pruebas el servicio cumpliendo los términos.\n✅ Por eso gana: es la única opción que respeta el acuerdo.",
       "distractores": {
+        "B": "Si eliges esto → usas Inspector, Instance Connect y Automation → no cumple porque no sirven para simular DDoS y hacerlo por tu cuenta sigue violando el acuerdo.",
+        "C": "⚠️ Trampa: Si eliges esto → instalas el agente de SSM y una alarma → no cumple porque no autorizan ni generan un ataque; sigue siendo una prueba no permitida.",
+        "D": "Si eliges esto → usas Network Access Analyzer → no cumple porque revisa rutas de red y no simula ataques DDoS."
+      },
+      "regla": "Probar Shield Advanced con una simulación de DDoS cumpliendo el acuerdo → hacerla con un socio autorizado (APN Partner).",
+      "explicacion_detalle": "En un castillo, un simulacro de asedio no lo organiza cualquiera: si lo hace alguien sin permiso, puede parecer un ataque de verdad. AWS solo acepta las pruebas de DDoS que hace un socio autorizado del programa APN (AWS Partner Network), con reglas claras. Por eso gana esta opción: la palabra decisiva es \"adhering to the terms\", y es la única que cumple el acuerdo. Las otras opciones usan herramientas que no simulan DDoS y seguirían violando las reglas.",
+      "distractores_detalle": {
         "B": "Inspector y Instance Connect no son herramientas para simular DDoS; hacerlo por tu cuenta sigue violando el acuerdo.",
         "C": "El agente de SSM y una alarma no generan ni autorizan un ataque; seguiría siendo una prueba no permitida.",
         "D": "Network Access Analyzer revisa rutas de red, no simula ataques DDoS."
       },
-      "regla": "Probar Shield Advanced con una simulación de DDoS cumpliendo el acuerdo -> hacerla con un socio autorizado (APN Partner).",
       "estado": "vigente",
       "nota_actualizacion": "Debatible: la política de pruebas de DDoS de AWS ha cambiado con el tiempo. Verificar las condiciones vigentes en la página oficial de simulación de DDoS (aws.amazon.com/security/ddos-simulation-testing). Usar un socio aprobado sigue siendo la opción segura.",
       "referencias": [
@@ -1081,13 +1237,19 @@
         "E"
       ],
       "palabra_decisiva": "unsigned users could download the source code ... prevent unauthenticated users",
-      "explicacion": "Piensa en una cadena de franquicias: antes de entregar el producto, un portero en la puerta revisa el carnet de socio; si no lo trae, lo manda al mostrador de registro. En CloudFront, ese portero es Lambda@Edge en el evento viewer request, que corre antes de entregar nada. El mostrador de registro es la página alojada de Cognito. Por eso ganan estas dos: una da el lugar donde iniciar sesión y la otra revisa la sesión antes de entregar el código.",
+      "explicacion": "🏠 Imaginalo: una cadena de franquicias. Antes de entregar el producto, un portero revisa el carnet de socio. Si no lo trae, lo manda al mostrador de registro.\n⚙️ Paso a paso:\n1. Si configuras la hosted UI de Cognito (página de inicio de sesión ya hecha) → los usuarios tienen dónde iniciar sesión (Amazon Cognito).\n2. Si creas una Lambda@Edge (código del borde, antes de entregar) en el evento viewer request (cuando llega la petición) → revisa la sesión antes de entregar nada (Amazon CloudFront).\n3. Si no hay sesión válida → la función manda al usuario a la hosted UI; si la hay, entrega la app.\n4. Resultado → los usuarios sin sesión nunca reciben el código de la SPA.\n✅ Por eso gana: A da el lugar para iniciar sesión y E revisa la sesión antes de entregar.",
       "distractores": {
+        "B": "Si eliges esto → creas un OAC (permiso de CloudFront al bucket) → no cumple porque protege el bucket, pero CloudFront sigue entregando la SPA a cualquiera.",
+        "C": "Si eliges esto → separas la página de login en otro bucket → no cumple porque la página index se sigue entregando a usuarios sin sesión.",
+        "D": "⚠️ Trampa: Si eliges esto → usas una función en viewer response → no cumple porque ese evento ocurre después de traer el contenido, demasiado tarde para decidir."
+      },
+      "regla": "Evitar que usuarios sin sesión descarguen una SPA en CloudFront → Lambda@Edge en viewer request + login con la hosted UI de Cognito.",
+      "explicacion_detalle": "Piensa en una cadena de franquicias: antes de entregar el producto, un portero en la puerta revisa el carnet de socio; si no lo trae, lo manda al mostrador de registro. En CloudFront, ese portero es Lambda@Edge en el evento viewer request, que corre antes de entregar nada. El mostrador de registro es la página alojada de Cognito. Por eso ganan estas dos: una da el lugar donde iniciar sesión y la otra revisa la sesión antes de entregar el código.",
+      "distractores_detalle": {
         "B": "El OAC impide entrar directo al bucket, pero CloudFront sigue entregando la SPA a cualquiera.",
         "C": "Separar la página de login no impide que la página index se siga entregando a usuarios sin sesión.",
         "D": "Trampa: el evento viewer response ocurre después de traer el contenido, o sea, demasiado tarde para decidir si se entrega."
       },
-      "regla": "Evitar que usuarios sin sesión descarguen una SPA en CloudFront -> Lambda@Edge en viewer request y login con la hosted UI de Cognito.",
       "estado": "vigente",
       "referencias": [
         "https://aws.amazon.com/blogs/networking-and-content-delivery/authorizationedge-using-cookies-protect-your-amazon-cloudfront-content-from-being-downloaded-by-unauthenticated-users/",
@@ -1123,13 +1285,19 @@
         "E"
       ],
       "palabra_decisiva": "non-compliant must be terminated ... shared with an external entity",
-      "explicacion": "Piensa en una notaría: tiene un reglamento propio (una regla personalizada de Config) que revisa si cada plano cumple, y un servicio que dice qué documentos se prestaron a gente de afuera (IAM Access Analyzer). Cuando algo no cumple, un procedimiento escrito de antemano (un runbook de Systems Manager Automation) lo remedia, por ejemplo terminándolo. Por eso ganan estas dos: una detecta el incumplimiento y lo compartido con externos, y la otra actúa sobre lo que no cumple.",
+      "explicacion": "🏠 Imaginalo: una notaría con libro de actas. Tiene un reglamento propio para ver qué plano cumple. Un servicio avisa qué documentos se prestaron a gente de afuera. Un procedimiento escrito corrige lo que no cumple.\n⚙️ Paso a paso:\n1. Si creas custom policy rules de AWS Config (reglas propias que evalúan recursos) → detectas qué recurso no cumple (AWS Config).\n2. Si usas IAM Access Analyzer → ves qué recursos se comparten con una entidad externa (IAM Access Analyzer).\n3. Si configuras una remediación con un runbook de Systems Manager Automation (procedimiento escrito de antemano) → se termina el recurso que no cumple (AWS Systems Manager).\n4. Resultado → se detecta, se ve lo compartido con externos y se corrige solo.\n✅ Por eso gana: B detecta lo que no cumple y lo compartido, y E actúa sobre lo que no cumple.",
       "distractores": {
+        "A": "Si eliges esto → usas Athena sobre métricas de Trusted Advisor → no cumple porque no es un motor de reglas que termine recursos solo.",
+        "C": "⚠️ Trampa: Si eliges esto → usas IAM Access Advisor → no cumple porque muestra el último acceso de una identidad; lo compartido con externos lo ve Access Analyzer.",
+        "D": "Si eliges esto → habilitas CloudTrail → no cumple porque solo registra lo que pasó y no evalúa cumplimiento ni actúa."
+      },
+      "regla": "Detectar recursos que no cumplen y los compartidos con externos, y corregir solos → regla personalizada de Config + IAM Access Analyzer + runbook de Systems Manager Automation.",
+      "explicacion_detalle": "Piensa en una notaría: tiene un reglamento propio (una regla personalizada de Config) que revisa si cada plano cumple, y un servicio que dice qué documentos se prestaron a gente de afuera (IAM Access Analyzer). Cuando algo no cumple, un procedimiento escrito de antemano (un runbook de Systems Manager Automation) lo remedia, por ejemplo terminándolo. Por eso ganan estas dos: una detecta el incumplimiento y lo compartido con externos, y la otra actúa sobre lo que no cumple.",
+      "distractores_detalle": {
         "A": "Trusted Advisor y Athena no son un motor de reglas de cumplimiento que termine recursos solos.",
         "C": "Trampa: Access Advisor muestra el último acceso a servicios de una identidad; lo compartido con externos lo ve Access Analyzer.",
         "D": "CloudTrail solo registra lo que pasó; no evalúa cumplimiento ni actúa."
       },
-      "regla": "Detectar recursos que no cumplen y compartidos con externos, y corregirlos solos -> regla personalizada de Config, IAM Access Analyzer y remediación con runbook de Systems Manager Automation.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/config/latest/developerguide/evaluate-config_develop-rules_cfn-guard.html",
@@ -1162,13 +1330,19 @@
         "A"
       ],
       "palabra_decisiva": "determine whether the flagged instance is compromised ... Detective",
-      "explicacion": "En la sala de urgencias, cuando suena la alarma de un paciente, no basta saber que sonó: el médico abre el expediente con el historial y los gráficos de lo que hizo. Amazon Detective es ese expediente: toma el hallazgo de GuardDuty junto con los VPC Flow Logs y arma visualizaciones de las conexiones de la instancia. Con eso se ve el alcance y el impacto de las conexiones sospechosas. Por eso gana: la palabra decisiva es \"compromised\", y Detective sirve para investigar y confirmar.",
+      "explicacion": "🏠 Imaginalo: la sala de urgencias de un hospital. Cuando suena la alarma de un paciente, no basta saber que sonó. El médico abre el expediente con el historial y los gráficos de lo que hizo.\n⚙️ Paso a paso:\n1. Si GuardDuty avisa UnauthorizedAccess:EC2/TorClient (la instancia se conecta a la red Tor, que sirve para ocultarse) → solo sabes que algo sospechoso pasó (Amazon GuardDuty).\n2. Si abres el hallazgo en Detective (servicio que arma el expediente de una investigación) → junta el hallazgo con los VPC Flow Logs (Amazon Detective).\n3. Si miras sus visualizaciones de las conexiones de la instancia → ves los patrones de actividad, el alcance y el impacto.\n4. Resultado → puedes decidir si la instancia está comprometida.\n✅ Por eso gana: Detective sirve para investigar y confirmar, no solo para avisar.",
       "distractores": {
+        "B": "Si eliges esto → usas Security Hub → no cumple porque reúne y ordena hallazgos, pero no muestra qué hizo la instancia ni confirma si fue comprometida.",
+        "C": "⚠️ Trampa: Si eliges esto → revisas la configuración en Config → no cumple porque muestra cómo está configurada la instancia, no qué conexiones hizo.",
+        "D": "Si eliges esto → usas Inspector → no cumple porque busca vulnerabilidades y no evalúa hallazgos de GuardDuty ni dice si una instancia está comprometida."
+      },
+      "regla": "Investigar si un hallazgo de GuardDuty significa una instancia comprometida → Amazon Detective con los VPC Flow Logs y el gráfico de actividad.",
+      "explicacion_detalle": "En la sala de urgencias, cuando suena la alarma de un paciente, no basta saber que sonó: el médico abre el expediente con el historial y los gráficos de lo que hizo. Amazon Detective es ese expediente: toma el hallazgo de GuardDuty junto con los VPC Flow Logs y arma visualizaciones de las conexiones de la instancia. Con eso se ve el alcance y el impacto de las conexiones sospechosas. Por eso gana: la palabra decisiva es \"compromised\", y Detective sirve para investigar y confirmar.",
+      "distractores_detalle": {
         "B": "Security Hub reúne y ordena hallazgos, pero no muestra qué hizo la instancia ni confirma si fue comprometida.",
         "C": "Config muestra cómo está configurada la instancia, no qué conexiones hizo.",
         "D": "Inspector busca vulnerabilidades y no evalúa los hallazgos de GuardDuty ni dice si una instancia está comprometida."
       },
-      "regla": "Investigar si un hallazgo de GuardDuty significa una instancia comprometida -> Amazon Detective con los VPC Flow Logs y el gráfico de actividad.",
       "estado": "vigente",
       "referencias": [
         "https://aws.amazon.com/detective/",
@@ -1201,13 +1375,19 @@
         "B"
       ],
       "palabra_decisiva": "interoperable with S3 and EBS ... FIPS 140-2 Level 3 HSM",
-      "explicacion": "En una cerrajería, KMS es el cerrajero que ya trabaja con las bodegas (S3) y los discos (EBS), y CloudHSM es una caja fuerte propia con certificación más alta. El custom key store junta las dos cosas: las claves de KMS viven dentro de tu clúster de CloudHSM. Así S3 y EBS siguen usando KMS como siempre, pero el material de la clave está en un HSM FIPS 140-2 Nivel 3. Por eso gana: es la única opción que da el HSM exigido sin perder la integración con S3 y EBS.",
+      "explicacion": "🏠 Imaginalo: una cerrajería. KMS es el cerrajero que ya trabaja con las bodegas (S3) y los discos (EBS). CloudHSM es una caja fuerte propia con una certificación más alta.\n⚙️ Paso a paso:\n1. Si montas un clúster de CloudHSM (HSM: aparato físico que guarda llaves, aquí certificado FIPS 140-2 Nivel 3) → tienes la caja fuerte que exige cumplimiento (AWS CloudHSM).\n2. Si lo conectas a KMS como custom key store (almacén de llaves propio) → las llaves de KMS viven dentro de tu HSM (AWS KMS).\n3. Si S3 y EBS cifran con esa clave de KMS → siguen trabajando con KMS como siempre (Amazon S3, Amazon EBS).\n4. Resultado → el material de la clave queda en un HSM Nivel 3 y S3 y EBS siguen integrados.\n✅ Por eso gana: da el HSM exigido sin perder la integración con S3 y EBS.",
       "distractores": {
+        "A": "Si eliges esto → usas material generado por KMS con Security Hub → no cumple porque no da el HSM Nivel 3 y Security Hub no genera claves.",
+        "C": "⚠️ Trampa: Si eliges esto → usas solo CloudHSM con su SDK → no cumple porque pierdes la integración con S3 y EBS, que trabajan con KMS.",
+        "D": "Si eliges esto → usas el AWS Encryption SDK → no cumple porque cifra del lado del cliente, no usa un HSM Nivel 3 y no se integra con EBS."
+      },
+      "regla": "Cifrado integrado con S3 y EBS con HSM FIPS 140-2 Nivel 3 → clave de KMS administrada por el cliente con custom key store en CloudHSM.",
+      "explicacion_detalle": "En una cerrajería, KMS es el cerrajero que ya trabaja con las bodegas (S3) y los discos (EBS), y CloudHSM es una caja fuerte propia con certificación más alta. El custom key store junta las dos cosas: las claves de KMS viven dentro de tu clúster de CloudHSM. Así S3 y EBS siguen usando KMS como siempre, pero el material de la clave está en un HSM FIPS 140-2 Nivel 3. Por eso gana: es la única opción que da el HSM exigido sin perder la integración con S3 y EBS.",
+      "distractores_detalle": {
         "A": "El material generado por KMS no te da el HSM de Nivel 3 que pides, y Security Hub no genera claves.",
         "C": "Usar CloudHSM solo con el SDK pierde la integración con S3 y EBS, que trabajan con KMS.",
         "D": "El Encryption SDK cifra del lado del cliente y no usa un HSM Nivel 3 ni se integra con EBS."
       },
-      "regla": "Cifrado integrado con S3 y EBS con HSM FIPS 140-2 Nivel 3 -> clave de KMS administrada por el cliente respaldada por un custom key store en CloudHSM.",
       "estado": "actualizada",
       "nota_actualizacion": "La pregunta menciona FIPS 140-2 Nivel 3. AWS KMS anunció después que sus propios HSM tienen validación FIPS 140-3 Nivel 3 (POR CONFIRMAR en la documentación de KMS), así que hoy el custom key store con CloudHSM se elige cuando quieres un HSM dedicado y bajo tu control, no solo por el nivel de FIPS.",
       "referencias": [
@@ -1241,13 +1421,19 @@
         "A"
       ],
       "palabra_decisiva": "launched ... without having to use their IAM credentials ... least privilege",
-      "explicacion": "Piensa en una constructora con planos: el cliente pide una casa del catálogo, pero quien la construye es la constructora con su propio permiso de obra, no el cliente. En AWS Service Catalog, una restricción de lanzamiento (launch constraint) le dice al catálogo qué rol IAM debe usar para lanzar el producto. Así el usuario final solo elige el producto y no necesita permisos propios para lo que se crea. Por eso gana: la palabra decisiva es \"without having to use their IAM credentials\".",
+      "explicacion": "🏠 Imaginalo: una constructora con catálogo de planos. El cliente pide una casa del catálogo, pero la levanta la constructora con su propio permiso de obra, no el cliente.\n⚙️ Paso a paso:\n1. Si el administrador publica un producto en un portafolio (grupo de productos aprobados) → los usuarios lo ven en AWS Service Catalog.\n2. Si le aplicas una launch constraint (restricción de lanzamiento) con un rol de IAM → Service Catalog usa ese rol para crear los recursos.\n3. Si el usuario pide el producto → se lanza con el rol, no con las credenciales del usuario.\n4. Resultado → el usuario lanza lo aprobado sin permisos IAM propios y el rol lleva solo lo necesario (mínimo privilegio).\n✅ Por eso gana: es la restricción que pone un rol propio al lanzamiento, así el usuario no necesita credenciales IAM.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → template constraint (restricción de plantilla) → no cumple porque solo limita los valores de los parámetros, no con qué permisos se lanza.",
+        "C": "Si eliges esto → restricción de notificación (avisos de eventos de la pila) → no cumple porque solo avisa y no da permisos.",
+        "D": "Si eliges esto → restricción de stack set → no cumple porque sirve para desplegar en varias cuentas y Regiones, no para dar el rol de lanzamiento."
+      },
+      "regla": "Usuario lanza un producto de Service Catalog sin permisos IAM propios → launch constraint con un rol IAM en cada producto.",
+      "explicacion_detalle": "Piensa en una constructora con planos: el cliente pide una casa del catálogo, pero quien la construye es la constructora con su propio permiso de obra, no el cliente. En AWS Service Catalog, una restricción de lanzamiento (launch constraint) le dice al catálogo qué rol IAM debe usar para lanzar el producto. Así el usuario final solo elige el producto y no necesita permisos propios para lo que se crea. Por eso gana: la palabra decisiva es \"without having to use their IAM credentials\".",
+      "distractores_detalle": {
         "B": "La restricción de plantilla limita qué valores pueden poner en los parámetros, pero no cambia con qué permisos se lanza.",
         "C": "La de notificación solo avisa de eventos; no da permisos.",
         "D": "La restricción de stack set es para desplegar productos en varias cuentas y regiones, no para dar el rol de lanzamiento."
       },
-      "regla": "Que el usuario lance un producto de Service Catalog sin tener los permisos IAM necesarios -> launch constraint con un rol IAM, aplicado a cada producto.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/constraints-launch.html",
@@ -1280,13 +1466,19 @@
         "A"
       ],
       "palabra_decisiva": "inspect traffic that enters and exits the VPC using an intrusion detection system",
-      "explicacion": "Imagina un castillo con foso y murallas: un guardia en la puerta revisa a quien entra y a quien sale. AWS Network Firewall es ese guardia para una VPC: usa reglas (grupos de reglas, basados en Suricata) para detectar intrusiones en el tráfico de entrada y de salida. Se despliega en la VPC y se actualizan las tablas de rutas para que el tráfico pase por él. Por eso gana: es el único servicio de la lista que inspecciona el tráfico como un IDS.",
+      "explicacion": "🏠 Imaginalo: un castillo con foso y murallas. Un guardia en la puerta revisa a quien entra y a quien sale.\n⚙️ Paso a paso:\n1. Si creas un firewall con AWS Network Firewall (firewall administrado para una VPC) → la VPC tiene su guardia (AWS Network Firewall).\n2. Si le agregas grupos de reglas personalizados (basados en Suricata, un motor de detección de intrusiones) → detecta intrusiones en el tráfico de entrada y de salida (AWS Network Firewall).\n3. Si actualizas las tablas de rutas de la VPC → el tráfico pasa por el firewall antes de entrar o salir (Amazon VPC).\n4. Resultado → el tráfico se inspecciona como lo haría un IDS (sistema de detección de intrusiones).\n✅ Por eso gana: es el único servicio de la lista que inspecciona el tráfico como un IDS.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas Network Access Analyzer → no cumple porque revisa la configuración de la red para encontrar accesos no deseados, no el tráfico real.",
+        "C": "Si eliges esto → usas Detective y Reachability Analyzer → no cumple porque Detective investiga hallazgos y Reachability Analyzer solo prueba si hay ruta.",
+        "D": "Si eliges esto → activas Traffic Mirroring en el NLB → no cumple porque solo copia el tráfico; no lo inspecciona y haría falta otro sistema."
+      },
+      "regla": "Inspeccionar con un IDS el tráfico que entra y sale de la VPC → AWS Network Firewall con grupos de reglas y rutas actualizadas.",
+      "explicacion_detalle": "Imagina un castillo con foso y murallas: un guardia en la puerta revisa a quien entra y a quien sale. AWS Network Firewall es ese guardia para una VPC: usa reglas (grupos de reglas, basados en Suricata) para detectar intrusiones en el tráfico de entrada y de salida. Se despliega en la VPC y se actualizan las tablas de rutas para que el tráfico pase por él. Por eso gana: es el único servicio de la lista que inspecciona el tráfico como un IDS.",
+      "distractores_detalle": {
         "B": "Network Access Analyzer revisa la configuración de la red para encontrar accesos no deseados, no inspecciona el tráfico real.",
         "C": "Detective investiga hallazgos y no es un firewall; Reachability Analyzer solo prueba si hay ruta entre dos puntos.",
         "D": "Traffic Mirroring solo copia el tráfico; no lo inspecciona por sí solo y haría falta otro sistema aparte."
       },
-      "regla": "Inspeccionar con un IDS el tráfico que entra y sale de la VPC -> AWS Network Firewall con grupos de reglas y rutas actualizadas.",
       "estado": "vigente",
       "referencias": [
         "https://aws.amazon.com/blogs/networking-and-content-delivery/deployment-models-for-aws-network-firewall/",
@@ -1319,13 +1511,19 @@
         "A"
       ],
       "palabra_decisiva": "DNS query activity ... list of frequently occurring DNS queries over time",
-      "explicacion": "En la sala de control de una ciudad, se anota cada llamada y luego alguien cuenta cuáles números se marcaron más. En una VPC, el registro de consultas de Route 53 Resolver anota cada consulta DNS que hacen tus recursos. Si esos logs van a CloudWatch Logs, CloudWatch Contributor Insights arma solo el ranking de las más frecuentes en series de tiempo. Por eso gana: usa la fuente correcta de DNS y da el \"top\" directamente, sin exportar ni procesar a mano.",
+      "explicacion": "🏠 Imaginalo: la sala de control de una ciudad. Se anota cada llamada y luego alguien cuenta qué números se marcaron más.\n⚙️ Paso a paso:\n1. Si habilitas el query logging (registro de consultas) de Route 53 Resolver → cada consulta DNS de tus recursos queda anotada (Route 53 Resolver).\n2. Si envías esos logs a un grupo de CloudWatch Logs → quedan guardados y listos para analizar (Amazon CloudWatch Logs).\n3. Si usas Contributor Insights (herramienta que arma rankings de lo más frecuente) → genera sola la lista de las consultas DNS más repetidas, en series de tiempo (Amazon CloudWatch).\n4. Resultado → tienes las consultas más frecuentes a lo largo del tiempo, sin exportar ni procesar nada a mano.\n✅ Por eso gana: usa la fuente correcta de DNS y entrega el ranking directamente.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas VPC Flow Logs → no cumple porque guardan IP y puertos, no los nombres DNS consultados.",
+        "C": "Si eliges esto → pones un servidor BIND propio → no cumple porque es mucho trabajo y no registra las consultas de toda la VPC.",
+        "D": "Si eliges esto → exportas a S3 y usas Athena → no cumple porque funciona, pero es más trabajo que usar Contributor Insights."
+      },
+      "regla": "Lista de las consultas DNS más frecuentes de una VPC → Route 53 Resolver query logging a CloudWatch Logs + Contributor Insights.",
+      "explicacion_detalle": "En la sala de control de una ciudad, se anota cada llamada y luego alguien cuenta cuáles números se marcaron más. En una VPC, el registro de consultas de Route 53 Resolver anota cada consulta DNS que hacen tus recursos. Si esos logs van a CloudWatch Logs, CloudWatch Contributor Insights arma solo el ranking de las más frecuentes en series de tiempo. Por eso gana: usa la fuente correcta de DNS y da el \"top\" directamente, sin exportar ni procesar a mano.",
+      "distractores_detalle": {
         "B": "Los VPC Flow Logs guardan IPs y puertos, pero no los nombres DNS consultados.",
         "C": "Poner un servidor BIND propio es mucho trabajo y no registra las consultas de toda la VPC.",
         "D": "Funciona, pero exportar a S3, usar Athena y procesar los resultados a mano es más trabajo que usar Contributor Insights."
       },
-      "regla": "Lista de las consultas DNS más frecuentes de una VPC -> Route 53 Resolver query logging a CloudWatch Logs y Contributor Insights.",
       "estado": "vigente",
       "referencias": [
         "https://aws.amazon.com/blogs/aws/log-your-vpc-dns-queries-with-route-53-resolver-query-logs/",
