@@ -23,8 +23,8 @@ const OUT = opcion('salida') || path.join(ROOT, 'app', 'data');
 const ESTRICTO = ARGS.has('--estricto');
 const SOLO_VALIDAR = ARGS.has('--solo-validar');
 
-// Examenes activos: CLF, SAA, SCS y DVA.
-const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA'];
+// Examenes activos: CLF, SAA, SCS, DVA y AIF.
+const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF'];
 
 // Orden oficial de modulos por examen (docs/ESPEC-CONTENIDO.md). Los modulos de cada examen salen de analogias.json
 // (los que listan el examen en "examenes"); si llega uno que no este aqui, se agrega al final con una advertencia.
@@ -51,6 +51,11 @@ const ORDEN = {
     'iam', 'sdk-cli-apis', 'vpc', 'ec2', 'escalado-balanceo', 'lambda', 'contenedores', 's3', 'rds', 'dynamodb',
     'cache', 'mensajeria', 'orquestacion', 'analitica', 'api-gateway', 'cognito', 'entrega-contenido', 'cifrado',
     'monitoreo', 'iac-plataforma', 'cicd', 'ia-ml', 'desarrollo-asistido-ia', 'seguridad-ia'
+  ],
+  AIF: [
+    'fundamentos-ia-ml', 'ia-ml', 'ciclo-vida-ml', 'conceptos-genai', 'seleccion-modelos', 'ingenieria-prompts',
+    'rag-conocimiento', 'agentes-ia', 'entrenar-ajustar-fm', 'evaluacion-fm', 'ia-responsable', 'seguridad-ia',
+    'cumplimiento-auditoria'
   ]
 };
 
@@ -59,7 +64,8 @@ const CANT = {
   CLF: { calentamiento: [4, 4], tarjetas: [6, 10], practica: [3, 4], pares: [1, 3], mini: [5, 5], reglas: [3, 6] },
   SAA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   SCS: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
-  DVA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] }
+  DVA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  AIF: { calentamiento: [4, 4], tarjetas: [6, 10], practica: [3, 4], pares: [1, 3], mini: [5, 5], reglas: [3, 6] } // Foundational, como CLF
 };
 const rng = ([a, b]) => (a === b ? String(a) : a + '-' + b);
 const fuera = (n, [a, b]) => n < a || n > b;

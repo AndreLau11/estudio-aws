@@ -43,7 +43,7 @@ Lista POR VERIFICAR en la etapa X0 de cada una contra https://aws.amazon.com/cer
 | 6 | Professional | Solutions Architect Professional | pendiente (reutiliza SAA) |
 | 7 | Professional | DevOps Engineer Professional | pendiente (reutiliza DVA + CloudOps) |
 | 8 | Specialty | Advanced Networking | pendiente |
-| 9 | Foundational | AI Practitioner (AIF-C01) | X2 hecho 2026-12-23 (X0 hecho; ver ESPEC-CONTENIDO) |
+| 9 | Foundational | AI Practitioner (AIF-C01) | X3 y X5 hechos 2026-12-23 (X0 y X2 hechos; ver ESPEC-CONTENIDO) |
 | 10 | Associate | Data Engineer | pendiente |
 | 11 | Associate | Machine Learning Engineer | pendiente |
 | 12 | Professional | Generative AI Developer (si sigue vigente) | pendiente |
