@@ -43,7 +43,7 @@ Lista POR VERIFICAR en la etapa X0 de cada una contra https://aws.amazon.com/cer
 | 6 | Professional | Solutions Architect Professional | pendiente (reutiliza SAA) |
 | 7 | Professional | DevOps Engineer Professional | pendiente (reutiliza DVA + CloudOps) |
 | 8 | Specialty | Advanced Networking | pendiente |
-| 9 | Foundational | AI Practitioner | pendiente |
+| 9 | Foundational | AI Practitioner (AIF-C01) | X2 hecho 2026-12-23 (X0 hecho; ver ESPEC-CONTENIDO) |
 | 10 | Associate | Data Engineer | pendiente |
 | 11 | Associate | Machine Learning Engineer | pendiente |
 | 12 | Professional | Generative AI Developer (si sigue vigente) | pendiente |
@@ -84,10 +84,11 @@ Ya retiradas (no se planean): Data Analytics Specialty, Database Specialty, SAP 
 - Parte de: SAA + SCS. Reutiliza: vpc, infra-global, entrega-contenido, defensa-perimetral, escalado-balanceo, monitoreo.
 - Nuevos probables: conectividad hibrida (Direct Connect, VPN, Transit Gateway a fondo) y DNS hibrido (Route 53 Resolver) — posible separar vpc en 2-3 modulos.
 
-### AI Practitioner (probable AIF-C01)
-- Foundational, aprox. 65 preguntas, 90 min, 700. Dominios aprox.: fundamentos de IA/ML 20, IA generativa 24, aplicaciones de modelos fundacionales 28, IA responsable 14, seguridad/cumplimiento/gobierno 14.
-- Parte de: CLF. Reutiliza: ia-ml, seguridad-ia (DVA), desarrollo-asistido-ia (DVA).
-- Nuevos probables: fundamentos de ML (tipos de aprendizaje, metricas), prompts y RAG, IA responsable. Mucho concepto, pocos servicios: lecciones mas cortas.
+### AI Practitioner (AIF-C01) — VERIFICADA EN X0 2026-12-23 (detalle completo en ESPEC-CONTENIDO, seccion AIF-C01)
+- Verificado 2026-12-23 (guia rev 1.2 del 2026-10-29, https://docs.aws.amazon.com/aws-certification/latest/ai-practitioner-01/ai-practitioner-01.html): vigente, sin retiro anunciado; 65 preguntas (50 puntuadas + 15 no puntuadas), 90 min, aprobacion 700 (100-1000), 100 USD, validez 3 anos; espanol (Latinoamerica y Espana) disponible, sin aviso de retiro. Dominios: AIF-1 fundamentos de IA y ML 20 %, AIF-2 fundamentos de IA generativa 24 %, AIF-3 aplicaciones de modelos fundacionales 28 %, AIF-4 IA responsable 14 %, AIF-5 seguridad, cumplimiento y gobernanza 14 %. Tipos de pregunta: la guia lista solo opcion multiple y respuesta multiple (la app ya los soporta; ordenar/relacionar/estudio de caso POR CONFIRMAR, no en la guia). Nuevo respecto a lo escrito de memoria: IA agentica, MCP, ingenieria de contexto, Strands Agents, Bedrock AgentCore, Kiro, Nova, Personalize.
+- Parte de: CLF. Plan: 13 modulos, 3 reutilizados con leccion nueva (ia-ml, seguridad-ia, cumplimiento-auditoria) y 10 nuevos con imagen propia (fundamentos-ia-ml, ciclo-vida-ml, conceptos-genai, seleccion-modelos, ingenieria-prompts, rag-conocimiento, agentes-ia, entrenar-ajustar-fm, evaluacion-fm, ia-responsable); desarrollo-asistido-ia (DVA) no lleva leccion AIF, solo el elemento Kiro. Pendiente de Hector: aprobar imagenes y elementos (ESPEC-CONTENIDO, seccion AIF-C01).
+- Fuera de alcance (guia): Cognito, GuardDuty, WAF, Shield, Security Hub, Fault Injection Service, X-Ray, Route 53; Amazon Q no aparece en la guia. Mucho concepto, pocos servicios: lecciones mas cortas; estandar "facil al 100" en todo el contenido (tarjetas, calentamiento, practica, pares, minis, reglas, banco).
+- Costo estimado X1-X7 (tokens de ejecutor): ver reporte de X0; orden de 1,8-2,3 M, por debajo del rango 2,5-4,5 M del plan.
 
 ### Data Engineer Associate (probable DEA-C01)
 - Aprox. 65 preguntas, 130 min, 720. Dominios aprox.: ingesta y transformacion 34, gestion de almacenes 26, operacion y soporte 22, seguridad y gobierno 18.
