@@ -1759,13 +1759,13 @@
         "D"
       ],
       "palabra_decisiva": "unauthenticated users can access and download the index.html ... authenticated users can continue",
-      "explicacion": "El club de socios (Cognito) ya registra a quién es socio, pero la franquicia (CloudFront) entrega index.html a cualquiera que toque la puerta antes de que la app pregunte nada. Hace falta un portero en la franquicia que revise el carnet de socio (el token) antes de entregar el contenido y, si no lo trae, lo mande a la recepción del club (hosted UI). Ese portero con lógica de verificación es Lambda@Edge.",
+      "explicacion": "🏠 Imaginalo: un club de socios con una franquicia que reparte el material. El club sabe quién es socio, pero la franquicia entrega a cualquiera que toque la puerta.\n⚙️ Paso a paso:\n1. Si un visitante pide index.html → CloudFront (la franquicia que reparte la app) lo entrega a cualquiera, porque no pregunta nada por sí solo.\n2. Si pones Lambda@Edge (código que corre en el borde, antes de entregar) → revisa el token (el carnet que da Amazon Cognito) de cada petición.\n3. Si no trae un token válido → lo manda a la hosted UI (la página de inicio de sesión ya hecha de Cognito).\n4. Resultado → solo los usuarios autenticados reciben la app; los demás nunca ven el código.\n✅ Por eso gana: es la única que verifica el token antes de entregar el archivo y tiene capacidad para hablar con Cognito.",
       "distractores": {
-        "A": "Amplify Authenticator autentica dentro de la app, que se descarga primero: el index.html seguiría entregándose a cualquiera.",
-        "B": "OAC y WAF restringen quién llega al bucket y filtran peticiones, pero no comprueban si el usuario inició sesión.",
-        "C": "CloudFront Functions es ligero y no puede hacer llamadas de red; la verificación del token de Cognito y la redirección exigen más capacidad, que ofrece Lambda@Edge."
+        "A": "Si eliges esto → el login se hace dentro de React con Amplify → no cumple porque index.html ya se descargó antes y el código quedó a la vista.",
+        "B": "Si eliges esto → OAC (permiso de CloudFront al bucket) y WAF (firewall web) filtran el camino → no cumple porque ninguno revisa el inicio de sesión.",
+        "C": "⚠️ Trampa: Si eliges esto → CloudFront Functions (código ligero del borde) revisa el token → no cumple porque no hace llamadas de red y no valida con Cognito."
       },
-      "regla": "Contenido estático detrás de CloudFront que solo vean usuarios autenticados -> verificar el token en el borde con Lambda@Edge + hosted UI de Cognito.",
+      "regla": "Contenido estático detrás de CloudFront solo para autenticados → Lambda@Edge que valida el token + hosted UI de Cognito.",
       "estado": "vigente",
       "referencias": [
         "https://aws.amazon.com/blogs/networking-and-content-delivery/authorizationedge-using-cookies-protect-your-amazon-cloudfront-content-from-being-downloaded-by-unauthenticated-users/",
@@ -2281,13 +2281,13 @@
         "E"
       ],
       "palabra_decisiva": "block all traffic except from an EC2 instance in the VPC or an authorized external IP ... without incurring extra costs",
-      "explicacion": "El bucket es una bodega con dos puertas permitidas. Para la visita de afuera, la lista de la bodega (bucket policy) deja pasar solo desde la IP autorizada (aws:SourceIp). Para el carro dentro del condominio, se abre un pasillo privado gratuito hacia S3 (el VPC Gateway endpoint, que se agrega a la tabla de rutas y está en la misma Región), y la bodega solo acepta visitas que vengan por ese pasillo (aws:sourceVpce). Los endpoints de interfaz, en cambio, se cobran.",
+      "explicacion": "🏠 Imaginalo: el bucket es una bodega con solo dos puertas permitidas. Una es para la visita de afuera con IP autorizada. La otra es un túnel privado gratis que sale del condominio (la VPC).\n⚙️ Paso a paso:\n1. Si la bucket policy (el reglamento de la bodega) niega todo salvo la IP externa autorizada con aws:SourceIp → solo esa visita entra desde afuera (S3 bucket policy).\n2. Si creas un Gateway endpoint (túnel privado y gratis a S3) en la misma Región, con ruta en la subred → la EC2 llega a S3 sin Internet (VPC).\n3. Si la bucket policy exige aws:sourceVpce con el ID de ese endpoint → la bodega solo acepta a quien llegue por ese túnel (S3 bucket policy).\n4. Resultado → solo pasan la IP autorizada y la instancia del condominio, sin costo extra.\n✅ Por eso gana: B cubre la IP externa y E cubre la instancia dentro de la VPC, ambas sin pagar nada más.",
       "distractores": {
-        "A": "aws:CalledVia compara los servicios que hacen la llamada en nombre del principal; no sirve para filtrar por IP.",
-        "C": "Un Interface endpoint no se asocia a una tabla de rutas (eso es de los Gateway endpoints) y tiene costo por hora y por datos; además aws:sourceVpc identifica la VPC, no el endpoint.",
-        "D": "El endpoint tiene que estar en la misma Región que el bucket, y el de interfaz agrega costo."
+        "A": "Si eliges esto → usas aws:CalledVia en la policy → no cumple porque esa condición mira qué servicio llama en nombre de alguien, no la IP de origen.",
+        "C": "⚠️ Trampa: Si eliges esto → un Interface endpoint (túnel de pago) con aws:sourceVpc → no cumple porque cuesta por hora y aws:sourceVpc identifica la VPC, no el endpoint.",
+        "D": "Si eliges esto → un Interface endpoint en otra Región → no cumple porque debe estar en la misma Región que el bucket y además cuesta."
       },
-      "regla": "Acceso a S3 solo desde una VPC o una IP autorizada, sin costo extra -> Gateway endpoint (aws:sourceVpce) + aws:SourceIp en la bucket policy.",
+      "regla": "S3 solo desde una VPC o una IP autorizada, sin costo extra → Gateway endpoint + aws:sourceVpce y aws:SourceIp en la bucket policy.",
       "estado": "vigente",
       "referencias": [
         "https://aws.amazon.com/premiumsupport/knowledge-center/block-s3-traffic-vpc-ip/",

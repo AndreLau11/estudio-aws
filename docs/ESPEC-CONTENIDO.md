@@ -306,3 +306,52 @@ Distractores validos (in-scope pero equivocados en el caso): SCP vs boundary vs 
 - POR CONFIRMAR: disponibilidad del examen en espanol despues del 2026-12-31; vigencia/nombre de Amazon Q Developer; si la app soportara preguntas de ordenar y relacionar.
 - Re-verificar la guia SCS y `examenes.json` al empezar cada etapa (las revisiones de la guia se publican aprox. un mes antes de aplicar).
 - SCS no esta en ACTIVOS de `tools\build.mjs` (X5); no cambiado.
+
+---
+
+# Estandar "facil al 100" para explicaciones de preguntas (bancos) — agregado 2026-12-23
+
+Pedido de Hector: que las explicaciones de las preguntas se entiendan como si empezara de cero. Aplica a los bancos (`contenido/preguntas/<EXAMEN>/practica-test-*.json`); primero SCS. Solo cambian `explicacion`, `distractores` y `regla`. El enunciado, las opciones, las correctas, el dominio, los modulos, las referencias y la vigencia no se tocan.
+
+La app ya muestra cada salto de linea (`\n`) de `explicacion` como una linea aparte, y pinta por su cuenta la palabra decisiva, "Por que tu opcion no era" (los distractores de lo que eligio) y la regla con 📌. Por eso no se repiten esos bloques dentro de `explicacion`.
+
+## `explicacion` (en este orden, separado por `\n`)
+
+1. `🏠 Imaginalo: ` + 1-2 frases con la analogia fisica del modulo (la misma de las tarjetas: `imagen` y `elementos` de `contenido/lecciones/<EXAMEN>/<modulo>.json`).
+2. `⚙️ Paso a paso:` y de 2 a 5 lineas numeradas, cada una con forma causa -> efecto: `1. Si <haces X> → <AWS hace Y> (<Servicio o funcion de AWS>)`. La ultima linea es el resultado: `N. Resultado → <lo que pedia el enunciado queda cumplido>`.
+3. `✅ Por eso gana: ` + 1 frase que une la opcion correcta con la palabra decisiva del enunciado (sin repetir la palabra decisiva entre comillas; ya sale arriba).
+
+Reglas de escritura:
+- Una idea por frase; frases de maximo ~20 palabras.
+- Ninguna sigla ni termino tecnico sin explicar la primera vez (ej. "SCP (regla de la organizacion que pone el techo de permisos)").
+- Nombres de servicios y funciones de AWS en ingles, entre parentesis o tal cual; el resto en espanol sencillo.
+- Nada de "como se menciona", "cabe destacar", relleno o parrafos largos.
+- En preguntas de seleccion multiple, un paso a paso que cubra todas las correctas (o un mini bloque por cada una, numerado aparte).
+
+## `distractores` (letra -> texto)
+
+- Forma: `Si eliges esto → <que pasaria> → no cumple porque <motivo en una frase>.`
+- La opcion que es la trampa tipica empieza con `⚠️ Trampa: ` y luego la misma forma.
+
+## `regla`
+
+- Una linea `situacion → respuesta` (con la flecha `→`), facil de recordar.
+
+## Ejemplo (AWS Service Catalog)
+
+```
+🏠 Imaginalo: un menu de restaurante. El cliente solo pide lo del menu y la cocina lo prepara con sus propios utensilios.
+⚙️ Paso a paso:
+1. Si el admin sube una plantilla de CloudFormation → se vuelve un producto (AWS Service Catalog).
+2. Si mete el producto en un portafolio y lo comparte al equipo → el equipo solo ve eso en su menu.
+3. Si el equipo pide el producto → se crea con un rol de lanzamiento (launch constraint), no con los permisos del usuario.
+4. Resultado → el equipo lanza solo lo aprobado sin tener permisos de EC2 o S3.
+✅ Por eso gana: es la unica opcion que da un menu de cosas aprobadas y lanza con permisos propios.
+```
+
+Distractor: `⚠️ Trampa: Si eliges esto → la SCP bloquea todo → no cumple porque bloquear no les da un menu para lanzar nada.`
+Regla: `Lanzar solo lo aprobado sin dar permisos amplios → Service Catalog con launch constraint.`
+
+## Validacion (node, antes de publicar)
+
+Cada pregunta reescrita: `explicacion` empieza con `🏠 Imaginalo:`, contiene `⚙️ Paso a paso:`, de 2 a 5 lineas numeradas con `→`, y termina con una linea `✅ Por eso gana:`; ninguna frase de mas de ~30 palabras; cada letra incorrecta tiene distractor que empieza con `Si eliges esto →` o `⚠️ Trampa: Si eliges esto →`; `regla` contiene `→`; letras de distractores iguales a las incorrectas.
