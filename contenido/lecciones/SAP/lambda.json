@@ -17,28 +17,28 @@
       "pregunta": "El pasajero entra a firmar un papel y tarda dos días. ¿Qué taxi te conviene?",
       "opciones": {"A": "Uno que anota por dónde iba, se apaga y retoma", "B": "Uno que espera dos días con el taxímetro corriendo", "C": "Ninguno sirve"},
       "correctas": ["A"],
-      "explicacion": "🏠 Imagínalo: el taxi anota el punto y no cobra mientras espera.\n✅ Respuesta: es Lambda durable functions."
+      "explicacion": "🏠 Imagínalo: El taxi anota por dónde iba, se apaga y no cobra mientras espera.\n⚙️ Paso a paso:\n1. Si el proceso espera dos días una firma → la función se suspende y guarda un punto de control (Lambda durable functions).\n2. Si llega la firma → retoma desde ahí, sin haber cobrado cómputo en la espera.\n✅ Por eso gana: un taxi que anota, se apaga y retoma evita el taxímetro corriendo dos días."
     },
     {
       "id": "lambda-c2",
       "pregunta": "Una oficina solo puede atender 50 taxis a la vez, pero llegan cientos de pedidos en una fila. ¿Qué haces?",
       "opciones": {"A": "Comprar más oficinas en el momento", "B": "Decirle al despachador que mande como máximo 50", "C": "Tirar los pedidos que sobren"},
       "correctas": ["B"],
-      "explicacion": "🏠 Imagínalo: los pedidos esperan en la fila hasta que toque su turno.\n✅ Respuesta: es el maximum concurrency del event source mapping de SQS."
+      "explicacion": "🏠 Imagínalo: Los pedidos esperan en la fila hasta que les toque turno.\n⚙️ Paso a paso:\n1. Si la oficina aguanta 50 → limitas a 50 las ejecuciones de esa cola (maximum concurrency del event source mapping de SQS).\n2. Si llegan más pedidos → esperan en la cola, no se tiran.\n✅ Por eso gana: el despachador manda como máximo 50 y nada se pierde."
     },
     {
       "id": "lambda-c3",
       "pregunta": "Un viaje falla siempre por un paquete roto y detiene toda la fila detrás. ¿Qué ayuda?",
       "opciones": {"A": "Reintentar para siempre", "B": "Apagar el taxi", "C": "Partir el lote y apartar el paquete roto"},
       "correctas": ["C"],
-      "explicacion": "🏠 Imagínalo: apartas la caja mala y siguen las demás.\n✅ Respuesta: se usa bisect, límite de reintentos y destino de falla."
+      "explicacion": "🏠 Imagínalo: Apartas la caja rota y las demás siguen.\n⚙️ Paso a paso:\n1. Si el lote falla → lo partes en dos para aislar el registro malo (bisect).\n2. Si sigue fallando → pones un límite de reintentos y un destino de falla para apartarlo.\n✅ Por eso gana: partir el lote y apartar el paquete roto desatasca la fila; reintentar para siempre no."
     },
     {
       "id": "lambda-c4",
       "pregunta": "Todos los días a las 8 llega una multitud y el primer taxi tarda en arrancar. ¿Qué preparas?",
       "opciones": {"A": "Taxis encendidos justo antes de las 8", "B": "Taxis encendidos todo el día", "C": "Un taxi más grande"},
       "correctas": ["A"],
-      "explicacion": "🏠 Imagínalo: enciendes motores solo cuando llega la multitud.\n✅ Respuesta: es provisioned concurrency programada."
+      "explicacion": "🏠 Imagínalo: Enciendes los motores solo cuando viene la multitud.\n⚙️ Paso a paso:\n1. Si la multitud llega a las 8 → programas entornos listos un poco antes (provisioned concurrency).\n2. Si pasa la hora fuerte → los apagas y no pagas de más.\n✅ Por eso gana: los taxis encendidos justo antes de las 8 quitan la espera del arranque sin pagar todo el día."
     }
   ],
   "tarjetas": [
@@ -47,6 +47,17 @@
       "titulo": "Repaso: los límites del taxi",
       "analogia": "🏠 Imagínalo: cada viaje tiene duración máxima, tamaño del auto y un asiento trasero que se limpia al terminar.",
       "concepto": "⚙️ Paso a paso:\n1. Si una invocación dura más de 30 minutos → Lambda estándar la corta.\n2. Si subes la memoria → también subes la CPU disponible.\n3. Si necesitas disco temporal → usas /tmp, que no es almacenamiento durable.\n4. Si el proceso es largo y con pausas → piensas en flujo duradero, no en alargar el timeout.\n✅ En corto: viajes cortos y sin estado; lo demás se orquesta.",
+      "tecnico": {
+        "base": [
+          "Timeout (tiempo máximo) → Lambda estándar corta una invocación que dure más de 30 minutos.",
+          "Memoria → al subirla también sube la CPU disponible.",
+          "/tmp → disco temporal; no es almacenamiento durable.",
+          "Procesos largos y con pausas → piensa en un flujo duradero, no en alargar el timeout."
+        ],
+        "detalle": [
+          "Invocación = una ejecución de la función. Viajes cortos y sin estado; lo demás se orquesta (se coordina en pasos)."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"una sola tarea de más de 30 minutos\" → un contenedor, no una función estándar.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
     },
@@ -55,6 +66,19 @@
       "titulo": "Durable functions: el taxi que anota por dónde va",
       "analogia": "🏠 Imagínalo: el taxista anota cada parada. Si algo falla, repasa la libreta y sigue donde quedó, sin repetir lo hecho.",
       "concepto": "⚙️ Paso a paso:\n1. Si envuelves un trabajo en un paso → su resultado queda guardado como punto de control (checkpoint).\n2. Si la función se reanuda → vuelve a correr el código, pero salta los pasos ya guardados (replay).\n3. Si pides una espera o una respuesta externa → la función se suspende sin cobrar cómputo.\n4. Si el flujo dura mucho → la ejecución completa puede llegar a un año.\n✅ En corto: flujo de varios pasos escrito como código, con memoria.",
+      "tecnico": {
+        "orden": [
+          "Paso (step) → envuelves un trabajo y su resultado queda guardado como checkpoint (punto de control).",
+          "Replay → al reanudarse, el código vuelve a correr, pero salta los pasos ya guardados."
+        ],
+        "opcional": [
+          "Esperas o respuesta externa → la función se suspende sin cobrar cómputo."
+        ],
+        "detalle": [
+          "La ejecución completa puede llegar a un año.",
+          "Durable functions → un flujo de varios pasos escrito como código, con memoria."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"esperar días una aprobación sin pagar cómputo\" y \"en el código de la función\" → Lambda durable functions.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html"
     },
@@ -63,6 +87,16 @@
       "titulo": "Durable functions: reglas que cambian la respuesta",
       "analogia": "🏠 Imagínalo: este servicio de taxi se contrata al comprar el auto. Para pedirlo dices qué versión quieres.",
       "concepto": "⚙️ Paso a paso:\n1. Si la función ya existe → no puedes activarlo; se activa al crearla.\n2. Si la invocas → usas una versión, un alias o $LATEST, no el nombre solo.\n3. Si la invocas en modo síncrono o desde SQS → todo el flujo debe caber en 30 minutos.\n4. Si el flujo tarda horas o días → la invocas de forma asíncrona.\n✅ En corto: esperas largas piden invocación asíncrona.",
+      "tecnico": {
+        "orden": [
+          "Activar durable functions → solo al crear la función; en una que ya existe no se puede.",
+          "Invocar → con una versión, un alias o $LATEST (la última versión sin publicar), no con el nombre solo.",
+          "Flujos de horas o días → invocación asíncrona (se envía y no se espera la respuesta)."
+        ],
+        "detalle": [
+          "Invocación síncrona (se espera la respuesta) o desde SQS → todo el flujo debe caber en 30 minutos."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"flujo de varios días\" con durable functions → invocación asíncrona con execution timeout amplio.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/durable-invoking.html"
     },
@@ -71,6 +105,17 @@
       "titulo": "Durable functions o Step Functions",
       "analogia": "🏠 Imagínalo: un taxista que lleva su propia libreta, frente a un maestro de obra con un cronograma dibujado.",
       "concepto": "⚙️ Paso a paso:\n1. Si el equipo quiere el flujo en su lenguaje y junto a su lógica → Lambda durable functions.\n2. Si quiere ver el flujo dibujado y conectar muchos servicios sin código → AWS Step Functions.\n3. Si son muchísimas ejecuciones cortas → Step Functions Express.\n4. Si son procesos largos y auditables → Step Functions Standard también sirve.\n✅ En corto: código propio frente a cronograma visual.",
+      "tecnico": {
+        "base": [
+          "Lambda durable functions → el flujo en tu lenguaje de programación y junto a tu lógica.",
+          "AWS Step Functions → flujo dibujado que conecta muchos servicios sin código.",
+          "Step Functions Express → muchísimas ejecuciones cortas.",
+          "Step Functions Standard → también sirve para procesos largos y auditables (que se pueden revisar después)."
+        ],
+        "detalle": [
+          "En corto → código propio frente a cronograma visual."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"flujo visual\" o \"integraciones sin código\" → Step Functions; si dice \"como código en la función\" → durable functions.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html"
     },
@@ -79,6 +124,17 @@
       "titulo": "Concurrencia en una cuenta con muchas funciones",
       "analogia": "🏠 Imagínalo: la ciudad da un cupo de taxis para toda tu empresa. Puedes apartar algunos para una ruta crítica.",
       "concepto": "⚙️ Paso a paso:\n1. Si una función crece sin control → consume el cupo compartido y las demás se quedan sin taxis.\n2. Si apartas cupo para una función → queda garantizado y también es su máximo (reserved concurrency).\n3. Si hay arranques lentos en horas conocidas → enciendes taxis antes (provisioned concurrency).\n4. Si el tráfico sube de golpe → cada función suma hasta 1 000 entornos cada 10 segundos.\n✅ En corto: reserva protege, provisioned calienta.",
+      "tecnico": {
+        "base": [
+          "Concurrencia (ejecuciones a la vez) → es un cupo compartido por la cuenta; una función sin control deja a las demás sin cupo.",
+          "Reserved concurrency → aparta cupo para una función: queda garantizado y también es su máximo.",
+          "Provisioned concurrency → entornos encendidos antes, para arranques lentos en horas conocidas."
+        ],
+        "detalle": [
+          "Ante una subida de golpe → cada función suma hasta 1 000 entornos cada 10 segundos.",
+          "En corto → la reserva protege, provisioned calienta."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"que una función no agote las demás\" → reserved concurrency; si dice \"sin cold start\" → provisioned concurrency o SnapStart.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/scaling-behavior.html"
     },
@@ -87,6 +143,19 @@
       "titulo": "SQS con Lambda: frenar el despachador",
       "analogia": "🏠 Imagínalo: el despachador retira pedidos de la fila y decide cuántos taxis manda a la vez.",
       "concepto": "⚙️ Paso a paso:\n1. Si la base de datos aguanta poco → limitas los taxis de esa cola (maximum concurrency del event source mapping).\n2. Si en vez de eso usas reserved concurrency → los pedidos sobrantes chocan contra el límite y pueden acabar en la DLQ.\n3. Si necesitas arrancar más rápido y con más volumen → activas provisioned mode de sondeo.\n4. Si eliges provisioned mode → no puedes usar además maximum concurrency.\n✅ En corto: para proteger el destino desde una cola, limita en el mapeo.",
+      "tecnico": {
+        "base": [
+          "Maximum concurrency del event source mapping (la conexión cola → función) → limita las ejecuciones de esa cola.",
+          "Reserved concurrency en su lugar → los mensajes sobrantes chocan con el límite y pueden acabar en la DLQ (cola de fallidos)."
+        ],
+        "opcional": [
+          "Provisioned mode de sondeo (lectura de la cola) → arranca más rápido y aguanta más volumen."
+        ],
+        "detalle": [
+          "Con provisioned mode → no puedes usar además maximum concurrency.",
+          "Para proteger el destino desde una cola → limita en el mapeo."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"cola SQS\" y \"la base admite pocas conexiones\" → maximum concurrency en el event source mapping.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html"
     },
@@ -95,6 +164,20 @@
       "titulo": "Flujos de Kinesis y DynamoDB: el lote que se atasca",
       "analogia": "🏠 Imagínalo: en una fila en orden, una caja rota detiene a todas las de atrás hasta que la apartas.",
       "concepto": "⚙️ Paso a paso:\n1. Si el lote falla con la configuración por defecto → se reintenta hasta que los registros vencen, y ese shard no avanza.\n2. Si activas BisectBatchOnFunctionError → el lote se parte en dos para aislar el registro malo.\n3. Si fijas reintentos y edad máxima → Lambda deja de insistir y sigue.\n4. Si configuras un destino de falla → queda el dato del registro descartado para revisarlo.\n✅ En corto: partir, limitar y apartar.",
+      "tecnico": {
+        "base": [
+          "Por defecto, si el lote (grupo de registros) falla → se reintenta hasta que los registros vencen.",
+          "Mientras tanto → ese shard (porción del flujo) de Kinesis o DynamoDB no avanza."
+        ],
+        "opcional": [
+          "BisectBatchOnFunctionError → parte el lote en dos para aislar el registro malo.",
+          "Máximo de reintentos y edad máxima → Lambda deja de insistir y sigue.",
+          "Destino de falla (on-failure destination) → guarda el dato del registro descartado para revisarlo."
+        ],
+        "detalle": [
+          "En corto → partir, limitar y apartar."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"un registro malo bloquea el shard\" → bisect, límite de reintentos y on-failure destination.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/kinesis-on-failure-destination.html"
     },
@@ -103,6 +186,17 @@
       "titulo": "Bajar la factura del taxi",
       "analogia": "🏠 Imagínalo: cambias a un motor más eficiente, pruebas el tamaño de auto ideal y contratas una membresía por el uso fijo.",
       "concepto": "⚙️ Paso a paso:\n1. Si tu código corre en ARM → lo cambias a arm64 (Graviton) con mejor precio por rendimiento.\n2. Si la memoria está mal elegida → ensayas tamaños y mides costo y tiempo (Lambda Power Tuning).\n3. Si el uso es constante → un Compute Savings Plan descuenta la duración y la provisioned concurrency.\n4. Si la función casi no corre → no pagues taxis encendidos.\n✅ En corto: arquitectura, tamaño y compromiso.",
+      "tecnico": {
+        "base": [
+          "Arquitectura arm64 (Graviton) → mejor precio por rendimiento, si tu código corre en ARM.",
+          "Tamaño de memoria → ensaya tamaños y mide costo y tiempo (Lambda Power Tuning).",
+          "Compute Savings Plan → con uso constante, descuenta la duración y la provisioned concurrency.",
+          "Función que casi no corre → no pagues entornos encendidos."
+        ],
+        "detalle": [
+          "En corto → arquitectura, tamaño y compromiso."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"reducir costo de Lambda sin reescribir\" → arm64, memoria ajustada y Compute Savings Plans.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/foundation-arch.html"
     },
@@ -111,6 +205,19 @@
       "titulo": "Lambda Managed Instances: taxis sobre tus carros",
       "analogia": "🏠 Imagínalo: la central de taxis maneja carros de la agencia alquilados a tu nombre. Cada carro lleva varios pasajeros.",
       "concepto": "⚙️ Paso a paso:\n1. Si el tráfico es alto y estable → la función puede correr en instancias EC2 de tu cuenta, administradas por Lambda.\n2. Si la función espera mucho por red o disco → cada entorno atiende varias peticiones a la vez.\n3. Si ya tienes Savings Plans o RI de EC2 → aplican, más un cargo de administración del 15 %.\n4. Si el tráfico es esporádico → la función estándar sigue siendo lo simple.\n✅ En corto: programación Lambda con precios de EC2.",
+      "tecnico": {
+        "orden": [
+          "Lambda Managed Instances → la función corre en instancias EC2 de tu cuenta, administradas por Lambda.",
+          "Varias peticiones por entorno → cada entorno atiende varias a la vez, útil si la función espera mucho por red o disco."
+        ],
+        "opcional": [
+          "Savings Plans o RI (Reserved Instances) de EC2 → si ya los tienes, aplican."
+        ],
+        "detalle": [
+          "Se suma un cargo de administración del 15 %.",
+          "Conviene con tráfico alto y estable; con tráfico esporádico, la función estándar sigue siendo lo simple."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"carga estable y alta\" y \"usar descuentos de EC2 sin administrar servidores\" → Lambda Managed Instances.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-managed-instances.html"
     }
@@ -120,28 +227,28 @@
       "id": "lambda-p1",
       "despues_de": "lambda-t2",
       "pregunta_libre": "Un préstamo necesita 3 pasos y luego esperar 5 días a un analista. ¿Cómo lo harías con el taxi?",
-      "respuesta": "El taxi anota cada paso como punto de control y se suspende a esperar la respuesta, sin cobrar. Al llegar, retoma. Es una función durable invocada de forma asíncrona.",
+      "respuesta": "✅ Respuesta corta: Con una durable function: cada paso queda como checkpoint y la espera de 5 días no cobra cómputo. Se invoca de forma asíncrona.\n⚙️ Paso a paso:\n1. Si cada uno de los 3 pasos se guarda → al reanudarse no se repiten.\n2. Si espera al analista → la función se suspende sin cobrar.\n3. Si llega la respuesta → retoma; como dura días, la invocación debe ser asíncrona.",
       "nucleo": "Durable function con checkpoint y espera sin costo"
     },
     {
       "id": "lambda-p2",
       "despues_de": "lambda-t6",
       "pregunta_libre": "Una cola llena de pedidos tumba tu base de datos cuando Lambda escala. ¿Qué límite pones y dónde?",
-      "respuesta": "Le dices al despachador cuántos taxis puede mandar a la vez: maximum concurrency en el event source mapping. Los pedidos esperan en la cola sin perderse.",
+      "respuesta": "✅ Respuesta corta: Pongo un máximo de concurrencia (maximum concurrency) en el event source mapping de SQS.\n⚙️ Paso a paso:\n1. Si limitas las ejecuciones de esa cola → la base recibe solo lo que aguanta.\n2. Si sobran pedidos → esperan en la cola sin perderse.",
       "nucleo": "Maximum concurrency en el mapeo de SQS"
     },
     {
       "id": "lambda-p3",
       "despues_de": "lambda-t7",
       "pregunta_libre": "Un registro corrupto frena un shard de Kinesis desde ayer. ¿Qué tres ajustes haces?",
-      "respuesta": "Partir el lote para aislar la caja rota, poner un máximo de reintentos o de edad, y mandar lo descartado a un destino de falla.",
+      "respuesta": "✅ Respuesta corta: Partir el lote (bisect), limitar reintentos o edad, y mandar lo descartado a un destino de falla.\n⚙️ Paso a paso:\n1. Si activas BisectBatchOnFunctionError → se aísla el registro corrupto.\n2. Si fijas máximo de reintentos o de edad → Lambda deja de insistir y el shard avanza.\n3. Si configuras un destino de falla → queda el dato del registro para revisarlo.",
       "nucleo": "Bisect, límite de reintentos y destino de falla"
     },
     {
       "id": "lambda-p4",
       "despues_de": "lambda-t9",
       "pregunta_libre": "Una API con tráfico altísimo y constante pasa la mayor parte del tiempo esperando respuestas. ¿Qué opción de Lambda miras?",
-      "respuesta": "Taxis que corren sobre carros de tu cuenta y llevan varios pasajeros a la vez: Lambda Managed Instances, que además permite usar descuentos de EC2.",
+      "respuesta": "✅ Respuesta corta: Lambda Managed Instances: la función corre en EC2 de tu cuenta, cada entorno atiende varias peticiones y aplican descuentos de EC2.\n⚙️ Paso a paso:\n1. Si el tráfico es altísimo y constante → conviene correr sobre instancias de tu cuenta.\n2. Si la función espera mucho → un entorno atiende varias peticiones a la vez.\n3. Si tienes Savings Plans o RI → aplican.",
       "nucleo": "Managed Instances con varias peticiones por entorno"
     }
   ],
