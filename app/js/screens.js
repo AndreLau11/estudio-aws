@@ -513,6 +513,10 @@ function modalMod(id) {
 // Mapa de la ciudad por barrios: un barrio por zona del examen; cada modulo en su sitio fijo (orden de EA.D.modulos)
 function tabMapa(body) {
   const est = EA.estados(), nb = EA.niebla(est);
+  if (EA.Mapa && EA.Mapa.tiene(EA.exId)) { // examen con mapa ilustrado (js/mapa.js)
+    body.innerHTML = EA.Mapa.html(est, nb.ids, zonaDe);
+    return EA.Mapa.wire(body, modalMod, () => { EA.ui.mapa = false; window.scrollTo(0, 0); tabRecorrido(body); });
+  }
   const actual = EA.D.modulos.find(m => est[m.id] === 'curso' || est[m.id] === 'disp');
   const bld = m => {
     const e = est[m.id], nom = m.nombre.split(':')[0];
