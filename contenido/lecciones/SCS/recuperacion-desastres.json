@@ -234,13 +234,13 @@
         "B"
       ],
       "palabra_decisiva": "no user, including the root user and any administrator",
-      "explicacion": "Solo el candado de cumplimiento (modo compliance) se vuelve inmutable al terminar la grace time: ni el dueño, ni el root ni AWS pueden quitarlo. El modo governance lo puede quitar un usuario con permisos IAM suficientes, justo lo que tenía el atacante.",
+      "explicacion": "🏠 Imagínalo: las fotos de la familia van a una caja con un candado que, pasado un plazo de prueba, ya nadie puede abrir ni cambiar.\n⚙️ Paso a paso:\n1. Si aplicas Vault Lock (candado de la bóveda de AWS Backup) en modo compliance → protege los puntos de recuperación (respaldos).\n2. Si das una grace time (periodo de prueba) → puedes corregir antes de que quede fijo.\n3. Si termina ese periodo → ni el usuario root ni un administrador pueden quitarlo.\n4. Si fijas retención mínima y máxima → nadie guarda fuera de ese rango.\n5. Resultado → no se borran ni se acortan antes de tiempo.\n✅ Por eso gana: es la única que ni un atacante con permisos de administrador puede desactivar.",
       "distractores": {
-        "A": "En modo governance, los usuarios con permisos IAM suficientes pueden quitar el bloqueo; un administrador comprometido lo quitaría.",
-        "C": "Una política IAM la puede editar o quitar el mismo administrador; no ofrece inmutabilidad y no cumple la exigencia de que nadie pueda borrar.",
-        "D": "MFA reduce el riesgo de robo de credenciales, pero no impide que una identidad autenticada borre backups ni cambie la retención."
+        "A": "⚠️ Trampa: Si eliges esto → usas modo governance → no cumple porque alguien con permisos IAM suficientes puede quitar el candado.",
+        "C": "Si eliges esto → niegas el borrado con una política IAM → no cumple porque el mismo administrador puede editarla o quitarla.",
+        "D": "Si eliges esto → activas MFA (segundo factor) → no cumple porque quien ya entró puede seguir borrando."
       },
-      "regla": "Nadie puede borrar los backups, ni root ni administradores -> Vault Lock en modo compliance; governance se puede quitar con permisos IAM.",
+      "regla": "Ni root puede borrar backups → Vault Lock modo compliance.",
       "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html"
     },
     {
@@ -265,13 +265,13 @@
         "B"
       ],
       "palabra_decisiva": "without trusting any identity of the compromised account",
-      "explicacion": "Con la bóveda ya integrada con MPA, los vecinos de confianza de otro barrio (el equipo de aprobación de la organización de recuperación) aprueban abrir la bóveda desde una casa limpia. Hay que hacerlo antes de que termine el período posterior al cierre, porque después ya no se puede acceder a los backups.",
+      "explicacion": "🏠 Imagínalo: las fotos están en una bóveda aislada. Aunque la casa principal quede clausurada, los familiares designados autorizan abrirla desde otra casa segura.\n⚙️ Paso a paso:\n1. Si los backups están en una bóveda lógicamente aislada con MPA (aprobación de varias personas) → no dependen de la cuenta atacada.\n2. Si el equipo de la organización de recuperación aprueba el acceso → la cuenta de recuperación puede usarla.\n3. Si restauras allí → no confías en ninguna identidad comprometida.\n4. Si lo haces antes de que acabe el periodo posterior al cierre → los datos siguen disponibles.\n5. Resultado → recuperación rápida desde una cuenta limpia.\n✅ Por eso gana: usa el acceso preparado para justo esta situación.",
       "distractores": {
-        "A": "La cuenta está cerrada y comprometida; confiar en una identidad de esa cuenta contradice el requisito.",
-        "C": "Esa bóveda y su cuenta están cerradas y comprometidas; la copia aislada es justamente la que debe usarse.",
-        "D": "Crear una bóveda vacía en la cuenta de recuperación no da acceso a los backups existentes; el acceso a ellos se otorga mediante MPA o AWS RAM."
+        "A": "Si eliges esto → creas otro administrador en la cuenta cerrada → no cumple porque pidieron no confiar en esa cuenta y además está cerrada.",
+        "C": "⚠️ Trampa: Si eliges esto → restauras desde la bóveda estándar de producción → no cumple porque está en la cuenta comprometida y cerrada.",
+        "D": "Si eliges esto → creas una bóveda nueva y esperas → no cumple porque los backups no se mudan solos."
       },
-      "regla": "Cuenta comprometida o cerrada + backups en logically air-gapped vault -> restaurar desde una cuenta de recuperación con MPA, antes del fin del período posterior al cierre.",
+      "regla": "Cuenta perdida + bóveda aislada con MPA → restaurar desde la cuenta de recuperación, a tiempo.",
       "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/multipartyapproval.html"
     },
     {
@@ -299,13 +299,13 @@
         "B"
       ],
       "palabra_decisiva": "cross-account copy + customer managed keys",
-      "explicacion": "Para mudar las fotos a otra casa, esa casa necesita su bóveda propia con permiso para recibir (CopyIntoBackupVault) y la casa de origen debe prestar la llave con la que están cerradas las fotos. Después el cerrajero de la casa destino las vuelve a cerrar con su llave.",
+      "explicacion": "🏠 Imagínalo: para mandar fotos a otra casa, esa casa necesita una caja que acepte envíos y la llave con la que vienen cerradas.\n⚙️ Paso a paso:\n1. Si creas una bóveda nueva en la cuenta de seguridad con tu llave KMS (customer managed key) → sirve de destino.\n2. Si su política permite backup:CopyIntoBackupVault → la otra cuenta puede copiar hacia ella.\n3. Si compartes la llave de origen con la cuenta de seguridad → puede abrir lo cifrado.\n4. Resultado → las copias entre cuentas funcionan y quedan aisladas.\n✅ Por eso ganan: una prepara el destino y la otra da acceso al cifrado de origen.",
       "distractores": {
-        "C": "La bóveda default está cifrada con una clave que no se puede compartir con otras cuentas, por eso no puede ser destino de una copia entre cuentas.",
-        "D": "Para tipos de recurso que AWS Backup no administra por completo (como RDS) se requiere customer managed key, porque las políticas de las claves administradas por AWS son inmutables y no se comparten entre cuentas.",
-        "E": "Las copias entre cuentas requieren que las cuentas estén en la misma organización; sacar la cuenta de la organización rompe el requisito."
+        "C": "⚠️ Trampa: Si eliges esto → usas la bóveda default como destino → no cumple porque no sirve como destino de copia entre cuentas.",
+        "D": "Si eliges esto → cifras el destino con aws/backup (llave de AWS) → no cumple porque para RDS se requiere tu llave; la de AWS no se comparte.",
+        "E": "Si eliges esto → sacas la cuenta a otra organización → no cumple porque la copia entre cuentas exige la misma organización."
       },
-      "regla": "Copia entre cuentas con AWS Backup -> misma organización, bóveda destino no default con CopyIntoBackupVault y clave customer managed, clave de origen compartida.",
+      "regla": "Copia entre cuentas → bóveda propia con CopyIntoBackupVault + llave de origen compartida.",
       "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html"
     },
     {
@@ -333,13 +333,13 @@
         "C"
       ],
       "palabra_decisiva": "avoiding the encrypted data + confirm regularly without affecting production",
-      "explicacion": "La sala de respaldo permite abrir la casa con el estado de antes del ataque, no con el más fresco que ya trae el daño, y permite ensayar el plan sin tocar la casa principal. Así se evita reinfectarse y se sabe que el plan funciona.",
+      "explicacion": "🏠 Imagínalo: la casa de respaldo puede abrirse tal como estaba antes del incendio, y se puede ensayar la mudanza sin tocar la casa real.\n⚙️ Paso a paso:\n1. Si usas un punto en el tiempo anterior a la infección (hace más de seis horas) → los archivos aún no estaban cifrados.\n2. Si lanzas las instancias de recuperación con AWS Elastic Disaster Recovery → funcionan en minutos.\n3. Si haces simulacros (drills) periódicos → pruebas la recuperación sin afectar producción.\n4. Resultado → datos sanos y un plan comprobado.\n✅ Por eso ganan: una evita los datos cifrados y la otra confirma que el plan funciona.",
       "distractores": {
-        "B": "El estado más reciente ya incluye los archivos cifrados replicados, por lo que se recuperaría el daño.",
-        "D": "El failback es volver al sitio original cuando el problema ya se resolvió; hacerlo antes de recuperar no pone a funcionar las aplicaciones en minutos.",
-        "E": "La replicación continua sin copias de punto en el tiempo propaga el ransomware y no permite volver a un estado previo a la infección."
+        "B": "⚠️ Trampa: Si eliges esto → usas el estado más reciente → no cumple porque ya trae los archivos cifrados replicados.",
+        "D": "Si eliges esto → haces failback (volver al sitio propio) primero → no cumple porque no levanta las aplicaciones en AWS en minutos.",
+        "E": "Si eliges esto → replicas sin puntos en el tiempo → no cumple porque no podrías volver a antes del ataque."
       },
-      "regla": "Ransomware con Elastic Disaster Recovery -> lanzar desde un punto en el tiempo previo a la infección y practicar simulacros no disruptivos.",
+      "regla": "Ransomware con Elastic DR → punto en el tiempo anterior + simulacros sin interrumpir.",
       "fuente": "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html"
     },
     {
@@ -364,13 +364,13 @@
         "B"
       ],
       "palabra_decisiva": "malicious deletion or corruption + low RPO",
-      "explicacion": "Las fotos copiadas al instante a la otra ciudad copian también el daño. Hay que seguir con la fotocopiadora continua para el RPO bajo, pero además guardar fotos fechadas en una bóveda protegida para volver a un momento anterior al daño.",
+      "explicacion": "🏠 Imagínalo: la fotocopiadora continua manda todo a otra ciudad, también los tachones. Hacen falta además fotos con fecha guardadas bajo llave.\n⚙️ Paso a paso:\n1. Si mantienes la replicación continua → el RPO (datos que puedes perder) sigue bajo ante fallos de infraestructura.\n2. Si sumas backups de punto en el tiempo → puedes volver a antes del borrado.\n3. Si van en una bóveda protegida → el atacante no los elimina.\n4. Si copias a la Región de DR (recuperación ante desastres) → sobreviven a la caída de la principal.\n5. Resultado → cubres tanto el fallo como el ataque.\n✅ Por eso gana: conserva el RPO bajo y añade una vuelta atrás.",
       "distractores": {
-        "A": "Replicar más rápido propaga más rápido el daño; la replicación no distingue datos válidos de corrompidos.",
-        "C": "Multi-site active/active reduce el RTO, pero la corrupción de datos requiere backups, que normalmente dan un RPO distinto de cero.",
-        "D": "Un solo backup diario en la Región principal sube el RPO a un día y no protege contra la pérdida de esa Región ni contra un borrado de esa misma copia."
+        "A": "Si eliges esto → replicas más rápido → no cumple porque el daño también se copia más rápido.",
+        "C": "⚠️ Trampa: Si eliges esto → pasas a multi-site active/active (dos sitios activos) → no cumple porque la corrupción se replica igual y sigues sin vuelta atrás.",
+        "D": "Si eliges esto → usas solo un backup diario → no cumple porque puedes perder un día entero y queda en la misma Región."
       },
-      "regla": "Replicación continua para RPO bajo + amenaza de borrado o corrupción maliciosos -> sumar backups de punto en el tiempo protegidos; la replicación sola no basta.",
+      "regla": "Replicar no protege de borrados → sumar backups de punto en el tiempo protegidos.",
       "fuente": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
     }
   ],

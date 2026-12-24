@@ -213,13 +213,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "each microservice only its own bucket + avoid an OIDC provider for each cluster",
-      "explicacion": "Cada carga del puerto necesita su propio gafete. Con Pod Identity el propio puerto lo entrega con un principal unico (pods.eks.amazonaws.com), sin crear un sello OIDC por cada puerto y con permisos separados por servicio.",
+      "explicacion": "🏠 Imagínalo: cada carga del puerto lleva su propio gafete, y el puerto mismo lo entrega sin fabricar un sello nuevo en cada muelle.\n⚙️ Paso a paso:\n1. Si cada microservicio tiene su rol IAM con solo su bucket → no puede leer los demás.\n2. Si el rol confía en pods.eks.amazonaws.com → EKS puede entregarlo (EKS Pod Identity).\n3. Si lo asocias a la cuenta de servicio (identidad del pod en Kubernetes) → solo ese pod (grupo de contenedores) lo recibe.\n4. Si usas Pod Identity → no creas un proveedor OIDC (conector de identidad) por clúster.\n5. Resultado → permisos separados en los 30 clústeres con poco trabajo.\n✅ Por eso gana: separa permisos por servicio y evita justo el proveedor OIDC por clúster.",
       "distractores": {
-        "B": "Ampliaria el rol compartido del nodo: todos los pods seguirian heredando todos los buckets.",
-        "C": "Las access keys de largo plazo en secretos van contra la practica de credenciales temporales y son dificiles de rotar.",
-        "D": "Exige un proveedor OIDC por cluster, justo lo que se quiere evitar, y un solo rol para todos los microservicios rompe el minimo privilegio."
+        "B": "Si eliges esto → agregas buckets al rol de los nodos → no cumple porque todos los pods del nodo heredarían todos los buckets.",
+        "C": "Si eliges esto → creas usuarios IAM con claves en secretos → no cumple porque son claves permanentes y hay que rotarlas a mano.",
+        "D": "⚠️ Trampa: Si eliges esto → creas un OIDC por clúster y un solo rol → no cumple porque quieren evitar el OIDC y un rol compartido no separa."
       },
-      "regla": "Rol minimo por carga en EKS sin OIDC por cluster -> EKS Pod Identity (asociacion rol-cuenta de servicio, principal pods.eks.amazonaws.com).",
+      "regla": "Rol por pod en EKS sin OIDC por clúster → EKS Pod Identity (pods.eks.amazonaws.com).",
       "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html"
     },
     {
@@ -244,13 +244,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "used the credentials of the worker node's instance profile + some pods do need AWS permissions",
-      "explicacion": "La carga leyo el gafete del barco en la cabina. Se cierra la cabina para las cargas (IMDSv2 con hop limit 1) y a las que si necesitan permisos se les da su propio gafete (Pod Identity o IRSA).",
+      "explicacion": "🏠 Imagínalo: una carga entró a la cabina del barco y tomó el gafete del capitán. Se cierra la cabina y cada carga que lo necesita recibe el suyo.\n⚙️ Paso a paso:\n1. Si exiges IMDSv2 (versión segura del servicio de datos de la instancia) → un engaño simple desde la web ya no basta.\n2. Si el hop limit (saltos de red permitidos) es 1 → la respuesta no llega a los pods.\n3. Si lo pones también en la plantilla de lanzamiento → los nodos nuevos nacen igual.\n4. Si los pods que sí usan AWS tienen su propio rol (Pod Identity o IRSA, rol para cuentas de servicio) → siguen funcionando.\n5. Resultado → ningún pod puede tomar el rol del nodo.\n✅ Por eso ganan: una acción cierra el robo y la otra da a cada pod solo lo suyo.",
       "distractores": {
-        "C": "La guia de EKS indica que no se debe desactivar el servicio de metadatos: componentes como el node termination handler lo necesitan.",
-        "D": "Bloquea S3 para todos los pods, incluidos los que si lo necesitan, y no corrige el origen: credenciales del nodo expuestas a los pods.",
-        "E": "El endpoint de la API controla quien administra el cluster; no impide que un pod lea las credenciales del nodo."
+        "C": "⚠️ Trampa: Si eliges esto → apagas por completo los metadatos → no cumple porque componentes del nodo los necesitan y la guía de EKS lo desaconseja.",
+        "D": "Si eliges esto → niegas S3 con una network ACL (filtro de subred) → no cumple porque afecta a todos y el rol sigue expuesto.",
+        "E": "Si eliges esto → haces privada la API del clúster → no cumple porque controla quién administra, no lo que un pod puede leer."
       },
-      "regla": "Pod que roba el rol del nodo -> IMDSv2 con hop limit 1 en los nodos y rol propio por pod; no deshabilitar el IMDS.",
+      "regla": "Pod que roba el rol del nodo → IMDSv2 con hop limit 1 + rol propio por pod.",
       "fuente": "https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html"
     },
     {
@@ -273,13 +273,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "enforced inside the cluster at the pod level + only frontend pods",
-      "explicacion": "Las reglas de acercamiento entre cargas son las politicas de red de Kubernetes. Las NACL solo ven la subred, donde los pods comparten rango, y IAM no gobierna el trafico entre pods.",
+      "explicacion": "🏠 Imagínalo: dentro del puerto, una regla dice qué cargas pueden acercarse a la zona de pagos y por qué puerta.\n⚙️ Paso a paso:\n1. Si creas una NetworkPolicy (regla de red entre pods de Kubernetes) en el namespace (área) de pagos → gobierna quién entra.\n2. Si permites solo pods con la etiqueta frontend y el puerto 8443 → lo demás queda bloqueado.\n3. Si hay un motor que la aplique, como el Amazon VPC CNI (complemento de red) → la regla se cumple de verdad.\n4. Resultado → solo el frontend llega a pagos, controlado pod por pod.\n✅ Por eso gana: es la única que filtra dentro del clúster y por etiqueta de pod.",
       "distractores": {
-        "B": "Las NACL actuan en la subred y no distinguen pods por etiqueta; pods de ambos namespaces comparten subredes.",
-        "C": "IAM controla llamadas a APIs de AWS, no conexiones de red entre pods.",
-        "D": "El endpoint de la API es el plano de control; no filtra conexiones entre pods."
+        "B": "⚠️ Trampa: Si eliges esto → usas una network ACL → no cumple porque actúa en la subred y no distingue pods por etiqueta.",
+        "C": "Si eliges esto → pones una política IAM a los pods → no cumple porque IAM controla llamadas a AWS, no conexiones de red entre pods.",
+        "D": "Si eliges esto → pones AWS WAF en la API del clúster → no cumple porque esa puerta es de administración, no del tráfico entre pods."
       },
-      "regla": "Restringir pod con pod -> NetworkPolicy de Kubernetes (VPC CNI); NACL y IAM no filtran entre pods.",
+      "regla": "Pod con pod → NetworkPolicy de Kubernetes. NACL e IAM no filtran entre pods.",
       "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html"
     },
     {
@@ -304,13 +304,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "key that the company controls and can audit + who called the Kubernetes API",
-      "explicacion": "El manifiesto se cierra con una llave propia del cerrajero (clave del cliente) y el libro de ordenes del puerto, que viene apagado por defecto, se enciende para registrar quien dio cada orden.",
+      "explicacion": "🏠 Imagínalo: las claves van en un sobre cerrado con tu propia llave, y se enciende el libro que anota quién dio cada orden en el puerto.\n⚙️ Paso a paso:\n1. Si activas el cifrado envelope (una llave protege a la llave de los datos) con tu llave KMS → controlas y auditas su uso.\n2. Si habilitas los logs de auditoría del plano de control (el cerebro del clúster) → queda cada llamada a la API.\n3. Si habilitas los de autenticador → queda quién se identificó.\n4. Si los envías a CloudWatch Logs → puedes revisarlos después.\n5. Resultado → secretos con tu llave y registro de acciones.\n✅ Por eso ganan: una acción cubre el cifrado y la otra el registro de llamadas.",
       "distractores": {
-        "C": "Meter secretos en la imagen los expone a cualquiera con acceso a la imagen y no se cifran con una clave controlada.",
-        "D": "El log del scheduler no registra quien llama a la API; para eso estan los logs de auditoria y de autenticador.",
-        "E": "Los eventos de datos de S3 no tienen relacion con las llamadas a la API de Kubernetes."
+        "C": "Si eliges esto → metes secretos en la imagen del contenedor → no cumple porque quien tenga la imagen los ve y no usan tu llave.",
+        "D": "⚠️ Trampa: Si eliges esto → activas solo el log del scheduler (quien reparte pods) → no cumple porque no registra quién llamó a la API.",
+        "E": "Si eliges esto → activas eventos de datos de S3 → no cumple porque registran objetos de S3, no la API de Kubernetes."
       },
-      "regla": "Secretos de EKS con clave propia -> envelope encryption con clave de KMS del cliente; trazabilidad de la API -> logs de auditoria del plano de control a CloudWatch Logs.",
+      "regla": "Secretos de EKS con tu llave → envelope con KMS. Quién llamó la API → logs de auditoría del plano.",
       "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/envelope-encryption.html"
     },
     {
@@ -333,13 +333,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "again whenever a new relevant CVE is published + centralized across the organization",
-      "explicacion": "El inspector del patio vuelve a revisar la imagen cada vez que aparece un defecto nuevo, no solo cuando llega. El escaneo basico mira al descargar el contenedor o a pedido y no se repite solo.",
+      "explicacion": "🏠 Imagínalo: un inspector del patio vuelve a revisar los contenedores guardados cada vez que se descubre un defecto nuevo, no solo cuando llegan.\n⚙️ Paso a paso:\n1. Si activas Amazon Inspector para la organización → revisa las imágenes de todas las cuentas y junta los hallazgos.\n2. Si usas escaneo continuo de ECR (almacén de imágenes) → revisa al subir.\n3. Si aparece una CVE (vulnerabilidad publicada) que afecta → vuelve a evaluar la imagen ya guardada.\n4. Resultado → paquetes del sistema y de lenguajes siempre revisados, de forma central.\n✅ Por eso gana: reevalúa solo ante cada CVE nueva, que el escaneo básico no hace.",
       "distractores": {
-        "B": "Es un proceso manual que depende de volver a subir imagenes; el escaneo basico solo ocurre al subir o a pedido.",
-        "C": "Runtime Monitoring observa comportamiento en ejecucion; no evalua vulnerabilidades de paquetes de las imagenes almacenadas.",
-        "D": "Macie busca datos sensibles en S3; no analiza imagenes de contenedor."
+        "B": "⚠️ Trampa: Si eliges esto → subes las imágenes cada semana → no cumple porque es manual y entre semanas las CVE nuevas pasan sin revisar.",
+        "C": "Si eliges esto → activas GuardDuty Runtime Monitoring → no cumple porque vigila lo que se ejecuta, no los paquetes de las imágenes.",
+        "D": "Si eliges esto → activas Macie → no cumple porque busca datos sensibles en S3, no vulnerabilidades en imágenes."
       },
-      "regla": "Reevaluar imagenes con cada CVE nueva y centralizar -> Amazon Inspector con escaneo continuo para ECR; el escaneo basico solo corre al subir o a pedido.",
+      "regla": "Reevaluar imágenes con cada CVE nueva → Amazon Inspector (escaneo continuo de ECR).",
       "fuente": "https://docs.aws.amazon.com/inspector/latest/user/scanning-ecr.html"
     }
   ],

@@ -225,13 +225,13 @@
         "A"
       ],
       "palabra_decisiva": "management events only + DeleteObject",
-      "explicacion": "El movimiento de cada caja dentro de la bodega es un evento de datos: no se anota por defecto y el historial de 90 dias solo muestra eventos de gestion. Hay que pedir explicitamente el acta de la bodega en un trail (con costo adicional).",
+      "explicacion": "🏠 Imagínalo: el libro de actas anota los trámites de la oficina, pero no cada caja que entra o sale de la bodega, salvo que lo pidas.\n⚙️ Paso a paso:\n1. Si se borra un objeto de S3 → es un evento de datos (actividad sobre el contenido), no de gestión (cambios de recursos).\n2. Si no lo habilitaste → no se registra, y el historial de eventos solo muestra los de gestión.\n3. Si activas eventos de datos de S3 de ese bucket en un trail (registro permanente de CloudTrail) → queda cada DeleteObject.\n4. Resultado → la próxima vez podrás ver quién borró, con un costo adicional.\n✅ Por eso gana: explica por qué no aparece nada y cómo registrarlo en adelante.",
       "distractores": {
-        "B": "El historial ya conserva 90 dias de eventos de gestion; el problema es el tipo de evento.",
-        "C": "Un trail de una sola Region no agrega eventos de datos y reduce la cobertura.",
-        "D": "CloudTrail si puede registrar eventos de datos de S3 cuando se habilitan; Config no registra quien borro."
+        "B": "⚠️ Trampa: Si eliges esto → crees que dura 24 horas → no cumple porque el historial guarda 90 días; el problema es el tipo de evento.",
+        "C": "Si eliges esto → recreas el trail en una sola Región → no cumple porque no añade eventos de datos y cubre menos.",
+        "D": "Si eliges esto → pasas a AWS Config → no cumple porque CloudTrail sí puede registrar borrados; Config inventaría configuraciones."
       },
-      "regla": "Actividad a nivel de objeto en S3 -> eventos de datos de CloudTrail habilitados en un trail; el historial solo tiene eventos de gestion.",
+      "regla": "Objetos de S3 (leer, borrar) → eventos de datos de CloudTrail en un trail; no vienen por defecto.",
       "fuente": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html"
     },
     {
@@ -259,13 +259,13 @@
         "B"
       ],
       "palabra_decisiva": "current and future accounts + prove not modified + away from workload accounts",
-      "explicacion": "El libro de actas del holding cubre todas las empresas, presentes y futuras, y se guarda en la bodega de la cuenta de registro. El sello firmado por hora (validacion de integridad) prueba que ninguna hoja fue alterada ni quitada.",
+      "explicacion": "🏠 Imagínalo: un libro de actas de todo el grupo, guardado en la bodega de una oficina aparte, con un sello que delata cualquier hoja cambiada.\n⚙️ Paso a paso:\n1. Si creas un trail de organización multi-Región → anota todas las cuentas, también las futuras, en todas las Regiones.\n2. Si entrega a una cuenta dedicada de logs → las cuentas de trabajo no controlan los archivos.\n3. Si habilitas la validación de integridad → AWS genera resúmenes firmados cada hora.\n4. Si alguien cambia o borra un archivo → la validación lo demuestra.\n5. Resultado → registro completo, apartado y comprobable.\n✅ Por eso ganan: una acción cubre y aparta los logs y la otra permite probar que no se tocaron.",
       "distractores": {
-        "C": "El historial solo conserva 90 dias de eventos de gestion; no es una retencion permanente.",
-        "D": "Los administradores de cada cuenta podrian borrar o alterar sus propios logs, que es justo lo que no se quiere.",
-        "E": "Un metric filter opera sobre logs en CloudWatch Logs y no prueba la integridad de los archivos en S3."
+        "C": "⚠️ Trampa: Si eliges esto → confías en el historial de eventos → no cumple porque solo guarda 90 días y no prueba integridad.",
+        "D": "Si eliges esto → creas un trail en cada cuenta, guardado ahí mismo → no cumple porque sus administradores podrían borrarlos o cambiarlos.",
+        "E": "Si eliges esto → pones una alarma con metric filter (filtro que cuenta textos) → no cumple porque no revisa los archivos de S3."
       },
-      "regla": "Auditoria con prueba de integridad -> trail de organizacion multi-Region a una cuenta de logs separada + validacion de integridad de archivos de log.",
+      "regla": "Logs para auditor → trail de organización a cuenta aparte + validación de integridad.",
       "fuente": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html"
     },
     {
@@ -290,13 +290,13 @@
         "A"
       ],
       "palabra_decisiva": "custom execution role only allows s3:GetObject + no log group",
-      "explicacion": "La oficina trabaja pero no tiene permiso de dejar la cinta en la sala de control. Se le da exactamente el permiso de crear su grupo y escribir sus grabaciones, no acceso total a CloudWatch.",
+      "explicacion": "🏠 Imagínalo: la oficina trabaja, pero no tiene permiso para dejar su cinta en la sala de control. Se le da solo ese permiso.\n⚙️ Paso a paso:\n1. Si el rol de ejecución (identidad con la que corre la función) solo lee S3 → no puede escribir logs.\n2. Si agregas logs:CreateLogGroup y logs:CreateLogStream → puede crear su carpeta de logs.\n3. Si agregas logs:PutLogEvents → puede escribir en ella (CloudWatch Logs).\n4. Si usas AWSLambdaBasicExecutionRole → trae justo eso.\n5. Resultado → aparecen los logs sin permisos de más.\n✅ Por eso gana: agrega lo necesario y nada más.",
       "distractores": {
-        "B": "CloudWatchFullAccess concede mucho mas de lo necesario.",
-        "C": "Lambda no usa el agente de CloudWatch: envia los logs por su rol de ejecucion.",
-        "D": "Los flow logs registran trafico de red, no los logs de ejecucion de una funcion."
+        "B": "⚠️ Trampa: Si eliges esto → das CloudWatchFullAccess → no cumple porque funciona, pero da mucho más de lo necesario.",
+        "C": "Si eliges esto → instalas el agente de CloudWatch en Lambda → no cumple porque Lambda envía sus logs sola, con su rol.",
+        "D": "Si eliges esto → activas VPC Flow Logs → no cumple porque registra tráfico de red, no lo que imprime la función."
       },
-      "regla": "Lambda sin logs -> permisos de logs en el rol de ejecucion (CreateLogGroup, CreateLogStream, PutLogEvents), con minimo privilegio.",
+      "regla": "Lambda sin logs + mínimo privilegio → los tres permisos logs: en el rol de ejecución.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html"
     },
     {
@@ -324,13 +324,13 @@
         "B"
       ],
       "palabra_decisiva": "Region where API Gateway was never used + logging fails",
-      "explicacion": "La oficina necesita un gafete de la cuenta para dejar la cinta en la sala de control en cada Region, y la recepcion (STS) debe estar abierta en esa Region para entregarlo.",
+      "explicacion": "🏠 Imagínalo: en esta ciudad la ventanilla nunca tuvo credencial para dejar cintas, y la recepción que entrega credenciales debe estar abierta.\n⚙️ Paso a paso:\n1. Si es la primera vez en la Región → falta el rol de logs en la cuenta de API Gateway.\n2. Si creas un rol que confía en apigateway.amazonaws.com y lo pones como cloudWatchRoleArn → ya tiene con qué escribir.\n3. Si API Gateway necesita asumirlo → llama a AWS STS (entrega credenciales temporales).\n4. Si STS está habilitado en la Región → el rol se entrega.\n5. Resultado → el registro de ejecución se habilita y llegan los logs.\n✅ Por eso ganan: una da el rol y la otra permite que se pueda usar en esa Región.",
       "distractores": {
-        "C": "No se instala software en un servicio administrado como API Gateway.",
-        "D": "Los flow logs registran trafico IP de interfaces de red, no los logs de ejecucion de la API.",
-        "E": "AWSLambdaBasicExecutionRole es para roles de funciones Lambda, no para una etapa de API Gateway."
+        "C": "Si eliges esto → instalas el agente de CloudWatch → no cumple porque API Gateway es un servicio administrado; ahí no se instala nada.",
+        "D": "Si eliges esto → activas VPC Flow Logs → no cumple porque registra tráfico de red, no la ejecución de la API.",
+        "E": "⚠️ Trampa: Si eliges esto → pones AWSLambdaBasicExecutionRole en la etapa → no cumple porque es para funciones Lambda y la etapa no lo usa."
       },
-      "regla": "Logs de API Gateway que no se habilitan -> rol de CloudWatch Logs de la cuenta en esa Region (cloudWatchRoleArn) y STS habilitado en la Region.",
+      "regla": "Logs de API Gateway que fallan → cloudWatchRoleArn en esa Región + STS habilitado.",
       "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-logging.html"
     },
     {
@@ -355,13 +355,13 @@
         "A"
       ],
       "palabra_decisiva": "automatically + dedicated account + no per-account pipelines",
-      "explicacion": "La sala de control puede traer las grabaciones de todas las empresas a una cuenta de registro con reglas definidas una vez, sin armar una canalizacion para cada empresa.",
+      "explicacion": "🏠 Imagínalo: la sala de control trae sola las grabaciones de todas las empresas a una oficina de registro, con una regla escrita una vez.\n⚙️ Paso a paso:\n1. Si creas reglas de centralización de CloudWatch Logs con Organizations → eliges cuentas y Regiones de origen.\n2. Si el destino es la cuenta dedicada → los logs se copian ahí automáticamente.\n3. Si quedan en CloudWatch Logs → seguridad puede consultarlos y crear alarmas.\n4. Resultado → todo central sin mantener canalizaciones.\n✅ Por eso gana: es la función ya hecha que replica entre cuentas y Regiones.",
       "distractores": {
-        "B": "Exige crear y mantener suscripciones y destinos por cuenta y Region.",
-        "C": "Es por lotes diarios, no centraliza para consultar ni alarmar en CloudWatch y exige tareas por cuenta.",
-        "D": "Los conformance packs evaluan configuracion; no copian datos de logs."
+        "B": "⚠️ Trampa: Si eliges esto → pones un subscription filter (reenvío) a Kinesis en cada grupo → no cumple porque es la canalización por cuenta que no quieren.",
+        "C": "Si eliges esto → exportas a S3 una vez al día → no cumple porque llega tarde y ahí no puedes alarmar en CloudWatch.",
+        "D": "Si eliges esto → usas conformance packs de AWS Config → no cumple porque revisan configuración; no copian logs."
       },
-      "regla": "Centralizar CloudWatch Logs de una organizacion en una cuenta dedicada -> reglas de centralizacion con Organizations.",
+      "regla": "Juntar CloudWatch Logs de toda la organización → reglas de centralización.",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatchLogs_Centralization.html"
     }
   ],

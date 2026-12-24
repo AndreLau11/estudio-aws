@@ -199,13 +199,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "existing connection ... immediately",
-      "explicacion": "El cuarto de aislamiento (security group) solo frena lo nuevo; las conversaciones ya abiertas siguen. La garita de la calle (NACL, sin estado) con una regla Deny corta la linea ya abierta sin tocar al paciente.",
+      "explicacion": "🏠 Imagínalo: el paciente ya está en cuarentena, pero sigue hablando por una llamada abierta. Se corta la línea en la entrada de la sala, sin tocar al paciente.\n⚙️ Paso a paso:\n1. Si cambias el security group (firewall con estado, recuerda conexiones) → las conexiones ya abiertas pueden seguir vivas.\n2. Si niegas la IP externa en la network ACL (filtro de subred sin estado) → revisa cada paquete.\n3. Si el paquete va o viene de esa IP → se descarta, también el de la conexión abierta.\n4. Resultado → se corta la fuga y la instancia sigue encendida con su memoria.\n✅ Por eso gana: detiene de inmediato la conexión existente sin apagar nada.",
       "distractores": {
-        "B": "Las conexiones rastreadas persisten hasta que expiren; esperar no es inmediato y no corta nada.",
-        "C": "Detener la instancia pierde la memoria volatil que se queria capturar.",
-        "D": "El rol de IAM controla llamadas a AWS, no el trafico de red hacia una IP externa."
+        "B": "⚠️ Trampa: Si eliges esto → vacías el security group y esperas → no cumple porque la conexión rastreada puede persistir; esperar no es inmediato.",
+        "C": "Si eliges esto → detienes la instancia → no cumple porque pierdes la memoria que falta capturar.",
+        "D": "Si eliges esto → quitas el rol IAM → no cumple porque controla llamadas a AWS, no el tráfico hacia esa IP."
       },
-      "regla": "Cortar conexiones ya abiertas -> NACL con Deny (sin estado); el security group con estado solo bloquea trafico nuevo.",
+      "regla": "Cortar conexiones ya abiertas → Deny en la network ACL. El security group no las corta.",
       "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html"
     },
     {
@@ -228,13 +228,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "invalidate every session already issued ... keeping the role",
-      "explicacion": "Se anulan todas las pulseras de visita emitidas antes de ahora; la puerta sigue y quien la necesite recibe pulsera nueva. Demoler la puerta o esperar deja abierto el hueco o pierde el contexto.",
+      "explicacion": "🏠 Imagínalo: se anulan todas las pulseras de visita entregadas hasta ahora. La puerta sigue en pie y quien tenga derecho pide una nueva.\n⚙️ Paso a paso:\n1. Si usas Revoke active sessions en el rol → IAM le agrega una política de Deny.\n2. Si la sesión se emitió antes de ese momento (aws:TokenIssueTime, hora de emisión) → queda negada.\n3. Si la aplicación vuelve a asumir el rol → recibe credenciales nuevas que sí funcionan.\n4. Resultado → el atacante queda fuera y el rol se conserva para investigar.\n✅ Por eso gana: invalida todo lo ya emitido sin borrar el rol.",
       "distractores": {
-        "B": "Se pierde el rol y su historial de investigacion y se interrumpe la aplicacion; ademas, recrearlo no es la forma de anular sesiones.",
-        "C": "Las access keys del usuario no son las credenciales temporales del rol expuesto.",
-        "D": "Mientras no expiren siguen siendo validas y un atacante las sigue usando; una alarma detecta pero no contiene."
+        "B": "⚠️ Trampa: Si eliges esto → borras y recreas el rol → no cumple porque pidieron conservarlo para investigar y además cortas la aplicación.",
+        "C": "Si eliges esto → rotas las access keys del usuario que creó el rol → no cumple porque no son las credenciales expuestas.",
+        "D": "Si eliges esto → esperas a que expiren y pones una alarma → no cumple porque el atacante las sigue usando mientras tanto."
       },
-      "regla": "Credencial temporal expuesta -> revocar sesiones activas del rol (Deny por aws:TokenIssueTime); conservar el rol para investigar.",
+      "regla": "Credencial temporal robada → Revoke active sessions (Deny por aws:TokenIssueTime).",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_revoke-sessions.html"
     },
     {
@@ -259,13 +259,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "automatically ... without terminating",
-      "explicacion": "El despacho (EventBridge) detecta el tipo de caso y manda la ambulancia automatica (Automation o Lambda) que aisla al paciente, sin demoler la camilla y conservando la evidencia.",
+      "explicacion": "🏠 Imagínalo: la central recibe el aviso y manda sola la ambulancia que aísla al paciente, sin esperar al médico.\n⚙️ Paso a paso:\n1. Si GuardDuty publica un hallazgo de minería → aparece como evento.\n2. Si una regla de Amazon EventBridge (enrutador de eventos) coincide con ese tipo → dispara la respuesta.\n3. Si un runbook (pasos automáticos) de Systems Manager o una Lambda cambia el security group → aísla en segundos.\n4. Si su rol es de mínimo privilegio → solo puede hacer eso.\n5. Resultado → instancia aislada, sin terminarla y sin analista.\n✅ Por eso ganan: una detecta el hallazgo y la otra ejecuta el aislamiento.",
       "distractores": {
-        "C": "Terminar destruye evidencia, y una alarma de CPU no distingue un hallazgo de minado de una carga normal.",
-        "D": "Inspector busca vulnerabilidades, no reacciona a un hallazgo de GuardDuty ni aisla; ademas elimina evidencia.",
-        "E": "Macie descubre datos sensibles en S3, no en volumenes EBS, y no aisla nada."
+        "C": "⚠️ Trampa: Si eliges esto → terminas la instancia con una alarma de CPU → no cumple porque pidieron no terminarla y la CPU alta no prueba minado.",
+        "D": "Si eliges esto → escaneas cada hora con Inspector y borras → no cumple porque no reacciona en segundos ni aísla.",
+        "E": "Si eliges esto → usas Macie sobre el disco → no cumple porque revisa datos en S3 y no aísla nada."
       },
-      "regla": "Remediar automaticamente un hallazgo -> EventBridge (regla sobre el hallazgo) + Automation/Lambda/Step Functions con rol de minimo privilegio; aislar, no terminar.",
+      "regla": "Respuesta automática a GuardDuty → EventBridge + Automation, Lambda o Step Functions.",
       "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-event-bridge.html"
     },
     {
@@ -290,13 +290,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "preserve forensic artifacts and keep the chain of custody",
-      "explicacion": "Primero se anota lo volatil (memoria) y se fotocopia la historia clinica (snapshots) a un archivo aparte con acceso restringido. Tirar al paciente o borrar archivos destruye la prueba.",
+      "explicacion": "🏠 Imagínalo: antes de tratar al paciente se anota lo que se perdería y se fotocopia su historia para un archivo bajo llave.\n⚙️ Paso a paso:\n1. Si capturas la memoria volátil (RAM, se borra al apagar) primero → guardas procesos y conexiones del atacante.\n2. Si haces snapshots (copias) de los discos EBS → conservas los datos sin alterarlos.\n3. Si los compartes con una cuenta forense restringida → pocas personas los tocan (cadena de custodia).\n4. Resultado → evidencia completa y protegida para el caso legal.\n✅ Por eso ganan: una guarda lo volátil y la otra preserva los discos aparte.",
       "distractores": {
-        "C": "Terminar la instancia elimina la memoria y puede perder datos del disco antes de capturarlos.",
-        "D": "Borrar archivos altera la evidencia.",
-        "E": "Reinstalar destruye el estado que se debe analizar; el snapshot ya no representaria el incidente."
+        "C": "Si eliges esto → terminas la instancia y lanzas una limpia → no cumple porque pierdes la memoria y quizá los discos.",
+        "D": "⚠️ Trampa: Si eliges esto → pasas un antivirus que borra → no cumple porque altera la evidencia que debes conservar.",
+        "E": "Si eliges esto → reinstalas y luego copias → no cumple porque el snapshot ya no muestra lo que pasó."
       },
-      "regla": "Preservar evidencia -> memoria primero, snapshots de EBS a una cuenta forense restringida; nunca terminar, reinstalar ni borrar antes de capturar.",
+      "regla": "Evidencia forense → memoria primero + snapshots a cuenta forense; no borrar ni apagar antes.",
       "fuente": "https://docs.aws.amazon.com/solutions/latest/automated-forensics-orchestrator-for-amazon-ec2/architecture-overview.html"
     },
     {
@@ -319,13 +319,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "injecting instance failures ... stop automatically",
-      "explicacion": "El simulacro de emergencia (FIS) inyecta la falla de verdad y la condicion de parada es la alarma que lo frena si el paciente empeora. La evaluacion de Resilience Hub mide contra objetivos, pero no inyecta fallas.",
+      "explicacion": "🏠 Imagínalo: un simulacro de urgencias con fallas de verdad y un monitor que lo detiene solo si el paciente empeora.\n⚙️ Paso a paso:\n1. Si creas un experimento en AWS Fault Injection Service (FIS, inyecta fallas controladas) → provoca fallas en instancias.\n2. Si el runbook (pasos automáticos) reacciona → ves si reemplaza y avisa.\n3. Si pones una alarma de latencia (demora) de CloudWatch como condición de parada → al superar el umbral se detiene.\n4. Resultado → prueba real en producción con freno automático.\n✅ Por eso gana: inyecta la falla y además se detiene sola.",
       "distractores": {
-        "B": "Resilience Hub evalua la aplicacion contra RTO/RPO; no inyecta la falla que valida el runbook en produccion.",
-        "C": "Los hallazgos de muestra prueban la deteccion y las notificaciones, no la recuperacion de instancias.",
-        "D": "Es una prueba manual sin guardrails ni parada automatica."
+        "B": "⚠️ Trampa: Si eliges esto → evalúas con AWS Resilience Hub → no cumple porque compara con objetivos de recuperación, pero no inyecta fallas.",
+        "C": "Si eliges esto → generas hallazgos de ejemplo de GuardDuty → no cumple porque prueba los avisos, no el reemplazo de instancias.",
+        "D": "Si eliges esto → detienes instancias a mano y miras paneles → no cumple porque no hay parada automática."
       },
-      "regla": "Validar un plan inyectando fallas -> FIS con condiciones de parada (alarma de CloudWatch); evaluar contra RTO/RPO -> Resilience Hub.",
+      "regla": "Probar un runbook con fallas y freno → FIS con condición de parada (alarma).",
       "fuente": "https://docs.aws.amazon.com/fis/latest/userguide/experiment-templates.html"
     }
   ],

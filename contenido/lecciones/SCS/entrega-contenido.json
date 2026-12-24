@@ -190,13 +190,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "SSE-KMS ... HTTP 403",
-      "explicacion": "La fabrica ahora cierra las cajas con el cerrajero (KMS). La franquicia tiene credencial de la fabrica (OAC), pero tambien el cerrajero debe autorizarla: se agrega la declaracion en la key policy para el principal de CloudFront.",
+      "explicacion": "🏠 Imagínalo: la fábrica ahora cierra sus cajas con llave. La franquicia puede entrar a la fábrica, pero falta que el cerrajero le deje abrir las cajas.\n⚙️ Paso a paso:\n1. Si los objetos usan SSE-KMS (cifrado de S3 con tu llave) → leerlos también exige permiso sobre la llave.\n2. Si el OAC (credencial de CloudFront ante S3) solo está en la bucket policy → aparece el error 403 (acceso denegado).\n3. Si la key policy permite kms:Decrypt y kms:GenerateDataKey* a cloudfront.amazonaws.com, solo para tu distribución (AWS:SourceArn) → puede descifrar.\n4. Resultado → los usuarios vuelven a ver los archivos y el bucket sigue privado.\n✅ Por eso gana: agrega justo el permiso que falta, sobre la llave.",
       "distractores": {
-        "B": "OAI no soporta SSE-KMS; OAC si lo soporta y es el recomendado.",
-        "C": "Un bucket configurado como website endpoint no puede usar OAC ni OAI, y no resuelve el permiso de la clave.",
-        "D": "Hacer publico el bucket rompe la proteccion del origen y aun asi los objetos cifrados con SSE-KMS requieren permiso sobre la clave."
+        "B": "⚠️ Trampa: Si eliges esto → cambias a OAI (credencial antigua) → no cumple porque OAI no soporta SSE-KMS; OAC sí.",
+        "C": "Si eliges esto → usas el endpoint de sitio web de S3 → no cumple porque ahí no puedes usar OAC y no da permiso sobre la llave.",
+        "D": "Si eliges esto → haces público el bucket → no cumple porque lo expones y los objetos con SSE-KMS igual piden permiso de llave."
       },
-      "regla": "OAC + SSE-KMS -> declaracion en la key policy para cloudfront.amazonaws.com (kms:Decrypt, kms:GenerateDataKey*) con AWS:SourceArn; OAI no soporta SSE-KMS.",
+      "regla": "CloudFront + OAC + SSE-KMS con 403 → permitir a CloudFront en la key policy.",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html"
     },
     {
@@ -219,13 +219,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "NOT reachable from the internet at all",
-      "explicacion": "La fabrica esta dentro de un barrio privado al que solo la franquicia tiene acceso: no hay puerta publica que proteger.",
+      "explicacion": "🏠 Imagínalo: la fábrica se muda a un barrio privado sin puerta a la calle. Solo la franquicia tiene un pasillo directo hasta ella.\n⚙️ Paso a paso:\n1. Si el balanceador es interno (sin dirección pública) en subredes privadas → internet no puede llegar.\n2. Si lo configuras como VPC origin (origen privado de CloudFront) → CloudFront sí le envía solicitudes.\n3. Si alguien intenta saltarse CloudFront → no tiene a dónde conectarse.\n4. Resultado → solo CloudFront alcanza la aplicación.\n✅ Por eso gana: es la única que deja al balanceador inalcanzable desde internet.",
       "distractores": {
-        "B": "El balanceador sigue siendo alcanzable desde internet, y un header con nombre conocido no es secreto (el nombre y valor deben ser secretos y aleatorios).",
-        "C": "OAC aplica a origenes S3, no a un Application Load Balancer.",
-        "D": "Una regla geografica no hace inalcanzable al balanceador: sigue publico."
+        "B": "⚠️ Trampa: Si eliges esto → dejas el balanceador público y agregas un header conocido → no cumple porque sigue alcanzable y ese nombre no es secreto.",
+        "C": "Si eliges esto → usas OAC en ese origen → no cumple porque OAC sirve para orígenes como S3, no para un balanceador.",
+        "D": "Si eliges esto → pones WAF con regla por país → no cumple porque el balanceador sigue siendo público."
       },
-      "regla": "Origen no alcanzable desde internet -> ALB interno en subredes privadas + CloudFront VPC origin; si es publico, header secreto aleatorio y prefix list de CloudFront.",
+      "regla": "Sin acceso desde internet → ALB interno + VPC origin. Si fuera público: header secreto + prefix list.",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/restrict-access-to-load-balancer.html"
     },
     {
@@ -250,13 +250,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "any of the files ... without changing the URL ... direct access blocked",
-      "explicacion": "El brazalete (cookie firmada) abre toda el area de socios sin cambiar el producto, y la credencial de la franquicia (OAC) con la bucket policy impide que alguien pida directo a la fabrica y se salte el brazalete.",
+      "explicacion": "🏠 Imagínalo: al socio se le pone un brazalete que abre toda el área premium por una hora, y la fábrica solo atiende a la franquicia.\n⚙️ Paso a paso:\n1. Si el comportamiento /premium/ exige cookies firmadas (permiso guardado en el navegador) → sin ellas no hay descarga.\n2. Si la app las entrega al iniciar sesión, con una hora de vigencia → sirven para todos los archivos sin cambiar URL.\n3. Si usas OAC (credencial de CloudFront ante S3) con bucket policy → el bucket solo responde a tu distribución.\n4. Resultado → solo suscriptores descargan y nadie entra directo a S3.\n✅ Por eso ganan: una acción autoriza al usuario y la otra cierra el acceso directo.",
       "distractores": {
-        "C": "Una URL firmada por archivo cambia las URLs y no escala para muchos archivos.",
-        "D": "Un bucket publico permite el acceso directo y los nombres impredecibles no son un control.",
-        "E": "Se recomienda un trusted key group, no el usuario root; ademas OAI no es la opcion recomendada."
+        "C": "⚠️ Trampa: Si eliges esto → haces una URL firmada por archivo → no cumple porque cambia la URL de cada archivo, justo lo que no quieren.",
+        "D": "Si eliges esto → haces público el bucket con nombres raros → no cumple porque permite acceso directo.",
+        "E": "Si eliges esto → usas OAI y las llaves del usuario root → no cumple porque no se debe firmar con root y OAI ya no se recomienda."
       },
-      "regla": "Muchos archivos de una ruta con la misma autorizacion -> cookies firmadas (trusted key group) + OAC y bucket policy para bloquear el acceso directo al origen.",
+      "regla": "Muchos archivos sin cambiar URL → cookies firmadas + OAC para cerrar S3.",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-trusted-signers.html"
     },
     {
@@ -281,13 +281,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "LEAST operational effort and no custom code",
-      "explicacion": "El contrato de la franquicia exige la puerta con candado (viewer protocol policy) y le pone etiquetas de seguridad a cada producto (politica de headers de respuesta), sin tocar la fabrica.",
+      "explicacion": "🏠 Imagínalo: la franquicia solo abre la puerta con candado y pega etiquetas de seguridad a cada producto, sin tocar la fábrica.\n⚙️ Paso a paso:\n1. Si la viewer protocol policy (regla para quien visita) es redirigir a HTTPS o solo HTTPS → nadie usa HTTP sin cifrar.\n2. Si asocias una response headers policy (encabezados que CloudFront agrega) → añade HSTS (obliga a usar HTTPS) y Content-Security-Policy (qué contenido puede cargar la página).\n3. Si CloudFront lo hace solo → no tocas la aplicación ni escribes código.\n4. Resultado → visitas por HTTPS y respuestas con los encabezados.\n✅ Por eso ganan: una acción asegura la conexión y la otra agrega los encabezados sin código.",
       "distractores": {
-        "C": "Funciona, pero exige codigo y mantenimiento; la politica de headers de respuesta lo hace sin codigo.",
-        "D": "Controla el trafico hacia el origen, no la conexion entre el visor y CloudFront.",
-        "E": "Fuerza HTTPS entre CloudFront o clientes y S3, no entre los visores y CloudFront, y no agrega headers."
+        "C": "⚠️ Trampa: Si eliges esto → usas Lambda@Edge (código en CloudFront) → no cumple porque funciona, pero pidieron no escribir código.",
+        "D": "Si eliges esto → niegas el puerto 80 en la network ACL del origen → no cumple porque no controla la conexión visitante-CloudFront.",
+        "E": "Si eliges esto → pones aws:SecureTransport en el bucket → no cumple porque actúa ante S3, no ante el visitante, y no agrega encabezados."
       },
-      "regla": "HTTPS para el visor -> viewer protocol policy; headers de seguridad sin codigo -> politica de headers de respuesta; Lambda@Edge solo si hace falta logica.",
+      "regla": "HTTPS al visitante → viewer protocol policy. Encabezados sin código → response headers policy.",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/modifying-response-headers.html"
     },
     {
@@ -310,13 +310,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "validate ... have not been tampered with",
-      "explicacion": "Cada respuesta de la guia telefonica lleva un sello criptografico; el sello de la zona (KSK) se basa en una llave asimetrica del cerrajero (KMS) que tu posees.",
+      "explicacion": "🏠 Imagínalo: cada respuesta de la guía telefónica lleva un sello que cualquiera puede comprobar para saber que nadie la cambió.\n⚙️ Paso a paso:\n1. Si activas la firma DNSSEC (sellos para respuestas DNS) en la zona pública → cada respuesta va firmada (Amazon Route 53).\n2. Si la KSK (llave que firma las llaves de la zona) usa una llave asimétrica (par pública y privada) de KMS → se puede verificar.\n3. Si el resolver (quien consulta) comprueba la firma → detecta respuestas alteradas.\n4. Resultado → los resolvers pueden validar tu dominio.\n✅ Por eso gana: es la función para comprobar autenticidad, con el tipo de llave correcto.",
       "distractores": {
-        "B": "El registro de consultas muestra quien pregunto, no permite a los resolvers validar la autenticidad de las respuestas.",
-        "C": "Una KSK de DNSSEC en Route 53 se basa en una clave asimetrica de KMS administrada por el cliente, no simetrica.",
-        "D": "DNSSEC se soporta solo en zonas alojadas publicas, no en privadas."
+        "B": "Si eliges esto → activas el registro de consultas → no cumple porque dice qué se preguntó; no deja validar las respuestas.",
+        "C": "⚠️ Trampa: Si eliges esto → creas la KSK con una llave simétrica (una sola clave) → no cumple porque DNSSEC exige una asimétrica.",
+        "D": "Si eliges esto → vuelves privada la zona → no cumple porque DNSSEC solo funciona en zonas públicas y el dominio es público."
       },
-      "regla": "Autenticidad de respuestas DNS de un dominio publico -> DNSSEC en la zona publica con KSK basada en clave asimetrica de KMS; no aplica a zonas privadas.",
+      "regla": "Validar respuestas DNS públicas → DNSSEC + KSK con llave asimétrica de KMS.",
       "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-configuring-dnssec.html"
     }
   ],

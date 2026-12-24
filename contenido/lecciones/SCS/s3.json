@@ -214,13 +214,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "every request must use TLS + never public",
-      "explicacion": "El reglamento de la puerta con un Deny para las cajas sin precinto obliga a usar HTTPS, y el candado general (Block Public Access) anula cualquier política o ACL posterior que intente abrir la bodega a la calle. Ambos son preventivos.",
+      "explicacion": "🏠 Imagínalo: la bodega pone un letrero que rechaza cajas sin precinto y un candado general que nadie salta para abrirla a la calle.\n⚙️ Paso a paso:\n1. Si la bucket policy (reglamento del bucket) niega cuando aws:SecureTransport es false → rechaza todo lo que no use TLS (conexión cifrada).\n2. Si activas los cuatro ajustes de Block Public Access en la cuenta → ninguna política ni ACL (lista antigua de permisos) abre lo público.\n3. Si alguien edita después una política o ACL → el candado sigue mandando.\n4. Resultado → solo conexiones cifradas y nada público, sin depender de la memoria de nadie.\n✅ Por eso ganan: una obliga TLS y la otra impide hacer público; las dos bloquean de antemano.",
       "distractores": {
-        "C": "Los logs y alertas son detectivos: avisan de HTTP pero no lo impiden.",
-        "D": "El versionado y MFA Delete protegen contra borrados, no exigen TLS ni impiden el acceso público.",
-        "E": "Una ACL no obliga a TLS ni bloquea lo público; además, con Bucket owner enforced las ACL están deshabilitadas por defecto."
+        "C": "⚠️ Trampa: Si eliges esto → registras accesos y alertas sobre HTTP → no cumple porque te enteras después; no impide nada.",
+        "D": "Si eliges esto → activas Versioning y MFA Delete → no cumple porque protege contra borrados, no exige TLS ni frena lo público.",
+        "E": "Si eliges esto → das lectura con una ACL al equipo → no cumple porque una ACL no obliga a TLS ni bloquea el acceso público."
       },
-      "regla": "Preventivo en S3: Deny con aws:SecureTransport = false para TLS y Block Public Access para impedir lo público; los logs solo detectan.",
+      "regla": "TLS obligatorio → Deny con aws:SecureTransport = false. Nada público → Block Public Access.",
       "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html"
     },
     {
@@ -243,13 +243,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "no one, including the root user ... shorten the retention period",
-      "explicacion": "La caja sellada en modo compliance no la rompe nadie, ni el dueño del edificio, ni se acorta su plazo. El modo gobernanza deja un permiso especial para romper el sello, y los otros mecanismos no son inmutables.",
+      "explicacion": "🏠 Imagínalo: una caja sellada con fecha: hasta ese día no la abre ni la tira nadie, ni siquiera el dueño de la bodega.\n⚙️ Paso a paso:\n1. Si activas S3 Object Lock (bloqueo de objetos) en un bucket con versionado → cada versión queda protegida.\n2. Si usas modo compliance → ni el usuario root puede borrarla ni acortar el plazo.\n3. Si pones retención predeterminada de siete años → todo objeto nuevo la recibe solo.\n4. Resultado → registros intactos siete años sin trabajo extra.\n✅ Por eso gana: es la única que ni root puede saltarse, y se configura una sola vez.",
       "distractores": {
-        "B": "En gobernanza, quien tenga s3:BypassGovernanceRetention puede anular o borrar; no cumple 'nadie'.",
-        "C": "MFA Delete se puede cumplir con el dispositivo MFA del root, y no impide borrados autorizados; no es inmutabilidad.",
-        "D": "Una política se puede editar o eliminar por un administrador o root; no garantiza la retención."
+        "B": "⚠️ Trampa: Si eliges esto → usas modo gobernanza → no cumple porque quien tenga s3:BypassGovernanceRetention puede borrar o acortar.",
+        "C": "Si eliges esto → usas Versioning y MFA Delete → no cumple porque quien tenga el dispositivo MFA del root puede borrar.",
+        "D": "Si eliges esto → niegas el borrado en la bucket policy → no cumple porque un administrador o root puede quitar esa política."
       },
-      "regla": "Nadie, ni root, puede borrar o acortar la retención -> Object Lock en modo compliance; gobernanza permite excepciones con permiso.",
+      "regla": "Nadie, ni root, puede borrar antes → Object Lock modo compliance.",
       "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html"
     },
     {
@@ -272,13 +272,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "SSE-KMS objects do not appear in destination",
-      "explicacion": "La cuadrilla de copias no abre por su cuenta las cajas cerradas con la llave del cerrajero: hay que autorizarla en la regla y decirle con qué llave cerrar las copias en la otra bodega, además de darle permisos de uso de ambas llaves.",
+      "explicacion": "🏠 Imagínalo: los copiadores no abren cajas cerradas con la llave del cerrajero si no se les autoriza y se les dice con qué llave cerrar la copia.\n⚙️ Paso a paso:\n1. Si el bucket usa SSE-KMS (cifrado con llave de KMS) → la replicación no copia esos objetos por defecto.\n2. Si activas SseKmsEncryptedObjects (en SourceSelectionCriteria de la regla) → los incluyes.\n3. Si indicas una llave KMS de eu-west-1 → las copias se cifran en el destino.\n4. Si el rol de replicación puede usar ambas llaves → abre el original y cierra la copia.\n5. Resultado → los objetos aparecen en el bucket de destino.\n✅ Por eso gana: agrega justo lo que la replicación necesita para objetos con KMS.",
       "distractores": {
-        "B": "SSE-C quita control central de la llave y está bloqueado por defecto desde abril de 2026; no es la corrección.",
-        "C": "Transfer Acceleration acelera cargas, no habilita la replicación de objetos cifrados con KMS.",
-        "D": "Quitar el cifrado deja datos sin la protección requerida y no es necesario."
+        "B": "⚠️ Trampa: Si eliges esto → cambias a SSE-C (llave que traes tú) → no cumple porque pierdes la llave central, los buckets nuevos la bloquean y no arregla la regla.",
+        "C": "Si eliges esto → activas Transfer Acceleration → no cumple porque acelera subidas; no permite replicar cifrados.",
+        "D": "Si eliges esto → quitas el cifrado y vuelves a subir → no cumple porque deja los datos sin la protección exigida."
       },
-      "regla": "SSE-KMS no se replica por defecto -> opt-in con SourceSelectionCriteria, llave KMS de destino y permisos del rol de replicación.",
+      "regla": "SSE-KMS no se replica solo → activarlo en la regla + llave destino + permisos del rol.",
       "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html"
     },
     {
@@ -303,13 +303,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "governance mode + delete early without changing the lock mode",
-      "explicacion": "En gobernanza el sello lo rompe quien tiene el permiso especial (s3:BypassGovernanceRetention) y además lo pide a propósito en la solicitud con el encabezado de anulación. Con solo uno de los dos, la puerta sigue sellada.",
+      "explicacion": "🏠 Imagínalo: el sello de gobernanza se puede romper, pero hace falta tener el permiso especial y además decirlo a propósito.\n⚙️ Paso a paso:\n1. Si Object Lock está en modo gobernanza → protege la versión, con posibilidad de excepción.\n2. Si el rol tiene s3:BypassGovernanceRetention → está autorizado a saltarla.\n3. Si la solicitud lleva x-amz-bypass-governance-retention:true (encabezado que pide la excepción) → S3 la aplica.\n4. Si indicas el ID de versión → borra esa versión de verdad.\n5. Resultado → se borra lo aprobado sin cambiar el modo del bucket.\n✅ Por eso ganan: una da el permiso y la otra lo invoca; sin las dos, sigue bloqueado.",
       "distractores": {
-        "C": "Compliance es más estricto: nadie podría borrar ni acortar; sería lo contrario de lo que se quiere.",
-        "D": "Una vez habilitado, Object Lock no se puede deshabilitar en el bucket.",
-        "E": "Borrar sin ID de versión solo agrega un delete marker; las versiones protegidas siguen intactas."
+        "C": "Si eliges esto → pasas las versiones a compliance → no cumple porque entonces nadie podría borrarlas hasta que venzan.",
+        "D": "Si eliges esto → deshabilitas Object Lock → no cumple porque Object Lock ya activado no se puede desactivar.",
+        "E": "⚠️ Trampa: Si eliges esto → borras sin ID de versión → no cumple porque solo pone un delete marker (marca de borrado); la versión sigue ahí."
       },
-      "regla": "Anular retención en modo gobernanza -> permiso s3:BypassGovernanceRetention y encabezado x-amz-bypass-governance-retention:true; en compliance no hay forma.",
+      "regla": "Borrar en gobernanza → permiso BypassGovernanceRetention + encabezado. En compliance, imposible.",
       "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html"
     },
     {
@@ -332,13 +332,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "new bucket + SSE-C + 403 AccessDenied with no Deny",
-      "explicacion": "El candado con llave que traes tú viene bloqueado de fábrica en bodegas nuevas desde abril de 2026: cualquier carga que lo pida se rechaza con 403 hasta que el dueño lo desbloquee en la configuración de cifrado predeterminado. SSE-C sigue existiendo, solo ya no está habilitado por defecto.",
+      "explicacion": "🏠 Imagínalo: las bodegas nuevas vienen con un aviso de fábrica: no aceptan cajas cerradas con candado del cliente. El dueño puede quitar el aviso.\n⚙️ Paso a paso:\n1. Si el bucket es nuevo y de uso general → SSE-C (cifrado con llaves que envías tú) viene bloqueado desde abril de 2026.\n2. Si la aplicación sube con SSE-C → recibe 403 aunque tenga s3:PutObject.\n3. Si usas PutBucketEncryption con BlockedEncryptionTypes en NONE → desbloqueas SSE-C.\n4. Resultado → las cargas funcionan y la empresa sigue custodiando sus llaves.\n✅ Por eso gana: explica el 403 y lo corrige sin abandonar SSE-C.",
       "distractores": {
-        "B": "Las ACL están deshabilitadas por defecto y el error no depende de permisos de ACL.",
-        "C": "Object Lock no tiene relación con aceptar cargas cifradas.",
-        "D": "SSE-C no está retirado: se puede habilitar explícitamente; las claves propiedad de AWS no cumplen la custodia propia de las llaves."
+        "B": "Si eliges esto → agregas s3:PutObjectAcl → no cumple porque el rechazo no viene de las ACL (permisos antiguos) sino del cifrado.",
+        "C": "Si eliges esto → activas Object Lock → no cumple porque no tiene relación con aceptar cargas cifradas.",
+        "D": "⚠️ Trampa: Si eliges esto → pasas a llaves propiedad de AWS → no cumple porque SSE-C no está retirado y la empresa debe custodiar sus llaves."
       },
-      "regla": "403 al subir con SSE-C a un bucket nuevo -> SSE-C bloqueado por defecto desde abril de 2026; PutBucketEncryption con BlockedEncryptionTypes = NONE si de verdad se requiere (SSE-S3 o SSE-KMS son lo habitual).",
+      "regla": "403 con SSE-C en bucket nuevo → viene bloqueado: BlockedEncryptionTypes = NONE.",
       "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerSideEncryptionCustomerKeys.html"
     }
   ],

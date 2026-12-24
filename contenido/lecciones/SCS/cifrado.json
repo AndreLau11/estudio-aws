@@ -213,13 +213,13 @@
       },
       "correctas": ["B"],
       "palabra_decisiva": "AWS managed key + another account",
-      "explicacion": "La llave aws/secretsmanager es una llave que el cerrajero maneja dentro de una sola cuenta: no admite acceso entre cuentas. Hay que usar una llave tuya (customer managed), poner a la otra cuenta en su lista de permisos (key policy), darle el pase en la cuenta B y cifrar el secreto con ella.",
+      "explicacion": "🏠 Imagínalo: la llave que el cerrajero maneja solo para tu casa no se presta a vecinos. Para eso encargas una llave tuya y anotas quién más puede usarla.\n⚙️ Paso a paso:\n1. Si el secreto usa aws/secretsmanager (llave que administra AWS) → otra cuenta no puede usarla.\n2. Si creas una customer managed key (llave que controlas tú) en la cuenta A → puedes editar su key policy (lista de permisos de la llave).\n3. Si permites al rol de B en la key policy y en su política IAM → puede descifrar desde la otra cuenta.\n4. Si vuelves a cifrar el secreto con esa llave → Secrets Manager la usa al entregarlo.\n5. Resultado → el rol de B lee el secreto.\n✅ Por eso gana: es la única que usa una llave que sí se puede compartir entre cuentas.",
       "distractores": {
-        "A": "Ninguna política IAM puede dar acceso a una AWS managed key desde otra cuenta; esas llaves no admiten acceso entre cuentas.",
-        "C": "La rotación no cambia quién puede usar la llave; la clave administrada por AWS tampoco permite editar su política para compartirla.",
-        "D": "Copiar a mano pierde la gestión central y la rotación, y exige más trabajo; además el secreto copiado seguiría necesitando su propia llave."
+        "A": "⚠️ Trampa: Si eliges esto → das kms:Decrypt al rol para aws/secretsmanager → no cumple porque esa llave no permite acceso desde otra cuenta, digas lo que digas en IAM.",
+        "C": "Si eliges esto → activas rotación en la llave → no cumple porque rotar no cambia quién puede usarla.",
+        "D": "Si eliges esto → copias el secreto a mano y borras el original → no cumple porque da más trabajo y pierdes la gestión central."
       },
-      "regla": "Secreto o recurso cifrado con llave aws/<servicio> que otra cuenta debe usar -> customer managed key con key policy (y IAM en la otra cuenta); las llaves administradas por AWS no sirven entre cuentas.",
+      "regla": "Otra cuenta debe descifrar → customer managed key + key policy + IAM. Las llaves aws/… no sirven.",
       "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_examples_cross.html"
     },
     {
@@ -244,13 +244,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "only when S3 makes the request on their behalf + all identities in the account",
-      "explicacion": "El cerrajero solo atiende si el pedido llega por la ventanilla de S3 (ViaService) y si quien pide es de la empresa (CallerAccount, porque un Principal * no distingue cuentas). Así un usuario que llame directo a KMS no cumple la condición de ventanilla.",
+      "explicacion": "🏠 Imagínalo: el cerrajero solo atiende si el pedido llega por la ventanilla de S3 y si quien lo manda es de tu casa.\n⚙️ Paso a paso:\n1. Si pones kms:ViaService = s3.us-east-1.amazonaws.com → la llave solo se usa cuando S3 la pide por ti, en esa Región.\n2. Si el Principal es * (cualquiera) → necesitas además limitar de qué cuenta vienen.\n3. Si pones kms:CallerAccount = tu cuenta → solo tus identidades cumplen.\n4. Si alguien llama kms:Decrypt directo → no pasa por S3 y no se le permite.\n5. Resultado → la llave sirve solo a través de S3 y para tu empresa.\n✅ Por eso ganan: una condición limita el camino (S3) y la otra quién lo usa (tu cuenta).",
       "distractores": {
-        "C": "aws:SourceIp no restringe que la llamada pase por S3: un usuario que llame directo a KMS desde la oficina también cumpliría.",
-        "D": "kms:GrantIsForAWSResource aplica a CreateGrant, ListGrants y RevokeGrant hechos por un servicio de AWS, no limita las llamadas directas a Decrypt.",
-        "E": "MFA no distingue si la llamada viene por S3 o es directa; no impide el uso directo de la llave."
+        "C": "⚠️ Trampa: Si eliges esto → filtras por la IP de la oficina → no cumple porque desde ahí también se puede llamar a KMS directo, sin S3.",
+        "D": "Si eliges esto → usas kms:GrantIsForAWSResource → no cumple porque trata de permisos delegados (grants), no limita las llamadas directas para descifrar.",
+        "E": "Si eliges esto → exiges MFA (segundo factor) → no cumple porque no distingue si la llamada viene por S3 o directa."
       },
-      "regla": "Usar la llave solo a través de un servicio -> kms:ViaService; con Principal * para toda una cuenta -> sumar kms:CallerAccount.",
+      "regla": "Llave solo vía un servicio → kms:ViaService; Principal * → sumar kms:CallerAccount.",
       "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/conditions-kms.html"
     },
     {
@@ -273,13 +273,13 @@
       },
       "correctas": ["B"],
       "palabra_decisiva": "key material outside of AWS ... no code changes",
-      "explicacion": "El external key store es la cerrajería propia fuera de la ciudad: el interior real de la llave nunca entra a AWS y los servicios siguen pidiendo llaves al cerrajero como siempre. El material importado, en cambio, sí se guarda dentro de AWS.",
+      "explicacion": "🏠 Imagínalo: la llave verdadera se queda en tu propia cerrajería, fuera de la ciudad. El cerrajero de AWS le pide ayuda cada vez que la necesita.\n⚙️ Paso a paso:\n1. Si creas un external key store (almacén de llaves externo) → KMS se conecta a tu administrador de claves.\n2. Si el material (el interior secreto de la llave) vive en tu centro de datos → nunca se guarda en AWS.\n3. Si S3 sigue usando SSE-KMS (cifrado de S3 con llaves de KMS) → las aplicaciones no cambian nada.\n4. Resultado → tú guardas la llave y aceptas operar esa conexión.\n✅ Por eso gana: es la única que deja el material fuera de AWS y sigue funcionando con S3 sin cambios.",
       "distractores": {
-        "A": "El material importado se almacena en KMS (dentro de AWS) aunque tú lo generes; no cumple 'fuera de AWS'.",
-        "C": "CloudHSM está en AWS y exigiría cambiar las aplicaciones para usarlo directamente; no hay integración nativa con SSE-KMS sin pasar por KMS.",
-        "D": "Las claves administradas por AWS están totalmente bajo AWS; no dan control del material."
+        "A": "⚠️ Trampa: Si eliges esto → importas tu material a KMS → no cumple porque el material queda guardado dentro de AWS, aunque lo generes tú.",
+        "C": "Si eliges esto → usas CloudHSM (equipo de llaves dedicado) desde las aplicaciones → no cumple porque está en AWS y exige cambiar código.",
+        "D": "Si eliges esto → usas claves administradas por AWS → no cumple porque el material queda totalmente en manos de AWS."
       },
-      "regla": "Material de llave que no puede residir en AWS y servicios integrados con KMS -> external key store; solo generar tu propio material -> importado.",
+      "regla": "Material de la llave fuera de AWS + usar KMS → external key store. Importado = queda dentro de AWS.",
       "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html"
     },
     {
@@ -304,13 +304,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "imported key material + cannot enable automatic rotation",
-      "explicacion": "Con material importado el cerrajero no cambia el interior por calendario, pero sí acepta que traigas un interior nuevo y lo cambies ya (bajo demanda), o que abras otra cerradura y muevas el rótulo (alias) hacia ella.",
+      "explicacion": "🏠 Imagínalo: el cerrajero no puede inventar un interior nuevo para una cerradura que trajiste tú. Pero sí puedes traerle otro, o estrenar otra cerradura y mudar el rótulo.\n⚙️ Paso a paso:\n1. Si la llave tiene origen EXTERNAL (material traído por ti) → no hay rotación automática.\n2. Si importas material nuevo a la misma llave y pides rotación bajo demanda (ahora mismo) → cambia el material.\n3. Si prefieres crear otra llave y mover el alias (apodo de la llave) → lo nuevo se cifra con ella.\n4. Si conservas la llave anterior → lo ya cifrado se sigue pudiendo abrir.\n5. Resultado → hay dos formas válidas de rotar cada seis meses.\n✅ Por eso ganan: las dos renuevan el material sin depender de la rotación automática.",
       "distractores": {
-        "C": "La rotación automática solo se admite en llaves con material generado por KMS (origen AWS_KMS), no en llaves EXTERNAL.",
-        "D": "Re-cifrar datos no es un método de rotación de la llave, no cumple el requisito sobre el material y es costoso; KMS descifra con el material correcto automáticamente.",
-        "E": "Borrar la llave es irreversible y deja ilegible lo cifrado con ella; una llave nueva tendría otro ID y no abriría los datos antiguos."
+        "C": "⚠️ Trampa: Si eliges esto → programas rotación automática cada 180 días → no cumple porque solo existe para material generado por KMS.",
+        "D": "Si eliges esto → vuelves a cifrar todos los datos → no cumple porque eso no renueva el material de la llave y cuesta mucho.",
+        "E": "Si eliges esto → borras la llave tras 7 días → no cumple porque lo cifrado con ella quedaría ilegible para siempre."
       },
-      "regla": "Llave con material importado: sin rotación automática; sí bajo demanda (importar material nuevo) o manual con otra llave y alias.",
+      "regla": "Material importado → sin rotación automática: bajo demanda (importar nuevo) o llave nueva + alias.",
       "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
     },
     {
@@ -333,13 +333,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "every current and future log group + only the security role sees original values",
-      "explicacion": "El marcador negro puesto sobre todos los papeles de la cuenta (política a nivel de cuenta) tacha el dato en todas las salidas y solo quien tiene el permiso especial (logs:Unmask) lee el original. Es la opción que cubre grupos nuevos sin trabajo repetido.",
+      "explicacion": "🏠 Imagínalo: un marcador negro que actúa sobre todos los papeles de la casa, también los que lleguen mañana. Solo quien tiene permiso especial ve el original.\n⚙️ Paso a paso:\n1. Si creas una política de protección de datos a nivel de cuenta → cubre los grupos de logs actuales y futuros (Amazon CloudWatch Logs).\n2. Si usa el identificador de tarjetas → detecta y enmascara esos números.\n3. Si alguien consulta con Logs Insights o filtros de métricas → sigue viendo el dato tapado.\n4. Si solo seguridad tiene logs:Unmask (permiso de destapar) → solo ese equipo ve el valor.\n5. Resultado → datos ocultos en toda la cuenta con una sola configuración.\n✅ Por eso gana: una política de cuenta cubre todo sin repetir trabajo.",
       "distractores": {
-        "B": "Funciona grupo por grupo, pero cada grupo nuevo exigiría repetir la tarea; una política de cuenta cubre existentes y futuros.",
-        "C": "Cifrar con KMS protege en reposo, pero no enmascara el dato para quien tiene acceso al grupo de logs ni en Logs Insights.",
-        "D": "Es una solución a medida, con más costo y mantenimiento, y los logs seguirían en claro en CloudWatch Logs."
+        "B": "⚠️ Trampa: Si eliges esto → creas una política por cada grupo de logs → no cumple porque hay cientos y cada grupo nuevo exige repetirlo.",
+        "C": "Si eliges esto → cifras con una llave KMS → no cumple porque protege lo guardado, pero quien puede leer el log ve el número.",
+        "D": "Si eliges esto → reescribes en S3 con una Lambda → no cumple porque es código que mantener y en CloudWatch siguen visibles."
       },
-      "regla": "Enmascarar datos sensibles en CloudWatch Logs de toda la cuenta -> política de protección de datos a nivel de cuenta; ver el original -> permiso logs:Unmask solo para quien corresponda.",
+      "regla": "Ocultar datos en todos los logs → política de protección de datos de cuenta + logs:Unmask.",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/mask-sensitive-log-data.html"
     }
   ],

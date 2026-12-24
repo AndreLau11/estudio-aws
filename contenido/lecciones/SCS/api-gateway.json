@@ -190,13 +190,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "only from workloads in one VPC through an interface VPC endpoint",
-      "explicacion": "La ventanilla interna solo se alcanza por el tunel privado del condominio, y la lista pegada (resource policy) dice que solo vale el tunel concreto; lo demas se niega.",
+      "explicacion": "🏠 Imagínalo: una ventanilla interna a la que solo se llega por un túnel privado, con un letrero que dice: solo atiendo a quien venga por ese túnel.\n⚙️ Paso a paso:\n1. Si creas una REST API privada → no se publica en internet; se entra por un endpoint de VPC (túnel privado hacia AWS).\n2. Si agregas una resource policy (lista de quién puede llamar) → decides qué túnel vale.\n3. Si niega cuando aws:SourceVpce no es el ID de tu endpoint → cualquier otro origen queda fuera.\n4. Resultado → solo las cargas que pasan por tu endpoint pueden llamar.\n✅ Por eso gana: hace la API privada y además la amarra al endpoint correcto.",
       "distractores": {
-        "B": "Las HTTP APIs no soportan endpoints privados.",
-        "C": "Una API regional sigue siendo publica; WAF no la hace accesible solo desde una VPC.",
-        "D": "Las API keys no son un control de acceso y la API seguiria siendo publica."
+        "B": "Si eliges esto → creas una HTTP API privada → no cumple porque las HTTP APIs no tienen endpoint privado.",
+        "C": "⚠️ Trampa: Si eliges esto → usas una API regional con AWS WAF (filtro web) → no cumple porque sigue siendo pública y no entra por tu endpoint.",
+        "D": "Si eliges esto → usas API optimizada para el borde con API keys → no cumple porque es pública y una clave de uso no controla el acceso."
       },
-      "regla": "API solo desde mi VPC -> API privada (REST) + resource policy con aws:SourceVpce o aws:SourceVpc; HTTP API no tiene endpoint privado.",
+      "regla": "API solo desde mi VPC → REST API privada + resource policy con aws:SourceVpce.",
       "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html"
     },
     {
@@ -219,13 +219,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "WAF blocks ... resource policy allows",
-      "explicacion": "El guardia de la puerta (WAF) revisa primero lo que trae cada visitante; si lo rechaza, la lista pegada en la ventanilla ni se consulta.",
+      "explicacion": "🏠 Imagínalo: un guardia en la entrada revisa antes que la ventanilla. Si el guardia te rechaza, da igual que la lista de la ventanilla te invite.\n⚙️ Paso a paso:\n1. Si la API tiene AWS WAF (filtro de solicitudes web) → sus reglas se evalúan primero.\n2. Si la dirección del cliente está en el bloque CIDR (rango de IP) prohibido → WAF la bloquea.\n3. Si WAF ya bloqueó → la resource policy (lista de permitidos de la API) ni se mira.\n4. Resultado → la solicitud se rechaza.\n✅ Por eso gana: WAF se revisa antes que la resource policy y su bloqueo no se revierte.",
       "distractores": {
-        "B": "El Allow de la resource policy no se evalua si WAF ya bloqueo la solicitud.",
-        "C": "Al reves: WAF tiene precedencia sobre resource policies, IAM y autorizadores.",
-        "D": "Las politicas de IAM se evaluan despues de WAF; no cambian su bloqueo."
+        "B": "⚠️ Trampa: Si eliges esto → crees que el Allow explícito gana → no cumple porque la solicitud se frena en WAF antes de llegar a ese Allow.",
+        "C": "Si eliges esto → crees que la resource policy manda sobre WAF → no cumple porque el orden es al revés: WAF va primero.",
+        "D": "Si eliges esto → crees que depende de una política IAM → no cumple porque IAM se revisa después y no quita el bloqueo de WAF."
       },
-      "regla": "Con WAF habilitado, sus reglas se evaluan antes que resource policies, IAM y autorizadores; un bloqueo de WAF prevalece sobre un Allow posterior.",
+      "regla": "WAF bloquea → no importa el Allow: se evalúa antes que resource policy, IAM y autorizadores.",
       "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-control-access-aws-waf.html"
     },
     {
@@ -250,13 +250,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "Region where they had never used logging ... no log groups",
-      "explicacion": "La ventanilla necesita un permiso por ciudad para escribir en el archivo central: el rol configurado en la cuenta (por Region) y que ese rol confie en el servicio y tenga los permisos de escritura de logs.",
+      "explicacion": "🏠 Imagínalo: la ventanilla quiere escribir en el archivo central, pero en esta ciudad nunca le dieron la credencial para hacerlo.\n⚙️ Paso a paso:\n1. Si es la primera vez en la Región → la cuenta de API Gateway puede no tener rol para escribir logs.\n2. Si defines cloudWatchRoleArn (el rol que usará API Gateway en esa Región) → ya sabe con qué identidad escribir.\n3. Si el rol confía en apigateway.amazonaws.com → el servicio puede asumirlo.\n4. Si tiene los permisos de AmazonAPIGatewayPushToCloudWatchLogs → puede crear grupos y enviar eventos a CloudWatch Logs.\n5. Resultado → los logs empiezan a aparecer.\n✅ Por eso ganan: una revisa que haya rol configurado y la otra que ese rol sirva.",
       "distractores": {
-        "C": "Las API keys controlan identificacion de clientes para planes de uso, no la escritura de logs.",
-        "D": "Los planes de uso limitan trafico; no afectan el logging.",
-        "E": "El logging de WAF es independiente del de API Gateway."
+        "C": "Si eliges esto → revisas la API key (clave de uso) de cada cliente → no cumple porque sirve para medir consumo, no para escribir logs.",
+        "D": "Si eliges esto → asocias un plan de uso al stage (versión publicada) → no cumple porque limita tráfico; no activa logs.",
+        "E": "⚠️ Trampa: Si eliges esto → revisas los logs de AWS WAF → no cumple porque son otro registro, independiente del de API Gateway."
       },
-      "regla": "Logs de API Gateway ausentes -> cloudWatchRoleArn de la cuenta en esa Region, rol con confianza en apigateway.amazonaws.com y permisos de logs, y STS habilitado.",
+      "regla": "No salen logs de API Gateway → cloudWatchRoleArn en esa Región + rol con confianza y permisos (STS activo).",
       "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-logging.html"
     },
     {
@@ -281,13 +281,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "no request without a valid client certificate ... default execute-api URL",
-      "explicacion": "Los dos lados se piden carnet por el dominio personalizado con su lista de emisores aceptados, y se cierra la puerta lateral (execute-api) para que nadie se salte la revision.",
+      "explicacion": "🏠 Imagínalo: la ventanilla oficial pide carnet emitido por la empresa antes de atender, y se tapia la puerta lateral que lo saltaba.\n⚙️ Paso a paso:\n1. Si usas un dominio propio regional con TLS mutua (cliente y servidor se muestran certificado) → se exige certificado al socio.\n2. Si subes a S3 el truststore (lista de autoridades aceptadas) con tu CA → solo valen sus certificados.\n3. Si deshabilitas la URL execute-api (dirección que AWS da por defecto) → nadie evita la revisión.\n4. Resultado → toda solicitud llega con certificado válido.\n✅ Por eso ganan: una acción exige el certificado y la otra cierra el camino sin certificado.",
       "distractores": {
-        "C": "Las API keys no autentican ni prueban certificados.",
-        "D": "Filtra por IP, no por certificado de cliente.",
-        "E": "Cognito autentica usuarios con tokens, no valida certificados de cliente en la conexion."
+        "C": "Si eliges esto → das API keys y planes de uso → no cumple porque una clave no es un certificado X.509 ni autentica al socio.",
+        "D": "⚠️ Trampa: Si eliges esto → filtras por IP con una resource policy → no cumple porque la dirección no prueba que tengan certificado.",
+        "E": "Si eliges esto → creas un grupo de usuarios de Cognito → no cumple porque valida tokens de usuarios, no certificados de cliente."
       },
-      "regla": "Certificados de cliente en API Gateway -> mTLS en un dominio personalizado regional con truststore en S3 + deshabilitar el endpoint execute-api predeterminado.",
+      "regla": "Certificado de cliente → mTLS en dominio propio + truststore en S3 + apagar execute-api.",
       "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-mutual-tls.html"
     },
     {
@@ -310,13 +310,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "LEAST operational effort and no custom code",
-      "explicacion": "La ventanilla revisa el carnet del club de socios (Cognito) por si misma, sin que nadie escriba una funcion especial.",
+      "explicacion": "🏠 Imagínalo: la ventanilla reconoce sola el carnet del club de socios, sin contratar a alguien que lo revise.\n⚙️ Paso a paso:\n1. Si configuras un autorizador de Cognito (revisor integrado) → API Gateway conoce tu grupo de usuarios.\n2. Si la app manda el token (carnet digital del inicio de sesión) → API Gateway lo valida.\n3. Si falta o no es de ese grupo → rechaza la llamada.\n4. Resultado → solo usuarios válidos, sin código ni servidores que mantener.\n✅ Por eso gana: es la función integrada que valida esos tokens con menos trabajo.",
       "distractores": {
-        "B": "Funciona, pero exige escribir y mantener codigo; Cognito ya valida el token.",
-        "C": "Las API keys no autentican usuarios.",
-        "D": "Las apps moviles usan IPs variables y la IP no identifica al usuario ni valida el token."
+        "B": "⚠️ Trampa: Si eliges esto → escribes un autorizador Lambda → no cumple porque funciona, pero es código propio que mantener.",
+        "C": "Si eliges esto → das una API key a cada usuario → no cumple porque mide el uso, no comprueba quién es ni su token.",
+        "D": "Si eliges esto → permites IP de la app en la resource policy → no cumple porque los móviles cambian de IP y eso no valida tokens."
       },
-      "regla": "Tokens de un grupo de Cognito sin codigo -> autorizador de Cognito (o JWT); Lambda solo para logica propia; API keys no autentican.",
+      "regla": "Token de Cognito sin código → autorizador de Cognito en los métodos.",
       "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-control-access-to-api.html"
     }
   ],
