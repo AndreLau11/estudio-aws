@@ -19,7 +19,7 @@
         "C": "Con la llave maestra del dueño del edificio"
       },
       "correctas": ["B"],
-      "explicacion": "El rol es el gafete temporal; el portagafete pegado al carro (instance profile) lo lleva puesto y la recepción se lo renueva sola. Nada de credenciales escritas en el código."
+      "explicacion": "🏠 Imagínalo: El carro lleva en su portagafete un gafete temporal que la recepción renueva.\n⚙️ Paso a paso:\n1. La app en EC2 necesita leer S3 → le adjuntas un rol con un instance profile.\n2. El SDK toma solo las credenciales temporales → el código no guarda ninguna llave.\n✅ Por eso gana: el rol en el instance profile da credenciales temporales; no hace falta una llave en el código ni la llave maestra."
     },
     {
       "id": "iam-c2",
@@ -30,7 +30,7 @@
         "C": "Sigue cerrada: ningún permiso abre una puerta tapiada"
       },
       "correctas": ["C"],
-      "explicacion": "El Deny explícito siempre gana sobre cualquier Allow. Por eso agregar más permisos no arregla un AccessDenied que viene de un Deny."
+      "explicacion": "🏠 Imagínalo: Una puerta tapiada no la abre ningún permiso.\n⚙️ Paso a paso:\n1. Hay un Deny explícito sobre la acción → la puerta queda tapiada.\n2. Otro reglamento sí permite abrirla → no importa: el Deny gana.\n✅ Por eso gana: el Deny explícito anula cualquier Allow, aunque tengas MFA o un permiso muy específico."
     },
     {
       "id": "iam-c3",
@@ -41,7 +41,7 @@
         "C": "Se abre solo para empleados con credencial permanente"
       },
       "correctas": ["B"],
-      "explicacion": "Sin un Allow, el acceso se niega por defecto (denegación implícita)."
+      "explicacion": "🏠 Imagínalo: Una puerta que ningún reglamento menciona está cerrada.\n⚙️ Paso a paso:\n1. No existe ningún Allow para esa acción → AWS responde que no.\n2. Eso es una denegación implícita → todo está denegado por defecto.\n✅ Por eso gana: sin un Allow no se entra; que nadie lo haya prohibido no lo permite."
     },
     {
       "id": "iam-c4",
@@ -52,7 +52,7 @@
         "C": "En el nombre de la función"
       },
       "correctas": ["A"],
-      "explicacion": "El rol de ejecución es la credencial de la empresa de taxis: dice a qué lugares puede entrar el taxi."
+      "explicacion": "🏠 Imagínalo: La empresa de taxis tiene su credencial: dice a qué lugares puede entrar el taxi.\n⚙️ Paso a paso:\n1. La función Lambda debe entrar a S3 → sus permisos van en el rol de ejecución.\n2. El SDK usa ese rol al llamar → no hacen falta contraseñas en variables de entorno.\n✅ Por eso gana: el rol de ejecución es donde se declaran los permisos; ni una contraseña ni el nombre los dan."
     }
   ],
   "tarjetas": [
@@ -61,6 +61,16 @@
       "titulo": "El código no lleva llaves: lleva un rol",
       "analogia": "En el edificio, a una máquina nunca se le entrega una copia de la credencial permanente para que la lleve fuera. Se le presta un gafete temporal de visitante que vence y la recepción renueva.",
       "concepto": "Para cargas de trabajo (EC2, Lambda, contenedores) AWS recomienda credenciales temporales con roles de IAM en lugar de access keys de largo plazo. Las access keys quedan para los casos donde no hay alternativa, y deben rotarse. El SDK y la CLI toman las credenciales del rol solos, así que el código no necesita nombrar ninguna llave.",
+      "tecnico": {
+        "base": [
+          "Rol de IAM → permisos que se prestan con credenciales temporales (vencen solas).",
+          "Cargas de trabajo (EC2, Lambda, contenedores) → AWS recomienda roles, no access keys de largo plazo.",
+          "SDK y CLI → toman solos las credenciales del rol; tu código no nombra ninguna llave."
+        ],
+        "opcional": [
+          "Access keys de largo plazo (llaves fijas) → solo si no hay otra opción, y hay que rotarlas (cambiarlas)."
+        ]
+      },
       "clave_examen": "Si el enunciado dice 'the code contains access keys' o 'application on EC2 needs to call S3', la respuesta es un rol (instance profile / execution role), no mover las llaves a una variable de entorno ni cifrarlas en el código.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
     },
@@ -69,6 +79,20 @@
       "titulo": "Qué devuelve AssumeRole y cuánto dura",
       "analogia": "La recepción (STS) entrega el gafete temporal: viene con tres piezas (número, clave secreta y sello de sesión) y una hora de vencimiento.",
       "concepto": "AssumeRole devuelve credenciales temporales: un access key ID, un secret access key y un security token (session token). Con la API puedes pedir DurationSeconds desde 900 s (15 min) hasta el máximo de sesión configurado en el rol (de 1 a 12 horas; por defecto 3600 s). Si pides más que ese máximo, la operación falla.",
+      "tecnico": {
+        "orden": [
+          "Llamas a AssumeRole (de STS, el servicio de credenciales temporales) → pides asumir un rol.",
+          "Recibes tres piezas → access key ID, secret access key y security token (session token).",
+          "Las credenciales vencen → por defecto a los 3600 s (1 hora)."
+        ],
+        "opcional": [
+          "DurationSeconds → con la API pides desde 900 s (15 min) hasta el máximo de sesión configurado en el rol."
+        ],
+        "detalle": [
+          "El máximo de sesión del rol se configura de 1 a 12 horas.",
+          "Si pides más que ese máximo → la operación falla."
+        ]
+      },
       "clave_examen": "Las tres piezas se usan juntas: sin el session token las otras dos no sirven. Pedir más tiempo que el máximo del rol = error, no se recorta solo.",
       "fuente": "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html"
     },
@@ -77,6 +101,17 @@
       "titulo": "Role chaining: máximo una hora",
       "analogia": "Pedir un gafete usando otro gafete: el nuevo gafete dura como máximo una hora, aunque el reglamento del puesto diga más.",
       "concepto": "Usar las credenciales de un rol para asumir otro rol se llama role chaining. Con role chaining la sesión queda limitada a una hora (consola, CLI y API). Si en AssumeRole pides un DurationSeconds mayor a 1 hora con role chaining, la operación falla. La limitación no aplica a la primera asunción desde credenciales de usuario ni a aplicaciones en EC2 con instance profile.",
+      "tecnico": {
+        "orden": [
+          "Role chaining (encadenar roles) → usas las credenciales de un rol para asumir otro rol.",
+          "La sesión nueva → queda limitada a una hora (consola, CLI y API).",
+          "Pides DurationSeconds mayor a 1 hora → la operación falla."
+        ],
+        "detalle": [
+          "El límite no aplica a la primera asunción desde las credenciales de un usuario.",
+          "Tampoco a aplicaciones en EC2 con instance profile."
+        ]
+      },
       "clave_examen": "Síntoma: un script que ya corre con un rol asumido pide 'DurationSeconds=7200' y recibe error. Causa: role chaining. Arreglo: pedir 3600 o menos.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_manage-assume.html"
     },
@@ -85,6 +120,17 @@
       "titulo": "Dos políticas por rol: quién lo pide y qué puede hacer",
       "analogia": "La lista de recepción (política de confianza) dice quién puede pedir el gafete; el reglamento (política de permisos) dice qué puertas abre ese gafete.",
       "concepto": "Un rol tiene una política de confianza (trust policy), que define qué principals pueden asumirlo (sts:AssumeRole), y políticas de permisos, que definen qué pueden hacer una vez dentro. Si alguien no puede asumir el rol, el problema está en la confianza (y en que su propia identidad tenga permiso de sts:AssumeRole); si asumió el rol y la acción falla, el problema está en los permisos.",
+      "tecnico": {
+        "base": [
+          "Política de confianza (trust policy) → dice qué principals pueden asumir el rol (sts:AssumeRole).",
+          "Políticas de permisos → dicen qué puede hacer el que ya asumió el rol.",
+          "No puedes asumirlo → revisa la confianza y que tu identidad tenga permiso de sts:AssumeRole.",
+          "Lo asumiste pero la acción falla → el problema está en los permisos."
+        ],
+        "detalle": [
+          "Principal → quien hace la solicitud: una persona, un rol o un servicio."
+        ]
+      },
       "clave_examen": "'Not authorized to perform sts:AssumeRole' = revisa la trust policy y el permiso del llamador. 'Not authorized to perform s3:GetObject' con el rol ya asumido = revisa los permisos del rol.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html#id_roles_terms-and-concepts"
     },
@@ -93,6 +139,13 @@
       "titulo": "Rol de ejecución de Lambda: los permisos del taxi",
       "analogia": "El rol de ejecución es la credencial de la empresa de taxis: lo que el taxi puede hacer en cada lugar lo decide ese gafete, no el pasajero que lo llamó.",
       "concepto": "El rol de ejecución de una función Lambda es un rol de IAM que le da permiso para acceder a servicios y recursos de AWS. Cuando el código de la función llama a S3 o a DynamoDB con el SDK, usa las credenciales de ese rol. Quién puede invocar la función se controla aparte, con su política de recursos.",
+      "tecnico": {
+        "base": [
+          "Rol de ejecución → rol de IAM que da permisos a la función Lambda para usar servicios de AWS.",
+          "Tu código llama a S3 o DynamoDB con el SDK → usa las credenciales de ese rol.",
+          "Quién puede invocar la función → se controla aparte, con su política de recursos."
+        ]
+      },
       "clave_examen": "Dos preguntas distintas: ¿qué puede hacer la función? -> rol de ejecución. ¿Quién puede llamar a la función? -> política basada en recursos de la función.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html"
     },
@@ -101,6 +154,17 @@
       "titulo": "Cómo se decide: denegado por defecto y el Deny gana",
       "analogia": "Una puerta sin reglamento que la mencione está cerrada. Una puerta tapiada (Deny explícito) no la abre ningún permiso, venga de donde venga.",
       "concepto": "Todo se niega por defecto. Si una política de identidad, una política de recursos o ambas permiten la acción, se permite; pero un Deny explícito en cualquiera de ellas anula el Allow. Un permissions boundary o una SCP no conceden permisos: solo limitan lo que las otras políticas pueden dar.",
+      "tecnico": {
+        "orden": [
+          "Todo empieza negado → sin un permiso, no entras.",
+          "Allow en una política de identidad, de recursos o en ambas → la acción se permite.",
+          "Deny explícito (un \"no\" escrito) en cualquiera de ellas → anula el Allow."
+        ],
+        "opcional": [
+          "Permissions boundary (tope de un usuario o rol) → no concede permisos, solo limita.",
+          "SCP (tope de la organización) → tampoco concede permisos, solo limita lo que otras políticas dan."
+        ]
+      },
       "clave_examen": "Agregar otro Allow nunca arregla un Deny explícito. Hay que encontrar y cambiar la declaración Deny (o su condición).",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html"
     },
@@ -109,6 +173,17 @@
       "titulo": "Leer el mensaje de AccessDenied",
       "analogia": "El letrero de la puerta cerrada dice por qué está cerrada: o falta el permiso, o hay una puerta tapiada y señala el reglamento que la tapió.",
       "concepto": "El mensaje de error incluye el principal, la acción y el recurso. Cuando la causa es un Deny explícito, el mensaje dice 'with an explicit deny in a <tipo> policy' (por ejemplo, una service control policy) y, si aplica, el ARN de la política. Si el mensaje no menciona un deny explícito, la causa suele ser que ninguna política concede el permiso.",
+      "tecnico": {
+        "base": [
+          "El mensaje de error incluye → el principal (quién), la acción y el recurso.",
+          "Si es por un Deny explícito → dice \"with an explicit deny in a (tipo) policy\".",
+          "Si no menciona un deny explícito → casi siempre ninguna política concede el permiso."
+        ],
+        "detalle": [
+          "El tipo puede ser, por ejemplo, una service control policy (SCP).",
+          "Si aplica, el mensaje muestra también el ARN (identificador) de la política."
+        ]
+      },
       "clave_examen": "'explicit deny in a service control policy' -> no es tu política de identidad; la SCP la administra la organización. Sin 'explicit deny' -> falta un Allow.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html"
     },
@@ -117,6 +192,20 @@
       "titulo": "iam:PassRole: entregarle un gafete a un servicio",
       "analogia": "Para que un taxi o un carro lleve un gafete, alguien tiene que entregárselo. La recepción no deja que cualquiera le pase un gafete de un puesto más alto que el suyo.",
       "concepto": "Para configurar muchos servicios hay que pasarles un rol de IAM, y el servicio lo asumirá después. Quien lo configura necesita el permiso iam:PassRole sobre ese rol, además del permiso del servicio (por ejemplo lambda:CreateFunction). La documentación advierte que no se controle PassRole etiquetando roles y usando ResourceTag, porque no da resultados fiables; se limita con el ARN del rol.",
+      "tecnico": {
+        "orden": [
+          "Configuras un servicio → le pasas un rol de IAM.",
+          "Para pasarlo necesitas → el permiso iam:PassRole sobre ese rol.",
+          "Además → el permiso del servicio, por ejemplo lambda:CreateFunction.",
+          "Después → el servicio asume el rol."
+        ],
+        "opcional": [
+          "Limitar PassRole → pon el ARN del rol en la política."
+        ],
+        "detalle": [
+          "No lo controles etiquetando roles y usando ResourceTag → la documentación dice que no es fiable."
+        ]
+      },
       "clave_examen": "'Could not create function: not authorized to perform iam:PassRole' -> falta PassRole sobre el ARN del rol de ejecución, aunque ya tengas CreateFunction.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html"
     },
@@ -125,6 +214,16 @@
       "titulo": "MFA en llamadas de API",
       "analogia": "Credencial + huella digital: la puerta pide las dos cosas a la vez, y la huella se verifica al pedir el gafete.",
       "concepto": "Para exigir MFA en una política se usa la clave de condición aws:MultiFactorAuthPresent con Bool. Esa clave solo existe cuando la autenticación usa credenciales de corto plazo; las credenciales de largo plazo (access keys) no la incluyen. Para exigirla al asumir un rol, se pone la condición en la política de confianza y el llamador envía el número de serie y el código del dispositivo (--serial-number y --token-code en aws sts assume-role).",
+      "tecnico": {
+        "base": [
+          "Exigir MFA (segundo factor) → condición Bool sobre la clave aws:MultiFactorAuthPresent.",
+          "La clave existe con credenciales de corto plazo → las access keys de largo plazo no la incluyen."
+        ],
+        "opcional": [
+          "MFA al asumir un rol → pon la condición en la política de confianza.",
+          "En aws sts assume-role → envías --serial-number (tu dispositivo) y --token-code (el código)."
+        ]
+      },
       "clave_examen": "Si la trust policy exige MFA y falla el assume-role, el llamador debe pasar el código de MFA en la llamada; agregar la condición a su propia política no sirve.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa_configure-api-require.html"
     },
@@ -133,6 +232,18 @@
       "titulo": "Instance profile: el portagafete del carro",
       "analogia": "El portagafete pegado al carro: el carro lo lleva puesto y la recepción se lo renueva sola; el código nunca ve ni guarda una llave.",
       "concepto": "EC2 usa un instance profile como contenedor de un rol de IAM. Si creas el rol por consola, se crea el instance profile con el mismo nombre; por CLI o API se crea aparte. Un instance profile solo puede contener un rol. Las aplicaciones en la instancia obtienen credenciales temporales desde el servicio de metadatos y el SDK las usa automáticamente.",
+      "tecnico": {
+        "orden": [
+          "Instance profile → el contenedor con el que EC2 usa un rol de IAM.",
+          "La app pide credenciales → al servicio de metadatos de la instancia.",
+          "Recibe credenciales temporales → el SDK las usa automáticamente."
+        ],
+        "detalle": [
+          "Si creas el rol por consola → se crea el instance profile con el mismo nombre.",
+          "Si lo creas por CLI o API → el instance profile se crea aparte.",
+          "Un instance profile solo puede contener un rol."
+        ]
+      },
       "clave_examen": "'Application on EC2' + 'no hard-coded credentials' -> rol en un instance profile. Un instance profile = un solo rol.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-service.html"
     }
@@ -142,28 +253,28 @@
       "id": "iam-p1",
       "despues_de": "iam-t2",
       "pregunta_libre": "Tu script llama a AssumeRole con DurationSeconds=7200, pero el rol tiene un máximo de sesión de 1 hora. ¿Qué pasa y cómo lo arreglas?",
-      "respuesta": "La operación falla, porque el valor excede el máximo de sesión del rol. Se arregla pidiendo 3600 s o menos, o subiendo el máximo de sesión del rol (hasta 12 h) si no hay role chaining.",
+      "respuesta": "✅ Respuesta corta: La operación falla porque pides más que el máximo del rol; pide 3600 s o menos, o sube ese máximo.\n⚙️ Paso a paso:\n1. Pides DurationSeconds=7200 (2 horas) → el rol solo permite 1 hora.\n2. La llamada falla → AWS no recorta la duración por ti.\n3. Pides 3600 s o menos → funciona.\n4. O subes el máximo de sesión del rol, hasta 12 h → sirve si no hay role chaining.",
       "nucleo": "Falla; pedir <= máximo del rol o subir el máximo"
     },
     {
       "id": "iam-p2",
       "despues_de": "iam-t3",
       "pregunta_libre": "Una función ya corre con un rol asumido y asume otro rol pidiendo DurationSeconds=43200 (el segundo rol permite 12 h). ¿Funciona?",
-      "respuesta": "No. Es role chaining y la sesión queda limitada a 1 hora; con un DurationSeconds mayor a 3600 la operación falla.",
+      "respuesta": "✅ Respuesta corta: No: es role chaining y la sesión queda limitada a 1 hora, así que la operación falla.\n⚙️ Paso a paso:\n1. Un rol asume otro rol → eso es role chaining.\n2. La sesión queda topada en 1 hora → aunque el segundo rol permita 12 h.\n3. Pides DurationSeconds=43200 (12 h), más de 3600 → la operación falla.",
       "nucleo": "Role chaining = máximo 1 hora"
     },
     {
       "id": "iam-p3",
       "despues_de": "iam-t7",
       "pregunta_libre": "El error dice 'not authorized to perform dynamodb:PutItem ... with an explicit deny in a service control policy'. ¿Arregla el problema agregar un Allow de dynamodb:PutItem al rol?",
-      "respuesta": "No. Un Deny explícito gana sobre cualquier Allow. Hay que cambiar la SCP que lo niega (la administra la organización) o usar otra cuenta o recurso permitido.",
+      "respuesta": "✅ Respuesta corta: No: un Deny explícito gana sobre cualquier Allow; hay que cambiar la SCP que lo niega.\n⚙️ Paso a paso:\n1. El mensaje dice explicit deny en una service control policy → la puerta está tapiada.\n2. Agregas un Allow de dynamodb:PutItem al rol → el Deny sigue ganando.\n3. Se cambia la SCP (la administra la organización) → o usas otra cuenta o recurso permitido.",
       "nucleo": "Deny explícito gana; se corrige la política que niega"
     },
     {
       "id": "iam-p4",
       "despues_de": "iam-t8",
       "pregunta_libre": "Un desarrollador tiene lambda:CreateFunction pero al crear la función recibe AccessDenied por iam:PassRole. ¿Qué falta?",
-      "respuesta": "El permiso iam:PassRole sobre el ARN del rol de ejecución que quiere asignar a la función.",
+      "respuesta": "✅ Respuesta corta: Falta el permiso iam:PassRole sobre el ARN del rol de ejecución que quiere asignar.\n⚙️ Paso a paso:\n1. Crear la función pide lambda:CreateFunction → eso ya lo tiene.\n2. La función necesita un rol → para entregárselo hace falta iam:PassRole.\n3. Le das iam:PassRole sobre el ARN de ese rol → ya puede crear la función.",
       "nucleo": "iam:PassRole sobre el ARN del rol"
     }
   ],
@@ -211,13 +322,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "hard-coded access keys, least code changes",
-      "explicacion": "El taxi ya tiene la credencial de la empresa (rol de ejecución). Si el rol permite s3:GetObject, el SDK toma el gafete temporal solo y el código no nombra ninguna llave.",
+      "explicacion": "🏠 Imagínalo: El taxi ya tiene la credencial de la empresa; no necesita llevar una copia escrita.\n⚙️ Paso a paso:\n1. Das s3:GetObject al rol de ejecución de la función → el rol ya puede leer el bucket.\n2. Quitas las llaves del código → el SDK toma solo las credenciales temporales del rol.\n3. Resultado → sin credenciales de largo plazo y con el mínimo cambio en el código.\n✅ Por eso gana: el rol de ejecución reemplaza las llaves permanentes y casi no toca el código.",
       "distractores": {
-        "B": "Cambiar el lugar de la llave no la hace temporal: sigue siendo una credencial de largo plazo.",
-        "C": "Sigue habiendo una llave permanente; solo está disfrazada y el código tiene más lógica.",
-        "D": "El MFA no aplica a access keys usadas por código y no elimina la credencial permanente."
+        "B": "⚠️ Trampa: Si eliges esto → moverías las llaves a una variable de entorno → no cumple porque siguen siendo credenciales de largo plazo.",
+        "C": "Si eliges esto → cifrarías las llaves dentro del código → no cumple porque la llave permanente sigue ahí y el código tiene más lógica.",
+        "D": "Si eliges esto → activarías MFA y seguirías con las mismas llaves → no cumple porque no elimina la llave permanente y el MFA no aplica a ese uso desde código."
       },
-      "regla": "Código en Lambda/EC2 que llama a AWS -> rol y cadena de credenciales del SDK; nunca access keys en código ni en variables de entorno.",
+      "regla": "Código en Lambda/EC2 que llama a AWS → rol y cadena de credenciales del SDK; nunca access keys en código ni en variables de entorno.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
     },
     {
@@ -240,13 +351,13 @@
       },
       "correctas": ["B"],
       "palabra_decisiva": "credentials from an assumed role -> assumes another role",
-      "explicacion": "Pedir un gafete usando otro gafete es role chaining: el nuevo gafete dura como máximo una hora, aunque el puesto B permita 12. Pides 3600 s o menos.",
+      "explicacion": "🏠 Imagínalo: Pedir un gafete usando otro gafete: el nuevo dura como máximo una hora.\n⚙️ Paso a paso:\n1. El script usa credenciales del rol A y asume el rol B → es role chaining.\n2. La sesión queda limitada a una hora, aunque B permita 12 → pedir 7200 s falla.\n3. Pides DurationSeconds de 3600 o menos → la llamada funciona.\n✅ Por eso gana: con role chaining el tope es una hora, sin importar el máximo configurado en el rol.",
       "distractores": {
-        "A": "Nada en el enunciado exige MFA; el fallo viene de la duración.",
-        "C": "El valor por defecto es 3600 s y el mínimo es 900 s, pero el problema es el tope de role chaining, no el mínimo.",
-        "D": "Un rol sí puede llamar a AssumeRole; solo queda limitado por role chaining."
+        "A": "⚠️ Trampa: Si eliges esto → agregarías --token-code para enviar MFA → no cumple porque nada pide MFA; falla por la duración.",
+        "C": "Si eliges esto → pedirías 900 s creyendo que el valor por defecto es 15 minutos → no cumple porque el defecto es 3600 s; 900 s es el mínimo y la causa es el role chaining.",
+        "D": "Si eliges esto → usarías un usuario IAM en lugar del rol → no cumple porque un rol sí puede llamar a AssumeRole; solo queda limitado por role chaining."
       },
-      "regla": "Rol asumido que asume otro rol -> sesión máxima de 1 hora; DurationSeconds mayor falla.",
+      "regla": "Rol asumido que asume otro rol → sesión máxima de 1 hora; DurationSeconds mayor falla.",
       "fuente": "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html"
     },
     {
@@ -269,13 +380,13 @@
       },
       "correctas": ["C"],
       "palabra_decisiva": "explicit deny",
-      "explicacion": "Hay una puerta tapiada en el reglamento del gafete. Ningún permiso nuevo la abre: hay que localizar la declaración Deny (o su condición) y corregirla.",
+      "explicacion": "🏠 Imagínalo: Hay una puerta tapiada en el reglamento del gafete: ningún permiso nuevo la abre.\n⚙️ Paso a paso:\n1. El mensaje dice explicit deny en una identity-based policy → busca el Deny en las políticas del rol.\n2. Encuentras la declaración Deny (o su condición) → la cambias.\n3. Resultado → el Allow de dynamodb:PutItem ahora sí funciona.\n✅ Por eso gana: un deny explícito solo se resuelve cambiando la declaración que niega.",
       "distractores": {
-        "A": "Un Allow nunca anula un Deny explícito.",
-        "B": "Reintentar sirve para errores transitorios o de throttling, no para un AccessDenied por política.",
-        "D": "Los roles no tienen access keys permanentes y no resolvería el Deny."
+        "A": "⚠️ Trampa: Si eliges esto → agregarías otro Allow con un recurso comodín → no cumple porque un Allow nunca anula un Deny explícito.",
+        "B": "Si eliges esto → reintentarías con esperas crecientes (backoff) y al azar (jitter) → no cumple porque reintentar sirve para errores pasajeros o de throttling, no para una política.",
+        "D": "Si eliges esto → crearías una access key para el rol → no cumple porque los roles no tienen access keys permanentes y el Deny seguiría igual."
       },
-      "regla": "'explicit deny' en el mensaje -> corregir la política que niega; sin 'explicit deny' -> agregar el Allow que falta.",
+      "regla": "\"explicit deny\" en el mensaje → corregir la política que niega; sin \"explicit deny\" → agregar el Allow que falta.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html"
     },
     {
@@ -300,13 +411,13 @@
       },
       "correctas": ["A", "C"],
       "palabra_decisiva": "prohibits long-term credentials",
-      "explicacion": "El carro lleva el gafete temporal en su portagafete (rol + instance profile) y el técnico (SDK) lo toma solo al no recibir llave alguna.",
+      "explicacion": "🏠 Imagínalo: El carro lleva el gafete temporal en su portagafete y el técnico lo toma solo.\n⚙️ Paso a paso:\n1. Creas un rol con permisos para S3 y DynamoDB y lo adjuntas con un instance profile → la instancia lo usa.\n2. Creas el cliente del SDK sin pasarle credenciales → toma solo las temporales del rol.\n3. Resultado → ninguna llave de largo plazo guardada en la instancia.\n✅ Por eso ganan: rol más instance profile dan las credenciales, y el SDK las usa sin llaves en el código.",
       "distractores": {
-        "B": "Es una credencial de largo plazo guardada en la instancia.",
-        "D": "Mete la llave permanente en cada copia del carro y la expone en cada instancia.",
-        "E": "Las llaves del root son lo más riesgoso y son de largo plazo."
+        "B": "⚠️ Trampa: Si eliges esto → guardarías access keys de un usuario en ~/.aws/credentials → no cumple porque son de largo plazo y quedan en la instancia.",
+        "D": "Si eliges esto → meterías las llaves dentro de la AMI (la imagen del servidor) → no cumple porque cada instancia llevaría la llave permanente expuesta.",
+        "E": "Si eliges esto → usarías las llaves del usuario root → no cumple porque son las más riesgosas y además de largo plazo."
       },
-      "regla": "EC2 + sin credenciales de largo plazo -> rol en instance profile + cliente del SDK sin llaves en el código.",
+      "regla": "EC2 + sin credenciales de largo plazo → rol en instance profile + cliente del SDK sin llaves en el código.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-service.html"
     },
     {
@@ -329,13 +440,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "trust policy requires MFA",
-      "explicacion": "La recepción pide credencial + huella al entregar el gafete: la llamada debe llevar el número de serie del dispositivo y el código del momento.",
+      "explicacion": "🏠 Imagínalo: La recepción pide credencial y huella al entregar el gafete.\n⚙️ Paso a paso:\n1. La trust policy exige aws:MultiFactorAuthPresent → la llamada debe venir con MFA.\n2. Ejecutas aws sts assume-role con --serial-number y --token-code → envías dispositivo y código.\n3. Resultado → STS entrega el gafete temporal.\n✅ Por eso gana: la llamada debe llevar el MFA; solo tener el dispositivo no basta.",
       "distractores": {
-        "B": "La condición está en la trust policy; copiarla a la política del desarrollador no aporta el código de MFA.",
-        "C": "Las credenciales de largo plazo no incluyen la clave aws:MultiFactorAuthPresent.",
-        "D": "La condición está en la política de confianza, no en la de permisos; y quitarla elimina el control."
+        "B": "⚠️ Trampa: Si eliges esto → copiarías la condición a tu política de identidad → no cumple porque eso no envía ningún código de MFA.",
+        "C": "Si eliges esto → usarías tus access keys de largo plazo → no cumple porque no incluyen la clave aws:MultiFactorAuthPresent.",
+        "D": "Si eliges esto → quitarías la condición de la política de permisos → no cumple porque la condición está en la trust policy y quitarla elimina el control."
       },
-      "regla": "Rol con MFA en la trust policy -> assume-role con --serial-number y --token-code; las access keys de largo plazo no traen la clave de MFA.",
+      "regla": "Rol con MFA en la trust policy → assume-role con --serial-number y --token-code; las access keys de largo plazo no traen la clave de MFA.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa_configure-api-require.html"
     }
   ],

@@ -20,7 +20,7 @@
         "C": "EventBridge"
       },
       "correctas": ["A"],
-      "explicacion": "SQS es el apartado postal: las cartas esperan hasta que alguien las retira."
+      "explicacion": "🏠 Imagínalo: las cartas esperan en un apartado postal hasta que alguien pasa a retirarlas.\n⚙️ Paso a paso:\n1. Si el productor envía un mensaje → queda guardado en la cola.\n2. Si un consumidor lo pide → lo retira y lo procesa a su ritmo.\n3. SNS reparte al instante y EventBridge clasifica eventos → no son un apartado donde esperan.\n✅ Por eso gana: la cola donde esperan los mensajes es SQS."
     },
     {
       "id": "men-c2",
@@ -31,7 +31,7 @@
         "C": "Step Functions"
       },
       "correctas": ["A"],
-      "explicacion": "SNS es la circular: cada suscrito recibe su copia."
+      "explicacion": "🏠 Imagínalo: una circular masiva deja una copia a cada persona suscrita.\n⚙️ Paso a paso:\n1. Si publicas en un tema SNS → cada suscriptor recibe su copia.\n2. SQS guarda para un consumidor y Step Functions coordina pasos → no reparten copias.\n✅ Por eso gana: publicar una vez y entregar a muchos es SNS."
     },
     {
       "id": "men-c3",
@@ -42,7 +42,7 @@
         "C": "El long polling"
       },
       "correctas": ["A"],
-      "explicacion": "Durante el visibility timeout la carta es invisible para los demás; si no se borra a tiempo, reaparece."
+      "explicacion": "🏠 Imagínalo: alguien tiene la carta en la mano y nadie más puede tomarla mientras la trabaja.\n⚙️ Paso a paso:\n1. Si un consumidor recibe un mensaje → queda invisible durante el visibility timeout.\n2. Si lo borra a tiempo → se acabó; si no, reaparece para otro.\n3. Retención es cuánto se guarda y long polling es cómo se pregunta → no ocultan el mensaje.\n✅ Por eso gana: el visibility timeout evita que otro lo tome mientras tanto."
     },
     {
       "id": "men-c4",
@@ -53,7 +53,7 @@
         "C": "Otra vez al principio de la fila, para siempre"
       },
       "correctas": ["A"],
-      "explicacion": "La DLQ aísla las cartas problemáticas para depurarlas sin bloquear a las demás."
+      "explicacion": "🏠 Imagínalo: una carta que falla una y otra vez va a un cajón aparte para revisarla.\n⚙️ Paso a paso:\n1. Si un mensaje supera los intentos permitidos → pasa a la DLQ.\n2. Botarlo perdería la información → volverlo a poner siempre repetiría el fallo sin fin.\n✅ Por eso gana: la DLQ aparta el mensaje problemático para investigarlo."
     }
   ],
   "tarjetas": [
@@ -62,6 +62,17 @@
       "titulo": "Colas estándar: al menos una vez y sin orden estricto",
       "analogia": "En el apartado postal una carta puede aparecer dos veces y a veces llegar en otro orden; quien la retira debe poder manejarlo.",
       "concepto": "Las colas estándar de SQS soportan un número casi ilimitado de llamadas por segundo y garantizan entrega al menos una vez: por su arquitectura distribuida puede entregarse más de una copia de un mensaje y los mensajes pueden llegar fuera de orden ocasionalmente; SQS intenta conservar el orden de envío, sin garantía. Por eso el código del consumidor debe ser idempotente: procesar el mismo mensaje dos veces no debe duplicar el efecto.",
+      "tecnico": {
+        "base": [
+          "Cola estándar de SQS → admite un número casi ilimitado de llamadas por segundo.",
+          "Entrega al menos una vez → puede llegar más de una copia del mismo mensaje.",
+          "Orden → intenta respetar el orden de envío, sin garantía.",
+          "Consumidor idempotente → procesar dos veces el mismo mensaje no debe duplicar el efecto."
+        ],
+        "detalle": [
+          "Las copias y el desorden se deben a que la cola está repartida en varios servidores."
+        ]
+      },
       "clave_examen": "'Messages are processed twice' o 'out of order' en una cola estándar es comportamiento esperado -> consumidor idempotente. Si el orden o la deduplicación son obligatorios -> FIFO.",
       "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html"
     },
@@ -70,6 +81,22 @@
       "titulo": "Visibility timeout: la carta en la mano",
       "analogia": "La carta en la mano de quien la retiró: nadie más la toma mientras trabaja; si se queda sin terminar, la carta reaparece en el apartado.",
       "concepto": "Al recibir un mensaje, SQS no lo elimina: queda invisible durante el visibility timeout, y el consumidor debe borrarlo (DeleteMessage) después de procesarlo. Si no lo borra antes de que venza, el mensaje reaparece y otro consumidor puede recibirlo. El valor por defecto es de 30 segundos y puede ajustarse en la cola o por mensaje; ChangeMessageVisibility permite extenderlo mientras se procesa (el máximo es de 12 horas desde la primera recepción) o ponerlo en 0 para liberar el mensaje de inmediato.\n```python\nr = sqs.receive_message(QueueUrl=url, WaitTimeSeconds=20, MaxNumberOfMessages=10)\nfor m in r.get('Messages', []):\n    process(m['Body'])\n    sqs.delete_message(QueueUrl=url, ReceiptHandle=m['ReceiptHandle'])\n```",
+      "tecnico": {
+        "orden": [
+          "Recibir → SQS no borra el mensaje: lo deja invisible durante el visibility timeout.",
+          "Procesar → tu código hace el trabajo (m['Body'] trae el contenido).",
+          "Borrar → llamas DeleteMessage (sqs.delete_message con el ReceiptHandle) antes de que venza.",
+          "Si vence sin borrarlo → el mensaje reaparece y otro consumidor puede recibirlo."
+        ],
+        "opcional": [
+          "Cambiar el tiempo → en la cola o por mensaje.",
+          "ChangeMessageVisibility → extiende el tiempo mientras procesas, o lo pone en 0 para liberar el mensaje ya."
+        ],
+        "detalle": [
+          "Valor por defecto → 30 segundos. Máximo → 12 horas desde la primera recepción.",
+          "Ejemplo: sqs.receive_message con QueueUrl, WaitTimeSeconds=20 y MaxNumberOfMessages=10; luego un for sobre r.get('Messages', [])."
+        ]
+      },
       "clave_examen": "'The same message is processed by two workers' porque el procesamiento tarda más de 30 s -> aumentar el visibility timeout (o ChangeMessageVisibility). Borrar siempre después de procesar, no antes.",
       "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html"
     },
@@ -78,6 +105,18 @@
       "titulo": "Short polling y long polling",
       "analogia": "Esperar en la ventanilla a que llegue algo en lugar de preguntar a cada rato con las manos vacías.",
       "concepto": "Con short polling (el valor por defecto) ReceiveMessage consulta un subconjunto de servidores y responde enseguida aunque no encuentre mensajes. Con long polling consulta todos los servidores y responde cuando hay al menos un mensaje; solo envía una respuesta vacía si vence el tiempo de espera. Esto reduce respuestas vacías y puede bajar costos. El tiempo máximo de espera del long polling es de 20 segundos (WaitTimeSeconds).",
+      "tecnico": {
+        "base": [
+          "Short polling (por defecto) → ReceiveMessage mira solo algunos servidores y contesta enseguida, aunque venga vacío.",
+          "Long polling → mira todos los servidores y contesta cuando hay al menos un mensaje."
+        ],
+        "opcional": [
+          "Activar long polling → usa WaitTimeSeconds (tiempo de espera), máximo 20 segundos."
+        ],
+        "detalle": [
+          "El long polling solo responde vacío si se acaba la espera; hay menos respuestas vacías y puede costar menos."
+        ]
+      },
       "clave_examen": "'Many empty responses and high cost' -> long polling con WaitTimeSeconds de hasta 20.",
       "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html"
     },
@@ -86,6 +125,17 @@
       "titulo": "DLQ y maxReceiveCount",
       "analogia": "Después de N retiros fallidos, la carta pasa al cajón de cartas no entregadas para revisarla sin frenar el resto.",
       "concepto": "Una dead-letter queue es una cola a la que una cola de origen envía los mensajes que no se procesan con éxito; sirve para depurar. La redrive policy define maxReceiveCount: las veces que un consumidor puede recibir un mensaje antes de que pase a la DLQ. Debe ser lo bastante alto para permitir reintentos (con un valor de 1, un solo fallo manda el mensaje a la DLQ). La DLQ debe crearse antes de configurarla, y se pueden devolver los mensajes a la cola de origen con el redrive de la DLQ una vez corregido el problema.",
+      "tecnico": {
+        "orden": [
+          "Crear la DLQ (cola de mensajes fallidos) → debe existir antes de configurarla.",
+          "Redrive policy → la regla de la cola de origen, con maxReceiveCount.",
+          "maxReceiveCount → veces que se puede recibir un mensaje antes de pasarlo a la DLQ.",
+          "Depurar y devolver → corriges el problema y usas el redrive de la DLQ para regresar los mensajes."
+        ],
+        "detalle": [
+          "maxReceiveCount debe permitir reintentos: con 1, un solo fallo manda el mensaje a la DLQ."
+        ]
+      },
       "clave_examen": "'A poison message keeps failing and blocks processing' -> DLQ con maxReceiveCount razonable; revisar si el visibility timeout da tiempo suficiente.",
       "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html"
     },
@@ -94,6 +144,22 @@
       "titulo": "Cuotas de mensaje que el código debe respetar",
       "analogia": "La carta tiene un tamaño máximo, un tiempo de espera en el apartado y un máximo de cartas por viaje.",
       "concepto": "Tamaño de mensaje: de 1 byte a 1,048,576 bytes (1 MiB); para más, existen las Extended Client Libraries de Amazon SQS (Java y Python), que guardan la carga grande en S3 (material antiguo dice 256 KB). Retención: 4 días por defecto, entre 60 segundos y 14 días. Un lote (SendMessageBatch, etc.) admite hasta 10 mensajes; los mensajes llevan hasta 10 atributos. El retraso (delay queue o message timer) va de 0 a 15 minutos; para programar más lejos se recomienda EventBridge Scheduler. En una cola estándar hay aproximadamente un máximo de 120,000 mensajes en tránsito (recibidos y no borrados).",
+      "tecnico": {
+        "base": [
+          "Tamaño del mensaje → de 1 byte a 1,048,576 bytes (1 MiB).",
+          "Retención → 4 días por defecto; entre 60 segundos y 14 días.",
+          "Lotes (SendMessageBatch y similares) → hasta 10 mensajes. Cada mensaje → hasta 10 atributos.",
+          "Retraso (delay queue o message timer) → de 0 a 15 minutos.",
+          "En tránsito (recibidos y sin borrar) → unos 120,000 como máximo en una cola estándar."
+        ],
+        "opcional": [
+          "Extended Client Libraries de Amazon SQS (Java y Python) → guardan en S3 las cargas de más de 1 MiB.",
+          "EventBridge Scheduler → se recomienda para programar más allá de 15 minutos."
+        ],
+        "detalle": [
+          "El material antiguo dice 256 KB como tamaño máximo."
+        ]
+      },
       "clave_examen": "'Payload larger than the SQS maximum' -> guardar la carga en S3 y enviar la referencia (Extended Client Library).",
       "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html"
     },
@@ -102,6 +168,21 @@
       "titulo": "FIFO: orden por grupo y deduplicación",
       "analogia": "Cartas con número de turno: en orden dentro de su grupo de remitentes y sin duplicados; grupos distintos se atienden en paralelo.",
       "concepto": "Las colas FIFO conservan el orden con ids únicos de deduplicación y con message group IDs: los mensajes del mismo grupo se procesan en el orden en que se enviaron, y varios grupos pueden procesarse en paralelo. MessageGroupId es obligatorio. Si un productor reintenta un SendMessage con el mismo message deduplication ID y recibe al menos una confirmación dentro del intervalo de deduplicación, los reintentos no introducen duplicados ni alteran el orden. Sin lotes ni modo de alto rendimiento hay un límite de rendimiento menor que en las colas estándar (con lotes, hasta 3,000 mensajes por segundo por acción).",
+      "tecnico": {
+        "base": [
+          "Cola FIFO → conserva el orden usando ids de deduplicación y message group IDs.",
+          "MessageGroupId (grupo del mensaje) → obligatorio; dentro de un grupo se respeta el orden.",
+          "Varios grupos → se pueden procesar en paralelo.",
+          "Mismo message deduplication ID reintentado en el intervalo, con al menos una confirmación → sin duplicados."
+        ],
+        "opcional": [
+          "Lotes → con ellos llega hasta 3,000 mensajes por segundo por acción.",
+          "Modo de alto rendimiento → sube el límite."
+        ],
+        "detalle": [
+          "Sin lotes ni alto rendimiento, rinde menos que una cola estándar."
+        ]
+      },
       "clave_examen": "'Orders of each customer must be processed in order' -> FIFO con MessageGroupId = id del cliente (paraleliza entre clientes).",
       "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-understanding-logic.html"
     },
@@ -110,6 +191,17 @@
       "titulo": "SNS: publicar una vez, entregar a muchos",
       "analogia": "Una circular masiva: una copia a cada suscrito, cada uno en su dirección.",
       "concepto": "Amazon SNS admite mensajería de aplicación a aplicación y de aplicación a persona. En el escenario fanout, un mensaje publicado en un tema SNS se replica y se envía a varios endpoints, como colas SQS, funciones Lambda, endpoints HTTP(S) y flujos de Amazon Data Firehose, para procesamiento paralelo y asíncrono. Con SNS más SQS, cada consumidor tiene su propia cola: procesa a su ritmo y un fallo en uno no afecta al resto.",
+      "tecnico": {
+        "orden": [
+          "Publicar → mandas un mensaje una sola vez a un tema (topic) de SNS.",
+          "Fanout (abanico) → SNS lo copia y lo envía a todos los suscritos, en paralelo y sin esperar.",
+          "SNS + SQS → cada consumidor tiene su cola, va a su ritmo y un fallo no afecta a los demás."
+        ],
+        "opcional": [
+          "Destinos → colas SQS, funciones Lambda, endpoints HTTP(S) y flujos de Amazon Data Firehose.",
+          "Aplicación a persona → SNS también envía mensajes a personas, además de aplicación a aplicación."
+        ]
+      },
       "clave_examen": "'One event must trigger several independent consumers' -> tema SNS con una cola SQS por consumidor (fan-out).",
       "fuente": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html"
     },
@@ -118,6 +210,20 @@
       "titulo": "SNS: filter policies y tamaño",
       "analogia": "Cada suscrito pide recibir solo cierto tipo de circular.",
       "concepto": "Por defecto un suscriptor recibe todos los mensajes publicados en el tema. Para recibir solo un subconjunto, se asigna una filter policy a la suscripción: un objeto JSON cuyas propiedades definen qué mensajes llegan, con alcance sobre los atributos del mensaje o sobre el cuerpo (que debe ser JSON bien formado). Si todas las propiedades cumplen, SNS envía el mensaje; si no, no lo envía a ese suscriptor. Un mensaje puede pesar por defecto hasta 256 KiB; el atributo MaximumMessageSize del tema admite hasta 1 MiB.",
+      "tecnico": {
+        "base": [
+          "Sin filtro → el suscriptor recibe todos los mensajes del tema.",
+          "Filter policy → objeto JSON en la suscripción que dice qué mensajes quiere."
+        ],
+        "opcional": [
+          "Alcance del filtro → los atributos del mensaje o el cuerpo (que debe ser JSON bien formado).",
+          "MaximumMessageSize → atributo del tema para admitir hasta 1 MiB."
+        ],
+        "detalle": [
+          "Se envía solo si se cumplen todas las propiedades de la política.",
+          "Tamaño por defecto de un mensaje SNS → hasta 256 KiB."
+        ]
+      },
       "clave_examen": "'Each consumer needs only some of the messages' -> filter policy en la suscripción, no filtrar en el código del consumidor.",
       "fuente": "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html"
     },
@@ -126,6 +232,19 @@
       "titulo": "EventBridge: reglas y patrones",
       "analogia": "El clasificador reenvía cada carta según su remitente y tipo; una regla puede mandarla a varios destinos a la vez.",
       "concepto": "En EventBridge creas reglas que especifican qué eventos enviar a qué targets. Hay reglas que coinciden con los datos del evento mediante un event pattern (la estructura y los campos que debe cumplir) y reglas que se ejecutan con un calendario. Una sola regla puede enviar el evento a varios targets, que corren en paralelo.\n```json\n{ \"source\": [\"orders\"], \"detail-type\": [\"OrderPlaced\"], \"detail\": { \"total\": [{ \"numeric\": [\">\", 100] }] } }\n```",
+      "tecnico": {
+        "base": [
+          "Regla → dice qué eventos (avisos de que algo pasó) van a qué targets (destinos).",
+          "Event pattern → estructura y campos que debe cumplir el evento.",
+          "Regla con calendario → se ejecuta según un horario."
+        ],
+        "opcional": [
+          "Varios targets → una regla puede enviar el evento a varios, que corren en paralelo."
+        ],
+        "detalle": [
+          "Ejemplo: source \"orders\", detail-type \"OrderPlaced\" y detail.total mayor que 100 (\"numeric\": [\">\", 100])."
+        ]
+      },
       "clave_examen": "'React to events from AWS services or my app with routing rules' -> EventBridge con un event pattern; 'run on a schedule' -> regla programada o Scheduler.",
       "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rules.html"
     },
@@ -134,6 +253,17 @@
       "titulo": "EventBridge: reintentos y DLQ del target",
       "analogia": "El clasificador insiste en entregar la carta con esperas cada vez mayores; si agota los intentos y no hay cajón de no entregadas, la descarta.",
       "concepto": "Si un evento no se entrega a un target por errores recuperables, EventBridge lo reintenta. Por defecto reintenta durante 24 horas y hasta 185 veces con backoff exponencial y jitter; ambos valores se ajustan en la política de reintentos del target. Si se agotan los intentos, el evento se descarta. Para no perder eventos que no pudieron entregarse, se configura una dead-letter queue en el target que recibe los eventos fallidos.",
+      "tecnico": {
+        "orden": [
+          "Error recuperable al entregar → EventBridge reintenta.",
+          "Reintentos → durante 24 horas y hasta 185 veces, con backoff exponencial y jitter (esperas crecientes y algo al azar).",
+          "Intentos agotados → el evento se descarta."
+        ],
+        "opcional": [
+          "Ajustar → duración y número de intentos en la política de reintentos del target.",
+          "DLQ en el target → guarda los eventos que no se pudieron entregar."
+        ]
+      },
       "clave_examen": "'Events are lost when the target is throttled or down for a long time' -> DLQ en el target y, si hace falta, ajustar la política de reintentos.",
       "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html"
     }
@@ -143,28 +273,28 @@
       "id": "men-p1",
       "despues_de": "men-t1",
       "pregunta_libre": "Tu consumidor de una cola estándar recibe a veces el mismo mensaje dos veces. ¿Es un error de SQS y qué haces?",
-      "respuesta": "No: las colas estándar entregan al menos una vez y pueden duplicar. Se hace el consumidor idempotente (o se usa una cola FIFO con deduplicación).",
+      "respuesta": "✅ Respuesta corta: no es un error: las colas estándar entregan al menos una vez y pueden duplicar. Hago idempotente al consumidor, o uso una cola FIFO con deduplicación.\n⚙️ Paso a paso:\n1. La cola estándar puede entregar una copia extra → tu código debe esperarlo.\n2. Guardas qué mensajes ya procesaste → la segunda vez no repites el efecto.\n3. Si necesitas evitar duplicados desde la cola → usas FIFO con message deduplication ID.",
       "nucleo": "At-least-once; idempotencia"
     },
     {
       "id": "men-p2",
       "despues_de": "men-t5",
       "pregunta_libre": "Tu mensaje pesa 3 MiB y SQS lo rechaza. ¿Qué haces?",
-      "respuesta": "El máximo es 1 MiB: guardas la carga en S3 y envías la referencia, por ejemplo con la Extended Client Library de Amazon SQS.",
+      "respuesta": "✅ Respuesta corta: el máximo de SQS es 1 MiB: guardo la carga en S3 y envío por SQS solo la referencia, por ejemplo con la Extended Client Library de Amazon SQS.\n⚙️ Paso a paso:\n1. Subes el contenido de 3 MiB a S3 → obtienes dónde quedó.\n2. Envías a la cola un mensaje pequeño con esa referencia → cabe sin problema.\n3. El consumidor lee la referencia y baja el objeto de S3 → la librería lo automatiza en Java y Python.",
       "nucleo": "S3 y enviar la referencia"
     },
     {
       "id": "men-p3",
       "despues_de": "men-t8",
       "pregunta_libre": "Un suscriptor de un tema SNS recibe todos los mensajes pero solo le interesan los de tipo 'refund'. ¿Qué configuras?",
-      "respuesta": "Una filter policy en su suscripción (sobre los atributos del mensaje o sobre el cuerpo JSON).",
+      "respuesta": "✅ Respuesta corta: una filter policy en su suscripción, sobre los atributos del mensaje o sobre el cuerpo JSON.\n⚙️ Paso a paso:\n1. Sin filtro → recibe todos los mensajes del tema.\n2. Agregas la filter policy para el tipo 'refund' → SNS compara cada mensaje.\n3. Solo los que cumplen se entregan → los demás suscriptores no cambian.",
       "nucleo": "Filter policy de la suscripción"
     },
     {
       "id": "men-p4",
       "despues_de": "men-t6",
       "pregunta_libre": "Necesitas orden por cliente pero procesar clientes distintos en paralelo. ¿Cómo lo logras con FIFO?",
-      "respuesta": "Usas el id del cliente como MessageGroupId: el orden se conserva dentro de cada grupo y los grupos se procesan en paralelo.",
+      "respuesta": "✅ Respuesta corta: uso el id del cliente como MessageGroupId: el orden se conserva dentro de cada grupo y los grupos se procesan en paralelo.\n⚙️ Paso a paso:\n1. Envías a una cola FIFO con MessageGroupId = id del cliente → cada cliente es un grupo.\n2. Mensajes de un mismo cliente → se procesan en el orden en que se enviaron.\n3. Clientes distintos → son grupos distintos y avanzan a la vez.",
       "nucleo": "MessageGroupId = id del cliente"
     }
   ],
@@ -212,13 +342,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "default settings, two minutes to process",
-      "explicacion": "La carta en la mano reaparece a los 30 s por defecto; si el trabajo tarda más, otro la retira. Se amplía el tiempo.",
+      "explicacion": "🏠 Imagínalo: la carta que tienes en la mano vuelve al apartado si tardas más de lo permitido.\n⚙️ Paso a paso:\n1. El mensaje queda oculto 30 s por defecto → el trabajo tarda unos dos minutos.\n2. A los 30 s reaparece → otro worker lo toma y se procesa dos veces.\n3. Subes el visibility timeout por encima del tiempo de proceso → nadie más lo recibe antes de que lo borres.\n✅ Por eso gana: el tiempo oculto debe cubrir todo el procesamiento.",
       "distractores": {
-        "B": "El long polling reduce respuestas vacías; no evita que el mensaje reaparezca.",
-        "C": "Borrar antes de procesar pierde el mensaje si el worker falla.",
-        "D": "La retención no afecta la visibilidad durante el procesamiento."
+        "B": "Si eliges esto → activarías long polling → no cumple porque reduce respuestas vacías, pero no evita que el mensaje reaparezca.",
+        "C": "⚠️ Trampa: Si eliges esto → borrarías el mensaje antes de procesarlo → no cumple porque si el worker falla, el mensaje se pierde.",
+        "D": "Si eliges esto → guardarías menos tiempo los mensajes → no cumple porque la retención no afecta la visibilidad durante el proceso."
       },
-      "regla": "Mensaje procesado dos veces por tardar más que el visibility timeout (30 s por defecto) -> aumentarlo o usar ChangeMessageVisibility.",
+      "regla": "Mensaje procesado dos veces por tardar más que el visibility timeout (30 s) → aumentarlo o usar ChangeMessageVisibility.",
       "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html"
     },
     {
@@ -241,13 +371,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "fail every time, isolate for debugging",
-      "explicacion": "Tras N retiros fallidos la carta pasa al cajón de no entregadas, donde se puede revisar sin frenar a las demás.",
+      "explicacion": "🏠 Imagínalo: tras varios retiros fallidos, la carta pasa al cajón de no entregadas.\n⚙️ Paso a paso:\n1. Creas una DLQ y una redrive policy en la cola de origen → queda definido a dónde van los fallidos.\n2. Cada fallo devuelve el mensaje a la cola → cuenta una recepción más.\n3. Al superar maxReceiveCount → pasa a la DLQ y no frena al resto.\n4. Resultado → lo depuras después y lo devuelves con redrive.\n✅ Por eso gana: la DLQ aísla los mensajes que fallan para revisarlos.",
       "distractores": {
-        "B": "Más retención solo mantiene los mensajes problemáticos en la cola.",
-        "C": "Un retraso no impide que el mensaje siga fallando.",
-        "D": "Los atributos no aíslan mensajes."
+        "B": "⚠️ Trampa: Si eliges esto → usarías FIFO con más retención → no cumple porque solo mantiene los mensajes problemáticos en la cola.",
+        "C": "Si eliges esto → retrasarías los mensajes 15 minutos → no cumple porque el mensaje seguirá fallando después.",
+        "D": "Si eliges esto → agregarías atributos a los mensajes que fallan → no cumple porque los atributos no aíslan mensajes."
       },
-      "regla": "Mensajes que fallan repetidamente -> DLQ con redrive policy (maxReceiveCount) y redrive cuando se corrija.",
+      "regla": "Mensajes que fallan repetidamente → DLQ con redrive policy (maxReceiveCount) y redrive cuando se corrija.",
       "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html"
     },
     {
@@ -270,13 +400,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "empty responses, high cost",
-      "explicacion": "Esperar en la ventanilla hasta que llegue algo evita preguntar a cada rato con las manos vacías.",
+      "explicacion": "🏠 Imagínalo: en lugar de preguntar a cada rato, esperas en la ventanilla hasta que llegue algo.\n⚙️ Paso a paso:\n1. Con la configuración por defecto hay short polling → contesta al instante, aunque no haya nada.\n2. Pones WaitTimeSeconds de hasta 20 → la llamada espera a que llegue un mensaje.\n3. Resultado → menos llamadas vacías y menos costo.\n✅ Por eso gana: long polling espera los mensajes y ahorra solicitudes.",
       "distractores": {
-        "B": "El máximo del tiempo de espera del long polling es 20 segundos.",
-        "C": "El short polling es el valor por defecto y genera las respuestas vacías.",
-        "D": "La retención no cambia cuántas llamadas vacías se hacen."
+        "B": "⚠️ Trampa: Si eliges esto → pondrías 60 segundos de espera → no cumple porque el máximo del long polling es 20 segundos.",
+        "C": "Si eliges esto → volverías a short polling → no cumple porque es el valor por defecto y causa las respuestas vacías.",
+        "D": "Si eliges esto → bajarías la retención a 60 segundos → no cumple porque no cambia cuántas llamadas vacías haces."
       },
-      "regla": "Muchas respuestas vacías -> long polling (WaitTimeSeconds hasta 20).",
+      "regla": "Muchas respuestas vacías → long polling (WaitTimeSeconds hasta 20).",
       "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html"
     },
     {
@@ -301,13 +431,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "each at its own pace, failures isolated",
-      "explicacion": "La circular deja una copia en el apartado postal de cada servicio: cada uno retira a su ritmo y lo que falle en uno no frena a los demás.",
+      "explicacion": "🏠 Imagínalo: una circular deja una copia en el apartado postal de cada servicio.\n⚙️ Paso a paso:\n1. El servicio de pedidos publica en un tema SNS → avisa una sola vez.\n2. Cada servicio suscribe su propia cola SQS → recibe su copia y la procesa a su ritmo.\n3. Si uno falla → sus mensajes esperan en su cola y los demás siguen.\n✅ Por eso ganan: SNS reparte la copia y una cola SQS por servicio los mantiene independientes.",
       "distractores": {
-        "C": "Con una cola compartida cada mensaje lo recibe un solo consumidor.",
-        "D": "Las llamadas síncronas acoplan y una falla bloquea el flujo.",
-        "E": "Un archivo consultado no escala ni da entrega fiable."
+        "C": "⚠️ Trampa: Si eliges esto → los tres leerían una sola cola → no cumple porque cada mensaje lo recibe un solo consumidor.",
+        "D": "Si eliges esto → pedidos llamaría a cada servicio y esperaría → no cumple porque las llamadas síncronas acoplan y una falla bloquea el flujo.",
+        "E": "Si eliges esto → los servicios consultarían un archivo → no cumple porque no escala ni da entrega fiable."
       },
-      "regla": "Un evento, varios consumidores independientes -> SNS (fan-out) con una cola SQS por consumidor.",
+      "regla": "Un evento, varios consumidores independientes → SNS (fan-out) con una cola SQS por consumidor.",
       "fuente": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html"
     },
     {
@@ -330,13 +460,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "events lost after the retry period",
-      "explicacion": "Tras agotar los intentos el clasificador descarta la carta; el cajón de no entregadas la conserva.",
+      "explicacion": "🏠 Imagínalo: el clasificador se rinde y tira la carta, salvo que tengas un cajón de no entregadas.\n⚙️ Paso a paso:\n1. El target está caído horas → EventBridge reintenta 24 horas y hasta 185 veces por defecto.\n2. Si se agotan los intentos → el evento se descarta.\n3. Configuras una DLQ en el target → los eventos fallidos se guardan para reenviarlos.\n✅ Por eso gana: la DLQ del target conserva lo que no se pudo entregar.",
       "distractores": {
-        "B": "Un calendario no cambia qué ocurre con eventos que no se pudieron entregar.",
-        "C": "Una cuota mayor no evita la pérdida tras agotar reintentos.",
-        "D": "Convertir manualmente no resuelve la falla del target."
+        "B": "⚠️ Trampa: Si eliges esto → pondrías la regla con calendario → no cumple porque no cambia qué pasa con los eventos no entregados.",
+        "C": "Si eliges esto → subirías la cuota del bus de eventos → no cumple porque no evita la pérdida al agotar los reintentos.",
+        "D": "Si eliges esto → convertirías el evento a mano en mensaje SNS → no cumple porque no resuelve la falla del target."
       },
-      "regla": "Evitar perder eventos no entregados en EventBridge -> DLQ en el target (por defecto reintenta 24 horas, 185 veces).",
+      "regla": "No perder eventos no entregados en EventBridge → DLQ en el target (por defecto reintenta 24 horas, 185 veces).",
       "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html"
     }
   ],

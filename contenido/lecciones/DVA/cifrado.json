@@ -25,7 +25,7 @@
       "correctas": [
         "A"
       ],
-      "explicacion": "KMS es el cerrajero: administra las llaves y hace las operaciones de cifrado con ellas."
+      "explicacion": "🏠 Imagínalo: un cerrajero guarda las llaves maestras y nunca las entrega.\n⚙️ Paso a paso:\n1. Si necesitas cifrar → le pides la operación al cerrajero (AWS KMS).\n2. KMS usa la llave por dentro → la llave no sale. CloudFront entrega contenido y SQS es una cola.\n✅ Por eso gana: KMS es el servicio que administra las llaves y cifra con ellas."
     },
     {
       "id": "cif-c2",
@@ -38,7 +38,7 @@
       "correctas": [
         "B"
       ],
-      "explicacion": "En el envelope encryption cifras los datos con una llave de datos y guardas esa llave cifrada con la llave de KMS."
+      "explicacion": "🏠 Imagínalo: el cerrajero te da un candado pequeño y una copia de él guardada bajo su llave maestra.\n⚙️ Paso a paso:\n1. Si el archivo es grande → lo cifras tú con una llave de datos (el candado pequeño).\n2. La llave de datos se cifra con la llave de KMS → guardas esa copia junto al archivo.\n✅ Por eso gana: eso es envelope encryption; rotar cambia llaves y federar es iniciar sesión con otra identidad."
     },
     {
       "id": "cif-c3",
@@ -51,7 +51,7 @@
       "correctas": [
         "B"
       ],
-      "explicacion": "Secrets Manager rota los secretos; Parameter Store es el cajón con llave para configuración."
+      "explicacion": "🏠 Imagínalo: una caja fuerte que cambia sola la combinación cada cierto tiempo.\n⚙️ Paso a paso:\n1. Si necesitas que el secreto cambie solo → usas la rotación de AWS Secrets Manager.\n2. Parameter Store guarda configuración con llave → no rota solo. Un archivo .env tampoco.\n✅ Por eso gana: Secrets Manager es el que rota los secretos."
     },
     {
       "id": "cif-c4",
@@ -64,7 +64,7 @@
       "correctas": [
         "B"
       ],
-      "explicacion": "Se reemplaza la credencial fija por una llamada al servicio de secretos cuando se necesita."
+      "explicacion": "🏠 Imagínalo: la contraseña no se deja escrita en la puerta: se pide al guardián cuando hace falta.\n⚙️ Paso a paso:\n1. Si la contraseña está en el código → cualquiera que lea el código la ve, aunque el repositorio sea privado.\n2. Si la guardas en un secreto (Secrets Manager) → la app la pide en tiempo de ejecución.\n3. base64 → solo cambia la forma de escribirla; no la protege.\n✅ Por eso gana: saca la contraseña del código y la entrega solo cuando se necesita."
     }
   ],
   "tarjetas": [
@@ -73,6 +73,18 @@
       "titulo": "KMS Encrypt: solo para datos pequeños",
       "analogia": "Entregarle una cajita al cerrajero para que la cierre él mismo sirve para cosas chicas; una bodega entera no cabe en su mostrador.",
       "concepto": "La operación Encrypt cifra con una KMS key hasta 4,096 bytes de texto plano con una llave simétrica (con claves RSA el máximo es menor y depende del algoritmo). Sirve para datos pequeños como un identificador personal o una contraseña de base de datos. No necesitas Encrypt para cifrar una llave de datos: para eso están GenerateDataKey y GenerateDataKeyWithoutPlaintext. Para datos más grandes se usa envelope encryption.",
+      "tecnico": {
+        "base": [
+          "Operación Encrypt → cifra datos pequeños directamente con una KMS key (llave guardada en KMS).",
+          "Límite con llave simétrica (la misma para cifrar y descifrar) → hasta 4,096 bytes de texto plano.",
+          "Ejemplos de uso → un identificador personal o una contraseña de base de datos.",
+          "Datos más grandes → se usa envelope encryption (cifrar con una llave de datos y proteger esa llave)."
+        ],
+        "detalle": [
+          "Con llaves RSA (par de llaves pública y privada) el máximo es menor y depende del algoritmo.",
+          "No necesitas Encrypt para cifrar una llave de datos: para eso están GenerateDataKey y GenerateDataKeyWithoutPlaintext."
+        ]
+      },
       "clave_examen": "\"Encrypt a 10 MB file with KMS\" -> no Encrypt directo (límite 4,096 bytes): GenerateDataKey + cifrado local.",
       "fuente": "https://docs.aws.amazon.com/kms/latest/APIReference/API_Encrypt.html"
     },
@@ -81,6 +93,24 @@
       "titulo": "Envelope encryption con GenerateDataKey",
       "analogia": "El cerrajero te da un candado pequeño y una copia suya guardada bajo la llave maestra; cierras la caja tú mismo, tiras el candado limpio y guardas la copia con la caja.",
       "concepto": "GenerateDataKey genera una llave de datos simétrica y devuelve dos copias: una en texto plano para usarla ya y otra cifrada bajo la KMS key que indicas. KMS no puede usar una llave de datos para cifrar tus datos: la usas fuera de KMS (por ejemplo con OpenSSL o el AWS Encryption SDK), borras la copia en texto plano de la memoria lo antes posible y guardas la llave cifrada junto a los datos cifrados. Para descifrar, pasas la llave cifrada a Decrypt, recibes la de texto plano, descifras los datos y la borras de la memoria. GenerateDataKeyWithoutPlaintext devuelve solo la copia cifrada.\n```python\nkms = boto3.client('kms')\nk = kms.generate_data_key(KeyId='alias/app', KeySpec='AES_256')\nplain, wrapped = k['Plaintext'], k['CiphertextBlob']\n# cifra localmente con plain, guarda wrapped junto al archivo y descarta plain\n```",
+      "tecnico": {
+        "orden": [
+          "Llamas GenerateDataKey → devuelve una llave de datos simétrica en dos copias: en texto plano y cifrada.",
+          "Cifras tus datos fuera de KMS → con la copia en texto plano (OpenSSL o AWS Encryption SDK).",
+          "Borras la copia en texto plano de la memoria → lo antes posible.",
+          "Guardas la llave cifrada → junto a los datos cifrados.",
+          "Para descifrar → pasas la llave cifrada a Decrypt y recibes la de texto plano.",
+          "Descifras los datos → y borras otra vez la llave en texto plano de la memoria."
+        ],
+        "opcional": [
+          "GenerateDataKeyWithoutPlaintext → devuelve solo la copia cifrada de la llave."
+        ],
+        "detalle": [
+          "KMS no puede usar una llave de datos para cifrar tus datos.",
+          "La copia cifrada queda protegida bajo la KMS key que tú indicas.",
+          "En boto3 (Python): kms.generate_data_key con KeyId alias/app y KeySpec AES_256 devuelve Plaintext y CiphertextBlob."
+        ]
+      },
       "clave_examen": "\"Encrypt large data, KMS key must never leave KMS\" -> GenerateDataKey; guardar la llave cifrada con los datos; descartar la de texto plano.",
       "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/data-keys.html"
     },
@@ -89,6 +119,18 @@
       "titulo": "AWS Encryption SDK: cifrado del lado del cliente",
       "analogia": "Un juego de herramientas de la cerrajería que hace por ti el trabajo de candado y copia, para que no armes tu propio sistema de cerraduras.",
       "concepto": "El AWS Encryption SDK es una biblioteca de cifrado del lado del cliente, gratuita (licencia Apache 2.0), que usa algoritmos y prácticas estándar. Por defecto genera una llave de datos única por cada objeto que cifra y protege esas llaves con llaves de envoltura que defines con un keyring o un master key provider (por ejemplo una KMS key). En cifrado del lado del cliente los datos se cifran antes de salir de tu aplicación; en el cifrado del lado del servidor el servicio (por ejemplo S3) los cifra al recibirlos.",
+      "tecnico": {
+        "orden": [
+          "Defines las llaves de envoltura → con un keyring o un master key provider (por ejemplo, una KMS key).",
+          "Cifras un objeto → el SDK crea por defecto una llave de datos única para ese objeto.",
+          "Protege la llave de datos → la cifra con tu llave de envoltura.",
+          "Cifrado del lado del cliente → los datos salen de tu aplicación ya cifrados."
+        ],
+        "detalle": [
+          "AWS Encryption SDK es una biblioteca gratuita (licencia Apache 2.0) con algoritmos y prácticas estándar.",
+          "Cifrado del lado del servidor → distinto: el servicio (por ejemplo S3) cifra al recibir los datos."
+        ]
+      },
       "clave_examen": "\"Data must be encrypted before it leaves the application\" -> cifrado del lado del cliente (Encryption SDK + KMS), no solo SSE.",
       "fuente": "https://docs.aws.amazon.com/encryption-sdk/latest/developer-guide/introduction.html"
     },
@@ -97,6 +139,22 @@
       "titulo": "Contexto de cifrado: no es secreto",
       "analogia": "La etiqueta que pegas a la caja para saber de qué es; el cerrajero exige la misma etiqueta para abrirla, pero cualquiera puede leerla en el libro de actas.",
       "concepto": "El contexto de cifrado es un conjunto de pares clave-valor adicionales que KMS usa como datos autenticados adicionales (AAD): queda ligado criptográficamente al texto cifrado y se necesita el mismo contexto para descifrar. No es secreto ni está cifrado: aparece en texto plano en los registros de AWS CloudTrail, así que no debe contener información sensible. Se recomienda que describa los datos, por ejemplo parte de la ruta del archivo.\n```python\nkms.encrypt(KeyId='alias/app', Plaintext=b'...',\n            EncryptionContext={'department': '10103'})\n```",
+      "tecnico": {
+        "base": [
+          "Contexto de cifrado → pares clave-valor extra que describen los datos.",
+          "AAD (datos autenticados adicionales) → KMS lo liga al texto cifrado.",
+          "Al descifrar → necesitas pasar el mismo contexto.",
+          "No es secreto ni está cifrado → aparece en texto plano en AWS CloudTrail (el registro de llamadas)."
+        ],
+        "opcional": [
+          "EncryptionContext → el parámetro donde lo pasas, por ejemplo department con valor 10103."
+        ],
+        "detalle": [
+          "No pongas información sensible en el contexto.",
+          "Se recomienda que describa los datos, por ejemplo parte de la ruta del archivo.",
+          "Ejemplo en boto3: kms.encrypt con KeyId alias/app, Plaintext y EncryptionContext."
+        ]
+      },
       "clave_examen": "\"Which value is safe as encryption context\" -> uno descriptivo y no sensible; el mismo contexto se necesita para descifrar.",
       "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html"
     },
@@ -105,6 +163,22 @@
       "titulo": "Key policy, IAM y grants: por qué sale AccessDenied",
       "analogia": "La lista de quién puede pedirle algo al cerrajero está en la propia llave; tu pase de empleado (IAM) solo vale si esa lista lo permite, y puede recibir un permiso temporal (grant).",
       "concepto": "Las key policies son la forma principal de controlar el acceso a una KMS key y toda KMS key debe tener una. Un permiso de IAM no tiene efecto si la key policy no lo permite (la key policy por defecto habilita las políticas IAM de la cuenta); en cambio, una política IAM sí puede denegar. Los grants permiten a principales de AWS usar una llave en operaciones criptográficas y se usan a menudo para permisos temporales: puedes crear uno, usarlo y borrarlo sin cambiar la key policy. Además, para leer un secreto cifrado con una llave administrada por el cliente, el rol necesita kms:Decrypt sobre esa llave aparte de secretsmanager:GetSecretValue.",
+      "tecnico": {
+        "orden": [
+          "Key policy → la política pegada a la llave. Es la forma principal de controlar el acceso.",
+          "Permiso de IAM → solo sirve si la key policy lo permite.",
+          "Denegación → una política IAM sí puede denegar, aunque la key policy permita."
+        ],
+        "opcional": [
+          "Grants → dan permiso para usar la llave en operaciones criptográficas. Útiles para permisos temporales.",
+          "Ciclo de un grant → lo creas, lo usas y lo borras sin cambiar la key policy."
+        ],
+        "detalle": [
+          "Toda KMS key debe tener una key policy.",
+          "La key policy por defecto habilita las políticas IAM de la cuenta.",
+          "Secreto con llave del cliente → el rol necesita secretsmanager:GetSecretValue y además kms:Decrypt sobre la llave."
+        ]
+      },
       "clave_examen": "\"IAM role allows kms:Decrypt but call is denied\" -> la key policy no habilita IAM ni da permiso a ese rol: editar la key policy (o usar un grant).",
       "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html"
     },
@@ -113,6 +187,21 @@
       "titulo": "Rotación de llaves KMS",
       "analogia": "El cerrajero cambia el interior de la cerradura maestra cada cierto tiempo sin que cambies tu llave de acceso ni el número de serie.",
       "concepto": "Al habilitar la rotación automática de una KMS key, KMS genera material criptográfico nuevo cada año por defecto, y puedes definir un rotation-period personalizado en días. La rotación bajo demanda inicia una rotación de inmediato, esté o no habilitada la automática, y no cambia el calendario automático. Puedes seguir la rotación en CloudWatch, CloudTrail y la consola, y comprobar si está habilitada con GetKeyRotationStatus.",
+      "tecnico": {
+        "base": [
+          "Material criptográfico → los datos secretos con los que la llave cifra. Rotar es crear material nuevo.",
+          "Cómo seguir la rotación → CloudWatch, CloudTrail y la consola.",
+          "Cómo saber si está habilitada → la API GetKeyRotationStatus."
+        ],
+        "opcional": [
+          "Rotación automática → la activas y KMS genera material nuevo cada año por defecto.",
+          "rotation-period → cambia ese periodo; se define en días.",
+          "Rotación bajo demanda → rota de inmediato, esté o no activa la automática."
+        ],
+        "detalle": [
+          "La rotación bajo demanda no cambia el calendario de la rotación automática."
+        ]
+      },
       "clave_examen": "\"Rotate the key material right now without waiting\" -> rotación bajo demanda. La automática es anual por defecto.",
       "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
     },
@@ -121,6 +210,22 @@
       "titulo": "Secrets Manager: leer, cachear y rotar secretos",
       "analogia": "La caja fuerte que cambia sola la combinación: tu código ya no lleva la contraseña, la pide a la caja cuando la necesita y la recuerda un rato para no ir a cada rato.",
       "concepto": "Secrets Manager sustituye las credenciales fijas del código por una llamada en tiempo de ejecución (GetSecretValue, que requiere secretsmanager:GetSecretValue y, si la llave es del cliente, kms:Decrypt). AWS recomienda cachear los valores del secreto en el cliente: es más rápido y reduce costos; el componente de caché de Python usa política LRU y refresca por defecto cada hora. La rotación puede ser administrada (sin función Lambda, para la mayoría de los secretos administrados) o por función Lambda para otros tipos de secretos.\n```python\nimport boto3, json\nsm = boto3.client('secretsmanager')\ncred = json.loads(sm.get_secret_value(SecretId='prod/db')['SecretString'])\n```",
+      "tecnico": {
+        "orden": [
+          "Guardas el secreto en Secrets Manager → ya no va fijo en el código.",
+          "Tu app llama GetSecretValue al ejecutarse → así obtiene el valor.",
+          "Permisos → secretsmanager:GetSecretValue y, si la llave es del cliente, kms:Decrypt."
+        ],
+        "opcional": [
+          "Caché en el cliente (guardar el valor en memoria) → AWS la recomienda: es más rápido y cuesta menos.",
+          "Componente de caché de Python → usa política LRU (saca lo menos usado) y refresca cada hora por defecto.",
+          "Rotación administrada → sin función Lambda, para la mayoría de los secretos administrados.",
+          "Rotación con función Lambda → para otros tipos de secretos."
+        ],
+        "detalle": [
+          "En boto3: sm.get_secret_value con SecretId prod/db; el campo SecretString se convierte con json.loads."
+        ]
+      },
       "clave_examen": "\"Credentials must rotate automatically, no code change\" -> Secrets Manager. \"Lambda calls GetSecretValue on every invocation\" -> cachear.",
       "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_GetSecretValue.html"
     },
@@ -129,6 +234,23 @@
       "titulo": "Parameter Store: tipos y niveles",
       "analogia": "El cajón con llave para configuraciones; el cajón básico es chico y gratis, el avanzado es más grande y con reglas pegadas a cada papel.",
       "concepto": "Parameter Store guarda parámetros de tipo String, StringList o SecureString (cifrado con KMS). Para secretos como credenciales de base de datos, claves de API o tokens, AWS recomienda Secrets Manager, con rotación automática. El nivel estándar permite hasta 10,000 parámetros por cuenta y Región con valores de hasta 4 KB, sin políticas de parámetros; el nivel avanzado permite 100,000 parámetros, valores de hasta 8 KB y políticas de parámetros, y tiene cargo. Para leer un SecureString decifrado, GetParameter usa WithDecryption=true; el indicador se ignora para String y StringList.\n```python\nssm = boto3.client('ssm')\nv = ssm.get_parameter(Name='/app/prod/endpoint', WithDecryption=True)['Parameter']['Value']\n```",
+      "tecnico": {
+        "base": [
+          "Parameter Store → guarda parámetros de configuración.",
+          "Tipos → String (texto), StringList (lista) y SecureString (cifrado con KMS).",
+          "Nivel estándar → hasta 10,000 parámetros por cuenta y Región, con valores de hasta 4 KB."
+        ],
+        "opcional": [
+          "Nivel avanzado → 100,000 parámetros, valores de hasta 8 KB y políticas de parámetros. Tiene cargo.",
+          "WithDecryption=true → en GetParameter, devuelve descifrado un SecureString."
+        ],
+        "detalle": [
+          "El nivel estándar no tiene políticas de parámetros.",
+          "WithDecryption se ignora para String y StringList.",
+          "Para contraseñas de base de datos, claves de API o tokens → AWS recomienda Secrets Manager, con rotación automática.",
+          "En boto3: ssm.get_parameter con Name /app/prod/endpoint y WithDecryption=True."
+        ]
+      },
       "clave_examen": "\"Config value of 6 KB\" -> parámetro avanzado (el estándar llega a 4 KB). \"Needs automatic rotation\" -> Secrets Manager.",
       "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-advanced-parameters.html"
     },
@@ -137,6 +259,20 @@
       "titulo": "Cifrado en reposo y en tránsito en S3",
       "analogia": "Cada caja que entra a la bodega ya sale con candado de fábrica; tú decides si quieres un candado con llave tuya o cerrarla antes de que salga de tu casa.",
       "concepto": "Amazon S3 aplica cifrado del lado del servidor con llaves administradas por S3 (SSE-S3) como nivel base en todos los buckets, y desde el 5 de enero de 2023 todas las cargas nuevas se cifran automáticamente sin costo adicional. Los datos en tránsito se protegen con SSL/TLS o con cifrado del lado del cliente. Para tener control de la llave y auditar su uso, se configura SSE-KMS con una llave de KMS; si cifras antes de enviar, usas cifrado del lado del cliente.",
+      "tecnico": {
+        "orden": [
+          "Subes un objeto a S3 → se cifra en reposo (ya guardado) automáticamente.",
+          "SSE-S3 (llaves administradas por S3) → es el nivel base en todos los buckets.",
+          "En tránsito (mientras viaja) → se protege con SSL/TLS o cifrando del lado del cliente."
+        ],
+        "opcional": [
+          "SSE-KMS → usa una llave de KMS: te da control de la llave y auditoría de su uso.",
+          "Cifrado del lado del cliente → cifras antes de enviar."
+        ],
+        "detalle": [
+          "Desde el 5 de enero de 2023 todas las cargas nuevas se cifran solas, sin costo adicional."
+        ]
+      },
       "clave_examen": "\"Control and audit who can decrypt objects\" -> SSE-KMS (permisos sobre la llave). \"Encrypt before upload\" -> del lado del cliente.",
       "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html"
     },
@@ -145,6 +281,22 @@
       "titulo": "ACM: certificados TLS para tu aplicación",
       "analogia": "El notario emite y renueva los sellos de autenticidad que van en el precinto de la caja durante el viaje.",
       "concepto": "AWS Certificate Manager crea, guarda y renueva certificados SSL/TLS X.509 públicos y privados; puedes emitirlos con ACM o importar certificados de terceros. Los certificados de ACM se instalan en servicios integrados como Elastic Load Balancing y CloudFront. La renovación administrada es automática si usas validación DNS; si no, ACM envía avisos por correo al acercarse el vencimiento. Los certificados de ACM firmados por AWS Private CA se pueden exportar para usarlos en tu PKI interna.",
+      "tecnico": {
+        "base": [
+          "AWS Certificate Manager (ACM) → crea, guarda y renueva certificados SSL/TLS X.509.",
+          "Certificados → pueden ser públicos o privados.",
+          "Dónde se instalan → en servicios integrados como Elastic Load Balancing y CloudFront."
+        ],
+        "opcional": [
+          "Emitir con ACM o importar → también puedes traer certificados de terceros.",
+          "Validación DNS (probar que el dominio es tuyo con un registro) → la renovación es automática.",
+          "Exportar → los certificados de ACM firmados por AWS Private CA se pueden usar en tu PKI interna."
+        ],
+        "detalle": [
+          "Sin validación DNS, ACM envía avisos por correo cuando se acerca el vencimiento.",
+          "PKI significa infraestructura de llaves públicas: tu propio sistema de certificados."
+        ]
+      },
       "clave_examen": "\"Certificate must renew with no manual work\" -> certificado ACM con validación DNS en un servicio integrado (ALB, CloudFront).",
       "fuente": "https://docs.aws.amazon.com/acm/latest/userguide/acm-overview.html"
     }
@@ -154,28 +306,28 @@
       "id": "cif-p1",
       "despues_de": "cif-t2",
       "pregunta_libre": "Tienes que cifrar archivos de 200 MB con una KMS key. ¿Qué operación llamas, qué haces con las dos copias de la llave y qué no puedes hacer con Encrypt?",
-      "respuesta": "Llamas GenerateDataKey. Cifras el archivo localmente con la copia en texto plano y luego la descartas de la memoria; guardas la copia cifrada junto al archivo. Encrypt solo admite hasta 4,096 bytes.",
+      "respuesta": "✅ Respuesta corta: llamas GenerateDataKey, cifras con la copia en texto plano y guardas la cifrada. Encrypt no admite más de 4,096 bytes.\n⚙️ Paso a paso:\n1. Llamas GenerateDataKey → recibes una llave de datos en texto plano y otra cifrada.\n2. Cifras el archivo de 200 MB en tu equipo → con la copia en texto plano.\n3. Borras de memoria la copia en texto plano → lo antes posible.\n4. Guardas la copia cifrada → junto al archivo cifrado.\n5. Con Encrypt no puedes cifrar el archivo → su límite es 4,096 bytes con llave simétrica.",
       "nucleo": "GenerateDataKey; guardar la cifrada, descartar la plana; Encrypt limitado a 4,096 bytes"
     },
     {
       "id": "cif-p2",
       "despues_de": "cif-t5",
       "pregunta_libre": "El rol de tu Lambda tiene kms:Decrypt en su política IAM, pero KMS responde AccessDenied sobre una llave del cliente. ¿Dónde buscas la causa?",
-      "respuesta": "En la key policy: una política IAM sin efecto si la key policy no permite el acceso (o habilita las políticas IAM de la cuenta). Se edita la key policy o se usa un grant.",
+      "respuesta": "✅ Respuesta corta: en la key policy de la llave. La política IAM no tiene efecto si la key policy no lo permite.\n⚙️ Paso a paso:\n1. Tu rol tiene kms:Decrypt en IAM → no basta por sí solo.\n2. Revisas la key policy → debe permitir al rol o habilitar las políticas IAM de la cuenta.\n3. Arreglo → editar la key policy o dar un grant (permiso puntual sobre la llave).",
       "nucleo": "key policy no lo permite; editar key policy o grant"
     },
     {
       "id": "cif-p3",
       "despues_de": "cif-t7",
       "pregunta_libre": "Tu Lambda llama a GetSecretValue en cada invocación y notas latencia y costo. ¿Qué cambias?",
-      "respuesta": "Cachear el secreto en el cliente (por ejemplo el componente de caché, que refresca cada hora por defecto) y, idealmente, inicializar el cliente y la caché fuera del handler.",
+      "respuesta": "✅ Respuesta corta: guarda el secreto en caché en el cliente, en vez de pedirlo en cada invocación.\n⚙️ Paso a paso:\n1. Pedir el secreto cada vez → suma latencia y costo.\n2. Usas el componente de caché → refresca cada hora por defecto.\n3. Creas el cliente y la caché fuera del handler (la función principal) → se reutilizan entre invocaciones.",
       "nucleo": "cachear el valor del secreto"
     },
     {
       "id": "cif-p4",
       "despues_de": "cif-t8",
       "pregunta_libre": "Guardas una configuración de 6 KB en Parameter Store y falla. ¿Por qué y qué haces?",
-      "respuesta": "El nivel estándar permite valores de hasta 4 KB. Se usa un parámetro de nivel avanzado, que admite hasta 8 KB y tiene cargo.",
+      "respuesta": "✅ Respuesta corta: el nivel estándar solo admite 4 KB. Usa un parámetro avanzado, que admite 8 KB y tiene cargo.\n⚙️ Paso a paso:\n1. Tu valor pesa 6 KB → pasa el límite estándar de 4 KB y falla.\n2. Cambias el parámetro a nivel avanzado → admite hasta 8 KB.\n3. El nivel avanzado → tiene cargo.",
       "nucleo": "nivel avanzado (8 KB)"
     }
   ],
@@ -225,13 +377,13 @@
         "A"
       ],
       "palabra_decisiva": "500 MB, Encrypt fails",
-      "explicacion": "La cajita de Encrypt solo admite hasta 4,096 bytes; para datos grandes el cerrajero entrega un candado pequeño (llave de datos) y su copia protegida.",
+      "explicacion": "🏠 Imagínalo: en la cajita de Encrypt solo caben cosas pequeñas; para lo grande el cerrajero entrega un candado pequeño.\n⚙️ Paso a paso:\n1. Si el archivo pesa 500 MB → Encrypt falla, porque solo admite 4,096 bytes.\n2. Si llamas GenerateDataKey → recibes una llave de datos en texto plano y otra cifrada (KMS).\n3. Cifras el archivo en local y guardas la llave cifrada con él → la KMS key nunca sale de KMS.\n4. Resultado → el archivo grande queda cifrado y su llave protegida.\n✅ Por eso gana: cifra archivos grandes y mantiene la KMS key dentro de KMS.",
       "distractores": {
-        "B": "Encrypt admite un máximo de 4,096 bytes por llamada, así que piezas de 100 MB también fallarían.",
-        "C": "Esa operación no devuelve la copia en texto plano que se necesita para cifrar; la cifrada no sirve para cifrar datos.",
-        "D": "La rotación no cambia el límite de tamaño de Encrypt."
+        "B": "Si eliges esto → cada pedazo de 100 MB también fallaría → no cumple porque Encrypt admite como máximo 4,096 bytes por llamada.",
+        "C": "⚠️ Trampa: Si eliges esto → solo recibirías la llave cifrada → no cumple porque sin la copia en texto plano no puedes cifrar nada.",
+        "D": "Si eliges esto → la llave tendría material nuevo cada cierto tiempo → no cumple porque la rotación no cambia el límite de tamaño de Encrypt."
       },
-      "regla": "Datos grandes con KMS -> GenerateDataKey (envelope): cifra local, guarda la llave cifrada, descarta la plana.",
+      "regla": "Datos grandes con KMS → GenerateDataKey: cifra en local, guarda la llave cifrada y descarta la plana.",
       "fuente": "https://docs.aws.amazon.com/kms/latest/APIReference/API_Encrypt.html"
     },
     {
@@ -256,13 +408,13 @@
         "A"
       ],
       "palabra_decisiva": "rotated automatically without redeploying",
-      "explicacion": "La caja fuerte cambia sola la combinación y tu código la pide cuando la necesita, así que no hay que reimprimir nada.",
+      "explicacion": "🏠 Imagínalo: una caja fuerte que cambia sola la combinación y tu código la pide cuando la necesita.\n⚙️ Paso a paso:\n1. Si guardas las credenciales en AWS Secrets Manager con rotación → cambian solas según el calendario.\n2. Si la función llama GetSecretValue al ejecutarse → siempre toma el valor vigente.\n3. Resultado → rotación automática sin volver a desplegar la función.\n✅ Por eso gana: rota sola y la función no necesita redesplegarse.",
       "distractores": {
-        "B": "Parameter Store no rota automáticamente y un String ni siquiera se cifra.",
-        "C": "Una variable de entorno cambia solo al actualizar la función, o sea, al redesplegar.",
-        "D": "S3 no rota credenciales ni es un almacén de secretos."
+        "B": "Si eliges esto → guardarías las credenciales como texto → no cumple porque Parameter Store no rota solo y un String ni se cifra.",
+        "C": "⚠️ Trampa: Si eliges esto → la contraseña quedaría en una variable de entorno cifrada → no cumple porque cambiarla exige actualizar la función.",
+        "D": "Si eliges esto → guardarías las credenciales en un archivo → no cumple porque S3 no rota credenciales ni es un almacén de secretos."
       },
-      "regla": "Credenciales con rotación automática -> Secrets Manager (GetSecretValue en runtime).",
+      "regla": "Credenciales con rotación automática → Secrets Manager (GetSecretValue al ejecutarse).",
       "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html"
     },
     {
@@ -290,13 +442,13 @@
         "B"
       ],
       "palabra_decisiva": "plaintext and encrypted data key",
-      "explicacion": "Se cierra la caja con el candado pequeño tú mismo, se guarda la copia protegida junto a la caja y el candado limpio se tira de inmediato.",
+      "explicacion": "🏠 Imagínalo: cierras la caja con el candado pequeño, guardas su copia protegida al lado y tiras la llave limpia.\n⚙️ Paso a paso:\n1. Si cifras en local con la llave en texto plano → los datos quedan cifrados sin enviarlos a KMS.\n2. Si guardas la llave cifrada junto a los datos → luego podrás descifrar con Decrypt.\n3. Si borras la llave en texto plano de la memoria → nadie puede aprovecharla.\n4. Resultado → envelope encryption bien hecho.\n✅ Por eso ganan: usa la llave plana solo un momento y conserva solo la cifrada.",
       "distractores": {
-        "C": "Guardar la llave en texto plano anula la protección: cualquiera podría descifrar.",
-        "D": "KMS no usa una llave de datos para cifrar tus datos; se usa fuera de KMS.",
-        "E": "No hace falta: GenerateDataKey ya devuelve la copia cifrada bajo la KMS key."
+        "C": "⚠️ Trampa: Si eliges esto → dejarías la llave en texto plano junto a los datos → no cumple porque cualquiera podría descifrarlos.",
+        "D": "Si eliges esto → esperarías que KMS cifrara tus datos con la llave de datos → no cumple porque esa llave se usa fuera de KMS.",
+        "E": "Si eliges esto → volverías a cifrar la llave de datos → no cumple porque GenerateDataKey ya devuelve la copia cifrada bajo la KMS key."
       },
-      "regla": "GenerateDataKey -> cifra local con la plana, guarda la cifrada con los datos y borra la plana de memoria.",
+      "regla": "GenerateDataKey → cifra con la plana, guarda la cifrada con los datos y borra la plana de memoria.",
       "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/data-keys.html"
     },
     {
@@ -321,13 +473,13 @@
         "A"
       ],
       "palabra_decisiva": "IAM allows, key policy only another role",
-      "explicacion": "La lista de quién puede pedirle algo al cerrajero está en la propia llave: sin permiso ahí, el pase del empleado no sirve.",
+      "explicacion": "🏠 Imagínalo: la lista de quién puede pedirle algo al cerrajero está pegada en la propia llave.\n⚙️ Paso a paso:\n1. Si la key policy solo permite a otro rol → tu permiso de IAM no tiene efecto (KMS).\n2. Si actualizas la key policy para el rol de la función, o habilitas IAM en la cuenta → Decrypt queda permitido.\n3. Resultado → desaparece el AccessDenied.\n✅ Por eso gana: arregla la key policy, que es quien manda sobre la llave.",
       "distractores": {
-        "B": "La memoria no influye en la autorización.",
-        "C": "El problema es Decrypt, no Encrypt, y sigue sin permiso en la key policy.",
-        "D": "La rotación no cambia quién tiene acceso."
+        "B": "Si eliges esto → la función tendría más memoria → no cumple porque la memoria no influye en los permisos.",
+        "C": "⚠️ Trampa: Si eliges esto → sumarías kms:Encrypt en IAM → no cumple porque se llama a Decrypt y la key policy sigue sin permitirlo.",
+        "D": "Si eliges esto → cambiarías el material de la llave → no cumple porque la rotación no cambia quién tiene acceso."
       },
-      "regla": "AccessDenied en KMS con IAM permitido -> falta permiso en la key policy (o grant); IAM solo funciona si la key policy lo habilita.",
+      "regla": "AccessDenied en KMS con IAM permitido → falta permiso en la key policy (o un grant).",
       "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html"
     },
     {
@@ -352,13 +504,13 @@
         "A"
       ],
       "palabra_decisiva": "customer email as encryption context",
-      "explicacion": "La etiqueta de la caja es legible por cualquiera que revise el libro de actas, así que no debe llevar datos personales.",
+      "explicacion": "🏠 Imagínalo: la etiqueta de la caja la puede leer cualquiera que revise el libro de actas.\n⚙️ Paso a paso:\n1. Si pones el correo del cliente en el contexto de cifrado → queda ligado al texto cifrado.\n2. El contexto no es secreto → aparece en texto plano en AWS CloudTrail.\n3. Resultado → un dato personal queda visible en los registros; por eso se rechaza.\n✅ Por eso gana: el contexto de cifrado es visible y no debe llevar datos sensibles.",
       "distractores": {
-        "B": "El contexto no cambia el límite de 4,096 bytes del texto plano que se cifra.",
-        "C": "El contexto no está cifrado.",
-        "D": "Se puede usar en las operaciones de cifrado simétricas de KMS."
+        "B": "Si eliges esto → el contexto agrandaría el texto cifrado → no cumple porque no cambia el límite de 4,096 bytes del texto plano.",
+        "C": "⚠️ Trampa: Si eliges esto → el contexto estaría cifrado e ilegible → no cumple porque no está cifrado.",
+        "D": "Si eliges esto → solo serviría con llaves asimétricas → no cumple porque se usa en las operaciones de cifrado simétricas de KMS."
       },
-      "regla": "Contexto de cifrado = datos descriptivos no sensibles, visibles en CloudTrail; el mismo contexto se exige al descifrar.",
+      "regla": "Contexto de cifrado → datos no sensibles, visibles en CloudTrail; se exige el mismo al descifrar.",
       "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html"
     }
   ],
