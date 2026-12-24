@@ -161,11 +161,14 @@ R.html = e => {
   // aviso arriba de la rutina: mas de 30 pendientes en la noche (solo informa, no bloquea nada)
   let h = e.scs && e.cq.p + e.cq.r > EA.Cola.AVISO ? '<div class="aviso info" role="status" id="rut-pend">Tienes ' + (e.cq.p + e.cq.r) + ' pendientes en la noche: vacíalas antes de ver otra lección.</div>' : '';
   h += '<div class="card rutina" id="rutina"><div class="row sp" style="margin-top:0"><h3 style="margin:0">📋 Tu rutina de hoy</h3><button class="btn ghost sm" data-rut="guia">❓ Cómo estudiar</button></div>';
+  const plan = EA.Extra.Plan.partes(); // examen y fecha van en esta misma tarjeta
+  h += plan.cab;
   if (e.domingo && !e.semanalOk) h += '<div class="rut-aviso" role="status">📅 Hoy es domingo: toca tu repaso semanal.</div>';
   if (e.noche && !e.nocheOk) h += '<div class="rut-aviso" role="status">' + (e.scs ? '🌙 Es de noche: tu repaso nocturno tiene ' + pl(e.cn.p, 'pregunta', 'preguntas') + ' y ' + pl(e.cn.r, 'regla', 'reglas') + '.' : '🌙 Es de noche: 5 min de Cheat-sheet #nocturno y a dormir.') + '</div>';
   h += '<ul class="rut">';
-  h += fila(e.repasoOk, 'Repaso de hoy (' + e.venc + ')', e.venc ? 'Hazlo primero: son las preguntas que toca repasar hoy.' : 'Nada pendiente hoy.', b('repaso', 'Repasar', '', !e.venc));
-  h += fila(e.leccionOk, '1 lección (15-20 min)', e.scs ? 'Con su mini examen de 5 al final, de una vez y sin mirar notas. Lo que falles y las reglas de la lección entran solos a tu repaso nocturno.' : 'Con su mini examen de 5 al final, de una vez.', b('leccion', 'Ir al recorrido'));
+  h += fila(e.repasoOk, 'Repaso de hoy (' + e.venc + ')', e.venc ? (e.repasoOk ? 'Ya hiciste una tanda; te ' + (e.venc === 1 ? 'queda 1 pregunta' : 'quedan ' + e.venc + ' preguntas') + ' por si quieres terminar.' : 'Hazlo primero: son las preguntas que toca repasar hoy.') : 'Nada pendiente hoy.', b('repaso', 'Repasar', '', !e.venc));
+  h += plan.lec !== null ? plan.lec : fila(e.leccionOk, '1 lección (15-20 min)', e.scs ? 'Con su mini examen de 5 al final, de una vez y sin mirar notas. Lo que falles y las reglas de la lección entran solos a tu repaso nocturno.' : 'Con su mini examen de 5 al final, de una vez.', b('leccion', 'Ir al recorrido'));
+  h += plan.mas;
   if (e.scs) {
     // Noche: fila apagada antes de la hora; desde la hora, boton Empezar; queda ✅ sola al terminar la tanda (o si no hay nada en cola)
     const cn = e.cn, enCola = e.cq.p + e.cq.r;
@@ -307,12 +310,13 @@ P0.inicio = () => {
   const rv = EA.rachaVisible();
   let h = '<h2 style="margin:4px 0 12px">Hola, ' + esc(P.emoji) + ' ' + esc(P.nombre) + '</h2>';
   h += R.html(R.estado());
-  h += EA.Extra.Plan.html();
   if (EA.rachaEnRiesgo()) h += '<div class="streakwarn">🔥 Tu racha de ' + rv + ' dias se pierde hoy si no estudias algo. ' + (P.racha.congelador ? '(Tienes ❄️ un congelador por si falla un dia)' : '') + '</div>';
   if (EA.Repaso.relampagoPendiente()) h += '<div class="card" style="border-color:var(--gold)"><h3>⚡ Regreso relampago</h3><p>Llevas ' + EA.diasEntre(P.ultimaVisita, EA.hoy()) + ' dias sin entrar. Calienta con 3 preguntas que habias fallado.</p><div class="row"><button class="btn" id="rel">Empezar (2 min)</button></div></div>';
   const varios = EA.ids.length > 1;
-  h += '<div class="card"><div class="row sp" style="margin-top:0"><div><h3 style="margin:0">🔁 Repaso de hoy (' + vencTotal + ')</h3><div class="hint">' + (vencTotal ? 'Preguntas que toca repasar hoy' + (varios ? ': ' + EA.ids.map(id => esc(EA.EX[id].D.examen.codigo) + ' ' + venc[id]).join(' · ') : '') + '.' : 'Nada pendiente hoy. Lo que respondas hoy volvera mas adelante.') + '</div></div><div class="row" style="margin-top:0">' +
-    EA.ids.map(id => '<button class="btn" id="rep-' + id + '" data-rep="' + id + '"' + (venc[id] ? '' : ' disabled') + '>Repasar' + (varios ? ' ' + esc(EA.EX[id].D.examen.codigo) + ' (' + venc[id] + ')' : '') + '</button>').join('') + '</div></div></div>';
+  // Con pendientes en un solo examen basta la fila de la rutina; esta tarjeta sale cuando hay que elegir entre varios
+  const conV = EA.ids.filter(id => venc[id]);
+  if (conV.length > 1) h += '<div class="card"><div class="row sp" style="margin-top:0"><div><h3 style="margin:0">🔁 Repaso de hoy (' + vencTotal + ')</h3><div class="hint">' + (vencTotal ? 'Preguntas que toca repasar hoy' + (varios ? ': ' + conV.map(id => esc(EA.EX[id].D.examen.codigo) + ' ' + venc[id]).join(' · ') : '') + '.' : 'Nada pendiente hoy. Lo que respondas hoy volvera mas adelante.') + '</div></div><div class="row" style="margin-top:0">' +
+    conV.map(id => '<button class="btn" id="rep-' + id + '" data-rep="' + id + '"' + (venc[id] ? '' : ' disabled') + '>Repasar' + (varios ? ' ' + esc(EA.EX[id].D.examen.codigo) + ' (' + venc[id] + ')' : '') + '</button>').join('') + '</div></div></div>';
   h += examenesPorNivel(ex);
   h += '<div class="card"><h3>🎯 Meta del dia</h3><div class="hint">Elige cuanto quieres estudiar cada dia: <b>' + metaTxt(P.meta) + '</b>. Llevas ' + EA.metaProgreso().txt + '.</div>' + pillsMeta() + '</div>';
   h += '<div class="card"><h3>🏅 Insignias</h3>' + EA.INSIGNIAS.map(i => '<span class="badge' + (P.insignias[i.id] ? '' : ' off') + '" title="' + esc(i.d) + '">' + i.ico + ' ' + esc(i.n) + '</span>').join('') + '</div>';

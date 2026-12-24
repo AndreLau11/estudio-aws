@@ -118,7 +118,7 @@ Fl.iniciar = (id, salir) => {
   if (id && !EA.setExamen(id)) return;
   const items = Fl.armar(10);
   if (!items.length) { EA.toast('Primero responde algunas preguntas de ' + EA.D.examen.codigo); return; }
-  EA.Quiz.iniciar({ titulo: 'Puntos débiles', items, modo: 'practica', tipo: 'repaso', salir: salir || (() => EA.ir('inicio')) });
+  EA.Quiz.iniciar({ titulo: 'Puntos débiles', items, modo: 'practica', tipo: 'repaso', salir: salir || (() => EA.ir('inicio')), alTerminar: res => { EA.marcaDia('flojos'); EA.Quiz.resumenGenerico(res, { salir }); } });
 };
 
 // ---------- 4. Plan con fecha de examen ----------
@@ -150,30 +150,29 @@ Pl.form = () => {
   return '<div class="plf"><label>Examen <select id="plEx">' + EA.ids.map(id => '<option value="' + id + '"' + (id === base ? ' selected' : '') + '>' + esc(EA.EX[id].D.examen.nombre) + '</option>').join('') + '</select></label>' +
     '<label>Fecha <input type="date" id="plF" min="' + man + '" value="' + (p && p.fecha >= man ? p.fecha : '') + '"></label><button class="btn" id="plOk">Armar mi plan</button>' + (p ? '<button class="btn ghost" id="plNo">Quitar plan</button>' : '') + '</div>';
 };
-Pl.html = () => {
-  const c = Pl.calc(), cab = (t, b) => '<div class="card" id="plan"><div class="row sp" style="margin-top:0"><h3 style="margin:0">' + t + '</h3>' + (b ? '<button class="btn ghost sm" id="plEd">Cambiar</button>' : '') + '</div>';
-  if (!c) return cab('🎯 ¿Cuándo es tu examen?') + '<div class="hint">Elige examen y fecha: la app te dirá cuántas lecciones hacer cada día y si vas atrasado.</div>' + Pl.form() + '</div>';
+// Partes que R.html (rutina del inicio) mete en su unica tarjeta: cab = examen, fecha y estado (o el formulario);
+// lec = fila de lecciones; mas = simulacros y puntos debiles. Sin plan vigente lec es null y la rutina usa su fila de siempre.
+Pl.partes = () => {
+  const c = Pl.calc(), caja = t => '<div id="plan" class="plan">' + t + '</div>', form = ver => '<div id="plForm"' + (ver ? '' : ' hidden') + '>' + Pl.form() + '</div>';
+  const ed = t => '<button class="btn ghost sm" id="plEd">' + t + '</button>', fila = (t, b) => '<div class="row sp" style="margin-top:0"><div>' + t + '</div>' + b + '</div>';
+  if (!c) return { cab: caja(fila('<b>🎯 ¿Cuándo es tu examen?</b><div class="hint">Con la fecha, tu rutina dice cuántas lecciones tocan cada día.</div>', ed('Poner fecha')) + form(false)), lec: null, mas: '' };
   const nom = esc(EA.EX[c.ex].D.examen.nombre);
-  if (c.dias < 0) return cab('🎯 ' + nom) + '<div class="hint">Tu fecha (' + fmt(c.fecha) + ') ya pasó. Elige otra fecha o el siguiente examen.</div>' + Pl.form() + '</div>';
+  if (c.dias < 0) return { cab: caja('<b>🎯 ' + nom + '</b><div class="hint">Tu fecha (' + fmt(c.fecha) + ') ya pasó. Elige otra fecha o el siguiente examen.</div>' + form(true)), lec: null, mas: '' };
   const li = (ok, t, h, b) => '<li class="rut-i' + (ok ? ' hecho' : '') + '"><span class="rut-chk" aria-hidden="true">' + (ok ? '✅' : '⬜') + '</span><div class="rut-t"><b>' + t + '</b><span class="sr"> (' + (ok ? 'hecho' : 'pendiente') + ')</span>' + (h ? '<div class="hint">' + h + '</div>' : '') + '</div>' + (b ? '<div class="rut-b">' + b + '</div>' : '') + '</li>';
   const b = (id, t, dis) => '<button class="btn sm" data-pl="' + id + '"' + (dis ? ' disabled' : '') + '>' + t + '</button>';
-  let h = cab('🎯 ' + nom + ' · ' + (c.dias === 0 ? '¡es hoy!' : (c.dias === 1 ? 'falta 1 día' : 'faltan ' + c.dias + ' días')), true) + '<div class="hint">' + fmt(c.fecha) + ' · ' + (c.faltan ? pl(c.faltan, 'lección por conquistar', 'lecciones por conquistar') : 'todas las lecciones conquistadas') + '</div>';
-  if (c.dias === 0) h += '<div class="rut-aviso">Hoy nada nuevo: mira tu Cheat-sheet 10 minutos y a rendirlo. ¡Éxito!</div>';
-  else {
-    if (c.cuota > 3) h += '<div class="rut-aviso" role="status">⚠️ Tocan ' + c.cuota + ' lecciones al día: es mucho. Conviene mover la fecha.</div>';
-    else if (c.atraso) h += '<div class="rut-aviso" role="status">⏰ Vas ' + pl(c.atraso, 'lección', 'lecciones') + ' atrás. Ya repartí lo que falta entre los días que quedan.</div>';
-    else h += '<div class="hint">✅ Vas al día.</div>';
-    h += '<ul class="rut">';
-    if (c.faltan || c.hoyHechas) h += li(c.hoyHechas >= c.cuota, 'Lecciones de hoy: ' + c.hoyHechas + ' de ' + c.cuota, 'Cuenta cuando pasas su mini examen con 80 %.', b('lec', 'Estudiar'));
-    if (c.final || !c.faltan) h += li(c.listo, c.listo ? 'Medición en frío aprobada' : 'Simulacros', c.listo ? 'Ya estás listo para rendirlo.' : c.sim ? 'Última etapa: sube los escalones hasta la medición en frío.' : 'Se abren al conquistar el 70 % de los temas.', c.sim ? b('sim', 'Ir a simulacros') : '');
-    const r = EA.conExamen(c.ex, () => Fl.resumen());
-    h += li(false, 'Atacar mis puntos débiles (10)', r ? esc(r) : 'Se activa cuando respondas tus primeras preguntas.', b('flo', 'Empezar', !r));
-    h += '</ul>';
-  }
-  return h + '<div id="plForm" hidden>' + Pl.form() + '</div></div>';
+  let cab = fila('<b>🎯 ' + nom + ' · ' + (c.dias === 0 ? '¡es hoy!' : c.dias === 1 ? 'falta 1 día' : 'faltan ' + c.dias + ' días') + '</b><div class="hint">' + fmt(c.fecha) + ' · ' + (c.faltan ? pl(c.faltan, 'lección por conquistar', 'lecciones por conquistar') : 'todas las lecciones conquistadas') + (c.dias && c.cuota <= 3 && !c.atraso ? ' · ✅ vas al día' : '') + '</div>', ed('Cambiar')) + form(false);
+  if (c.dias === 0) return { cab: caja(cab + '<div class="rut-aviso">Hoy nada nuevo: mira tu Cheat-sheet 10 minutos y a rendirlo. ¡Éxito!</div>'), lec: '', mas: '' };
+  if (c.cuota > 3) cab += '<div class="rut-aviso" role="status">⚠️ Tocan ' + c.cuota + ' lecciones al día: es mucho. Conviene mover la fecha.</div>';
+  else if (c.atraso) cab += '<div class="rut-aviso" role="status">⏰ Vas ' + pl(c.atraso, 'lección', 'lecciones') + ' atrás. Ya repartí lo que falta entre los días que quedan.</div>';
+  const lec = c.faltan || c.hoyHechas ? li(c.hoyHechas >= c.cuota, 'Lecciones de hoy: ' + c.hoyHechas + ' de ' + c.cuota, 'De 15 a 20 min, con su mini examen de 5 al final y sin mirar notas. Cuenta al pasarlo con 80 %.' + (EA.Cola.activo(c.ex) ? ' Lo que falles y sus reglas entran solos a tu repaso nocturno.' : ''), b('lec', 'Estudiar')) : '';
+  let mas = '';
+  if (c.final || !c.faltan) mas += li(c.listo, c.listo ? 'Medición en frío aprobada' : 'Simulacros', c.listo ? 'Ya estás listo para rendirlo.' : c.sim ? 'Última etapa: sube los escalones hasta la medición en frío.' : 'Se abren al conquistar el 70 % de los temas.', c.sim ? b('sim', 'Ir a simulacros') : '');
+  const r = EA.conExamen(c.ex, () => Fl.resumen());
+  mas += li(EA.P.rut.flojos === EA.hoy(), 'Atacar mis puntos débiles (10)', r ? esc(r) : 'Se activa cuando respondas tus primeras preguntas.', b('flo', 'Empezar', !r));
+  return { cab: caja(cab), lec, mas };
 };
 Pl.wire = () => {
-  const c = EA.$('#plan'), re = () => EA.ir('inicio'); if (!c) return;
+  const c = EA.$('#rutina'), re = () => EA.ir('inicio'); if (!c) return;
   const ex = EA.P.plan && EA.P.plan.ex;
   if (EA.$('#plEd')) EA.$('#plEd').onclick = () => { SND.tap(); const f = EA.$('#plForm'); f.hidden = !f.hidden; };
   EA.$('#plOk') && (EA.$('#plOk').onclick = () => { if (Pl.guardar(EA.$('#plEx').value, EA.$('#plF').value)) { SND.ok(); EA.toast('🎯 Plan listo'); re(); } else EA.toast('Elige una fecha a partir de mañana'); });

@@ -317,7 +317,7 @@ function completar(P) {
   // guia: fecha en que se abrio la guia del metodo (null = aun no); rut: marcas de la rutina (un perfil viejo no las trae)
   P.guia = fechaOk(P.guia, null);
   const r0 = objeto(P.rut); P.rut = {};
-  ['repaso', 'leccion', 'noche', 'semanal'].forEach(k => { P.rut[k] = fechaOk(r0[k], null); });
+  ['repaso', 'leccion', 'noche', 'semanal', 'flojos'].forEach(k => { P.rut[k] = fechaOk(r0[k], null); });
   const ex = {};
   Object.keys(P.ex).forEach(id => { if (/^[A-Za-z0-9_-]{1,12}$/.test(id)) ex[id] = saneaEx(objeto(P.ex[id]), h, id); });
   Object.keys(base.ex).forEach(id => { if (!ex[id]) ex[id] = saneaEx({}, h, id); }); // un avance por cada examen cargado
