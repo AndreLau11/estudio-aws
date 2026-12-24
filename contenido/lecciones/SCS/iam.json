@@ -74,6 +74,16 @@
       "titulo": "Responsabilidad compartida: la identidad es tu parte",
       "analogia": "El dueno del edificio vigila los cimientos, los muros y la electricidad. Pero quien recibe gafetes y decide que puertas abre cada uno eres tu: el edificio no puede adivinar que un gafete esta en malas manos.",
       "concepto": "AWS es responsable de la seguridad DE la nube (hardware, software, red e instalaciones que ejecutan los servicios). El cliente es responsable de la seguridad EN la nube: IAM, politicas, credenciales, configuracion de sus recursos y sus datos. En un examen de seguridad, casi todo fallo de identidad (clave filtrada, politica demasiado amplia, rol sin MFA) es responsabilidad del cliente.",
+      "tecnico": {
+        "base": [
+          "AWS → seguridad DE la nube: hardware, software, red e instalaciones que ejecutan los servicios.",
+          "Cliente → seguridad EN la nube: IAM, políticas, credenciales, configuración y datos."
+        ],
+        "detalle": [
+          "En el examen, casi todo fallo de identidad es del cliente.",
+          "Ejemplos: clave filtrada, política demasiado amplia o rol sin MFA."
+        ]
+      },
       "clave_examen": "Si el enunciado trata de permisos, credenciales o configuracion de un servicio, la correccion la hace el cliente; AWS no 'arregla' la politica por ti.",
       "fuente": "https://aws.amazon.com/compliance/shared-responsibility-model/"
     },
@@ -82,6 +92,19 @@
       "titulo": "Como se decide un permiso: evaluacion con varias capas",
       "analogia": "Cada puerta se revisa asi: por defecto esta cerrada; si algun reglamento la tapia (Deny explicito) se acabo; y despues se necesita que el reglamento de la credencial la permita sin que el techo del puesto, el limite corporativo o la nota de la visita la recorten.",
       "concepto": "Por defecto todo se niega (denegacion implicita). Un Deny explicito en cualquier politica aplicable gana sobre cualquier Allow. En una misma cuenta, un Allow en la politica de identidad o en la basada en recursos basta (con excepciones como la key policy de KMS o la trust policy de un rol). Las SCP, las RCP, los permission boundaries y las session policies no conceden: solo recortan, y la accion debe estar permitida por todas las capas aplicables (interseccion). Entre cuentas, hace falta Allow en la politica de recursos y en la de identidad del principal.",
+      "tecnico": {
+        "orden": [
+          "Inicio → todo está negado por defecto (denegación implícita).",
+          "Deny explícito → si alguna política aplicable niega, gana sobre cualquier Allow.",
+          "Techos → SCP, RCP, permission boundary y session policy no dan permisos: solo recortan.",
+          "Allow → la acción debe estar permitida por todas las capas que apliquen (intersección)."
+        ],
+        "detalle": [
+          "En la misma cuenta basta un Allow en la política de identidad o en la de recursos.",
+          "Excepciones: por ejemplo, la key policy de KMS y la trust policy de un rol.",
+          "Entre cuentas → Allow en la política de recursos y en la de identidad del principal (quien pide)."
+        ]
+      },
       "clave_examen": "Si el mensaje dice 'with an explicit deny in a service control policy', agregar un Allow en la politica de identidad no sirve: hay que cambiar la SCP.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html"
     },
@@ -90,6 +113,22 @@
       "titulo": "Trust policy, acceso entre cuentas y ExternalId",
       "analogia": "La lista de recepcion (trust policy) dice quien puede pedir ese gafete. Un gafete de un edificio vecino te deja entrar a su oficina, pero dejas tus permisos de origen en recepcion. Con la auditora externa, ademas, se exige una contrasena de visita distinta por cliente.",
       "concepto": "Un rol tiene dos politicas con funciones distintas: la trust policy (quien puede asumirlo) y las politicas de permisos (que puede hacer). Para asumir un rol de otra cuenta se necesita que la trust policy del rol confie en el principal y que el principal tenga permiso sts:AssumeRole en su propia cuenta. Si el servicio soporta resource policy, se puede dar acceso entre cuentas sin asumir un rol y el principal conserva sus permisos. El ExternalId (condicion sts:ExternalId) previene el problema del suplente confuso con terceros que atienden a muchos clientes; AWS no lo trata como secreto: lo ve quien pueda ver el rol.",
+      "tecnico": {
+        "orden": [
+          "Trust policy del rol → dice quién puede asumir (usar) el rol; debe confiar en el principal externo.",
+          "Permiso sts:AssumeRole → el principal lo necesita en su propia cuenta.",
+          "Políticas de permisos del rol → dicen qué puede hacer una vez dentro."
+        ],
+        "opcional": [
+          "ExternalId (sts:ExternalId) → evita el suplente confuso: que un tercero sea engañado para usar tu rol.",
+          "Resource policy → si el servicio la admite, das acceso entre cuentas sin asumir un rol."
+        ],
+        "detalle": [
+          "Con resource policy, el principal conserva sus propios permisos.",
+          "AWS no trata el ExternalId como secreto: lo ve quien pueda ver el rol.",
+          "Sirve con terceros que atienden a muchos clientes."
+        ]
+      },
       "clave_examen": "'Third-party vendor accesses our account and serves many customers' -> rol entre cuentas con sts:ExternalId unico por cliente en la trust policy.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html"
     },
@@ -98,6 +137,20 @@
       "titulo": "Claves de condicion que mas aparecen",
       "analogia": "Las condiciones son letras chicas del reglamento: 'solo si el empleado pertenece a este holding', 'solo si entra por la puerta de servicio privada', 'solo si mostro la huella hace poco'. Sin la letra chica, el reglamento es mas amplio de lo que parece.",
       "concepto": "aws:PrincipalOrgID limita el acceso a principales que pertenecen a tu organizacion (solo esta presente si el principal es miembro de una organizacion). aws:SourceVpce y aws:SourceVpc exigen que la peticion llegue por un endpoint de VPC o desde una VPC concreta. aws:MultiFactorAuthPresent solo existe en credenciales temporales: las access keys de largo plazo no incluyen esa clave, asi que la condicion no puede cumplirse con ellas. aws:MultiFactorAuthAge permite exigir MFA reciente. Usa condiciones con comodines con cuidado: pueden dejar pasar valores no previstos.",
+      "tecnico": {
+        "base": [
+          "aws:PrincipalOrgID → solo principales de tu organización.",
+          "aws:SourceVpce y aws:SourceVpc → la petición debe llegar por un endpoint de VPC o desde una VPC.",
+          "aws:MultiFactorAuthPresent → dice si se usó MFA (segundo factor).",
+          "aws:MultiFactorAuthAge → permite exigir un MFA reciente."
+        ],
+        "detalle": [
+          "aws:PrincipalOrgID solo está presente si el principal es miembro de una organización.",
+          "aws:MultiFactorAuthPresent solo existe en credenciales temporales.",
+          "Las access keys de largo plazo no la traen, así que la condición no se puede cumplir con ellas.",
+          "Los comodines (*) en condiciones pueden dejar pasar valores que no esperabas."
+        ]
+      },
       "clave_examen": "'Only principals in our organization can read the bucket' -> Allow con aws:PrincipalOrgID en la bucket policy, no una lista de cuentas que cambia.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
     },
@@ -106,6 +159,21 @@
       "titulo": "Permission boundary y session policy: techo y recorte por visita",
       "analogia": "El permission boundary es el techo del puesto: ni el jefe puede darte mas que eso. La session policy es la nota que se agrega al gafete al entregarlo para reducirlo todavia mas, solo por esa visita. Ninguna de las dos abre puertas por si sola.",
       "concepto": "Un permission boundary es una politica administrada que fija el maximo que las politicas de identidad pueden conceder a un usuario o rol: los permisos efectivos son la interseccion. No concede permisos por si mismo. Una session policy se pasa al asumir un rol o al federar con la CLI o la API y limita los permisos de esa sesion; tampoco concede. Sirven para delegar la creacion de roles sin que el delegado pueda escalar privilegios: se le exige poner el boundary a todo rol que cree.",
+      "tecnico": {
+        "base": [
+          "Permission boundary → política administrada que fija el máximo para un usuario o rol.",
+          "Session policy → límite para una sola sesión, al asumir un rol o federar.",
+          "Ninguna de las dos → concede permisos: solo recortan."
+        ],
+        "opcional": [
+          "Dónde se pasa la session policy → por CLI o API, al asumir el rol o al federar (entrar con otro IdP).",
+          "Delegar crear roles → exige poner el boundary a todo rol que cree el delegado."
+        ],
+        "detalle": [
+          "Con boundary, los permisos reales son la intersección: lo que ambos permiten.",
+          "Así el delegado no puede escalar privilegios (darse más poder)."
+        ]
+      },
       "clave_examen": "'Developers can create roles but must never exceed X' -> permission boundary exigido por condicion (iam:PermissionsBoundary) en la politica del delegado.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
     },
@@ -114,6 +182,21 @@
       "titulo": "ABAC contra RBAC con etiquetas",
       "analogia": "Con RBAC se escribe un reglamento por cada puesto. Con ABAC se pegan etiquetas en el gafete y en la puerta ('proyecto: azul') y un solo reglamento dice: abre si las etiquetas coinciden. Los proyectos nuevos no obligan a escribir reglamentos nuevos.",
       "concepto": "ABAC define permisos a partir de atributos, que en AWS son tags, en el principal (aws:PrincipalTag) y en el recurso (aws:ResourceTag). Una sola politica puede permitir la accion cuando el tag del principal coincide con el del recurso, y escala sin tocar politicas al agregar proyectos. Los tags de sesion pueden venir del proveedor de identidad. Cuidado: no se debe controlar quien puede pasar un rol etiquetando el rol y usando aws:ResourceTag con iam:PassRole, porque no funciona. Y quien pueda cambiar los tags puede cambiar su acceso: hay que protegerlos.",
+      "tecnico": {
+        "base": [
+          "ABAC → permisos según atributos; en AWS los atributos son tags (etiquetas).",
+          "Tags en los dos lados → aws:PrincipalTag (quién pide) y aws:ResourceTag (el recurso).",
+          "Una política → permite cuando el tag del principal coincide con el del recurso."
+        ],
+        "opcional": [
+          "Tags de sesión → pueden venir del proveedor de identidad."
+        ],
+        "detalle": [
+          "Agregar proyectos no obliga a tocar las políticas.",
+          "No controles quién pasa un rol con aws:ResourceTag e iam:PassRole: no funciona.",
+          "Quien pueda cambiar los tags puede cambiar su acceso: protégelos."
+        ]
+      },
       "clave_examen": "'Hundreds of projects, avoid updating policies as projects are added' -> ABAC con una politica que compara aws:PrincipalTag con aws:ResourceTag.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html"
     },
@@ -122,6 +205,22 @@
       "titulo": "IAM Identity Center: permission sets y federacion con un IdP",
       "analogia": "El torniquete unico entrega a cada persona el paquete de permisos de su puesto (permission set) en cada edificio al que tiene derecho. Los empleados llegan del directorio de la empresa o de otro proveedor de identidad; no se les crea una credencial por edificio.",
       "concepto": "IAM Identity Center conecta a la fuerza laboral con las cuentas de AWS y con aplicaciones. Un permission set es una plantilla de una o mas politicas IAM que se asigna a usuarios y grupos en cuentas de la organizacion; Identity Center crea el rol correspondiente en cada cuenta. Puede sincronizar usuarios y grupos desde un IdP externo con SCIM y usar atributos de usuario como tags para ABAC. Directory Service (AWS Managed Microsoft AD, AD Connector) permite usar o conectar un Active Directory. Si un usuario del permission set no ve la cuenta asignada, revisa la asignacion, la sincronizacion y el estado de aprovisionamiento.",
+      "tecnico": {
+        "orden": [
+          "IAM Identity Center → conecta a tus empleados con las cuentas de AWS y aplicaciones.",
+          "Permission set → plantilla con una o más políticas de IAM.",
+          "Asignación → se da a usuarios y grupos en cuentas de la organización.",
+          "En cada cuenta → Identity Center crea el rol correspondiente."
+        ],
+        "opcional": [
+          "IdP externo → sincroniza usuarios y grupos con SCIM (estándar para copiar usuarios).",
+          "Atributos de usuario como tags → para ABAC.",
+          "Directory Service → AWS Managed Microsoft AD o AD Connector, para usar un Active Directory."
+        ],
+        "detalle": [
+          "Si un usuario no ve su cuenta → revisa asignación, sincronización y estado de aprovisionamiento."
+        ]
+      },
       "clave_examen": "'Workforce users across many accounts, existing IdP' -> IAM Identity Center con permission sets, no un usuario IAM por cuenta.",
       "fuente": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html"
     },
@@ -130,6 +229,18 @@
       "titulo": "IAM Roles Anywhere: gafete temporal para maquinas externas",
       "analogia": "La maquina que no esta en el edificio se presenta con su sello digital (certificado). Si lo emitio una autoridad que el edificio reconoce, recepcion le entrega un gafete temporal y no hace falta una credencial permanente.",
       "concepto": "IAM Roles Anywhere entrega credenciales temporales a cargas fuera de AWS (servidores, contenedores, aplicaciones). Requiere certificados X.509 emitidos por tu CA. Se crea un trust anchor que referencia AWS Private CA o el certificado de una CA externa, un rol cuya trust policy confia en el servicio rolesanywhere.amazonaws.com y un profile que lista los roles que se pueden asumir. Los certificados deben cumplir requisitos (por ejemplo X.509v3, uso de clave con firma digital).",
+      "tecnico": {
+        "orden": [
+          "Trust anchor → apunta a AWS Private CA o al certificado de una CA externa (quien emite certificados).",
+          "Rol → su trust policy confía en el servicio rolesanywhere.amazonaws.com.",
+          "Profile → lista los roles que se pueden asumir.",
+          "La carga externa muestra su certificado X.509 → recibe credenciales temporales."
+        ],
+        "detalle": [
+          "Cargas fuera de AWS → servidores, contenedores y aplicaciones.",
+          "El certificado debe cumplir requisitos, por ejemplo X.509v3 y uso de clave con firma digital."
+        ]
+      },
       "clave_examen": "'On-premises server needs AWS access without long-term access keys' -> IAM Roles Anywhere con trust anchor + perfil + rol.",
       "fuente": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html"
     },
@@ -138,6 +249,20 @@
       "titulo": "Amazon Verified Permissions: autorizacion para tus aplicaciones",
       "analogia": "IAM es el reglamento para entrar a las oficinas de AWS. Verified Permissions es una sala de reglamentos propios para las puertas de tu aplicacion: le preguntas '¿este usuario puede ver este documento?' y te responde permitido o denegado.",
       "concepto": "Amazon Verified Permissions es un servicio de autorizacion fina para aplicaciones propias. Usas el lenguaje de politicas Cedar, guardas las politicas en un policy store y tu aplicacion consulta una decision de permitir o denegar; asi se separa la autorizacion de la logica de negocio. Se integra con proveedores de identidad (por ejemplo Cognito) mediante identity sources y tokens.",
+      "tecnico": {
+        "orden": [
+          "Escribir políticas → en el lenguaje Cedar.",
+          "Guardarlas → en un policy store (almacén de políticas).",
+          "Tu aplicación pregunta → y recibe la decisión: permitir o denegar."
+        ],
+        "opcional": [
+          "Identity sources → conectan un proveedor de identidad, como Cognito, usando sus tokens."
+        ],
+        "detalle": [
+          "Sirve para autorización fina en tus propias aplicaciones.",
+          "Separa la autorización de la lógica del negocio."
+        ]
+      },
       "clave_examen": "'Application needs fine-grained, centrally managed authorization for its own resources' -> Verified Permissions (Cedar), no politicas IAM.",
       "fuente": "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/what-is-avp.html"
     },
@@ -146,6 +271,22 @@
       "titulo": "Access Analyzer y Policy Simulator: ver antes de abrir",
       "analogia": "El inspector (Access Analyzer) recorre el edificio y avisa que puertas estan abiertas hacia afuera, cuales credenciales no se usan y si un reglamento esta mal escrito. El simulacro (Policy Simulator) prueba que puertas abriria un reglamento sin abrir ninguna de verdad.",
       "concepto": "IAM Access Analyzer ofrece analizadores de acceso externo (recursos compartidos fuera de tu zona de confianza, cuenta u organizacion), de acceso interno, de acceso no usado, validacion de politicas, comprobaciones personalizadas de politicas y generacion de politicas a partir de la actividad. El Policy Simulator evalua politicas de identidad, boundaries, SCP y politicas de recursos que le proporcionas, sin enviar peticiones reales; sus resultados pueden diferir del entorno real.",
+      "tecnico": {
+        "base": [
+          "IAM Access Analyzer → analiza quién puede llegar a tus recursos y qué permisos sobran.",
+          "Policy Simulator → prueba políticas sin enviar peticiones reales."
+        ],
+        "opcional": [
+          "Acceso externo → recursos compartidos fuera de tu zona de confianza (cuenta u organización).",
+          "Acceso interno y acceso no usado → otros dos tipos de analizador.",
+          "Validar políticas y comprobaciones personalizadas → revisan lo que escribiste.",
+          "Generar políticas → a partir de la actividad registrada."
+        ],
+        "detalle": [
+          "El Simulator usa políticas de identidad, boundaries, SCP y políticas de recursos que tú le das.",
+          "Su resultado puede diferir del entorno real."
+        ]
+      },
       "clave_examen": "'Find roles with permissions not used' -> unused access analyzer. 'Find buckets shared outside the org' -> external access analyzer. 'Would this policy allow X?' -> Policy Simulator.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html"
     },
@@ -154,6 +295,19 @@
       "titulo": "Credenciales temporales: duracion, role chaining y revocacion",
       "analogia": "Cada gafete temporal vence. Si pides un gafete usando otro gafete (role chaining), el nuevo dura como maximo una hora. Si se filtra uno, recepcion anula todos los gafetes anteriores a cierta hora y los empleados legitimos piden uno nuevo.",
       "concepto": "AWS STS entrega credenciales temporales. Con AssumeRole se puede pedir hasta 43200 segundos segun la duracion maxima del rol, pero con role chaining la sesion queda limitada a una hora y pedir mas falla. Para revocar sesiones de un rol, IAM agrega una politica en linea llamada AWSRevokeOlderSessions que deniega todo a quien asumio el rol antes de ese momento (condicion sobre aws:TokenIssueTime). No se puede revocar la sesion de un rol vinculado a servicio, y los roles creados por permission sets se revocan desde Identity Center.",
+      "tecnico": {
+        "orden": [
+          "STS entrega credenciales temporales → con AssumeRole.",
+          "Duración → hasta 43200 segundos, según el máximo que tenga el rol.",
+          "Revocar → IAM agrega al rol la política en línea AWSRevokeOlderSessions.",
+          "Efecto → niega todo a quien asumió el rol antes de ese momento (aws:TokenIssueTime)."
+        ],
+        "detalle": [
+          "Con role chaining (un rol asume otro) la sesión dura máximo una hora; pedir más falla.",
+          "Las sesiones de un rol vinculado a servicio no se pueden revocar.",
+          "Los roles creados por permission sets se revocan desde Identity Center."
+        ]
+      },
       "clave_examen": "'Temporary credentials were leaked' -> revocar sesiones del rol (deniega las anteriores), no borrar el rol sin mas; el rol sigue sirviendo para sesiones nuevas.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_revoke-sessions.html"
     },
@@ -162,6 +316,19 @@
       "titulo": "Diagnosticar un AccessDenied",
       "analogia": "El mensaje de rechazo es la nota que deja la recepcion: dice si fue por una puerta tapiada, por un techo del puesto o porque ningun reglamento la permitia. Y el libro de actas (CloudTrail) guarda el intento con quien, que puerta y cuando.",
       "concepto": "El mensaje de AccessDenied indica el tipo de politica: 'with an explicit deny in a ... policy' (puede incluir el ARN de la politica) frente a 'because no ... policy allows' (denegacion implicita). Los tipos incluyen SCP, RCP, permission boundary, session policy, politica de identidad y politica de recursos. Con ese dato se sabe que capa corregir. Si el error no aparece en CloudTrail, puede ser un VPC endpoint policy de otra cuenta. Para confirmar, simula con Policy Simulator y revisa el evento en CloudTrail.",
+      "tecnico": {
+        "orden": [
+          "Leer el mensaje → dice el tipo de política que bloqueó.",
+          "Saber qué capa corregir → según ese tipo.",
+          "Confirmar → simulando con Policy Simulator y revisando el evento en CloudTrail."
+        ],
+        "detalle": [
+          "with an explicit deny in a ... policy → hay un Deny; puede traer el ARN de la política.",
+          "because no ... policy allows → nadie lo permite (denegación implícita).",
+          "Tipos: SCP, RCP, permission boundary, session policy, política de identidad y de recursos.",
+          "Si el error no sale en CloudTrail → puede ser la política de un VPC endpoint de otra cuenta."
+        ]
+      },
       "clave_examen": "Lee la frase del error: 'explicit deny in a service control policy' = SCP; 'no identity-based policy allows' = falta Allow en la politica de identidad.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html"
     }

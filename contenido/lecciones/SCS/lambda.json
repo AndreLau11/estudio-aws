@@ -64,6 +64,18 @@
       "titulo": "Dos lados de los permisos: que hace la funcion y quien la llama",
       "analogia": "La empresa de taxis tiene dos documentos distintos. Uno es la credencial del taxi, que dice a que lugares puede entrar. El otro es la lista pegada en la central, que dice quien puede pedirlo.",
       "concepto": "El rol de ejecucion (identity-based) define a que recursos de AWS puede acceder la funcion mientras corre. La politica basada en recursos de la funcion define quien puede invocarla u operar sobre ella: otro servicio de AWS, otra cuenta o una organizacion. Se evaluan por separado; confundirlas es el error mas comun en las preguntas de Lambda.",
+      "tecnico": {
+        "base": [
+          "Rol de ejecución → a qué recursos de AWS llega la función mientras corre.",
+          "Política de recursos de la función → quién puede invocarla (llamarla) u operar sobre ella."
+        ],
+        "opcional": [
+          "A quién das permiso → otro servicio de AWS, otra cuenta o una organización."
+        ],
+        "detalle": [
+          "Las dos se evalúan por separado; confundirlas es el error más común en el examen."
+        ]
+      },
       "clave_examen": "'Who can call the function' -> politica de recursos de la funcion; 'what can the function do' -> rol de ejecucion.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-permissions.html"
     },
@@ -72,6 +84,16 @@
       "titulo": "Rol de ejecucion con minimo privilegio",
       "analogia": "La credencial de la empresa de taxis debe abrir solo las puertas del trayecto. Una credencial que abre todo convierte cualquier fallo del taxi en un acceso total.",
       "concepto": "El rol de ejecucion debe confiar en el principal de servicio lambda.amazonaws.com y llevar solo los permisos que la funcion necesita para acceder a otros recursos y leer de su origen de eventos. La consola crea un rol con AWSLambdaBasicExecutionRole, que da permisos basicos para escribir en CloudWatch Logs. La documentacion de Lambda tiene una seccion especifica sobre otorgar minimo privilegio al rol de ejecucion.",
+      "tecnico": {
+        "orden": [
+          "Rol de ejecución → debe confiar en lambda.amazonaws.com.",
+          "Permisos → solo para los recursos que usa y para leer su origen de eventos.",
+          "Logs → la consola crea el rol con AWSLambdaBasicExecutionRole, para escribir en CloudWatch Logs."
+        ],
+        "detalle": [
+          "La documentación de Lambda tiene una sección sobre dar mínimo privilegio a este rol."
+        ]
+      },
       "clave_examen": "'The function only reads one DynamoDB table' -> el rol de ejecucion permite solo esas acciones sobre ese ARN, no politicas administradas amplias.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html"
     },
@@ -80,6 +102,21 @@
       "titulo": "Politica de recursos: quien puede llamar al taxi",
       "analogia": "La lista de la central nombra a quienes pueden pedir el taxi: una empresa aliada (otra cuenta), un servicio concreto o toda la corporacion. Si se escribe 'cualquiera', cualquiera lo puede pedir.",
       "concepto": "Una politica basada en recursos de una funcion otorga a servicios de AWS, roles, usuarios u otras cuentas permisos como lambda:InvokeFunction. Los permisos individuales aceptan un conjunto limitado de claves de condicion: aws:SourceArn, aws:SourceAccount y aws:PrincipalOrgID; para mas control se escribe la politica JSON completa. En el ejemplo de la documentacion, S3 como principal de servicio se limita con aws:SourceAccount.",
+      "tecnico": {
+        "orden": [
+          "Política de recursos en la función → da permisos como lambda:InvokeFunction.",
+          "Principal → a quién: servicios de AWS, roles, usuarios u otras cuentas."
+        ],
+        "opcional": [
+          "aws:SourceArn y aws:SourceAccount → limitan desde qué recurso o cuenta llaman.",
+          "aws:PrincipalOrgID → limita a tu organización.",
+          "Política JSON completa → la escribes si necesitas más control."
+        ],
+        "detalle": [
+          "Los permisos individuales solo aceptan esas claves de condición.",
+          "Ejemplo de la documentación → S3 como principal se limita con aws:SourceAccount."
+        ]
+      },
       "clave_examen": "'An S3 bucket must invoke the function' -> declaracion en la politica de recursos con Principal s3.amazonaws.com y condiciones aws:SourceArn y aws:SourceAccount.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/access-control-resource-based.html"
     },
@@ -88,6 +125,20 @@
       "titulo": "Function URL: AWS_IAM o NONE",
       "analogia": "La ventanilla directa en la puerta de la central puede pedir credencial del club (AWS_IAM) o atender a cualquiera que llegue (NONE). Con NONE, el cartel de la puerta tiene que decir que es publica.",
       "concepto": "Una function URL usa un tipo de autenticacion: AWS_IAM, que exige permisos de IAM para invocarla, o NONE, que permite acceso publico sin autenticar; en NONE, la politica de recursos debe conceder acceso publico para que la URL reciba solicitudes. Con AWS_IAM, quien invoca necesita lambda:InvokeFunctionUrl y lambda:InvokeFunction; desde octubre de 2025 las function URL nuevas exigen ambos permisos. Entre cuentas hace falta ademas una politica de recursos.",
+      "tecnico": {
+        "base": [
+          "Function URL → una dirección web propia de la función.",
+          "Tipo de autenticación → toda function URL usa uno: AWS_IAM o NONE."
+        ],
+        "opcional": [
+          "AWS_IAM → quien llama necesita lambda:InvokeFunctionUrl y lambda:InvokeFunction.",
+          "NONE → acceso público sin autenticar; la política de recursos debe permitir el acceso público."
+        ],
+        "detalle": [
+          "Desde octubre de 2025 → las function URL nuevas exigen ambos permisos.",
+          "Con AWS_IAM entre cuentas → además hace falta una política de recursos."
+        ]
+      },
       "clave_examen": "'Only authenticated callers from our account may invoke the function URL' -> AuthType AWS_IAM, sin acceso publico en la politica de recursos.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html"
     },
@@ -96,6 +147,17 @@
       "titulo": "Variables de entorno: cifrado en reposo y mejor aun, Secrets Manager",
       "analogia": "Las instrucciones pegadas en el tablero van guardadas bajo llave, pero quien puede ver el tablero las lee. Para claves de verdad conviene una caja fuerte que cambia sola la combinacion.",
       "concepto": "Lambda siempre aplica cifrado del lado del servidor en reposo con una clave de AWS KMS; por defecto usa una clave administrada por AWS, y puedes elegir una clave administrada por el cliente si quieres controlar su rotacion o cumplir requisitos de administracion de claves. Los asistentes de cifrado de la consola agregan cifrado del lado del cliente para proteger los datos en transito. Para credenciales de bases de datos y claves de API la documentacion recomienda AWS Secrets Manager en lugar de variables de entorno.",
+      "tecnico": {
+        "orden": [
+          "Variables de entorno → Lambda siempre las cifra en reposo con una llave de AWS KMS.",
+          "Llave → por defecto una administrada por AWS."
+        ],
+        "opcional": [
+          "Customer managed key → si quieres controlar la rotación o cumplir requisitos de llaves.",
+          "Asistentes de cifrado de la consola → cifrado del lado del cliente para proteger en tránsito.",
+          "AWS Secrets Manager → lo recomendado para contraseñas de bases de datos y claves de API."
+        ]
+      },
       "clave_examen": "'Database password stored in a Lambda environment variable' -> mover a Secrets Manager (con rotacion) y dar al rol permiso solo sobre ese secreto.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-envvars-encryption.html"
     },
@@ -104,6 +166,17 @@
       "titulo": "Lambda en una VPC: pase para el condominio",
       "analogia": "El taxi con pase del condominio puede entrar a las casas interiores, pero con ese pase solo ve el condominio: para salir a la calle hace falta una salida habilitada.",
       "concepto": "Por defecto una funcion tiene acceso a internet publico. Al adjuntarla a una VPC solo accede a recursos de esa VPC; para internet hay que configurar la VPC para dar acceso a internet. El rol necesita permisos para crear interfaces de red, que da la politica administrada AWSLambdaVPCAccessExecutionRole. Se puede exigir que las funciones esten en una VPC con las claves de condicion lambda:VpcIds, lambda:SubnetIds y lambda:SecurityGroupIds en politicas de IAM.",
+      "tecnico": {
+        "orden": [
+          "Sin VPC → la función tiene acceso a internet público por defecto.",
+          "Si la adjuntas a una VPC → solo llega a recursos de esa VPC."
+        ],
+        "opcional": [
+          "Adjuntarla a una VPC → el rol necesita crear interfaces de red: AWSLambdaVPCAccessExecutionRole.",
+          "Internet desde la VPC → tienes que configurar la VPC para darlo.",
+          "Exigir VPC → condiciones lambda:VpcIds, lambda:SubnetIds y lambda:SecurityGroupIds en IAM."
+        ]
+      },
       "clave_examen": "'Function must reach a private database and the policy requires it to run in the VPC' -> adjuntar la funcion a la VPC; hacerlo obligatorio con una condicion lambda:VpcIds en una politica.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html"
     },
@@ -112,6 +185,17 @@
       "titulo": "Logs de Lambda y por que faltan",
       "analogia": "La sala de control recibe las grabaciones de cada viaje, pero solo si la credencial del taxi lo permite. Sin ese permiso el taxi trabaja sin dejar rastro.",
       "concepto": "Lambda captura automaticamente los logs y los envia por defecto al grupo de logs /aws/lambda/<nombre-de-la-funcion>. El rol de ejecucion necesita logs:CreateLogGroup, logs:CreateLogStream y logs:PutLogEvents, que da la politica administrada AWSLambdaBasicExecutionRole. Si el rol no los tiene (por ejemplo se creo con un rol personalizado sin esa politica), la funcion corre pero no hay logs.",
+      "tecnico": {
+        "orden": [
+          "La función corre → Lambda captura sus logs automáticamente.",
+          "Destino por defecto → grupo de logs /aws/lambda/ seguido del nombre de la función.",
+          "Permisos del rol → logs:CreateLogGroup, logs:CreateLogStream y logs:PutLogEvents."
+        ],
+        "detalle": [
+          "Los tres permisos vienen en la política administrada AWSLambdaBasicExecutionRole.",
+          "Si el rol no los tiene → la función corre, pero no hay logs."
+        ]
+      },
       "clave_examen": "'The function runs but there are no logs in CloudWatch Logs' -> revisar los permisos de logs del rol de ejecucion (AWSLambdaBasicExecutionRole).",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html"
     },
@@ -120,6 +204,21 @@
       "titulo": "Firma de codigo: solo viajes con sello de fabrica",
       "analogia": "La central solo acepta taxis con el sello de fabrica en la carroceria. Si el sello falta o esta vencido, o se avisa o se rechaza el taxi.",
       "concepto": "Con AWS Signer se crean paquetes de codigo firmados digitalmente. Al agregar una configuracion de firma de codigo a la funcion, Lambda verifica que todos los despliegues los firme un editor de confianza. El parametro UntrustedArtifactOnDeployment define la respuesta ante expiracion, discrepancia o revocacion: Warn (por defecto) permite el despliegue con una advertencia y una metrica, y Enforce ademas bloquea el despliegue.",
+      "tecnico": {
+        "orden": [
+          "Firmar el paquete de código → con AWS Signer.",
+          "Agregar la configuración de firma a la función → Lambda verifica cada despliegue.",
+          "Si hay un problema → actúa según UntrustedArtifactOnDeployment."
+        ],
+        "opcional": [
+          "Warn (por defecto) → deja desplegar, con advertencia y una métrica.",
+          "Enforce → además bloquea el despliegue."
+        ],
+        "detalle": [
+          "El parámetro cubre expiración, discrepancia o revocación de la firma.",
+          "La firma debe ser de un editor de confianza."
+        ]
+      },
       "clave_examen": "'Only code signed by the build pipeline may be deployed to Lambda' -> configuracion de firma de codigo con AWS Signer y accion Enforce.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-codesigning.html"
     },
@@ -128,6 +227,21 @@
       "titulo": "Escaneo y deteccion en funciones",
       "analogia": "El inspector revisa el taxi y sus piezas continuamente, y el cuerpo de seguridad de la ciudad vigila los trayectos de red de los taxis.",
       "concepto": "Amazon Inspector ofrece dos escaneos de funciones y capas de Lambda: el estandar (por defecto), que busca vulnerabilidades en las dependencias, y el de codigo, que analiza el codigo propio. Ambos dan evaluaciones continuas y automaticas. GuardDuty Lambda Protection (Lambda Network Activity Monitoring) monitorea la actividad de red de las funciones, incluidos los VPC Flow Logs de todas las funciones de la cuenta, y genera hallazgos de tipo Lambda.",
+      "tecnico": {
+        "base": [
+          "Amazon Inspector → escanea funciones y capas (librerías compartidas), de forma continua y automática.",
+          "Escaneo estándar → el que viene por defecto: vulnerabilidades en las dependencias.",
+          "GuardDuty Lambda Protection → vigila la actividad de red de las funciones."
+        ],
+        "opcional": [
+          "Escaneo de código de Inspector → analiza tu propio código."
+        ],
+        "detalle": [
+          "Lambda Protection viene activada la primera vez que enciendes GuardDuty.",
+          "Lambda Network Activity Monitoring usa VPC Flow Logs de todas las funciones de la cuenta.",
+          "Sus hallazgos son de tipo Lambda."
+        ]
+      },
       "clave_examen": "'Find vulnerable dependencies in Lambda functions continuously' -> Amazon Inspector (escaneo estandar de Lambda); 'detect suspicious network activity from a function' -> GuardDuty Lambda Protection.",
       "fuente": "https://docs.aws.amazon.com/inspector/latest/user/scanning-lambda.html"
     },
@@ -136,6 +250,17 @@
       "titulo": "Lambda como herramienta de seguridad: remediar y normalizar",
       "analogia": "El taxi tambien se usa para mandar a un especialista a donde hay un problema, y su propia credencial debe abrir solo la puerta que tiene que reparar.",
       "concepto": "La guia SCS-C03 nombra las funciones Lambda como parte de la remediacion automatica de incidentes (tarea 2.1) y como herramienta para normalizar y correlacionar logs (tarea 1.2). Una funcion de remediacion que reacciona a un hallazgo tiene su propio rol de ejecucion: debe tener solo los permisos de la accion concreta que ejecuta (por ejemplo, modificar un security group), no permisos administrativos.",
+      "tecnico": {
+        "orden": [
+          "Llega un hallazgo o un log → puede disparar una función Lambda.",
+          "La función actúa → remediar (arreglar) un incidente o normalizar y correlacionar logs.",
+          "Con su propio rol de ejecución → solo los permisos de la acción concreta."
+        ],
+        "detalle": [
+          "La guía SCS-C03 la nombra en la tarea 2.1 (remediación) y en la 1.2 (logs).",
+          "Ejemplo → permiso para modificar un security group, no permisos de administrador."
+        ]
+      },
       "clave_examen": "'Automatically remediate a finding' -> evento de EventBridge que dispara una funcion con rol de ejecucion de minimo privilegio para esa accion.",
       "fuente": "https://docs.aws.amazon.com/aws-certification/latest/security-specialty-03/security-specialty-03-domain2.html"
     }
