@@ -63,6 +63,19 @@
       "titulo": "EKS por capas: acceso, identidad, red, secretos, imagenes y deteccion",
       "analogia": "Un puerto seguro no se protege con una sola puerta: se controla quien entra al puerto, que gafete lleva cada carga, que cargas pueden acercarse entre si, como se guardan los manifiestos y que se revisa antes y despues de descargar.",
       "concepto": "La seguridad de una carga en EKS se razona en capas: quien llega a la API de Kubernetes (access entries, endpoint del cluster), que identidad tiene cada pod (EKS Pod Identity o IRSA), el trafico entre pods (politicas de red), el cifrado de secretos con KMS, las imagenes (escaneo, firma) y la deteccion (GuardDuty, logs del plano de control). La guia SCS-C03 pide aqui seguridad, no diseno de cluster; ECR, ECS y Fargate no figuran en su lista de servicios.",
+      "tecnico": {
+        "base": [
+          "Acceso y red → quién llega a la API de Kubernetes (access entries, endpoint) y qué pod habla con cuál.",
+          "Identidad → qué rol usa cada pod (grupo de contenedores): EKS Pod Identity o IRSA.",
+          "Secretos → cifrarlos con KMS.",
+          "Imágenes → escanearlas y firmarlas.",
+          "Detección → GuardDuty y logs del plano de control (el cerebro del clúster)."
+        ],
+        "detalle": [
+          "El tráfico entre pods se controla con políticas de red.",
+          "La guía SCS-C03 pide seguridad, no diseño del clúster; ECR, ECS y Fargate no figuran en su lista."
+        ]
+      },
       "clave_examen": "En un escenario de EKS, identifica la capa afectada (identidad, red, secretos, imagen, deteccion) antes de mirar las opciones.",
       "fuente": "https://docs.aws.amazon.com/eks/latest/best-practices/security.html"
     },
@@ -71,6 +84,19 @@
       "titulo": "EKS Pod Identity frente a IRSA: el gafete de cada carga",
       "analogia": "Cada carga del puerto recibe su propio gafete. En una version el propio puerto lo entrega; en la otra el gafete depende de un sello externo (OIDC) que hay que configurar por cada puerto.",
       "concepto": "EKS Pod Identity asocia un rol de IAM con una cuenta de servicio de Kubernetes en un namespace del cluster (una asociacion). El rol confia en el principal de servicio pods.eks.amazonaws.com y el EKS Pod Identity Agent, que corre en cada nodo y se instala como complemento, entrega las credenciales temporales al SDK. A diferencia de IRSA, no usa proveedores de identidad OIDC: la configuracion se hace en EKS y los permisos en IAM, y un mismo principal sirve para todos los clusters. IRSA exige crear un proveedor OIDC de IAM por cada cluster.",
+      "tecnico": {
+        "orden": [
+          "Instalar el EKS Pod Identity Agent → complemento que corre en cada nodo (servidor del clúster).",
+          "Crear el rol de IAM → confía en el principal de servicio pods.eks.amazonaws.com.",
+          "Crear la asociación → une el rol con una cuenta de servicio de un namespace (división del clúster).",
+          "El agente entrega credenciales temporales → al SDK (librería de AWS) de la aplicación."
+        ],
+        "detalle": [
+          "A diferencia de IRSA, no usa proveedores OIDC: se configura en EKS y los permisos en IAM.",
+          "IRSA exige crear un proveedor OIDC de IAM por cada clúster.",
+          "Con Pod Identity, el mismo principal sirve para todos los clústeres."
+        ]
+      },
       "clave_examen": "'Each workload needs its own least-privilege role, without creating an OIDC provider per cluster' -> EKS Pod Identity.",
       "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html"
     },
@@ -79,6 +105,20 @@
       "titulo": "El pod puede heredar el rol del nodo",
       "analogia": "Aunque cada carga lleve su propio gafete, si el barco lleva el suyo en la cabina y la carga puede abrir la cabina, puede usar lo que el barco puede. Hay que cerrar esa cabina para las cargas que no la necesitan.",
       "concepto": "Con IRSA o Pod Identity, la cadena de credenciales del pod usa primero su propio rol, pero el pod aun puede heredar los permisos del instance profile del nodo a traves del servicio de metadatos. Para los pods que no lo necesitan se puede bloquear el acceso a los metadatos exigiendo IMDSv2 y un hop limit de 1 (tambien en la plantilla de lanzamiento del grupo de nodos). La guia advierte que bloquear estos metadatos impide que hereden el rol del nodo los pods que no usan IRSA ni Pod Identity, y que no se debe desactivar el servicio porque componentes como el node termination handler lo necesitan.",
+      "tecnico": {
+        "orden": [
+          "El pod usa primero su propio rol → si tiene IRSA o Pod Identity.",
+          "Aun así puede tomar el rol del nodo → a través del servicio de metadatos (IMDS) del servidor."
+        ],
+        "opcional": [
+          "Bloquear esos metadatos → exigir IMDSv2 con hop limit (saltos de red permitidos) de 1.",
+          "En grupos de nodos → ponerlo también en la plantilla de lanzamiento."
+        ],
+        "detalle": [
+          "Al bloquear, los pods sin IRSA ni Pod Identity ya no heredan el rol del nodo.",
+          "No desactives el servicio de metadatos: lo necesitan componentes como el node termination handler."
+        ]
+      },
       "clave_examen": "'A compromised pod used the node role' -> IMDSv2 obligatorio con hop limit 1 en los nodos y rol propio por pod (Pod Identity o IRSA), no deshabilitar el IMDS.",
       "fuente": "https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html"
     },
@@ -87,6 +127,22 @@
       "titulo": "Quien llega a la API de Kubernetes: access entries",
       "analogia": "La oficina del puerto necesita una lista clara de quien puede dar ordenes en el muelle. Una lista nueva y administrada por AWS reemplaza la vieja libreta de anotaciones del jefe del puerto.",
       "concepto": "Las access entries de EKS asocian una identidad de IAM con permisos de Kubernetes y son la mejor forma de dar acceso a la API del cluster; reemplazan el uso del ConfigMap heredado aws-auth, y la documentacion cubre como migrar y cambiar el modo de autenticacion del cluster. Si el cluster depende de aws-auth, al habilitar access entries solo se crea automaticamente la del creador original; los demas roles del ConfigMap deben migrarse.",
+      "tecnico": {
+        "orden": [
+          "Tener una identidad de IAM → un usuario o rol que quiere entrar al clúster de EKS.",
+          "Crear una access entry → la une con permisos de Kubernetes.",
+          "Con eso → esa identidad entra a la API del clúster."
+        ],
+        "opcional": [
+          "Migrar desde aws-auth → el ConfigMap (archivo de configuración) antiguo; hay guía para hacerlo.",
+          "Cambiar el modo de autenticación del clúster → para habilitar access entries."
+        ],
+        "detalle": [
+          "Las access entries son la mejor forma de dar acceso y reemplazan a aws-auth.",
+          "Si dependes de aws-auth: al habilitarlas solo se crea sola la del creador original del clúster.",
+          "Los demás roles del ConfigMap los tienes que migrar."
+        ]
+      },
       "clave_examen": "'Grant IAM roles access to the Kubernetes API without editing the aws-auth ConfigMap' -> access entries (y su modo de autenticacion).",
       "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/access-entries.html"
     },
@@ -95,6 +151,20 @@
       "titulo": "Endpoint de la API: publico, privado o ambos",
       "analogia": "La puerta del puerto hacia la calle puede estar abierta con control, restringida a ciertas direcciones o cerrada del todo y usada solo por el muelle interno.",
       "concepto": "Al crear un cluster, el endpoint del servidor de API es publico por defecto, y el acceso se protege con IAM y RBAC nativo de Kubernetes. EKS permite limitar el acceso publico desde internet o desactivarlo por completo y usar el endpoint privado dentro de la VPC. Restringir el endpoint reduce la superficie de ataque, pero entonces las herramientas de administracion deben llegar por la red privada.",
+      "tecnico": {
+        "orden": [
+          "Creas el clúster de EKS → el endpoint (dirección) de la API es público por defecto.",
+          "Cada llamada se controla → con IAM y RBAC (permisos por rol) de Kubernetes."
+        ],
+        "opcional": [
+          "Limitar el acceso público → a lo que venga desde internet.",
+          "Desactivar el acceso público → y usar el endpoint privado dentro de la VPC."
+        ],
+        "detalle": [
+          "Restringir el endpoint reduce lo expuesto a ataques.",
+          "Pero tus herramientas de administración deben llegar por la red privada."
+        ]
+      },
       "clave_examen": "'The Kubernetes API must not be reachable from the internet' -> deshabilitar el acceso publico del endpoint y usar el privado.",
       "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/cluster-endpoint.html"
     },
@@ -103,6 +173,19 @@
       "titulo": "Politicas de red: por defecto todo pod habla con todo pod",
       "analogia": "En el puerto, por defecto cualquier carga puede acercarse a cualquier otra. Las reglas de trafico entre cargas deciden cuales pueden acercarse y cuales no.",
       "concepto": "Dentro de un cluster de Kubernetes toda la comunicacion entre pods esta permitida por defecto, y la guia de EKS no lo considera seguro. Las politicas de red de Kubernetes restringen el trafico entre pods en las capas 3 y 4, y el complemento Amazon VPC CNI las admite. Para pods que hablan con servicios fuera del cluster, como una base de datos RDS, tambien existen los security groups para pods. Las network ACL de la VPC actuan en la subred, no entre pods.",
+      "tecnico": {
+        "orden": [
+          "Sin reglas → todo pod puede hablar con todo pod del clúster; la guía de EKS no lo ve seguro.",
+          "Aplicas políticas de red de Kubernetes → limitan el tráfico entre pods por IP y puerto (capas 3 y 4)."
+        ],
+        "opcional": [
+          "Amazon VPC CNI → complemento de red que admite esas políticas.",
+          "Security groups para pods → para hablar con servicios fuera del clúster, como una base RDS."
+        ],
+        "detalle": [
+          "Las network ACL de la VPC actúan en la subred, no entre pods."
+        ]
+      },
       "clave_examen": "'Only the frontend pods may talk to the payments pods' -> NetworkPolicy de Kubernetes (VPC CNI), no una NACL de la subred.",
       "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html"
     },
@@ -111,6 +194,19 @@
       "titulo": "Secretos del cluster: envelope encryption con KMS",
       "analogia": "Los manifiestos del puerto se guardan cerrados con una llave del cerrajero: el puerto pone una llave por defecto y tu puedes traer la tuya para controlarla.",
       "concepto": "EKS aplica por defecto envelope encryption con KMS v2 a todos los datos de la API de Kubernetes (antes solo a los secretos), con una clave propiedad de AWS y la opcion de usar tu propia clave administrada por el cliente. Eso es cifrado en reposo en el plano de control, adicional al cifrado de los volumenes EBS de los nodos. Usar tu clave da control sobre su politica y su uso (auditable en CloudTrail).",
+      "tecnico": {
+        "orden": [
+          "Datos de la API de Kubernetes → EKS los cifra por defecto con envelope encryption y KMS v2.",
+          "Llave → por defecto una propiedad de AWS."
+        ],
+        "opcional": [
+          "Customer managed key → tu llave: controlas su política y auditas su uso en CloudTrail."
+        ],
+        "detalle": [
+          "Antes solo se cifraban así los secretos; ahora, todos los datos de la API.",
+          "Es cifrado en reposo del plano de control, aparte del cifrado de los discos EBS de los nodos."
+        ]
+      },
       "clave_examen": "'Kubernetes secrets must be encrypted with a key the company controls' -> envelope encryption con una clave KMS administrada por el cliente.",
       "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/envelope-encryption.html"
     },
@@ -119,6 +215,22 @@
       "titulo": "Imagenes: escanear de forma continua y firmar",
       "analogia": "Las piezas del patio se vuelven a inspeccionar cada vez que se descubre un defecto nuevo, y llevan un sello que prueba que nadie las altero.",
       "concepto": "Amazon Inspector escanea imagenes de contenedor de Amazon ECR. Con el escaneo continuo, Inspector evalua la imagen al subirla y otra vez cuando agrega a su base una nueva CVE relevante; el escaneo basico de ECR solo ocurre al subir la imagen o de forma manual. La guia de mejores practicas de EKS recomienda ademas generar un SBOM (Inspector puede crearlo y exportarlo) y firmar y verificar imagenes; AWS Signer, junto con la CLI de Notation, firma imagenes de un registro de contenedores. Evita correr contenedores como root.",
+      "tecnico": {
+        "orden": [
+          "Subir la imagen → a Amazon ECR (el registro de imágenes).",
+          "Escaneo → busca CVE (vulnerabilidades publicadas) en la imagen.",
+          "Buena práctica → no correr contenedores como root (usuario con todo el poder)."
+        ],
+        "opcional": [
+          "Escaneo continuo de Amazon Inspector → al subirla y otra vez cuando aparece una CVE nueva relevante.",
+          "Escaneo básico de ECR → solo al subir la imagen o a mano.",
+          "SBOM (lista de componentes) → Inspector puede crearlo y exportarlo.",
+          "Firmar y verificar imágenes → AWS Signer con la CLI de Notation."
+        ],
+        "detalle": [
+          "La guía de mejores prácticas de EKS recomienda generar el SBOM y firmar las imágenes."
+        ]
+      },
       "clave_examen": "'Detect new CVEs in images that were already pushed' -> escaneo continuo de Amazon Inspector (no el escaneo basico solo al subir).",
       "fuente": "https://docs.aws.amazon.com/inspector/latest/user/scanning-ecr.html"
     },
@@ -127,6 +239,20 @@
       "titulo": "Deteccion: GuardDuty y logs del plano de control",
       "analogia": "La central del puerto necesita dos cosas: sensores que vigilen lo que ocurre en el muelle y el libro de registro de las ordenes que se dan al puerto, que por defecto viene apagado.",
       "concepto": "GuardDuty EKS Protection incluye el monitoreo de los registros de auditoria de EKS y, como parte de Runtime Monitoring, el monitoreo en ejecucion de los nodos y contenedores. Los logs del plano de control de EKS (API server, audit, authenticator, controller manager y scheduler) no se envian a CloudWatch Logs por defecto: hay que habilitar cada tipo y aplican los costos de ingestion y almacenamiento. Los logs authenticator son exclusivos de EKS.",
+      "tecnico": {
+        "base": [
+          "GuardDuty EKS Protection → vigila los registros de auditoría de EKS; viene activada la primera vez que lo enciendes.",
+          "Logs del plano de control → no se envían a CloudWatch Logs por defecto."
+        ],
+        "opcional": [
+          "GuardDuty Runtime Monitoring → vigila nodos y contenedores mientras corren.",
+          "Encender cada tipo de log → API server, audit, authenticator, controller manager y scheduler."
+        ],
+        "detalle": [
+          "Al encender logs pagas la ingestión (entrada) y el almacenamiento.",
+          "Los logs authenticator son exclusivos de EKS."
+        ]
+      },
       "clave_examen": "'Who called the Kubernetes API?' -> logs de auditoria del plano de control habilitados en CloudWatch Logs; si no estaban habilitados antes, no hay historial.",
       "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html"
     },
@@ -135,6 +261,19 @@
       "titulo": "Cifrado entre nodos: Nitro hasta el primer salto intermedio",
       "analogia": "Entre ciertos modelos de barco el trafico viaja cifrado de fabrica, pero si en el camino hay un puesto intermedio (balanceador o transit gateway), el tramo deja de estar cubierto.",
       "concepto": "La guia de EKS indica que el trafico entre ciertos tipos de instancia Nitro se cifra automaticamente, pero que cuando hay un salto intermedio como un transit gateway o un balanceador, el trafico no se cifra. Entre las opciones para cifrar entre pods la guia menciona un service mesh y certificados de AWS Private CA con cert-manager. La lista vigente de tipos de instancia y requisitos esta en la documentacion de proteccion de datos de EC2.",
+      "tecnico": {
+        "base": [
+          "Ciertos tipos de instancia Nitro → cifran solos el tráfico entre ellas.",
+          "Con un salto intermedio (transit gateway o balanceador) → ese tráfico no se cifra."
+        ],
+        "opcional": [
+          "Service mesh (capa de red entre servicios) → una forma de cifrar entre pods.",
+          "Certificados de AWS Private CA con cert-manager → otra forma de cifrar entre pods."
+        ],
+        "detalle": [
+          "La lista vigente de instancias y requisitos (guía de EKS) está en la protección de datos de EC2."
+        ]
+      },
       "clave_examen": "'Encrypt pod-to-pod traffic across nodes' -> instancias Nitro compatibles sin intermediarios, o TLS (service mesh o certificados de Private CA con cert-manager).",
       "fuente": "https://docs.aws.amazon.com/eks/latest/best-practices/network-security.html"
     }

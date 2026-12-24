@@ -64,6 +64,18 @@
       "titulo": "Capas de seguridad de un balanceador",
       "analogia": "El anfitrion es la unica puerta del restaurante. Protegerlo es decidir en que idioma se habla en la puerta, quien puede entrar a cada seccion, que revisan antes de dejar pasar y que se anota en la libreta.",
       "concepto": "Un balanceador se asegura por capas: la politica TLS del listener (que versiones y cifrados acepta), el security group del balanceador y el de los destinos, AWS WAF en un ALB, la autenticacion de usuarios en el listener y los logs (acceso y conexion). En la guia SCS-C03 esto aparece entre las tareas de borde (3.1), datos en transito (5.1) y troubleshooting de logs (1.3).",
+      "tecnico": {
+        "base": [
+          "Política TLS del listener (la puerta de entrada) → qué versiones y cifrados acepta.",
+          "Security groups → el del balanceador y el de los destinos (servidores).",
+          "AWS WAF en un ALB → filtra solicitudes web.",
+          "Autenticación de usuarios → en el propio listener.",
+          "Logs → de acceso y de conexión."
+        ],
+        "detalle": [
+          "La guía SCS-C03 lo trata en borde (3.1), datos en tránsito (5.1) y fallas de logs (1.3)."
+        ]
+      },
       "clave_examen": "Un enunciado con 'security policy' o 'minimum TLS version' apunta al listener; 'only reachable through the load balancer' apunta al security group del destino.",
       "fuente": "https://docs.aws.amazon.com/aws-certification/latest/security-specialty-03/security-specialty-03-domain3.html"
     },
@@ -72,6 +84,21 @@
       "titulo": "Politica de seguridad TLS: quien manda es la que tu eliges",
       "analogia": "El reglamento de la puerta del restaurante dice con que idiomas de conversacion segura se acepta hablar. Si nadie lo escribe, la puerta usa el reglamento que le toque segun como se abrio el restaurante.",
       "concepto": "Un listener HTTPS usa una politica de seguridad que define versiones de TLS y cifrados. Si no la especificas, el valor por defecto depende de como creaste el listener: por consola es ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09, pero por AWS CLI, CloudFormation o CDK es ELBSecurityPolicy-2016-08. Esa politica antigua acepta TLS 1.0, 1.1 y 1.2 y no TLS 1.3. Para exigir TLS 1.2 como minimo se elige una politica como ELBSecurityPolicy-TLS13-1-2-2021-06 (TLS 1.3 y 1.2); ELBSecurityPolicy-TLS13-1-3-2021-06 acepta solo TLS 1.3. El cambio se hace en el listener.",
+      "tecnico": {
+        "orden": [
+          "Listener HTTPS → usa una política de seguridad con las versiones de TLS y cifrados.",
+          "Por consola, sin elegirla → ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09.",
+          "Por AWS CLI, CloudFormation o CDK → ELBSecurityPolicy-2016-08, antigua."
+        ],
+        "opcional": [
+          "Exigir TLS 1.2 como mínimo → ELBSecurityPolicy-TLS13-1-2-2021-06 (TLS 1.3 y 1.2).",
+          "Solo TLS 1.3 → ELBSecurityPolicy-TLS13-1-3-2021-06."
+        ],
+        "detalle": [
+          "La 2016-08 acepta TLS 1.0, 1.1 y 1.2, y no TLS 1.3.",
+          "El cambio se hace en el listener."
+        ]
+      },
       "clave_examen": "'Listener created with the AWS CLI/CloudFormation still accepts TLS 1.0 or 1.1' -> cambiar la politica de seguridad del listener a una de TLS 1.2 o superior.",
       "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html"
     },
@@ -80,6 +107,16 @@
       "titulo": "Redirigir HTTP a HTTPS",
       "analogia": "La puerta lateral sin cerradura no atiende pedidos: el anfitrion toma al cliente del brazo y lo lleva a la puerta principal. Nadie come sin cerradura.",
       "concepto": "En un ALB se agrega un listener en el puerto 80 con una accion de tipo redirect hacia HTTPS en el puerto 443. La documentacion permite redirigir de HTTP a HTTP, de HTTP a HTTPS y de HTTPS a HTTPS, pero no de HTTPS a HTTP. Se hace con una regla del listener; no hace falta tocar la aplicacion ni los destinos.",
+      "tecnico": {
+        "orden": [
+          "Listener HTTP en el puerto 80 → en el ALB.",
+          "Acción redirect → manda a HTTPS en el puerto 443."
+        ],
+        "detalle": [
+          "Se hace con una regla del listener: no tocas la aplicación ni los destinos.",
+          "Se puede HTTP a HTTP, HTTP a HTTPS y HTTPS a HTTPS; no HTTPS a HTTP."
+        ]
+      },
       "clave_examen": "'Force all clients to use HTTPS without changing the application' -> listener HTTP:80 con accion redirect a HTTPS:443.",
       "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/rule-action-types.html"
     },
@@ -88,6 +125,20 @@
       "titulo": "Certificados del listener: ACM, predeterminado y SNI",
       "analogia": "El notario de la ciudad (ACM) emite y renueva el sello de autenticidad que cuelga en la puerta del restaurante. Si el restaurante atiende varias marcas, cada una tiene su sello en la lista y la puerta muestra el que corresponde.",
       "concepto": "Un listener seguro necesita al menos un certificado: el certificado predeterminado. Puedes agregar mas a la lista de certificados y el balanceador usa SNI (Server Name Indication) para elegir el que coincide con el nombre que pide el cliente; el predeterminado se usa solo si el cliente no envia SNI o ningun certificado de la lista coincide. Los certificados pueden venir de AWS Certificate Manager, que se integra con Elastic Load Balancing para renovarlos.",
+      "tecnico": {
+        "orden": [
+          "Certificado predeterminado → un listener seguro necesita al menos uno.",
+          "El cliente pide un nombre → lo envía con SNI (nombre del sitio al que quiere entrar).",
+          "El balanceador elige → el certificado de la lista que coincide con ese nombre."
+        ],
+        "opcional": [
+          "Más certificados en la lista → para varios dominios en el mismo listener.",
+          "AWS Certificate Manager → se integra con Elastic Load Balancing para renovarlos."
+        ],
+        "detalle": [
+          "El predeterminado se usa solo si no llega SNI o ningún certificado de la lista coincide."
+        ]
+      },
       "clave_examen": "'Several domains on one listener' -> varios certificados en la lista del listener (SNI), no un balanceador por dominio.",
       "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/https-listener-certificates.html"
     },
@@ -96,6 +147,21 @@
       "titulo": "Security group del balanceador y de los destinos",
       "analogia": "La puerta tiene su lista de invitados y cada seccion tiene la suya. La lista de la seccion dice: 'solo paso a quien me trae el anfitrion'. Quien conozca la direccion de la seccion no entra solo.",
       "concepto": "El security group del ALB permite el trafico entrante en los puertos de los listeners y la salida hacia los destinos. En los destinos conviene permitir la entrada solo desde el security group del balanceador (referencia de security group, no rangos de IP), tanto en el puerto del listener de la instancia como en el del health check. Asi los clientes no pueden saltarse el balanceador ni su WAF. Un NLB tambien acepta security groups; la documentacion indica que se asocian al crearlo y que, si se crea sin ninguno, no se pueden asociar despues.",
+      "tecnico": {
+        "orden": [
+          "Security group del ALB → entrada en los puertos de los listeners y salida hacia los destinos.",
+          "Security group de los destinos → entrada solo desde el security group del balanceador.",
+          "Puertos → permite el del listener de la instancia y el del health check (revisión de salud)."
+        ],
+        "opcional": [
+          "NLB con security groups → también los acepta, asociados al crearlo."
+        ],
+        "detalle": [
+          "Usa referencia al security group, no rangos de IP.",
+          "Así los clientes no se saltan el balanceador ni su WAF.",
+          "Un NLB creado sin security groups no puede recibirlos después."
+        ]
+      },
       "clave_examen": "'Targets must only accept traffic that comes through the load balancer' -> regla de entrada en el security group del destino con origen el security group del balanceador.",
       "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html"
     },
@@ -104,6 +170,18 @@
       "titulo": "AWS WAF: va en el ALB, no en el NLB",
       "analogia": "El servicio de seguridad de la ciudad revisa en la puerta lo que trae cada visitante. Eso solo se puede hacer en el anfitrion que lee el pedido (ALB); la puerta giratoria (NLB) solo reparte conexiones sin mirar el contenido.",
       "concepto": "AWS WAF inspecciona solicitudes HTTP(S) y se asocia con un web ACL a recursos como un Application Load Balancer, una distribucion de CloudFront o una API REST de API Gateway; un Network Load Balancer no figura entre los recursos regionales de la lista. Si hace falta WAF delante de una aplicacion que hoy esta detras de un NLB, la opcion es poner un ALB (o CloudFront) y asociarle el web ACL.",
+      "tecnico": {
+        "base": [
+          "AWS WAF → revisa solicitudes HTTP(S) con una web ACL (lista de reglas).",
+          "Dónde va → Application Load Balancer, CloudFront o una REST API de API Gateway."
+        ],
+        "opcional": [
+          "Si tu aplicación está detrás de un NLB → pon delante un ALB (o CloudFront) y asóciale la web ACL."
+        ],
+        "detalle": [
+          "Un Network Load Balancer no está en la lista de recursos regionales que admite WAF."
+        ]
+      },
       "clave_examen": "'Block SQL injection / rate limit by IP at the load balancer' -> ALB con web ACL de AWS WAF; un NLB no admite la asociacion.",
       "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html"
     },
@@ -112,6 +190,21 @@
       "titulo": "Logs de acceso y logs de conexion",
       "analogia": "La libreta del anfitrion apunta cada cliente que paso. Se archiva en la bodega de casilleros, pero la bodega tiene que dejar que el anfitrion escriba y solo acepta el sello de cifrado mas sencillo.",
       "concepto": "Los logs de acceso del ALB estan deshabilitados por defecto; al activarlos se entregan a un bucket de S3 que debe tener una bucket policy que de permiso al servicio de Elastic Load Balancing para escribir. La unica cifra del lado del servidor que se admite en ese bucket es SSE-S3 (claves administradas por Amazon S3); un bucket con cifrado por defecto con KMS impide la entrega. Los logs de conexion son otro registro: muestran IP y puerto del cliente, el cifrado y protocolo TLS usados, la latencia del handshake y los detalles del certificado de cliente, y sirven para ver quien aun usa TLS antiguo.",
+      "tecnico": {
+        "base": [
+          "Logs de acceso del ALB → un registro de las solicitudes.",
+          "Logs de conexión → registro aparte: IP y puerto del cliente y datos de la negociación TLS."
+        ],
+        "opcional": [
+          "Activar los logs de acceso → están apagados por defecto; se entregan a un bucket de S3.",
+          "Bucket policy → obligatoria para que Elastic Load Balancing pueda escribir."
+        ],
+        "detalle": [
+          "El bucket solo admite cifrado SSE-S3; con cifrado por defecto KMS no llegan los logs.",
+          "Los de conexión muestran el cifrado y protocolo TLS, la latencia del saludo y el certificado del cliente.",
+          "Sirven para ver quién aún usa TLS antiguo."
+        ]
+      },
       "clave_examen": "'Access logging is enabled but no objects appear in the bucket' -> revisar la bucket policy para ELB y que el cifrado por defecto sea SSE-S3, no SSE-KMS.",
       "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-access-logging.html"
     },
@@ -120,6 +213,21 @@
       "titulo": "Autenticar usuarios en el propio balanceador",
       "analogia": "El anfitrion pide el carnet del club antes de dejar pasar a nadie a ninguna mesa. El club de socios (Cognito) o un club aliado (un proveedor OIDC) comprueba quien eres; las meseras reciben el nombre ya verificado.",
       "concepto": "Una regla de listener puede tener una accion authenticate-cognito (user pool de Amazon Cognito, incluidos IdP sociales o corporativos) o authenticate-oidc (cualquier IdP compatible con OpenID Connect). Ambas solo se admiten en listeners HTTPS. El ALB pasa a los destinos los datos del usuario en encabezados x-amzn-oidc-*; el destino debe verificar la firma de x-amzn-oidc-data y comprobar que el campo signer del encabezado JWT coincide con el ARN del balanceador.",
+      "tecnico": {
+        "orden": [
+          "Listener HTTPS → la autenticación solo se admite ahí.",
+          "Regla con acción de autenticación → el ALB inicia sesión al usuario.",
+          "El ALB pasa los datos → a los destinos, en encabezados x-amzn-oidc-*.",
+          "El destino verifica → la firma de x-amzn-oidc-data y que signer coincida con el ARN del balanceador."
+        ],
+        "opcional": [
+          "authenticate-cognito → user pool de Cognito, incluidos IdP sociales o de la empresa.",
+          "authenticate-oidc → cualquier IdP compatible con OpenID Connect."
+        ],
+        "detalle": [
+          "signer es un campo del encabezado del JWT (token firmado)."
+        ]
+      },
       "clave_examen": "'Authenticate employees against a corporate OIDC provider without changing the application code' -> accion authenticate-oidc en un listener HTTPS.",
       "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html"
     },
@@ -128,6 +236,19 @@
       "titulo": "TLS mutuo: verificar o dejar pasar el certificado del cliente",
       "analogia": "Ademas de mostrar el sello del restaurante, el cliente muestra el suyo. El anfitrion puede revisarlo el mismo (verify) o simplemente copiarlo y entregarselo a la seccion para que lo revise ella (passthrough).",
       "concepto": "Con TLS mutuo en un ALB, el cliente tambien presenta un certificado X.509. En modo verify el balanceador autentica el certificado del cliente al negociar la conexion; en modo passthrough envia la cadena completa de certificados al destino sin verificarla y el destino la verifica. Es la opcion para APIs entre sistemas donde cada cliente debe identificarse con certificado.",
+      "tecnico": {
+        "orden": [
+          "El cliente se conecta → presenta un certificado X.509 (TLS mutuo).",
+          "El ALB lo trata según el modo → verify o passthrough."
+        ],
+        "opcional": [
+          "verify → el balanceador autentica el certificado al negociar la conexión.",
+          "passthrough → envía la cadena de certificados al destino sin verificarla; el destino la verifica."
+        ],
+        "detalle": [
+          "Sirve para APIs entre sistemas donde cada cliente debe identificarse con certificado."
+        ]
+      },
       "clave_examen": "'Only clients that hold a certificate issued by our CA may connect' -> TLS mutuo en el listener del ALB (modo verify) en lugar de validar en cada aplicacion.",
       "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/mutual-authentication.html"
     },
@@ -136,6 +257,20 @@
       "titulo": "Pedidos mal escritos: desync y encabezados invalidos",
       "analogia": "Un pedido escrito de forma ambigua puede colarse a la mesa equivocada. El anfitrion puede rechazar los pedidos dudosos y tachar los encabezados que no cumplen el formato.",
       "concepto": "El ALB tiene el atributo de modo de mitigacion de desincronizacion HTTP (monitor, defensive o strictest; por defecto defensive) para reducir el riesgo de request smuggling. Tambien existe routing.http.drop_invalid_header_fields.enabled: si es true el balanceador elimina los encabezados con nombres no validos en lugar de enviarlos a los destinos; por defecto es false. Son atributos del balanceador, no reglas de WAF.",
+      "tecnico": {
+        "base": [
+          "Modo de mitigación de desync → reduce el riesgo de request smuggling (colar una solicitud en otra).",
+          "Encabezados inválidos → un atributo decide si el balanceador los elimina."
+        ],
+        "opcional": [
+          "Modo desync → monitor, defensive (por defecto) o strictest.",
+          "routing.http.drop_invalid_header_fields.enabled → en true elimina encabezados con nombres no válidos."
+        ],
+        "detalle": [
+          "El valor por defecto del segundo es false: se envían a los destinos.",
+          "Son atributos del balanceador (ALB), no reglas de WAF."
+        ]
+      },
       "clave_examen": "'HTTP request smuggling or malformed headers reaching the targets' -> atributos del ALB (modo de mitigacion y descartar encabezados invalidos), ademas de WAF.",
       "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html"
     }

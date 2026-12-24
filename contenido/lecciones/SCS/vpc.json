@@ -49,6 +49,20 @@
       "titulo": "Security group vs NACL: con estado, sin estado y Deny",
       "analogia": "El portero de cada casa (security group) recuerda a quien dejo salir y solo sabe permitir. La garita de la calle (NACL) lee su lista por numero, se queda con la primera regla que coincide, permite o niega, y revisa la ida y la vuelta por separado.",
       "concepto": "Los security groups son con estado (la respuesta a trafico permitido se permite sin importar las reglas) y solo admiten reglas de permiso, no de denegacion. Las NACL se asocian a subredes, son sin estado (la respuesta se evalua con las reglas de la NACL), cada regla permite o niega, y se evaluan en orden desde el numero mas bajo (de 1 a 32766) hasta la primera coincidencia. Un security group puede referenciar a otro como origen, lo que permite reglas por rol en vez de por IP.",
+      "tecnico": {
+        "base": [
+          "Security group → con estado: la respuesta a lo permitido pasa sola; solo tiene reglas de permiso.",
+          "NACL → se pone en la subred y no tiene estado: la respuesta se revisa con sus reglas.",
+          "Reglas de NACL → cada una permite o niega, en orden desde el número más bajo.",
+          "Primera coincidencia → ahí se detiene la NACL."
+        ],
+        "opcional": [
+          "Referenciar otro security group como origen → reglas por función, no por IP."
+        ],
+        "detalle": [
+          "Los números de regla de una NACL van de 1 a 32766."
+        ]
+      },
       "clave_examen": "'Bloquear una IP concreta' -> NACL (Deny); un security group no puede negar. 'Debe permitir la respuesta' -> la NACL necesita regla de salida; el security group no.",
       "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html"
     },
@@ -57,6 +71,21 @@
       "titulo": "Segmentacion: subredes publicas, privadas y aisladas; norte-sur y este-oeste",
       "analogia": "Las casas con puerta a la calle, las interiores con salida solo por el porton de ida (NAT) y las casas sin ninguna salida fuera del condominio. Y dentro, murallas internas entre patios para frenar el avance de un intruso.",
       "concepto": "El tipo de subred depende del enrutamiento: publica (ruta a un internet gateway), privada (sin ruta directa al internet gateway; necesita un dispositivo NAT para salir) y aislada (sin rutas a destinos fuera de su VPC). El trafico norte-sur cruza el borde de la red; el este-oeste va entre cargas dentro de la red y se segmenta con security groups por rol, NACL y VPCs o subredes separadas. La guia pide disenar la segmentacion segun requisitos de seguridad.",
+      "tecnico": {
+        "base": [
+          "Subred pública → tiene ruta a un internet gateway.",
+          "Subred privada → sin ruta directa a internet; para salir necesita un dispositivo NAT.",
+          "Subred aislada → sin rutas fuera de su VPC.",
+          "Norte-sur → tráfico que cruza el borde de la red.",
+          "Este-oeste → tráfico entre cargas dentro de la red."
+        ],
+        "opcional": [
+          "Segmentar el este-oeste → con security groups por función, NACL y VPCs o subredes separadas."
+        ],
+        "detalle": [
+          "La guía pide diseñar la separación según los requisitos de seguridad."
+        ]
+      },
       "clave_examen": "'Base de datos que nunca debe tener ruta a internet' -> subred aislada o privada; 'limitar el movimiento lateral' -> segmentacion este-oeste.",
       "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html"
     },
@@ -65,6 +94,20 @@
       "titulo": "Endpoints de gateway e interfaz",
       "analogia": "El tunel privado a la bodega de casilleros (S3) y a la pared de casilleros (DynamoDB) va por las senales de las calles internas; el tunel a un servicio especifico (PrivateLink) llega con una puerta propia dentro de tu condominio.",
       "concepto": "Un endpoint de gateway da conectividad a Amazon S3 y DynamoDB sin internet gateway ni NAT, no usa AWS PrivateLink, no tiene cargo adicional y se agrega como destino en las route tables. Los endpoints de interfaz (PrivateLink) crean una interfaz de red en tu subred y el trafico se resuelve por DNS. S3 y DynamoDB soportan ambos tipos. Un endpoint de gateway solo existe en la Region donde se creo. Un proveedor expone su servicio con un endpoint service, que requiere un balanceador de carga.",
+      "tecnico": {
+        "base": [
+          "Endpoint de gateway → llega a S3 y DynamoDB sin internet gateway ni NAT.",
+          "Endpoint de interfaz (PrivateLink) → crea una interfaz de red en tu subred; se resuelve por DNS."
+        ],
+        "opcional": [
+          "Cuál usar → S3 y DynamoDB admiten los dos tipos.",
+          "Endpoint service → así un proveedor expone su servicio; necesita un balanceador de carga."
+        ],
+        "detalle": [
+          "El de gateway no usa PrivateLink, no cuesta extra y se agrega a las route tables.",
+          "Un endpoint de gateway solo existe en la Región donde se creó."
+        ]
+      },
       "clave_examen": "'S3 desde subred privada sin NAT y sin costo adicional' -> endpoint de gateway; 'servicio de otra cuenta o de un tercero' -> endpoint de interfaz (PrivateLink).",
       "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html"
     },
@@ -73,6 +116,19 @@
       "titulo": "Politica de endpoint: quien puede usar el tunel",
       "analogia": "El tunel tiene una garita propia con una lista: que visitantes pueden usarlo y a que bodegas pueden llegar. Si no pones lista, entra cualquiera.",
       "concepto": "Una politica de endpoint es una politica basada en recursos que se adjunta al endpoint para controlar que principales de AWS lo usan para acceder al servicio; no reemplaza ni anula las politicas de identidad ni las del servicio. Debe incluir un elemento Principal. Si no adjuntas una, se aplica la politica por defecto con acceso total, y si el servicio no soporta politicas de endpoint se permite acceso total. Se usa, por ejemplo, para limitar a que buckets se llega desde la VPC.",
+      "tecnico": {
+        "orden": [
+          "Endpoint sin política propia → se aplica la de por defecto: acceso total.",
+          "Política de endpoint → la adjuntas para limitar quién lo usa; debe incluir Principal.",
+          "Las demás políticas → siguen valiendo: la de endpoint no reemplaza las de identidad ni del servicio."
+        ],
+        "opcional": [
+          "Limitar a qué buckets se llega desde la VPC → un uso común."
+        ],
+        "detalle": [
+          "Si el servicio no admite políticas de endpoint → se permite acceso total."
+        ]
+      },
       "clave_examen": "'Evitar que desde la VPC se copien datos a buckets ajenos' -> politica de endpoint que limita los recursos; el default permite todo.",
       "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html"
     },
@@ -81,6 +137,21 @@
       "titulo": "Bucket policy con el endpoint: aws:SourceVpce, aws:SourceVpc y aws:VpcSourceIp",
       "analogia": "La bodega puede decir 'solo recibo gente que llegue por este tunel' o 'solo por tuneles de este condominio'. Pero el numero de calle publico no sirve para identificar a quien llega por el tunel.",
       "concepto": "Una bucket policy puede restringir el acceso a un endpoint con aws:SourceVpce (solo hace falta el ID del endpoint, no el ARN) o a una VPC con aws:SourceVpc (util si hay varios endpoints en la misma VPC). No puedes usar aws:SourceIp en una politica de identidad o de bucket para solicitudes a S3 que pasan por un endpoint de VPC; se usa aws:VpcSourceIp. Una politica Deny con StringNotEquals de aws:SourceVpce bloquea tambien otros accesos, como la consola, y puede dejarte fuera del bucket.",
+      "tecnico": {
+        "base": [
+          "Bucket policy → puede limitar el acceso a un endpoint o a una VPC.",
+          "Por endpoint de VPC → aws:SourceIp no sirve; usa aws:VpcSourceIp."
+        ],
+        "opcional": [
+          "aws:SourceVpce → solo un endpoint; basta su ID, no el ARN.",
+          "aws:SourceVpc → toda una VPC; útil si tiene varios endpoints."
+        ],
+        "detalle": [
+          "Lo de aws:SourceIp vale para políticas de identidad y de bucket.",
+          "Un Deny con StringNotEquals en aws:SourceVpce bloquea otros accesos, como la consola.",
+          "Puedes quedarte fuera del bucket."
+        ]
+      },
       "clave_examen": "'Solo accesible desde la VPC' -> Deny con aws:SourceVpce o aws:SourceVpc; 'aws:SourceIp con el CIDR de la VPC' es la trampa: no funciona por el endpoint.",
       "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies-vpc-endpoint.html"
     },
@@ -89,6 +160,22 @@
       "titulo": "Flow Logs: que registran y como se leen",
       "analogia": "El registro de la garita anota quien paso por cada calle y si lo dejaron pasar o lo rechazaron. No anota lo que ocurre dentro de la casa ni ciertas llamadas del servicio del condominio.",
       "concepto": "VPC Flow Logs publica el trafico IP de las interfaces de red hacia CloudWatch Logs, Amazon S3 o Amazon Data Firehose, y se pueden consultar con Athena. Para leerlos hay que recordar la diferencia de estado: el security group permite la respuesta a trafico permitido, la NACL la evalua con sus reglas; por eso una entrada ACCEPT con una respuesta REJECT apunta a la NACL de salida. No registran, por ejemplo, el trafico a 169.254.169.254 (metadatos), a 169.254.169.123 (hora), DHCP, ARP ni el trafico de activacion de licencias de Windows. Transit Gateway tiene sus propios flow logs, con los mismos destinos.",
+      "tecnico": {
+        "orden": [
+          "Activar VPC Flow Logs → registran el tráfico IP de las interfaces de red.",
+          "Publicar → en CloudWatch Logs, S3 o Amazon Data Firehose.",
+          "Leer → recordando qué tiene estado y qué no."
+        ],
+        "opcional": [
+          "Consultarlos con Athena → con SQL.",
+          "Transit Gateway → tiene sus propios flow logs, con los mismos destinos."
+        ],
+        "detalle": [
+          "ACCEPT en la entrada y REJECT en la respuesta → apunta a la NACL de salida.",
+          "No registran: metadatos (169.254.169.254), hora (169.254.169.123), DHCP ni ARP.",
+          "Tampoco la activación de licencias de Windows."
+        ]
+      },
       "clave_examen": "'ACCEPT en la entrada y REJECT en la salida de la respuesta' -> NACL (sin estado); 'no aparece trafico a los metadatos' -> es una exclusion documentada, no un fallo.",
       "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-limitations.html"
     },
@@ -97,6 +184,20 @@
       "titulo": "Transit Gateway: aislar segmentos con tablas de rutas",
       "analogia": "La rotonda central une muchos condominios, pero cada carril tiene su propio mapa: se decide que condominios aparecen en el mapa de cuales.",
       "concepto": "Un transit gateway enruta entre sus attachments (VPC, VPN, Direct Connect gateway y otros) con tablas de rutas; las rutas se propagan o se agregan como estaticas, y cada attachment se asocia a una tabla. El transit gateway trae una tabla por defecto que es a la vez tabla de asociacion y de propagacion por defecto, con lo que todos los attachments se alcanzan entre si. Para segmentar (por ejemplo produccion y desarrollo sin verse, ambos con acceso a servicios compartidos) se usan tablas separadas con la asociacion y la propagacion controladas. Los flow logs del transit gateway registran el trafico que pasa por el.",
+      "tecnico": {
+        "orden": [
+          "Conectar los attachments → VPC, VPN, Direct Connect gateway y otros, al transit gateway.",
+          "Asociar → cada attachment a una tabla de rutas.",
+          "Rutas → se propagan solas o se agregan como estáticas (a mano)."
+        ],
+        "opcional": [
+          "Tablas separadas → para que producción y desarrollo no se vean y ambos lleguen a lo compartido.",
+          "Flow logs del transit gateway → registran el tráfico que pasa por él."
+        ],
+        "detalle": [
+          "La tabla por defecto es de asociación y propagación → todos se alcanzan entre sí."
+        ]
+      },
       "clave_examen": "'Dos VPC no deben alcanzarse entre si pero ambas llegan a una compartida' -> tablas de rutas separadas del transit gateway, no confiar en la tabla por defecto.",
       "fuente": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html"
     },
@@ -105,6 +206,20 @@
       "titulo": "Encontrar acceso innecesario: Network Access Analyzer e Inspector",
       "analogia": "Una ronda recorre el condominio buscando puertas y pasadizos olvidados, y un inspector avisa que casas se pueden alcanzar desde la entrada.",
       "concepto": "Network Access Analyzer permite entender el acceso de red a los recursos de tus VPC con Network Access Scopes, entre ellos los creados por Amazon (por ejemplo All-IGW-Ingress); evalua las rutas solo dentro de la cuenta y la Region desde la que lo ejecutas. Amazon Inspector genera hallazgos de alcance de red (network reachability) cuando puertos TCP y UDP de instancias EC2 son alcanzables desde los bordes de la VPC, como un internet gateway, un peering o una VPN; solo para EC2 y escanea cada 12 horas una vez activado.",
+      "tecnico": {
+        "base": [
+          "Network Access Analyzer → entiende el acceso de red usando Network Access Scopes (qué buscar).",
+          "Amazon Inspector → avisa si puertos TCP y UDP de EC2 son alcanzables desde los bordes de la VPC."
+        ],
+        "opcional": [
+          "Scopes de Amazon → ya hechos, por ejemplo All-IGW-Ingress."
+        ],
+        "detalle": [
+          "Network Access Analyzer solo mira la cuenta y Región donde lo ejecutas.",
+          "Bordes de la VPC → internet gateway, peering o VPN.",
+          "Ese chequeo de Inspector es solo para EC2 y, una vez activado, escanea cada 12 horas."
+        ]
+      },
       "clave_examen": "'Rutas no deseadas desde internet' -> Network Access Analyzer; 'puertos alcanzables en EC2' -> Inspector (alcance de red); flow logs solo muestran trafico que ya ocurrio.",
       "fuente": "https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/getting-started.html"
     },
@@ -113,6 +228,21 @@
       "titulo": "VPC Block Public Access: un candado central contra internet",
       "analogia": "Un candado del administrador del condominio que cierra los portones hacia la calle para toda la ciudad, con excepciones registradas para las casas que lo necesiten.",
       "concepto": "VPC Block Public Access (BPA) es una funcion centralizada que impide el acceso publico desde internet a los recursos de VPC de toda una cuenta en una Region. Tiene modo bidireccional (bloquea el trafico desde y hacia los internet gateways y egress-only internet gateways) e ingress-only (bloquea el trafico de entrada desde internet pero permite el de NAT gateways y egress-only internet gateways). Se pueden crear exclusiones para una VPC o subred concreta.",
+      "tecnico": {
+        "orden": [
+          "Activar VPC Block Public Access (BPA) → por cuenta y Región.",
+          "Elegir el modo → bidireccional o ingress-only (solo entrada).",
+          "Efecto → impide el acceso público desde internet a los recursos de VPC."
+        ],
+        "opcional": [
+          "Bidireccional → bloquea desde y hacia internet gateways y egress-only internet gateways.",
+          "Ingress-only → bloquea la entrada, pero permite salir por NAT y egress-only internet gateways.",
+          "Exclusiones → dejar fuera del bloqueo una VPC o subred concreta."
+        ],
+        "detalle": [
+          "Es un control central para toda la cuenta en esa Región."
+        ]
+      },
       "clave_examen": "'Garantizar que ninguna VPC de la cuenta sea alcanzable desde internet, aunque alguien cree un internet gateway' -> VPC Block Public Access.",
       "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/security-vpc-bpa.html"
     }

@@ -48,6 +48,19 @@
       "titulo": "OAC: proteger un origen S3 y la clave KMS",
       "analogia": "Solo la franquicia tiene credencial para pedirle a la fabrica; la fabrica rechaza al publico. Si la fabrica guarda los productos en cajas con candado del cerrajero (KMS), la franquicia tambien debe estar autorizada por el cerrajero.",
       "concepto": "Origin access control (OAC) es la forma recomendada de enviar solicitudes autenticadas a un origen S3; OAI es la version anterior, no recomendada. OAC soporta todos los buckets de todas las Regiones, SSE-KMS y solicitudes dinamicas (PUT y DELETE); OAI no. Se autoriza con una bucket policy que permite al principal de servicio cloudfront.amazonaws.com con una condicion AWS:SourceArn de la distribucion. Si los objetos usan SSE-KMS, hay que agregar a la key policy una declaracion para ese mismo principal con kms:Decrypt, kms:Encrypt y kms:GenerateDataKey*, tambien con AWS:SourceArn. Un bucket configurado como sitio web (website endpoint) no puede usar OAC.",
+      "tecnico": {
+        "orden": [
+          "Usar OAC → CloudFront firma sus solicitudes al origen S3.",
+          "Bucket policy → permite a cloudfront.amazonaws.com, con la condición AWS:SourceArn de tu distribución.",
+          "Si hay SSE-KMS → la key policy permite a ese principal kms:Decrypt, kms:Encrypt y kms:GenerateDataKey*."
+        ],
+        "detalle": [
+          "En la key policy también se pone la condición AWS:SourceArn.",
+          "OAI es la versión anterior y no se recomienda; no admite SSE-KMS ni PUT y DELETE.",
+          "OAC admite todos los buckets de todas las Regiones, SSE-KMS y solicitudes dinámicas (PUT y DELETE).",
+          "Un bucket usado como sitio web (website endpoint) no puede usar OAC."
+        ]
+      },
       "clave_examen": "'403 desde CloudFront a un bucket con SSE-KMS y OAC' -> falta la declaracion del principal cloudfront.amazonaws.com en la key policy; OAI no sirve con SSE-KMS.",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html"
     },
@@ -56,6 +69,20 @@
       "titulo": "Proteger un origen ALB: VPC origins, header secreto y prefix list",
       "analogia": "La fabrica puede estar escondida dentro de un barrio privado al que solo la franquicia tiene acceso, o ser visible pero exigir una contrasena que solo la franquicia conoce.",
       "concepto": "Con CloudFront VPC origins se sirve contenido de aplicaciones en subredes privadas, por ejemplo un Application Load Balancer interno, sin exponerlas a internet. Si el ALB es publico, para que solo CloudFront pueda llegar se configura CloudFront para agregar un header HTTP personalizado a las solicitudes al origen y el ALB solo reenvia las que lo traen; el nombre y valor del header deben mantenerse secretos y generarse al azar. Opcionalmente se limita el acceso al origen con la prefix list administrada por AWS para CloudFront.",
+      "tecnico": {
+        "base": [
+          "Origen → tu aplicación detrás de un Application Load Balancer, desde donde CloudFront toma el contenido.",
+          "Objetivo → que solo CloudFront pueda llegar al balanceador, sin que entren directo desde internet."
+        ],
+        "opcional": [
+          "CloudFront VPC origins → usa un ALB interno en subredes privadas, sin exponerlo a internet.",
+          "Si el ALB es público → CloudFront agrega un header HTTP secreto y el ALB solo reenvía las solicitudes que lo traen.",
+          "Prefix list administrada por AWS para CloudFront → lista de sus IP para limitar la entrada."
+        ],
+        "detalle": [
+          "El nombre y el valor del header deben ser secretos y generarse al azar."
+        ]
+      },
       "clave_examen": "'ALB que no debe ser alcanzable desde internet' -> VPC origin con ALB interno; si es publico, header secreto aleatorio y prefix list de CloudFront.",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/restrict-access-to-load-balancer.html"
     },
@@ -64,6 +91,20 @@
       "titulo": "HTTPS forzado y politica de seguridad TLS",
       "analogia": "El contrato de la franquicia dice si atiende por la puerta sin candado y manda al cliente a la puerta con candado, o directamente la rechaza, y cual es el candado minimo aceptable.",
       "concepto": "La viewer protocol policy tiene dos modos para exigir HTTPS: Redirect HTTP to HTTPS (las solicitudes GET y HEAD se redirigen con un 301 a la URL HTTPS) y HTTPS only (si el visor usa HTTP, CloudFront devuelve 403 y no entrega el objeto). La politica de seguridad (security policy) fija el protocolo SSL/TLS minimo y los cifrados que CloudFront usa con los visores; hay politicas desde SSLv3 y TLSv1 hasta TLSv1.2_2021, TLSv1.2_2025 y TLSv1.3_2025. Para un dominio propio se usa un certificado de ACM o uno importado.",
+      "tecnico": {
+        "orden": [
+          "Viewer protocol policy → decide qué pasa cuando el visor (quien visita) usa HTTP.",
+          "Security policy → fija el SSL/TLS mínimo y los cifrados que se usan con los visores.",
+          "Certificado → para tu dominio propio, uno de ACM o uno importado."
+        ],
+        "opcional": [
+          "Redirect HTTP to HTTPS → las solicitudes GET y HEAD se redirigen con un 301 a la URL HTTPS.",
+          "HTTPS only → si el visor usa HTTP, CloudFront devuelve 403 y no entrega el objeto."
+        ],
+        "detalle": [
+          "Hay políticas desde SSLv3 y TLSv1 hasta TLSv1.2_2021, TLSv1.2_2025 y TLSv1.3_2025."
+        ]
+      },
       "clave_examen": "'Rechazar HTTP' -> HTTPS only; 'convertir HTTP en HTTPS' -> Redirect; 'desactivar TLS antiguos' -> subir la politica de seguridad minima.",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-https-viewers-to-cloudfront.html"
     },
@@ -72,6 +113,20 @@
       "titulo": "Headers de seguridad con una politica de headers de respuesta",
       "analogia": "La franquicia sella cada producto con etiquetas de seguridad antes de entregarlo, sin pedirle nada a la fabrica.",
       "concepto": "CloudFront puede agregar o quitar headers de respuesta HTTP mediante una politica de headers de respuesta: Access-Control-Allow-Origin y otros headers CORS, headers de seguridad comunes como Strict-Transport-Security, Content-Security-Policy y X-Frame-Options, headers de control de cache y Server-Timing. Es la opcion sin codigo y sin cambiar la aplicacion. El CORS del bucket de S3 es una configuracion distinta del bucket.",
+      "tecnico": {
+        "orden": [
+          "Crear una política de headers de respuesta → dice qué headers (encabezados HTTP) agregar o quitar.",
+          "CloudFront los aplica a la respuesta → sin código y sin cambiar tu aplicación."
+        ],
+        "opcional": [
+          "CORS → Access-Control-Allow-Origin y otros, que permiten que otra página web use el contenido.",
+          "De seguridad → Strict-Transport-Security, Content-Security-Policy y X-Frame-Options.",
+          "Otros → control de caché y Server-Timing."
+        ],
+        "detalle": [
+          "El CORS del bucket de S3 es otra configuración, aparte, del bucket."
+        ]
+      },
       "clave_examen": "'Agregar HSTS y CSP a todas las respuestas sin modificar la aplicacion' -> politica de headers de respuesta de CloudFront, no Lambda@Edge.",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/modifying-response-headers.html"
     },
@@ -80,6 +135,21 @@
       "titulo": "URLs y cookies firmadas: contenido privado",
       "analogia": "El cupon sirve para un solo producto; el brazalete abre toda el area de socios. Quien firma los cupones y brazaletes es un grupo de llaves de confianza, no el dueno del edificio.",
       "concepto": "Para servir contenido privado se exige que los usuarios usen URLs firmadas o cookies firmadas, y se recomienda exigir ademas que usen URLs de CloudFront y no las del origen, para que no se salten las restricciones. El firmante (signer) puede ser un trusted key group o una cuenta de AWS con un par de llaves de CloudFront; se recomienda el key group porque no obliga a usar el usuario root de la cuenta y se administra por API, lo que permite automatizar la creacion y rotacion de llaves.",
+      "tecnico": {
+        "orden": [
+          "Elegir el firmante (signer) → quien puede crear permisos de acceso.",
+          "Entregar al usuario → una URL firmada o una cookie firmada.",
+          "Exigirlas → CloudFront solo da contenido privado con ellas."
+        ],
+        "opcional": [
+          "Trusted key group → firmante recomendado: se administra por API y no usa el usuario root.",
+          "Cuenta de AWS con llaves de CloudFront → la otra forma de firmar.",
+          "Exigir URLs de CloudFront → para que no se salten las reglas yendo directo al origen."
+        ],
+        "detalle": [
+          "Con key group puedes automatizar la creación y rotación de llaves."
+        ]
+      },
       "clave_examen": "'Muchos archivos con una sola autorizacion' -> cookie firmada; 'un solo archivo' -> URL firmada; 'firmante recomendado' -> trusted key group (no root).",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-trusted-signers.html"
     },
@@ -88,6 +158,21 @@
       "titulo": "Restriccion geografica",
       "analogia": "La franquicia mantiene una lista de paises donde si puede vender y otra de paises vetados; si el cliente viene de un pais vetado, le dice 'prohibido'.",
       "concepto": "Las restricciones geograficas de CloudFront funcionan a nivel de pais para todos los archivos de una distribucion, con una lista de permitidos o de bloqueados; un visor en un pais restringido recibe un 403. CloudFront ubica al usuario con una base de datos de terceros cuya precision varia segun la Region. Para restringir un subconjunto de archivos o con mas granularidad que el pais se usa un servicio de geolocalizacion de terceros, y en AWS WAF hay una declaracion de coincidencia geografica.",
+      "tecnico": {
+        "orden": [
+          "CloudFront ubica al visor → con una base de datos de terceros; su precisión varía según la Región.",
+          "Compara con tu lista → de países permitidos o bloqueados.",
+          "País restringido → recibe un 403 (acceso denegado)."
+        ],
+        "opcional": [
+          "Lista de permitidos o de bloqueados → la eliges tú, para toda la distribución.",
+          "Servicio de geolocalización de terceros → para algunos archivos o algo más fino que el país.",
+          "AWS WAF → tiene una declaración de coincidencia geográfica."
+        ],
+        "detalle": [
+          "La restricción de CloudFront es por país y vale para todos los archivos de la distribución."
+        ]
+      },
       "clave_examen": "'Bloquear paises para toda la distribucion' -> restriccion geografica de CloudFront (403); 'solo ciertas rutas o granularidad menor' -> WAF o servicio de terceros.",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/georestrictions.html"
     },
@@ -96,6 +181,19 @@
       "titulo": "WAF y Shield en el borde",
       "analogia": "En cada franquicia se pone al guardia que lee los pedidos (WAF) y detras la barrera anti-multitudes (Shield), antes de que nada llegue a la fabrica.",
       "concepto": "Puedes proteger distribuciones de CloudFront con AWS WAF, incluso con la proteccion de un clic que crea una web ACL con reglas contra amenazas web comunes y la asocia a la distribucion. Shield Advanced protege distribuciones de CloudFront. Las reglas de WAF (incluidas las de bots) no deben bloquear la ruta /.well-known/pki-validation/, porque puede impedir la validacion del certificado.",
+      "tecnico": {
+        "base": [
+          "AWS WAF → protege distribuciones de CloudFront revisando las solicitudes web.",
+          "Shield Advanced → también protege distribuciones de CloudFront."
+        ],
+        "opcional": [
+          "Protección de un clic → crea una web ACL contra amenazas comunes y la asocia a la distribución."
+        ],
+        "detalle": [
+          "No bloquees la ruta /.well-known/pki-validation/ → puede impedir validar el certificado.",
+          "Eso vale para todas las reglas de WAF, incluidas las de bots."
+        ]
+      },
       "clave_examen": "'Proteger la aplicacion en el borde, antes del origen' -> WAF y Shield en CloudFront; si la validacion de un certificado falla, revisa que WAF no bloquee /.well-known/pki-validation/.",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/distribution-web-awswaf.html"
     },
@@ -104,6 +202,22 @@
       "titulo": "Logs de CloudFront y de Route 53",
       "analogia": "Cada franquicia anota quien pidio que, y la guia telefonica anota que nombres le preguntaron, pero solo las preguntas que le llegaron de verdad.",
       "concepto": "El standard logging (v2) de CloudFront envia los logs de acceso a CloudWatch Logs, Amazon Data Firehose o Amazon S3, permite elegir los campos y configurar entrega entre cuentas. Los query logs de Route 53 de una zona alojada se publican en un grupo de CloudWatch Logs que debe estar en US East (N. Virginia), y Route 53 necesita permiso para escribir (politica de recursos). Solo registran consultas que los resolvers envian a Route 53: si un resolver tiene la respuesta en cache, no hay consulta que registrar hasta que venza el TTL.",
+      "tecnico": {
+        "base": [
+          "CloudFront standard logging (v2) → envía los logs de acceso.",
+          "Query logs de Route 53 → registran consultas DNS de una zona alojada (tu dominio)."
+        ],
+        "opcional": [
+          "Destino de CloudFront → CloudWatch Logs, Amazon Data Firehose o S3; eliges campos.",
+          "Entrega entre cuentas → se puede configurar en CloudFront.",
+          "Query logs → se publican en un grupo de CloudWatch Logs."
+        ],
+        "detalle": [
+          "Ese grupo debe estar en US East (N. Virginia).",
+          "Route 53 necesita permiso para escribir (política de recursos).",
+          "Si un resolver tiene la respuesta en caché, no hay nada que registrar hasta que venza el TTL."
+        ]
+      },
       "clave_examen": "'Faltan logs de consultas DNS' -> grupo de logs fuera de us-east-1, falta el permiso de Route 53, o la respuesta estaba en cache.",
       "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/query-logs.html"
     },
@@ -112,6 +226,21 @@
       "titulo": "DNSSEC en Route 53",
       "analogia": "Cada respuesta de la guia telefonica lleva un sello criptografico para que quien la lea sepa que no se la cambiaron en el camino.",
       "concepto": "DNSSEC permite a los resolvers validar que una respuesta DNS vino de Route 53 y no fue alterada. Solo es compatible con zonas alojadas publicas, no con privadas. La clave de firma de clave (KSK) se basa en una clave asimetrica administrada por el cliente en AWS KMS que tu posees y rotas; Route 53 administra la clave de firma de zona (ZSK). Al activarlo, Route 53 limita el TTL a una semana. AWS recomienda alarmas de CloudWatch para DNSSECInternalFailure y DNSSECKeySigningKeysNeedingAction.",
+      "tecnico": {
+        "orden": [
+          "Zona alojada pública → DNSSEC no funciona en zonas privadas.",
+          "KSK (llave que firma otra llave) → usa una llave asimétrica de KMS tuya, que tú posees y rotas.",
+          "ZSK (llave que firma la zona) → la administra Route 53.",
+          "El resolver valida → la respuesta vino de Route 53 y no fue alterada."
+        ],
+        "opcional": [
+          "Alarmas de CloudWatch → DNSSECInternalFailure y DNSSECKeySigningKeysNeedingAction."
+        ],
+        "detalle": [
+          "Al activarlo, Route 53 limita el TTL (tiempo en caché) a una semana.",
+          "AWS recomienda esas alarmas."
+        ]
+      },
       "clave_examen": "'Evitar la suplantacion de respuestas DNS de un dominio publico' -> DNSSEC con KSK en KMS asimetrica; zona privada no aplica.",
       "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-configuring-dnssec.html"
     }

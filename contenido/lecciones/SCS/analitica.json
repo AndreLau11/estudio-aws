@@ -48,6 +48,18 @@
       "titulo": "El problema: normalizar y correlacionar registros de muchas fuentes",
       "analogia": "La planta recibe piezas de muchas lineas (cuentas, Regiones, servicios), cada una en su formato. Antes de poder buscar un patron entre ellas hay que reacomodarlas a un formato comun y juntarlas en una sola bodega.",
       "concepto": "La guia de SCS-C03 pide determinar y configurar herramientas para normalizar, analizar y correlacionar logs (por ejemplo Amazon OpenSearch Service, AWS Lambda y Amazon Managed Grafana), usar un data lake de seguridad (Security Lake), analizar logs con CloudWatch Logs Insights y Athena y elegir fuentes de logs de red segun el diseno de red y las amenazas. La decision tipica: centralizar y normalizar con Security Lake; consultar con Athena; buscar, correlacionar y alertar con OpenSearch; visualizar con Managed Grafana.",
+      "tecnico": {
+        "orden": [
+          "Centralizar y normalizar (poner todo en un mismo formato) → Security Lake.",
+          "Consultar los logs → Athena (consultas SQL sobre archivos en S3).",
+          "Buscar, correlacionar (unir pistas) y alertar → Amazon OpenSearch Service.",
+          "Visualizar en tableros → Amazon Managed Grafana."
+        ],
+        "detalle": [
+          "La guía SCS-C03 también cita AWS Lambda para normalizar y CloudWatch Logs Insights para analizar.",
+          "Fuentes de logs de red → se eligen según el diseño de la red y las amenazas."
+        ]
+      },
       "clave_examen": "'Correlate events from several accounts and sources' -> primero centralizar y normalizar (Security Lake / OCSF), despues consultar.",
       "fuente": "https://docs.aws.amazon.com/aws-certification/latest/security-specialty-03/security-specialty-03-domain1.html"
     },
@@ -56,6 +68,20 @@
       "titulo": "Amazon Security Lake: la bodega de seguridad de la planta",
       "analogia": "Es una bodega de casilleros (S3) en tu propia cuenta donde llegan, ya reacomodadas a un formato comun y ordenadas por pasillos, las piezas de seguridad de toda la planta. La bodega es tuya: tu decides cuanto tiempo se guarda cada pieza.",
       "concepto": "Amazon Security Lake es un servicio administrado de data lake de seguridad que centraliza datos de seguridad de entornos de AWS, proveedores SaaS, entornos on-premises y fuentes de terceros en un data lake almacenado en tu cuenta, respaldado por buckets de S3 de los que conservas la propiedad. Automatiza la recopilacion de logs y eventos de servicios integrados y ayuda a administrar el ciclo de vida con retencion y replicacion personalizables. Convierte los datos al formato Apache Parquet y a un esquema abierto estandar, el Open Cybersecurity Schema Framework (OCSF).",
+      "tecnico": {
+        "orden": [
+          "Recoger → datos de AWS, de proveedores SaaS, de on-premises (tus servidores) y de terceros.",
+          "Guardar → en un data lake (gran almacén de datos) en buckets de S3 de tu cuenta.",
+          "Convertir → a Apache Parquet (formato en columnas) y a OCSF (un esquema de seguridad común y abierto)."
+        ],
+        "opcional": [
+          "Retención y replicación → las personalizas para manejar el ciclo de vida de los datos."
+        ],
+        "detalle": [
+          "Automatiza la recopilación de logs y eventos de los servicios integrados.",
+          "Conservas la propiedad de los buckets."
+        ]
+      },
       "clave_examen": "'Normalize security data from many sources in a standard open schema, kept in our own account' -> Security Lake con OCSF.",
       "fuente": "https://docs.aws.amazon.com/security-lake/latest/userguide/what-is-security-lake.html"
     },
@@ -64,6 +90,24 @@
       "titulo": "Fuentes nativas de Security Lake y OCSF",
       "analogia": "Algunas lineas ya estan conectadas a la bodega: basta pedirlas y sus piezas llegan solas, sin tener que configurar la linea de nuevo. Las lineas de otros fabricantes deben entregar sus piezas ya en el formato comun.",
       "concepto": "Security Lake recopila de forma nativa: eventos de gestion y de datos de CloudTrail (S3 y Lambda), logs de auditoria de Amazon EKS, logs de consultas del resolvedor de Route 53, hallazgos de Security Hub CSPM, VPC Flow Logs y logs de AWS WAF (WAFv2). Los transforma a OCSF. Al agregar una de estas fuentes no hace falta configurar por separado el registro en esos servicios, salvo los eventos de gestion de CloudTrail. Las fuentes personalizadas de terceros deben convertir sus logs y eventos a OCSF y cumplir los requisitos de la fuente (particionado, formato Parquet y tamano y tasa de objetos).",
+      "tecnico": {
+        "orden": [
+          "Agregar la fuente → eliges cuáles quieres recoger.",
+          "Recogida → no hace falta configurar aparte el registro en ese servicio.",
+          "Transformación → Security Lake convierte los datos a OCSF."
+        ],
+        "opcional": [
+          "CloudTrail → eventos de gestión y de datos (S3 y Lambda).",
+          "Amazon EKS y Route 53 → logs de auditoría de EKS y consultas DNS del resolvedor.",
+          "Security Hub CSPM → sus hallazgos.",
+          "VPC Flow Logs y AWS WAF (WAFv2) → tráfico de red y logs del firewall web.",
+          "Fuente personalizada de terceros → tú debes entregar sus logs ya en OCSF."
+        ],
+        "detalle": [
+          "Excepción → los eventos de gestión de CloudTrail sí se configuran aparte.",
+          "Fuente personalizada → además, datos particionados, en Parquet y con el tamaño y ritmo de objetos pedidos."
+        ]
+      },
       "clave_examen": "'Add VPC Flow Logs and Route 53 Resolver logs to the data lake with minimal effort' -> agregarlos como fuentes nativas de Security Lake; las de terceros deben entregar OCSF.",
       "fuente": "https://docs.aws.amazon.com/security-lake/latest/userguide/internal-sources.html"
     },
@@ -72,6 +116,22 @@
       "titulo": "Varias cuentas y Regiones: administrador delegado y Regiones de consolidacion",
       "analogia": "La oficina matriz del holding designa a una empresa del grupo para administrar la bodega de seguridad en nombre de todas. Cada Region tiene su propia bodega, y se puede nombrar una Region de consolidacion que junte lo de varias.",
       "concepto": "Para integrar Security Lake con Organizations, la cuenta de administracion debe designar una cuenta de administrador delegado de Security Lake. Ese administrador puede habilitar Security Lake y configurar ajustes para cuentas miembro, recopilar logs y eventos de la organizacion en todas las Regiones donde este habilitado el servicio, configurarlo para recopilar automaticamente los datos de cuentas nuevas y conceder permisos a suscriptores sobre datos de cuentas miembro. Por cada Region los datos se guardan en un bucket de S3 distinto, con configuraciones propias (fuentes, retencion), y se pueden definir Regiones de consolidacion (rollup).",
+      "tecnico": {
+        "orden": [
+          "Cuenta de administración de Organizations → designa al administrador delegado de Security Lake.",
+          "Administrador delegado → habilita Security Lake y configura las cuentas miembro.",
+          "Datos → se guardan en un bucket de S3 distinto por cada Región."
+        ],
+        "opcional": [
+          "Recogida de la organización → logs de todas las Regiones donde el servicio está habilitado.",
+          "Cuentas nuevas → recoger sus datos de forma automática.",
+          "Regiones de consolidación (rollup) → juntar en una Región los datos de otras.",
+          "Suscriptores → dar permiso sobre datos de las cuentas miembro."
+        ],
+        "detalle": [
+          "El bucket de cada Región tiene su propia configuración: fuentes y retención."
+        ]
+      },
       "clave_examen": "'Collect data from all accounts without using the management account for operations' -> administrador delegado de Security Lake; 'consolidate Regions' -> Region de consolidacion.",
       "fuente": "https://docs.aws.amazon.com/security-lake/latest/userguide/multi-account-management.html"
     },
@@ -80,6 +140,21 @@
       "titulo": "Suscriptores: acceso a datos o acceso de consulta, por fuente",
       "analogia": "A cada socio se le abre solo la linea que necesita. A unos se les avisa cuando llega una pieza nueva (acceso a datos); a otros se les deja revisar la bodega con la lupa (acceso de consulta).",
       "concepto": "Un suscriptor de Security Lake consume logs y eventos. Para controlar costos y aplicar el minimo privilegio, el acceso se concede por fuente. Hay dos tipos: acceso a datos (el suscriptor recibe aviso de objetos nuevos en cuanto se escriben en S3, por defecto mediante un endpoint HTTPS que proporciona, o sondeando una cola de SQS) y acceso de consulta (el suscriptor consulta directamente las tablas de AWS Lake Formation del bucket con servicios como Athena, y tambien Redshift Spectrum o Spark SQL). Un suscriptor solo accede a los datos de la Region elegida al crearlo.",
+      "tecnico": {
+        "base": [
+          "Suscriptor → quien consume los logs y eventos de Security Lake.",
+          "Permiso por fuente → solo recibe las fuentes que le das: menos costo y mínimo privilegio.",
+          "Región → solo accede a los datos de la Región elegida al crearlo."
+        ],
+        "opcional": [
+          "Acceso a datos → recibe aviso de cada objeto nuevo en S3, en cuanto se escribe.",
+          "Acceso de consulta → consulta directamente las tablas de AWS Lake Formation del bucket."
+        ],
+        "detalle": [
+          "Acceso a datos → aviso por defecto a un endpoint HTTPS que da el suscriptor, o él sondea una cola SQS.",
+          "Acceso de consulta → con Athena, Redshift Spectrum o Spark SQL."
+        ]
+      },
       "clave_examen": "'Third-party SIEM must be notified of new CloudTrail data' -> suscriptor con acceso a datos limitado a esa fuente; 'analysts query with SQL' -> acceso de consulta (Athena/Lake Formation).",
       "fuente": "https://docs.aws.amazon.com/security-lake/latest/userguide/subscriber-management.html"
     },
@@ -88,6 +163,23 @@
       "titulo": "Athena sobre logs de CloudTrail",
       "analogia": "La lupa revisa los libros de actas guardados en la bodega sin moverlos. Si no se ordenan por pasillos (particiones), la lupa recorre toda la bodega y tarda mas y cuesta mas.",
       "concepto": "CloudTrail guarda en S3 archivos de log cifrados y Athena permite consultarlos con SQL creando tablas con la ubicacion de los archivos. Se puede crear la tabla desde la consola de CloudTrail o manualmente en Athena, con particionado manual, para un trail de organizacion o con proyeccion de particiones (partition projection), que calcula los valores y ubicaciones de las particiones con propiedades de la tabla para acelerar las consultas y automatizar su administracion. La documentacion de Athena menciona CloudTrail Lake como alternativa para consultas SQL entre cuentas, Regiones y fechas, sin Athena. Vigencia: CloudTrail Lake ya no acepta clientes nuevos desde el 31 de mayo de 2026, pero sigue en la guia de SCS-C03.",
+      "tecnico": {
+        "orden": [
+          "CloudTrail guarda → archivos de log cifrados en S3.",
+          "Creas una tabla en Athena → apunta a la ubicación de esos archivos.",
+          "Consultas → con SQL."
+        ],
+        "opcional": [
+          "Cómo crear la tabla → desde la consola de CloudTrail o a mano en Athena.",
+          "Particionado manual → divides los datos en partes para leer menos.",
+          "Partition projection → Athena calcula las particiones sola: consultas más rápidas y menos tarea.",
+          "Trail de organización → tabla para consultar los logs de ese trail."
+        ],
+        "detalle": [
+          "CloudTrail Lake → otra forma de usar SQL entre cuentas, Regiones y fechas, sin Athena.",
+          "Desde el 31 de mayo de 2026 → CloudTrail Lake no acepta clientes nuevos; sigue en la guía SCS-C03."
+        ]
+      },
       "clave_examen": "'Query months of organization-trail logs efficiently with SQL' -> tabla de Athena con particiones (proyeccion de particiones) y filtros sobre las columnas de particion.",
       "fuente": "https://docs.aws.amazon.com/athena/latest/ug/cloudtrail-logs.html"
     },
@@ -96,6 +188,22 @@
       "titulo": "Athena sobre VPC Flow Logs",
       "analogia": "El registro de la garita de cada calle (flow logs, modulo vpc) se archiva en la bodega y la lupa lo consulta para ver patrones y amenazas. Hay un atajo que arma sola la lupa, la tabla y las preguntas listas.",
       "concepto": "Los flow logs de una VPC se pueden consultar con Athena para analizar patrones de trafico e identificar amenazas y riesgos. Hay dos opciones: usar la integracion de Athena en la consola de VPC, que genera una plantilla de CloudFormation que crea una base de datos, un workgroup y una tabla de flow logs con particionado, junto con consultas predefinidas, o crear la tabla manualmente. Primero hay que habilitar los flow logs con destino S3; se crean en formato GZIP, que Athena consulta directamente, y se puede usar un formato personalizado con los campos deseados.",
+      "tecnico": {
+        "orden": [
+          "Habilitar los flow logs de la VPC → con destino S3.",
+          "Crear la tabla en Athena → apunta a esos archivos.",
+          "Consultar → ver patrones de tráfico e identificar amenazas y riesgos."
+        ],
+        "opcional": [
+          "Integración de la consola de VPC → genera una plantilla de CloudFormation que lo arma por ti.",
+          "La plantilla crea → base de datos, workgroup (grupo de trabajo), tabla particionada y consultas listas.",
+          "Tabla manual → la creas tú en Athena.",
+          "Formato personalizado → eliges qué campos guardar."
+        ],
+        "detalle": [
+          "Los flow logs en S3 quedan comprimidos en GZIP y Athena los lee directo."
+        ]
+      },
       "clave_examen": "'Query VPC flow logs in S3 with the least effort' -> integracion de Athena de la consola de VPC (plantilla de CloudFormation con tabla particionada y consultas predefinidas).",
       "fuente": "https://docs.aws.amazon.com/athena/latest/ug/vpc-flow-logs.html"
     },
@@ -104,6 +212,23 @@
       "titulo": "OpenSearch como SIEM ligero y su propia seguridad",
       "analogia": "El buscador de la planta indexa registros para encontrar cualquiera al instante y mostrarlo en un tablero. Como contiene piezas sensibles, el propio buscador tambien debe tener llaves por seccion y un libro de quien entro.",
       "concepto": "Amazon OpenSearch Service es un servicio administrado para desplegar, operar y escalar clusteres de OpenSearch, un motor de busqueda y analitica para analisis de logs, monitoreo de aplicaciones en tiempo real y analisis de clics. Security Analytics es una solucion de OpenSearch que da visibilidad de la infraestructura, monitorea actividad anomala, detecta amenazas en tiempo real y genera alertas hacia destinos preconfigurados, a partir de logs de eventos de seguridad existentes. Entre sus funciones de seguridad: cifrado de datos en reposo y entre nodos, autenticacion de OpenSearch Dashboards con Cognito, HTTP basico o SAML, seguridad a nivel de indice, documento y campo, y logs de auditoria.",
+      "tecnico": {
+        "orden": [
+          "Desplegar un clúster (grupo de servidores) → OpenSearch Service lo administra y lo escala.",
+          "Analizar → logs, aplicaciones en tiempo real y análisis de clics."
+        ],
+        "opcional": [
+          "Security Analytics → vigila actividad anómala, detecta amenazas en tiempo real y genera alertas.",
+          "Cifrado → de los datos en reposo y entre nodos (los servidores del clúster).",
+          "Entrar a OpenSearch Dashboards → con Cognito, HTTP básico o SAML.",
+          "Seguridad fina → permisos por índice (tabla), documento y campo.",
+          "Logs de auditoría → registran la actividad."
+        ],
+        "detalle": [
+          "Security Analytics parte de logs de eventos de seguridad que ya existen.",
+          "Las alertas van a destinos configurados de antemano."
+        ]
+      },
       "clave_examen": "'Search and correlate logs with dashboards and alerts' -> OpenSearch; 'analysts must see only some indices or fields' -> seguridad granular (nivel de indice, documento o campo).",
       "fuente": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/security-analytics.html"
     },
@@ -112,6 +237,18 @@
       "titulo": "Normalizar con Lambda y visualizar con Managed Grafana",
       "analogia": "Cuando una linea entrega piezas en un formato raro, un viaje en taxi (funcion Lambda, modulo lambda) las reacomoda al formato comun antes de entrar a la bodega. Despues, la pared de pantallas junta las lecturas de varias fuentes.",
       "concepto": "La guia cita AWS Lambda como herramienta para normalizar, analizar y correlacionar logs, y Amazon Managed Grafana para visualizar. Managed Grafana es un servicio de visualizacion de datos administrado para consultar, correlacionar y visualizar metricas, logs y trazas de varias fuentes, con espacios de trabajo (workspaces) logicamente aislados. Un patron habitual: una funcion Lambda transforma eventos de una fuente de terceros al esquema comun (OCSF si van a Security Lake) y Grafana o OpenSearch Dashboards los muestran.",
+      "tecnico": {
+        "orden": [
+          "Fuente de terceros → entrega sus eventos.",
+          "AWS Lambda (código sin servidor) → los transforma al esquema común; OCSF si van a Security Lake.",
+          "Grafana o OpenSearch Dashboards → muestran los datos en tableros."
+        ],
+        "detalle": [
+          "Managed Grafana → consulta, correlaciona y muestra métricas, logs y trazas de varias fuentes.",
+          "Sus espacios de trabajo (workspaces) están aislados de forma lógica.",
+          "La guía cita Lambda para normalizar, analizar y correlacionar logs, y Managed Grafana para visualizar."
+        ]
+      },
       "clave_examen": "Logs de una fuente propia que no son OCSF -> transformar (Lambda) antes de enviarlos a Security Lake como fuente personalizada.",
       "fuente": "https://docs.aws.amazon.com/grafana/latest/userguide/what-is-Amazon-Managed-Service-Grafana.html"
     }

@@ -74,6 +74,22 @@
       "titulo": "RPO y RTO desde la seguridad, estrategias de DR y plano de datos",
       "analogia": "En el plan de la familia, el RPO es cuánto de lo último puedes perder desde la última foto y el RTO es cuánto tardas en volver a vivir normal. Pero si un ladrón raya las fotos y la fotocopiadora las copia al instante a la otra ciudad, la copia nueva también sale rayada. El plan puede ser: fotos en otra ciudad y reconstruir desde cero (Backup and restore), casa de respaldo con solo el piloto encendido (Pilot light), casa amueblada en pequeño (Warm standby) o dos casas habitadas (Multi-site active/active); y en el incendio conviene usar la llave que ya tienes en la mano, no pedirle un trámite al administrador del edificio.",
       "concepto": "La replicación continua da el RPO más bajo (casi cero), pero puede no proteger contra corrupción de datos ni contra la eliminación no autorizada, porque propaga el cambio; por eso la estrategia debe incluir además copias de punto en el tiempo para elegir un punto previo al daño (las credenciales comprometidas también son parte del plan de DR). AWS agrupa las estrategias en Backup and restore, Pilot light, Warm standby y Multi-site active/active; menos RTO/RPO implica más costo y complejidad. El failover debe usar solo operaciones del plano de datos, porque suelen tener metas de disponibilidad más altas que el plano de control.",
+      "tecnico": {
+        "base": [
+          "RPO y RTO → cuántos datos puedes perder y cuánto puedes tardar en volver.",
+          "Replicación continua → el RPO más bajo (casi cero), pero copia también el daño o el borrado.",
+          "Copias de punto en el tiempo → te dejan elegir un momento anterior al daño.",
+          "Failover (pasar al respaldo) → usa solo operaciones del plano de datos (el uso diario del servicio)."
+        ],
+        "opcional": [
+          "Estrategias de DR → Backup and restore, Pilot light, Warm standby o Multi-site active/active."
+        ],
+        "detalle": [
+          "Menos RTO/RPO implica más costo y complejidad.",
+          "Las credenciales comprometidas también son parte del plan de DR.",
+          "El plano de datos suele tener metas de disponibilidad más altas que el de control (configurar)."
+        ]
+      },
       "clave_examen": "'Borrado malicioso' o 'datos corrompidos' + RPO bajo -> replicación continua MÁS backups de punto en el tiempo; un failover que depende de llamadas de configuración (plano de control) puede fallar en el desastre.",
       "fuente": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
     },
@@ -82,6 +98,22 @@
       "titulo": "AWS Backup Vault Lock: gobernanza vs cumplimiento",
       "analogia": "El candado de la bóveda de fotos hace que nadie pueda borrarlas ni acortar su tiempo de guarda antes de la fecha. Hay dos candados: uno que el administrador del edificio puede quitar con su llave maestra (gobernanza) y otro que, pasado un plazo de prueba, ni el dueño ni el edificio pueden quitar (cumplimiento).",
       "concepto": "AWS Backup Vault Lock da una configuración WORM (write-once, read-many) a los backups de una bóveda y una capa extra contra borrados accidentales o maliciosos; AWS Backup niega a cualquier usuario, incluido el root, borrar un backup o cambiar su ciclo de vida dentro de una bóveda bloqueada. En modo Governance, usuarios con permisos IAM suficientes pueden quitar el bloqueo. En modo Compliance hay una grace time de al menos 3 días (72 horas) durante la cual aún puedes quitarlo; pasada esa ventana, la bóveda y su bloqueo son inmutables y no los puede cambiar ni borrar ningún usuario ni AWS. En la API, si se incluye ChangeableForDays el bloqueo es de modo Compliance. No tiene cargo adicional; se pagan el almacenamiento y la retención.",
+      "tecnico": {
+        "orden": [
+          "Poner Vault Lock a la bóveda → WORM: se escribe una vez y se lee muchas.",
+          "Desde entonces → nadie, ni el root, puede borrar un backup ni cambiar su ciclo de vida.",
+          "Elegir el modo → Governance o Compliance."
+        ],
+        "opcional": [
+          "Governance → con permisos IAM suficientes se puede quitar el bloqueo.",
+          "Compliance → en la API, se elige al incluir ChangeableForDays."
+        ],
+        "detalle": [
+          "Compliance tiene grace time de al menos 3 días (72 horas); ahí aún puedes quitarlo.",
+          "Pasada la ventana → bóveda y bloqueo son inmutables: nadie los cambia ni borra, ni AWS.",
+          "No tiene cargo adicional; se pagan el almacenamiento y la retención."
+        ]
+      },
       "clave_examen": "'Ni siquiera el usuario root ni un atacante con permisos de administrador pueden borrar los backups' -> Vault Lock en modo Compliance; Governance se puede quitar con permisos IAM. Cuidado con retención 'Always' en una bóveda Compliance: queda para siempre.",
       "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html"
     },
@@ -90,6 +122,25 @@
       "titulo": "Logically air-gapped vault: bóveda aislada de tu cuenta",
       "analogia": "Es una bóveda de fotos con el candado de cumplimiento ya puesto de fábrica, guardada en un edificio que no es el tuyo, de modo que un intruso que se adueña de tu casa no la encuentra entre tus cosas. Si hace falta, se puede prestar el acceso a otra casa para recuperar rápido.",
       "concepto": "Una logically air-gapped vault es un tipo de bóveda de AWS Backup que trae Vault Lock en modo Compliance y se cifra por defecto con una AWS owned key (o, opcionalmente, con una customer managed key de KMS). Guarda sus backups en una cuenta propiedad del servicio AWS Backup (por eso CloudTrail los muestra como compartidos fuera de la organización). Se puede compartir con otras cuentas (incluso de otras organizaciones) mediante AWS RAM o Multi-party approval, para restaurar desde otra cuenta. Puede almacenar backups primarios o copias de una bóveda estándar; AWS recomienda además copias entre Regiones. Al restaurar una instancia de RDS desde una bóveda compartida cifrada con una customer managed key, la key policy debe permitir al rol de restauración y al rol vinculado al servicio de AWS Backup.",
+      "tecnico": {
+        "base": [
+          "Qué es → una bóveda de AWS Backup aislada, con Vault Lock en modo Compliance.",
+          "Cifrado → por defecto con una AWS owned key.",
+          "Dónde guarda → en una cuenta propiedad del servicio AWS Backup."
+        ],
+        "opcional": [
+          "Customer managed key → tu propia llave KMS en vez de la de AWS.",
+          "Compartirla → con AWS RAM o Multi-party approval, para restaurar desde otra cuenta.",
+          "Contenido → backups primarios o copias de una bóveda estándar.",
+          "Copias entre Regiones → AWS las recomienda además."
+        ],
+        "detalle": [
+          "Por eso CloudTrail los muestra como compartidos fuera de la organización.",
+          "Puedes compartirla con cuentas de otras organizaciones.",
+          "Restaurar RDS desde una compartida con llave propia → la key policy debe permitir dos roles.",
+          "Esos roles son el de restauración y el rol vinculado al servicio de AWS Backup."
+        ]
+      },
       "clave_examen": "Backup aislado de la cuenta de producción + restaurar desde otra cuenta ante un compromiso -> logically air-gapped vault (más MPA o RAM); una bóveda estándar con Vault Lock sigue dentro de tu cuenta.",
       "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html"
     },
@@ -98,6 +149,22 @@
       "titulo": "Multi-party approval: recuperar cuando tu cuenta ya no es de fiar",
       "analogia": "Si el ladrón se apoderó de las llaves de tu casa o la casa quedó clausurada, un grupo de vecinos de confianza de otro barrio puede aprobar entre todos abrir la bóveda de fotos desde una casa de recuperación limpia. Un solo vecino no basta: deben aprobar varios.",
       "concepto": "Multi-party approval (MPA, capacidad de AWS Organizations) permite que un equipo de aprobación otorgue de forma colectiva el acceso a una logically air-gapped vault desde una cuenta de recuperación creada aparte, ante actividad maliciosa que comprometa la cuenta principal. La práctica recomendada es tener dos organizaciones: la principal, con la bóveda, y una organización de recuperación donde vive el equipo de aprobación, compartido por AWS RAM. Se recomienda un SCP en la organización principal. Si la cuenta dueña de la bóveda se cierra (de forma maliciosa o no), aún se puede restaurar o copiar vía MPA hasta que termine el período posterior al cierre.",
+      "tecnico": {
+        "orden": [
+          "Tener la logically air-gapped vault → en la organización principal.",
+          "Crear una organización de recuperación → ahí vive el equipo de aprobación, compartido por AWS RAM.",
+          "Ante actividad maliciosa → el equipo aprueba en conjunto el acceso a la bóveda.",
+          "Restaurar o copiar → desde una cuenta de recuperación creada aparte."
+        ],
+        "opcional": [
+          "SCP en la organización principal → recomendada."
+        ],
+        "detalle": [
+          "MPA es una capacidad de AWS Organizations.",
+          "Tener dos organizaciones es la práctica recomendada.",
+          "Si la cuenta dueña se cierra → aún se puede vía MPA hasta que acabe el periodo posterior al cierre."
+        ]
+      },
       "clave_examen": "'La cuenta de producción fue comprometida o cerrada y hay que restaurar sus backups sin acceso a ella' -> MPA con organización de recuperación sobre una logically air-gapped vault.",
       "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/multipartyapproval.html"
     },
@@ -106,6 +173,24 @@
       "titulo": "Copias entre cuentas: otra casa con sus propias llaves",
       "analogia": "Mandar las fotos a otra ciudad no basta si la casa de respaldo usa las mismas llaves: la cuenta separada es una casa con sus propias llaves, para que perder las de una no abra todas. El servicio de fotocopiado programado (AWS Backup) lleva copias a esa otra cuenta, y el cerrajero de esa casa las vuelve a cerrar con su propia llave.",
       "concepto": "Con AWS Backup, las copias entre cuentas exigen que ambas estén en la misma organización de AWS Organizations. En la cuenta destino se crea una bóveda con su clave de cifrado y una política de acceso basada en recursos que permita backup:CopyIntoBackupVault; la bóveda destino no puede ser la default (su clave no se puede compartir). Si el origen está cifrado con una customer managed key, esa clave debe compartirse con la cuenta destino; AWS Backup vuelve a cifrar la copia con la clave de la bóveda destino. Para tipos de recurso no administrados por completo por AWS Backup se requiere customer managed key, porque las políticas de las claves administradas por AWS son inmutables y no se pueden compartir entre cuentas. Para evitar fuga de datos, un SCP puede denegar organizations:LeaveOrganization en la cuenta destino, que si sale de la organización conserva los backups.",
+      "tecnico": {
+        "orden": [
+          "Las dos cuentas → deben estar en la misma organización de AWS Organizations.",
+          "En la destino → crear una bóveda con su llave de cifrado (no la bóveda default).",
+          "Política de la bóveda destino → basada en recursos, que permita backup:CopyIntoBackupVault.",
+          "Copiar → AWS Backup vuelve a cifrar con la llave de la bóveda destino."
+        ],
+        "opcional": [
+          "SCP que niegue organizations:LeaveOrganization en la destino → evita fuga de datos."
+        ],
+        "detalle": [
+          "La bóveda default no sirve porque su llave no se puede compartir.",
+          "Origen con customer managed key → esa llave se comparte con la cuenta destino.",
+          "Tipos no administrados por completo por AWS Backup → exigen customer managed key.",
+          "Por qué → la política de una llave de AWS no se cambia ni se comparte entre cuentas.",
+          "Si la destino sale de la organización → se lleva los backups."
+        ]
+      },
       "clave_examen": "Copia entre cuentas falla o se pide aislar backups -> bóveda destino propia con CopyIntoBackupVault, CMK compartida; no usar la bóveda default ni claves aws/<servicio> en recursos no administrados por completo.",
       "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html"
     },
@@ -114,6 +199,22 @@
       "titulo": "Copias entre Regiones y cifrado de la copia",
       "analogia": "Otra copia de las fotos en otra ciudad protege contra un desastre de toda la ciudad, pero hay que fijarse en la llave del cerrajero de la ciudad destino: la copia se cierra con la llave que tenga la bóveda de allá.",
       "concepto": "AWS Backup puede copiar backups a otras Regiones bajo demanda o dentro de un plan programado; es útil si hay requisitos de continuidad o de cumplimiento de almacenar copias a cierta distancia de los datos de producción. AWS Backup vuelve a cifrar la copia con la customer managed key de la bóveda destino. En Amazon EBS, copiar un snapshot a una bóveda con otra clave de KMS produce una copia completa (no incremental); si siempre se copia a la misma bóveda y clave, las copias siguientes son incrementales. No hay soporte de copias entre Regiones para almacenamiento en capa fría (cold tier). El cifrado independiente de AWS Backup (AES-256, con la clave de la bóveda) aplica solo a tipos de recurso con administración completa.",
+      "tecnico": {
+        "orden": [
+          "Copiar el backup a otra Región → AWS Backup lo hace.",
+          "Cifrado → vuelve a cifrar la copia con la customer managed key de la bóveda destino."
+        ],
+        "opcional": [
+          "Cuándo → bajo demanda o dentro de un plan programado.",
+          "Para qué → continuidad o cumplimiento: copias lejos de los datos de producción."
+        ],
+        "detalle": [
+          "EBS a una bóveda con otra llave KMS → copia completa, no incremental (no solo lo que cambió).",
+          "EBS siempre a la misma bóveda y llave → las siguientes son incrementales.",
+          "La capa fría (cold tier) no admite copias entre Regiones.",
+          "El cifrado propio de AWS Backup (AES-256) es solo para tipos con administración completa."
+        ]
+      },
       "clave_examen": "Requisito de copia a otra Región con control del cifrado -> la copia se re-cifra con la CMK de la bóveda destino; en EBS, copiar a una bóveda con otra clave de KMS da una copia completa, no incremental.",
       "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/cross-region-backup.html"
     },
@@ -122,6 +223,22 @@
       "titulo": "AWS Elastic Disaster Recovery: la sala de respaldo y el punto previo al ataque",
       "analogia": "Es la sala de respaldo que copia de forma continua los documentos y abre la casa completa en minutos. Cuando el desastre es un ataque, no abres la casa con la copia más fresca (que ya trae el daño), sino con la de un momento anterior al ataque.",
       "concepto": "AWS Elastic Disaster Recovery (DRS) replica servidores locales o en la nube a una subred de staging en tu cuenta de AWS, en la Región que elijas, con almacenamiento económico y cómputo mínimo, y convierte los servidores para arrancar de forma nativa en AWS. Puedes lanzar instancias de recuperación en minutos con el estado de servidor más reciente o con un punto en el tiempo anterior, hacer simulacros no disruptivos y, al resolverse el problema, replicar de vuelta y hacer failback.",
+      "tecnico": {
+        "orden": [
+          "DRS replica servidores (locales o en la nube) → a una subred de staging (preparación) en tu cuenta.",
+          "Convertirlos → para que arranquen de forma nativa en AWS.",
+          "Lanzar instancias de recuperación → en minutos.",
+          "Al resolverse el problema → replicar de vuelta y hacer failback (regresar)."
+        ],
+        "opcional": [
+          "Punto de recuperación → el estado más reciente o un momento anterior.",
+          "Simulacros → sin interrumpir lo que está funcionando.",
+          "Región → la que elijas."
+        ],
+        "detalle": [
+          "La zona de staging usa almacenamiento económico y cómputo mínimo."
+        ]
+      },
       "clave_examen": "Servidores (locales o EC2) con ransomware y necesidad de RTO de minutos -> Elastic Disaster Recovery lanzando desde un punto en el tiempo previo a la infección; no desde el estado más reciente.",
       "fuente": "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html"
     },
@@ -130,6 +247,21 @@
       "titulo": "Probar la restauración: restore testing",
       "analogia": "Una caja de fotos que nunca has abierto puede estar vacía. El simulacro de evacuación del plan consiste en sacar fotos de la bóveda cada cierto tiempo, ver que se revelan bien y cronometrar cuánto tardas; así sabes tu RTO real antes del incendio.",
       "concepto": "AWS Backup restore testing automatiza y programa pruebas de restauración: creas un plan con frecuencia y hora, asignas recursos y eliges puntos de recuperación específicos o aleatorios; AWS Backup infiere los metadatos, lanza los restore jobs y mide cuánto tardan. Los resultados sirven como evidencia de cumplimiento, y se puede usar una validación opcional del resultado. Al final, AWS Backup elimina los recursos de la prueba.",
+      "tecnico": {
+        "orden": [
+          "Crear un plan de restore testing → con frecuencia y hora.",
+          "Asignar recursos y puntos de recuperación → específicos o al azar.",
+          "AWS Backup restaura → saca los datos necesarios, lanza los restore jobs y mide el tiempo.",
+          "Al final → elimina los recursos de la prueba."
+        ],
+        "opcional": [
+          "Validación del resultado → comprobar que lo restaurado sirve."
+        ],
+        "detalle": [
+          "Los resultados sirven como evidencia de cumplimiento.",
+          "Los datos que necesita para restaurar (metadatos) los deduce AWS Backup."
+        ]
+      },
       "clave_examen": "'Demostrar a un auditor que los backups se pueden restaurar y en cuánto tiempo' -> restore testing (plan programado, puntos aleatorios o específicos, validación opcional).",
       "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html"
     },
@@ -138,6 +270,21 @@
       "titulo": "Amazon Application Recovery Controller: mover el tráfico sin depender de lo dañado",
       "analogia": "Es el interruptor de mudanza del plan de incendio: sirve para pasar a la familia de la casa principal a la de respaldo (failover) y volver después (failback), de forma controlada y probada. Es parte del plan, no del almacén de fotos.",
       "concepto": "Amazon Application Recovery Controller (ARC) ayuda a prepararse y completar una recuperación más rápida. Ofrece recuperación multi-AZ (zonal shift y zonal autoshift, que mueven temporalmente el tráfico lejos de una AZ dañada) y recuperación multi-Región (routing control y Region switch para recuperar una aplicación entre Regiones, y readiness check para monitorear la aplicación). El zonal shift es manual y temporal, con expiración de hasta tres días (ampliable). Vigencia: readiness check ya no acepta clientes nuevos; la guía de SCS-C03 nombra a ARC, pero no esa función.",
+      "tecnico": {
+        "base": [
+          "Recuperación multi-AZ → mueve el tráfico lejos de una AZ (zona de disponibilidad) dañada.",
+          "Recuperación multi-Región → para recuperar una aplicación entre Regiones."
+        ],
+        "opcional": [
+          "Zonal shift → lo haces a mano; es temporal, hasta tres días, ampliable.",
+          "Zonal autoshift → el movimiento del tráfico lo hace AWS de forma automática.",
+          "Routing control y Region switch → para pasar la aplicación a otra Región.",
+          "Readiness check → vigila la aplicación; ya no acepta clientes nuevos."
+        ],
+        "detalle": [
+          "La guía SCS-C03 nombra a ARC, pero no readiness check."
+        ]
+      },
       "clave_examen": "Mover tráfico lejos de una AZ dañada -> ARC zonal shift (misma Región); recuperar la aplicación en otra Región de forma coordinada -> routing control y Region switch.",
       "fuente": "https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html"
     },
@@ -146,6 +293,19 @@
       "titulo": "AWS Resilience Hub: medir el plan contra sus metas",
       "analogia": "El Resilience Hub es el inspector que mide el plan de la familia contra sus metas de RTO y RPO, propone mejoras y organiza simulacros que imitan emergencias reales.",
       "concepto": "AWS Resilience Hub es un lugar central para administrar y mejorar la postura de resiliencia de las aplicaciones en AWS: permite definir metas de resiliencia, evaluar la postura contra esas metas e implementar recomendaciones basadas en el Well-Architected Framework. También permite crear y ejecutar experimentos de AWS Fault Injection Service que imitan interrupciones reales para entender dependencias y descubrir debilidades.",
+      "tecnico": {
+        "orden": [
+          "Definir metas de resiliencia → aguantar fallos y recuperarse.",
+          "Evaluar la aplicación → contra esas metas.",
+          "Aplicar recomendaciones → basadas en el Well-Architected Framework."
+        ],
+        "opcional": [
+          "Experimentos de AWS Fault Injection Service → imitan interrupciones reales."
+        ],
+        "detalle": [
+          "Los experimentos ayudan a ver dependencias y descubrir debilidades."
+        ]
+      },
       "clave_examen": "Evaluar si una aplicación cumple sus metas de RTO/RPO y recibir recomendaciones -> Resilience Hub; ensayar fallos reales -> experimentos de Fault Injection Service.",
       "fuente": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/what-is.html"
     },
@@ -154,6 +314,20 @@
       "titulo": "Simulacros y deriva en la Región de DR",
       "analogia": "El simulacro (drill) es practicar la evacuación antes del incendio real, y las cuotas de la ciudad de respaldo, el límite de muebles que permite comprar, también hay que revisarlas antes: si son bajas, no se puede amueblar toda la casa.",
       "concepto": "La guía de DR recomienda probar con regularidad el failover a la Región de DR para confirmar que se cumplen RTO y RPO, evitar rutas de recuperación que casi nunca se ejecutan y administrar la deriva de configuración en esa Región (AMIs actualizadas y cuotas de servicio suficientes). AWS Config puede detectar la deriva y disparar una automatización de Systems Manager; CloudFormation detecta deriva en las pilas.",
+      "tecnico": {
+        "base": [
+          "Probar el failover con regularidad → para confirmar que se cumplen RTO y RPO.",
+          "Sin rutas de recuperación dormidas → evita las que casi nunca se ejecutan.",
+          "Deriva en la Región de DR → mantén las AMIs actualizadas y suficientes cuotas de servicio."
+        ],
+        "opcional": [
+          "AWS Config → detecta la deriva y puede disparar una automatización de Systems Manager.",
+          "CloudFormation → detecta deriva en las pilas."
+        ],
+        "detalle": [
+          "Deriva → la configuración real ya no es la que esperabas."
+        ]
+      },
       "clave_examen": "La única recuperación que funciona es la que se prueba con frecuencia; en la Región de DR revisa cuotas y AMIs desactualizadas.",
       "fuente": "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/testing-disaster-recovery.html"
     }

@@ -74,6 +74,20 @@
       "titulo": "El plano como control de seguridad",
       "analogia": "Con el plano escrito, cada casa sale igual y se puede revisar antes de construir. Si ademas la constructora trabaja con un gafete acotado (rol de servicio), solo puede construir lo que el plano permite aunque el arquitecto tenga la llave maestra.",
       "concepto": "La infraestructura como codigo hace repetibles las configuraciones de seguridad y permite revisarlas antes del despliegue. Un rol de servicio de CloudFormation permite especificar explicitamente las acciones que CloudFormation puede ejecutar, que pueden diferir de las del usuario que lanza la pila: por ejemplo, limitar CloudFormation a acciones de EC2 aunque el usuario sea administrador. Si no se especifica, CloudFormation usa una sesion temporal generada con las credenciales del usuario.",
+      "tecnico": {
+        "orden": [
+          "Escribir la infraestructura como código → repite la misma configuración de seguridad.",
+          "Revisarla → antes de desplegar.",
+          "Desplegar la pila (conjunto de recursos) → CloudFormation actúa con ciertos permisos."
+        ],
+        "opcional": [
+          "Rol de servicio → dices qué acciones puede hacer CloudFormation, distintas a las del usuario."
+        ],
+        "detalle": [
+          "Sin rol de servicio → usa una sesión temporal creada con las credenciales del usuario.",
+          "Ejemplo → CloudFormation limitado a EC2 aunque el usuario sea administrador."
+        ]
+      },
       "clave_examen": "'Developers deploy stacks but must not exceed X' -> rol de servicio de CloudFormation con permisos acotados, no permisos amplios para cada desarrollador.",
       "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html"
     },
@@ -82,6 +96,22 @@
       "titulo": "StackSets: el mismo plano en varias empresas y ciudades",
       "analogia": "El mismo plano se construye a la vez en varias empresas y ciudades. Con permisos administrados por el servicio, el holding abre la puerta de cada empresa y las nuevas reciben el plano solas; con permisos autoadministrados, tu mismo preparas los gafetes de cada empresa.",
       "concepto": "Un StackSet es un contenedor de pilas que se despliegan en varias cuentas y Regiones con la misma plantilla. Con permisos autoadministrados creas los roles IAM necesarios para establecer la relacion de confianza entre la cuenta de administracion y las cuentas destino. Con permisos administrados por el servicio, la cuenta de administrador es la cuenta de administracion de la organizacion o un administrador delegado (hasta cinco registrados a la vez), y se puede habilitar el despliegue automatico: se crean pilas en cuentas nuevas que entran a la organizacion o a las OU destino y se retiran o conservan al salir. Se puede fijar el orden de Regiones, la tolerancia a fallos y la concurrencia.",
+      "tecnico": {
+        "orden": [
+          "StackSet → una plantilla para crear pilas en varias cuentas y Regiones.",
+          "Elegir el tipo de permisos → autoadministrados o administrados por el servicio.",
+          "Desplegar → fijando, si quieres, orden de Regiones, tolerancia a fallos y concurrencia."
+        ],
+        "opcional": [
+          "Autoadministrados → tú creas los roles de IAM de confianza entre la cuenta admin y las destino.",
+          "Por el servicio → usa la cuenta de administración de la organización o un administrador delegado.",
+          "Despliegue automático → con permisos por el servicio, crea pilas en cuentas nuevas de las OU destino."
+        ],
+        "detalle": [
+          "Hay como máximo cinco administradores delegados a la vez.",
+          "Si una cuenta sale de la organización o de la OU → sus pilas se retiran o se conservan."
+        ]
+      },
       "clave_examen": "'Deploy a security baseline to all existing and future accounts of an OU' -> StackSets con permisos administrados por el servicio y despliegue automatico.",
       "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-concepts.html"
     },
@@ -90,6 +120,22 @@
       "titulo": "Guard, cfn-lint y Hooks: revisar el plano antes y vigilar en la obra",
       "analogia": "Guard es la lista de reglas de seguridad que el arquitecto aplica al plano antes de entregarlo; cfn-lint es el corrector que revisa que el plano este bien dibujado; los Hooks son el inspector en la puerta de la obra que detiene o avisa cuando algo no cumple justo antes de construirlo.",
       "concepto": "AWS CloudFormation Guard es una herramienta de politica como codigo, de codigo abierto: un DSL declarativo para expresar reglas y validar datos JSON o YAML (por ejemplo plantillas), con pruebas unitarias para las reglas. Guard no valida la sintaxis ni los valores permitidos de las plantillas (para eso se usa cfn-lint) y no aplica politicas del lado del servidor: para validar y exigir del lado del servidor se usan los CloudFormation Hooks, que inspeccionan la configuracion de los recursos antes de aprovisionarlos y fallan la operacion (la bloquean) o solo emiten una advertencia. Los controles proactivos de Control Tower se implementan con estos hooks.",
+      "tecnico": {
+        "base": [
+          "CloudFormation Guard → política como código: reglas para validar JSON o YAML, como plantillas.",
+          "cfn-lint → revisa la sintaxis y los valores permitidos de las plantillas.",
+          "CloudFormation Hooks → validan y exigen en el servidor, antes de crear los recursos."
+        ],
+        "opcional": [
+          "Pruebas unitarias de reglas Guard → para comprobar tus propias reglas.",
+          "Hooks en modo fallar o advertir → bloquean la operación o solo avisan."
+        ],
+        "detalle": [
+          "Guard es de código abierto y usa un DSL (lenguaje propio para reglas).",
+          "Guard no valida sintaxis ni aplica nada en el servidor.",
+          "Los controles proactivos de Control Tower se hacen con estos hooks."
+        ]
+      },
       "clave_examen": "'Block non-compliant resources at deployment, server side' -> CloudFormation Hooks. 'Check templates in CI/CD before deploying' -> Guard (reglas) y cfn-lint (sintaxis y estructura).",
       "fuente": "https://docs.aws.amazon.com/cfn-guard/latest/ug/what-is-guard.html"
     },
@@ -98,6 +144,19 @@
       "titulo": "Deriva: cuando alguien remodela sin cambiar el plano",
       "analogia": "Alguien cambio un cuarto a mano, sin pasar por el plano. La casa ya no coincide con el plano, y eso complica cualquier remodelacion o demolicion futura. Se compara la casa real con el plano y se vuelve a alinear.",
       "concepto": "Los usuarios pueden cambiar recursos fuera de CloudFormation, directamente en el servicio que los creo, por accidente o para atender una urgencia. La deteccion de deriva identifica los recursos de una pila cuya configuracion cambio fuera de CloudFormation: compara los valores esperados (los de la plantilla y los parametros) con los reales de cada propiedad. Un recurso se considera derivado si alguna propiedad difiere o si fue eliminado, y una pila esta derivada si alguno de sus recursos lo esta. Despues se corrige actualizando el recurso o la plantilla para que vuelvan a coincidir.",
+      "tecnico": {
+        "orden": [
+          "Alguien cambia un recurso → directamente en su servicio, fuera de CloudFormation.",
+          "Detección de deriva (drift) → compara lo esperado (plantilla y parámetros) con lo real.",
+          "Resultado → dice qué recursos cambiaron o fueron borrados.",
+          "Corregir → actualizas el recurso o la plantilla para que coincidan."
+        ],
+        "detalle": [
+          "Un recurso está derivado si difiere alguna propiedad o si fue eliminado.",
+          "Una pila está derivada si alguno de sus recursos lo está.",
+          "Puede pasar por accidente o por atender una urgencia."
+        ]
+      },
       "clave_examen": "'Someone modified a security group manually; find which resources no longer match the template' -> deteccion de deriva de CloudFormation, no una stack policy.",
       "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html"
     },
@@ -106,6 +165,18 @@
       "titulo": "Stack policy: candado de emergencia durante actualizaciones",
       "analogia": "La stack policy es un candado en el plano que impide remodelar ciertas partes de la casa durante una actualizacion. No es el reglamento de quien puede entrar a la obra: para eso esta la credencial.",
       "concepto": "Una stack policy es un documento JSON que define que acciones de actualizacion se pueden hacer sobre recursos designados. Cuando se define una, todos los recursos de la pila quedan protegidos por defecto y se permite actualizar los que se indican con un Allow explicito. Solo hay una por pila y se aplica a todos los usuarios que intenten actualizarla. Se aplica unicamente durante actualizaciones de pila y no es un control de acceso: es un mecanismo de seguridad adicional para evitar actualizaciones accidentales. Para controlar acceso a acciones y recursos se usa IAM.",
+      "tecnico": {
+        "orden": [
+          "Definir una stack policy (documento JSON) → dice qué actualizaciones se permiten.",
+          "Al definirla → todos los recursos de la pila quedan protegidos por defecto.",
+          "Permitir lo que sí → con un Allow explícito."
+        ],
+        "detalle": [
+          "Solo hay una por pila y vale para todos los que intenten actualizarla.",
+          "Solo actúa durante actualizaciones de la pila.",
+          "No controla accesos (eso es IAM): evita actualizaciones por accidente."
+        ]
+      },
       "clave_examen": "Stack policy = evitar que una actualizacion toque un recurso critico (p. ej. la base de datos de produccion); no sustituye a IAM ni detecta cambios manuales.",
       "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/protect-stack-resources.html"
     },
@@ -114,6 +185,19 @@
       "titulo": "Secretos en las plantillas: referencias dinamicas",
       "analogia": "El plano no debe llevar escrita la clave de la caja fuerte. Lleva una referencia a donde pedirla cuando se construye, y si la clave rota, el plano sigue funcionando.",
       "concepto": "Para usar credenciales o valores secretos guardados en Secrets Manager dentro de plantillas de CloudFormation se usan referencias dinamicas secretsmanager. Las practicas recomendadas: guardar credenciales en Secrets Manager y usar referencias sin version (sin version-stage ni version-id) para que la rotacion automatica funcione sin cambiar la plantilla, y reservar las referencias con version a casos como pruebas o rollback. CloudFormation no rastrea que version de un secreto se uso en despliegues anteriores.",
+      "tecnico": {
+        "orden": [
+          "Guardar la credencial en Secrets Manager → no en la plantilla.",
+          "En la plantilla → usas una referencia dinámica secretsmanager.",
+          "Referencia sin versión (sin version-stage ni version-id) → la rotación funciona sin cambiar la plantilla."
+        ],
+        "opcional": [
+          "Referencia con versión → solo para casos como pruebas o rollback (volver atrás)."
+        ],
+        "detalle": [
+          "CloudFormation no guarda qué versión del secreto se usó en despliegues anteriores."
+        ]
+      },
       "clave_examen": "'Do not store the database password in the template or parameters' -> referencia dinamica a Secrets Manager (sin version para rotacion).",
       "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html"
     },
@@ -122,6 +206,21 @@
       "titulo": "Etiquetas: para organizar y para decidir acceso",
       "analogia": "Las etiquetas son los rotulos pegados a cada bien de las obras: sirven para agrupar por departamento o ambiente y, con el reglamento adecuado, para que un gafete abra solo lo que tiene su misma etiqueta (ABAC, modulo iam). El holding puede exigir etiquetar igual en todas las empresas con una regla corporativa de etiquetas (tag policy, modulo organizations).",
       "concepto": "Un tag es una etiqueta con una clave y un valor opcional que sirve para categorizar recursos por proposito, equipo, ambiente u otros criterios. Con tags se pueden controlar permisos: aws:ResourceTag/clave compara con las etiquetas del recurso y aws:RequestTag/clave limita las etiquetas que se pueden pasar en una peticion. Como los tags deciden acceso en ABAC, quien pueda cambiarlos puede cambiar su acceso, por lo que conviene controlar quien puede etiquetar. Un esquema consistente de etiquetas habilita agrupar para administracion, costos y automatizacion.",
+      "tecnico": {
+        "base": [
+          "Tag (etiqueta) → una clave y un valor opcional pegados a un recurso.",
+          "Sirve para organizar → por propósito, equipo o ambiente; para costos y automatización."
+        ],
+        "opcional": [
+          "aws:ResourceTag/clave → compara con las etiquetas del recurso.",
+          "aws:RequestTag/clave → limita las etiquetas que se pueden enviar en una petición."
+        ],
+        "detalle": [
+          "En ABAC (acceso según etiquetas), quien cambia un tag puede cambiar su acceso.",
+          "Por eso conviene controlar quién puede etiquetar.",
+          "Usa un esquema consistente de etiquetas."
+        ]
+      },
       "clave_examen": "'Group resources by department, cost center and environment' -> tags consistentes; 'allow access when tags match' -> ABAC con aws:ResourceTag.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_tags.html"
     },
@@ -130,6 +229,21 @@
       "titulo": "Service Catalog: solo planos aprobados",
       "analogia": "El catalogo de la sala de control (modulo monitoreo) muestra solo los servicios aprobados. Aqui el empleado elige un plano aprobado del catalogo y la constructora lo levanta con su propio gafete, sin que el empleado tenga permisos para construir por su cuenta.",
       "concepto": "AWS Service Catalog permite crear y administrar catalogos de servicios de TI aprobados. Los administradores agrupan productos en portafolios, agregan restricciones (constraints) y etiquetas de recurso para usar al aprovisionar y dan acceso al portafolio mediante IAM; los usuarios lanzan solo los productos aprobados. Una restriccion de lanzamiento (launch constraint) especifica el rol IAM que Service Catalog asume cuando el usuario lanza, actualiza o termina un producto, de modo que el usuario no necesita los permisos de los servicios subyacentes. Los portafolios se comparten por referencia (cuenta a cuenta o con Organizations) o como copia desplegada con StackSets.",
+      "tecnico": {
+        "orden": [
+          "El administrador crea productos → servicios de TI aprobados.",
+          "Los agrupa en portafolios → con restricciones (constraints) y etiquetas.",
+          "Da acceso al portafolio → con IAM.",
+          "El usuario lanza → solo productos aprobados."
+        ],
+        "opcional": [
+          "Launch constraint → Service Catalog asume ese rol al lanzar, actualizar o terminar un producto.",
+          "Compartir portafolios → por referencia (cuenta a cuenta u Organizations) o copia con StackSets."
+        ],
+        "detalle": [
+          "Con launch constraint, el usuario no necesita permisos de los servicios que hay debajo."
+        ]
+      },
       "clave_examen": "'Users must launch only approved architectures without permissions to the underlying services' -> producto de Service Catalog con restriccion de lanzamiento (rol).",
       "fuente": "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/constraints-launch.html"
     },
@@ -138,6 +252,21 @@
       "titulo": "AWS RAM: un bien del grupo que las demas empresas usan",
       "analogia": "Una empresa compra una maquina y las demas la usan como si fuera suya, sin que cada una compre la propia. Dentro del holding no hace falta enviar invitaciones: las empresas autorizadas la usan directamente.",
       "concepto": "AWS RAM permite compartir recursos de forma segura entre cuentas de AWS, con toda la organizacion o con OU especificas y con roles y usuarios IAM para los tipos de recurso admitidos. Dentro de Organizations hay que habilitar primero el uso compartido con Organizations; al compartir con la organizacion, RAM no envia invitaciones y los principales ganan acceso directamente. Evita duplicar recursos y mantener politicas identicas en cada cuenta, y ofrece visibilidad y auditoria mediante CloudWatch y CloudTrail. Los permisos administrados por el cliente permiten aplicar el minimo privilegio.",
+      "tecnico": {
+        "orden": [
+          "En Organizations → primero habilitar el uso compartido con Organizations.",
+          "Compartir el recurso con AWS RAM → con cuentas, toda la organización o ciertas OU.",
+          "Quien recibe → usa el recurso sin duplicarlo ni repetir políticas en cada cuenta."
+        ],
+        "opcional": [
+          "Roles y usuarios IAM → también se puede compartir con ellos, en los tipos de recurso admitidos.",
+          "Permisos administrados por el cliente → para dar el mínimo privilegio."
+        ],
+        "detalle": [
+          "Al compartir con la organización no hay invitaciones: el acceso es directo.",
+          "CloudWatch y CloudTrail permiten ver y auditar."
+        ]
+      },
       "clave_examen": "'Share a resource with all accounts of an OU without enumerating accounts or sending invitations' -> RAM con sharing de Organizations habilitado.",
       "fuente": "https://docs.aws.amazon.com/ram/latest/userguide/getting-started-sharing.html"
     }
