@@ -80,7 +80,7 @@ function htmlListo(r) {
   return '<div class="card goat" id="goat-card"><div class="row sp" style="margin-top:0"><h3 style="margin:0">🎯 ¿Estoy listo?</h3><span class="chip">' + esc(r.codigo) + '</span></div>' + gen +
     (r.frio ? '<div class="key">🎓 Ya aprobaste la medición en frío: esa es la señal más fuerte para agendar.</div>' : '') +
     '<ul class="goat-doms">' + r.dominios.map(htmlDom).join('') + '</ul>' +
-    (rec ? '<div class="key goat-rec"><div>Hoy te conviene: <b>' + esc(rec.nombre) + '</b></div><div class="hint">' + esc(rec.motivo) + '</div></div>' : '') +
+    (rec ? '<div class="key goat-rec"><div>Lo que más te ayuda después: <b>' + esc(rec.nombre) + '</b></div><div class="hint">' + esc(rec.motivo) + '</div></div>' : '') +
     '<div class="row">' + (rec ? '<button class="btn" id="goatTema">Abrir el tema</button>' : '') + '<button class="btn ghost" id="goat5">⏱ Sesión de 5 minutos</button></div>' +
     '<details class="goat-como"><summary>¿Cómo se calcula?</summary><ul class="small">' +
     '<li><b>Temas:</b> cada tema conquistado suma su mejor nota; uno sin conquistar suma 0.</li>' +
