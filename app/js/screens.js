@@ -383,10 +383,10 @@ const botonExamen = e => {
   const det = lg.temas + ' de ' + total + ' temas conquistados · ' + lg.resp + ' preguntas respondidas' + (listo ? ' · Listo para agendar' : '');
   return '<button class="exb" id="ex-' + e.id + '" data-ex="' + e.id + '" title="' + esc(det) + '" aria-label="' + esc(e.nombre + ' (' + e.codigo + '): ' + det) + '"><span class="est" aria-hidden="true">' + '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i></span><b>' + esc(nombreCorto(e)) + '</b><small>' + esc(e.codigo) + ' · ' + lg.temas + '/' + total + (listo ? ' 🎓' : '') + '</small></button>';
 };
-// Con examen propio, los demás quedan plegados; un perfil nuevo ve la lista abierta
+// La lista de los demás exámenes sale abierta; si la cierras, se recuerda mientras uses la app
 const examenesPorNivel = (ex, mio) => {
   const otros = ex.filter(e => e.id !== mio);
-  return '<details class="card masex" id="masex"' + (!mio || EA.ui.masex ? ' open' : '') + '><summary>' + (mio ? 'Ver más exámenes (' + otros.length + ')' : '¿Qué examen quieres estudiar?') + '</summary><div class="hint">Toca uno para entrar a su recorrido. ★ empezaste · ★★ la mitad de los temas · ★★★ todos.</div>' +
+  return '<details class="card masex" id="masex"' + (!mio || EA.ui.masex !== false ? ' open' : '') + '><summary>' + (mio ? 'Más exámenes (' + otros.length + ')' : '¿Qué examen quieres estudiar?') + '</summary><div class="hint">Toca uno para entrar a su recorrido. ★ empezaste · ★★ la mitad de los temas · ★★★ todos.</div>' +
     NIVELES.map(n => {
       const es = otros.filter(e => nivelDe(e) === n[0]);
       return es.length ? '<section class="niv niv-' + n[0] + '"><h4>' + n[1] + ' <span>' + es.length + '</span></h4><div class="exs">' + es.map(botonExamen).join('') + '</div></section>' : '';
