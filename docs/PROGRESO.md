@@ -249,3 +249,8 @@ Downloads\EstudioAWS-v9.zip (1212 KB). Pendiente SCS: decision ordenar/relaciona
 - [x] X2, X3 y X5 en un dia con 6 agentes sonnet-high en paralelo (G1 289.979, G2 319.826, G3 316.523, G4 299.346, G5 327.572, G6 314.780 = 1.868.026 tokens vs 1,6-1,9 M; ~19-22 min cada uno; ~60k por leccion): 31/31 lecciones, 155 minis, 38 elementos nuevos, 21 siglas, activa en app y artifact (version 1798080555-a74d). Minis leidos uno por uno; explicaciones no releidas una por una.
 - [ ] Banco SAP: esperar simulacros de Hector. Medicion en frio de 75: con su OK.
 - Contenido viejo por corregir (con OK de Hector), se suma a la lista de SOA: DVA seguridad-ia (Bedrock Agents Classic, cerrado a nuevos); CLF y SAA migracion (Application Migration Service ahora es AWS Transform MGN); DVA monitoreo (SDK de X-Ray en mantenimiento); SAA practica-test-5 y DVA practica-test-5 (5,500 lecturas por prefijo de S3, hoy 11,000); analogias: Audit Manager cerrado a nuevos.
+
+# DevOps Engineer Professional (DOP-C02) — 2026-12-24
+- [x] X2, X3 y X5 con 4 agentes sonnet-high en paralelo (G1 314.167, G2 292.541, G3 293.388, G4 326.587 = 1.226.683 tokens vs 1,1-1,25 M; ~12-15 min cada uno; ~65k por leccion): 19/19 lecciones, 95 minis, modulo nuevo pruebas-pipeline, 23 elementos en modulos existentes, 7 siglas, activa en app y artifact. Minis leidos uno por uno; explicaciones no releidas una por una.
+- [ ] Banco DOP: esperar simulacros de Hector. Medicion en frio: con su OK.
+- Contenido viejo por corregir (con OK de Hector), se suma a las listas de SOA y SAP: SCS analitica ofrece CloudTrail Lake sin avisar que esta cerrado; SCS cumplimiento-auditoria usa mucho Audit Manager (cerrado a nuevos); SOA organizations (mover una cuenta de OU: existe la auto-inscripcion con landing zone 3.1+).

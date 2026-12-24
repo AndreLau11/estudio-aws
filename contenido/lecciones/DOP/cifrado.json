@@ -1,0 +1,355 @@
+{
+  "modulo": "cifrado",
+  "examen": "DOP",
+  "orden": 17,
+  "titulo": "Secretos y llaves en el pipeline y en la flota",
+  "imagen": "Cerrajeria",
+  "dominios": ["DOP-1", "DOP-6"],
+  "objetivo": "Entregar secretos al build, al despliegue y a las aplicaciones sin exponerlos, rotarlos sin cortes y vigilar certificados y cifrado en muchas cuentas.",
+  "tareas_guia": [
+    "Task 1.1 Manejar secretos en el pipeline de CI/CD (Secrets Manager, Parameter Store)",
+    "Task 6.1 Gestionar credenciales de máquinas, con rotación y acceso de mínimo privilegio",
+    "Task 6.2 Cifrar datos en tránsito y en reposo (KMS, ACM) y automatizar el control"
+  ],
+  "calentamiento": [
+    {
+      "id": "cifrado-c1",
+      "pregunta": "El obrero necesita una combinación para trabajar. ¿Dónde la pones?",
+      "opciones": {"A": "Pintada en la pared del taller", "B": "En la caja fuerte; él la pide cuando la necesita", "C": "En el plano de la obra"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la caja fuerte entrega la combinación solo a quien puede.\n✅ Respuesta: en el build se usa Secrets Manager o Parameter Store."
+    },
+    {
+      "id": "cifrado-c2",
+      "pregunta": "El cerrajero cambia la combinación cada mes, pero un empleado sigue usando la anterior. ¿Qué falta?",
+      "opciones": {"A": "Que el empleado vuelva a pedirla a la caja fuerte", "B": "Cambiar la puerta", "C": "No rotar nunca"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: quien memorizó la combinación vieja falla.\n✅ Respuesta: la aplicación debe releer el secreto, con un caché corto."
+    },
+    {
+      "id": "cifrado-c3",
+      "pregunta": "Un sello de autenticidad comprado a otro notario está por vencer. ¿Quién lo renueva?",
+      "opciones": {"A": "El notario de la ciudad lo hace solo", "B": "Nadie, no vence", "C": "Tú, con un aviso a tiempo"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: el notario solo renueva los sellos que él emitió.\n✅ Respuesta: ACM no renueva certificados importados."
+    },
+    {
+      "id": "cifrado-c4",
+      "pregunta": "La caja viaja de un edificio a otro y la abre alguien de allí. ¿Qué llave sirve?",
+      "opciones": {"A": "La llave de fábrica que nadie puede compartir", "B": "Una llave propia con lista que incluya al otro edificio", "C": "Ninguna llave"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la lista del cerrajero nombra al vecino.\n✅ Respuesta: hace falta una llave KMS administrada por el cliente."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cifrado-t1",
+      "titulo": "Repaso: caja fuerte, cajón y cerrajero",
+      "analogia": "🏠 Imagínalo: la caja fuerte cambia sola la combinación, el cajón guarda ajustes y el cerrajero presta las llaves maestras.",
+      "concepto": "⚙️ Paso a paso:\n1. Si necesitas rotar solo un secreto → Secrets Manager.\n2. Si necesitas guardar configuración o un secreto sin rotación automática → Parameter Store (SecureString para lo sensible).\n3. Si necesitas controlar quién usa la llave → una llave KMS administrada por el cliente con su key policy.\n✅ En corto: rotar es Secrets Manager; configurar es Parameter Store; la llave es KMS.",
+      "clave_examen": "Si el enunciado dice \"rotación automática\" → Secrets Manager.",
+      "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotation-strategy.html"
+    },
+    {
+      "id": "cifrado-t2",
+      "titulo": "Secretos en CodeBuild",
+      "analogia": "🏠 Imagínalo: el obrero no lleva la combinación escrita en el plano. Al empezar el turno la pide en la caja fuerte.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el secreto está como variable de entorno en texto plano → cualquiera que vea el proyecto o los registros lo lee.\n2. Si está en Secrets Manager → lo nombras en env/secrets-manager del buildspec y CodeBuild lo trae al construir.\n3. Si está en Parameter Store → usas env/parameter-store.\n4. Si el build no tiene permiso → agregas al rol de servicio la lectura del secreto y, con llave propia, kms:Decrypt.\n✅ En corto: el buildspec guarda el nombre, nunca el valor.",
+      "clave_examen": "Si el enunciado dice \"CodeBuild con secretos en texto plano\" → referencias de Secrets Manager o Parameter Store en el buildspec.",
+      "fuente": "https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html"
+    },
+    {
+      "id": "cifrado-t3",
+      "titulo": "Secretos en contenedores ECS",
+      "analogia": "🏠 Imagínalo: el capataz abre la caja fuerte al descargar el contenedor y le pasa la combinación. Si cambia, hay que descargar de nuevo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la definición de tarea usa secrets → ECS lee el valor al arrancar la tarea y lo pone como variable.\n2. Si ECS no puede leerlo → revisas el rol de ejecución (no el rol de la tarea): GetSecretValue y kms:Decrypt.\n3. Si la subred no tiene salida → creas un VPC endpoint de Secrets Manager.\n4. Si rotas el secreto → las tareas viejas no se enteran; fuerzas un nuevo despliegue.\n✅ En corto: se inyecta al arrancar; para lo nuevo hace falta una tarea nueva.",
+      "clave_examen": "Si el enunciado dice \"las tareas no pueden leer el secreto al iniciar\" → rol de ejecución y red hacia Secrets Manager.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/specifying-sensitive-data.html"
+    },
+    {
+      "id": "cifrado-t4",
+      "titulo": "CloudFormation: referencias dinámicas",
+      "analogia": "🏠 Imagínalo: el plano dice «la combinación está en la caja fuerte». El contratista la consulta solo cuando construye o rehace esa pieza.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la plantilla no debe guardar el secreto → usas la referencia dinámica de secretsmanager.\n2. Si la pila se crea o actualiza ese recurso → CloudFormation busca el valor en ese momento.\n3. Si solo cambias el secreto en la caja fuerte → CloudFormation no lo vuelve a leer.\n4. Si la aplicación necesita el valor vigente siempre → que lo lea en ejecución.\n✅ En corto: la referencia se resuelve al desplegar, no al correr.",
+      "clave_examen": "Si el enunciado dice \"sin contraseñas en la plantilla\" → referencia dinámica a Secrets Manager.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html"
+    },
+    {
+      "id": "cifrado-t5",
+      "titulo": "Leer en ejecución con caché",
+      "analogia": "🏠 Imagínalo: el empleado pide la combinación a la caja fuerte, la recuerda unos minutos y vuelve a preguntar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la función debe usar el valor nuevo tras rotar → lee el secreto en ejecución, no en el despliegue.\n2. Si no quieres una llamada en cada invocación → usas la extensión Parameters and Secrets de Lambda, que guarda en caché.\n3. Si el secreto rota → el caché vence solo (configuras cuánto dura) y trae la versión nueva.\n✅ En corto: caché con vencimiento: rápido, barato y al día.",
+      "clave_examen": "Si el enunciado dice \"sin redesplegar y sin llamar a Secrets Manager cada vez\" → extensión de Parameters and Secrets con caché.",
+      "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/retrieving-secrets_lambda.html"
+    },
+    {
+      "id": "cifrado-t6",
+      "titulo": "Rotar sin cortes: usuarios alternados",
+      "analogia": "🏠 Imagínalo: hay dos combinaciones válidas. Se cambia una mientras la otra sigue abriendo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la rotación usa un solo usuario → puede haber un instante de accesos rechazados (reintentar ayuda).\n2. Si la disponibilidad es crítica → usas la estrategia de usuarios alternados: dos usuarios de base de datos en un secreto.\n3. Si rota → se actualiza el usuario que no está en uso y el anterior sigue siendo válido.\n✅ En corto: siempre hay una credencial que funciona.",
+      "clave_examen": "Si el enunciado dice \"rotar sin errores de autenticación\" → estrategia de alternating users.",
+      "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotation-strategy.html"
+    },
+    {
+      "id": "cifrado-t7",
+      "titulo": "Llaves que cruzan cuentas en el pipeline",
+      "analogia": "🏠 Imagínalo: la caja de artefactos va a otro edificio. Su cerrajero solo la abre si la lista de la llave lo nombra.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el pipeline despliega en otra cuenta → el bucket de artefactos usa una llave KMS administrada por el cliente.\n2. Si la llave es la de AWS (aws/s3) → no puedes compartirla con otra cuenta.\n3. Si la key policy, la política del rol y la del bucket autorizan al rol de la otra cuenta → puede leer los artefactos.\n✅ En corto: tres permisos (llave, bucket y rol) y una llave propia.",
+      "clave_examen": "Si el enunciado dice \"AccessDenied al leer artefactos desde otra cuenta\" → llave KMS propia compartida y bucket policy.",
+      "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html"
+    },
+    {
+      "id": "cifrado-t8",
+      "titulo": "Certificados: quién renueva y quién avisa",
+      "analogia": "🏠 Imagínalo: el notario renueva sus propios sellos. Los que trajiste de fuera solo te avisan que van a vencer.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ACM emitió el certificado y puede validarlo → se renueva solo.\n2. Si importaste el certificado → ACM no lo renueva; lo reimportas tú.\n3. Si quieres aviso → ACM envía eventos diarios a EventBridge antes de vencer (45 días antes en importados).\n4. Si quieres marcarlo como incumplimiento → la regla de Config acm-certificate-expiration-check.\n✅ En corto: lo importado se vigila con eventos o Config.",
+      "clave_examen": "Si el enunciado dice \"certificado importado\" y \"avisar antes de vencer\" → evento de ACM en EventBridge o regla de Config.",
+      "fuente": "https://docs.aws.amazon.com/acm/latest/userguide/supported-events.html"
+    },
+    {
+      "id": "cifrado-t9",
+      "titulo": "Cifrado obligatorio en la flota",
+      "analogia": "🏠 Imagínalo: una ordenanza dice que toda caja nueva sale con candado, y una ronda revisa que cada bodega la cumpla.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres que todo volumen EBS nuevo nazca cifrado → activas el cifrado por defecto en cada cuenta y Región.\n2. Si tienes muchas cuentas → lo aplicas y compruebas con automatización, no a mano.\n3. Si quieres detectar dónde falta → la regla de Config ec2-ebs-encryption-by-default.\n4. Si subes objetos a S3 → ya se cifran con SSE-S3 por defecto; para controlar la llave usas SSE-KMS.\n✅ En corto: activar el valor por defecto, automatizarlo y vigilarlo.",
+      "clave_examen": "Si el enunciado dice \"todos los volúmenes nuevos cifrados en muchas cuentas\" → cifrado por defecto de EBS más verificación con Config.",
+      "fuente": "https://docs.aws.amazon.com/config/latest/developerguide/ec2-ebs-encryption-by-default.html"
+    },
+    {
+      "id": "cifrado-t10",
+      "titulo": "Secretos en varias Regiones",
+      "analogia": "🏠 Imagínalo: la caja fuerte tiene copias en otra ciudad. Cuando cambia la combinación, las copias se actualizan.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la aplicación de la otra Región necesita la misma clave → replicas el secreto a esa Región.\n2. Si rotas el primario → el nuevo valor se propaga a las réplicas.\n3. Si la base de la otra Región tiene otro servidor → agregas al secreto los datos de conexión regionales.\n✅ En corto: una sola rotación, copias listas donde se usan.",
+      "clave_examen": "Si el enunciado dice \"mismo secreto disponible en otra Región tras rotar\" → réplica de secretos.",
+      "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/replicate-secrets.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cifrado-p1",
+      "despues_de": "cifrado-t2",
+      "pregunta_libre": "Ves un token escrito en las variables del proyecto de CodeBuild. ¿Qué cambias y qué permiso revisas?",
+      "respuesta": "Mueves el token a Secrets Manager (o Parameter Store cifrado) y en el buildspec solo nombras el secreto. Al rol de servicio le das lectura sobre ese secreto y kms:Decrypt si usa llave propia.",
+      "nucleo": "Referencia en buildspec y permiso del rol de servicio"
+    },
+    {
+      "id": "cifrado-p2",
+      "despues_de": "cifrado-t3",
+      "pregunta_libre": "Rotaste la contraseña y las tareas de ECS siguen con la vieja. ¿Por qué y qué haces?",
+      "respuesta": "ECS copió el valor al arrancar. Forzas un nuevo despliegue del servicio, o haces que la aplicación lea el secreto en ejecución.",
+      "nucleo": "El secreto se inyecta al arrancar la tarea"
+    },
+    {
+      "id": "cifrado-p3",
+      "despues_de": "cifrado-t7",
+      "pregunta_libre": "La cuenta de producción no puede abrir el artefacto cifrado. ¿Qué tres permisos revisas?",
+      "respuesta": "La lista de la llave (key policy), la política del bucket y la política del rol en producción. La llave debe ser propia, no la de fábrica.",
+      "nucleo": "Key policy, bucket policy y rol; llave propia"
+    },
+    {
+      "id": "cifrado-p4",
+      "despues_de": "cifrado-t8",
+      "pregunta_libre": "Tienes certificados comprados fuera en 25 cuentas. ¿Cómo evitas que venzan sin que te enteres?",
+      "respuesta": "Cada cuenta avisa a una central cuando el sello está por vencer (evento de ACM) o una regla de Config lo marca. Después lo reimportas.",
+      "nucleo": "Evento de caducidad de ACM o regla de Config"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Referencia dinámica de CloudFormation",
+      "b": "Lectura del secreto en ejecución",
+      "a_es": "El plano consulta la caja fuerte solo al construir",
+      "b_es": "El empleado consulta la caja fuerte mientras trabaja",
+      "como_distinguir": "Si pide que no esté en la plantilla → referencia dinámica; si pide usar el valor nuevo tras rotar sin redesplegar → leer en ejecución."
+    },
+    {
+      "a": "Rol de ejecución de la tarea",
+      "b": "Rol de la tarea",
+      "a_es": "El gafete del capataz que descarga y abre la caja fuerte",
+      "b_es": "El gafete que usa el contenido del contenedor ya en marcha",
+      "como_distinguir": "Si ECS no puede traer la imagen o el secreto al iniciar → rol de ejecución; si el código falla al llamar a AWS → rol de la tarea."
+    },
+    {
+      "a": "Un solo usuario",
+      "b": "Usuarios alternados",
+      "a_es": "Se cambia la única combinación mientras se usa",
+      "b_es": "Se cambia la combinación que está de reserva",
+      "como_distinguir": "Si pide lo más simple → un solo usuario; si pide cero rechazos durante la rotación → usuarios alternados."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cifrado-m1",
+      "dominio": "DOP-1",
+      "seleccion": 1,
+      "enunciado": "An AWS CodeBuild project calls a third-party scanner that needs an API token. The token is a plaintext environment variable, so anyone who can view the project or its logs can read it. The token must rotate every 30 days without editing the project or buildspec, and every read of the token must be auditable. Which solution meets these requirements?",
+      "enunciado_es": "Un proyecto de CodeBuild llama a un escáner de terceros que necesita un token de API. El token es una variable de entorno en texto plano, así que quien vea el proyecto o sus registros lo lee. Debe rotar cada 30 días sin editar el proyecto ni el buildspec, y cada lectura debe poder auditarse. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Commit the token to the source repository in a file encrypted with a KMS key that only the build role can decrypt",
+        "B": "Keep it as a project environment variable and encrypt the CloudWatch Logs log group with a customer managed KMS key",
+        "C": "Store it in a Parameter Store String parameter and load it with the env/parameter-store section of the buildspec",
+        "D": "Store it in Secrets Manager with rotation and load it with the env/secrets-manager section of the buildspec"
+      },
+      "opciones_es": {
+        "A": "Subir el token al repositorio en un archivo cifrado con una llave KMS que solo el rol del build puede descifrar",
+        "B": "Mantenerlo como variable del proyecto y cifrar el grupo de CloudWatch Logs con una llave KMS propia",
+        "C": "Guardarlo en un parámetro String de Parameter Store y cargarlo con la sección env/parameter-store del buildspec",
+        "D": "Guardarlo en Secrets Manager con rotación y cargarlo con la sección env/secrets-manager del buildspec"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "rotate every 30 days without editing, auditable reads",
+      "explicacion": "🏠 Imagínalo: el obrero pide la combinación vigente a la caja fuerte al empezar cada turno.\n⚙️ Paso a paso:\n1. Si el token vive en Secrets Manager → la rotación cambia su valor sin tocar el buildspec.\n2. Si el buildspec solo nombra el secreto → CodeBuild trae el valor al construir.\n3. Si alguien lo lee → la llamada queda registrada en CloudTrail.\n4. Resultado → sin texto plano, con rotación y auditoría.\n✅ Por eso gana: D rota solo y deja rastro de cada lectura.",
+      "distractores": {
+        "A": "Si eliges esto → guardarías un archivo cifrado en el código → no cumple porque cada rotación obliga a editar el repositorio.",
+        "B": "Si eliges esto → cifrarías los registros → no cumple porque el token sigue visible en el proyecto y no rota.",
+        "C": "⚠️ Trampa: Si eliges esto → el buildspec lo cargaría → no cumple porque un parámetro String no va cifrado y no rota solo."
+      },
+      "regla": "Secreto de build que debe rotar → Secrets Manager con env/secrets-manager.",
+      "fuente": "https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html"
+    },
+    {
+      "id": "cifrado-m2",
+      "dominio": "DOP-6",
+      "seleccion": 1,
+      "enunciado": "A CloudFormation template passes a database password to a Lambda function as an environment variable using a Secrets Manager dynamic reference. Secrets Manager rotates the password every 30 days, and after each rotation the function fails to log in until someone deploys again. The team wants the function to use the new password without redeployments and without calling Secrets Manager on every invocation. What should the team do?",
+      "enunciado_es": "Una plantilla de CloudFormation entrega una contraseña de base de datos a una función Lambda como variable de entorno mediante una referencia dinámica de Secrets Manager. Secrets Manager la rota cada 30 días y, tras cada rotación, la función no puede entrar hasta que alguien despliega otra vez. Quieren que la función use la contraseña nueva sin redesplegar y sin llamar a Secrets Manager en cada invocación. ¿Qué deben hacer?",
+      "opciones": {
+        "A": "Turn off automatic rotation and change the password only in the monthly window when the stack is updated",
+        "B": "Read the secret at run time through the Parameters and Secrets Lambda extension with a cache TTL",
+        "C": "Start a stack update from an EventBridge rule after every rotation so the reference is resolved again",
+        "D": "Move the password to a Parameter Store SecureString and reference it dynamically in the same template"
+      },
+      "opciones_es": {
+        "A": "Apagar la rotación automática y cambiar la contraseña solo en la ventana mensual en que se actualiza la pila",
+        "B": "Leer el secreto en ejecución con la extensión Parameters and Secrets de Lambda y un tiempo de caché",
+        "C": "Lanzar una actualización de la pila desde una regla de EventBridge tras cada rotación para resolver la referencia",
+        "D": "Mover la contraseña a un SecureString de Parameter Store y referenciarlo en la misma plantilla"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "without redeployments, not on every invocation",
+      "explicacion": "🏠 Imagínalo: el empleado pide la combinación a la caja fuerte y la recuerda solo unos minutos.\n⚙️ Paso a paso:\n1. Si la función lee el secreto en ejecución → ve la versión vigente sin redesplegar.\n2. Si usa la extensión con caché → no llama a Secrets Manager en cada invocación.\n3. Si el caché vence → trae el valor recién rotado.\n4. Resultado → la función sigue entrando tras cada rotación.\n✅ Por eso gana: B resuelve el problema de fondo: el valor se leía solo al desplegar.",
+      "distractores": {
+        "A": "Si eliges esto → evitarías el fallo mensual → no cumple porque abandonas la rotación automática.",
+        "C": "⚠️ Trampa: Si eliges esto → actualizarías la variable sola → no cumple porque sigue siendo un redespliegue en cada rotación.",
+        "D": "Si eliges esto → cambiarías de almacén → no cumple porque la referencia sigue resolviéndose solo al desplegar."
+      },
+      "regla": "Secreto que rota en una función → leer en ejecución con caché, no al desplegar.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html"
+    },
+    {
+      "id": "cifrado-m3",
+      "dominio": "DOP-6",
+      "seleccion": 1,
+      "enunciado": "An order service reads database credentials from AWS Secrets Manager and opens new connections all the time. The secret is rotated every week for its single database user, and during each rotation some new connections are rejected for a few seconds. The company requires automatic rotation, no authentication errors, and no planned downtime. Which change should the DevOps engineer make?",
+      "enunciado_es": "Un servicio de pedidos lee las credenciales de la base en Secrets Manager y abre conexiones nuevas todo el tiempo. El secreto de su único usuario de base de datos rota cada semana y, en cada rotación, algunas conexiones nuevas se rechazan unos segundos. La empresa exige rotación automática, ningún error de autenticación y ninguna caída planificada. ¿Qué cambio debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Set rotation to once a year and rotate by hand inside an agreed maintenance window each time",
+        "B": "Add a Multi-AZ standby so that new connections fail over to it while the password is changed",
+        "C": "Change the rotation strategy to alternating users so that one valid credential is always left",
+        "D": "Turn on automatic rotation of the KMS key that encrypts the secret and stop rotating the password"
+      },
+      "opciones_es": {
+        "A": "Rotar una vez al año y hacerlo a mano cada vez dentro de una ventana de mantenimiento acordada",
+        "B": "Agregar una réplica en espera Multi-AZ para que las conexiones nuevas pasen a ella mientras se cambia la contraseña",
+        "C": "Cambiar la estrategia de rotación a usuarios alternados para que siempre quede una credencial válida",
+        "D": "Activar la rotación automática de la llave KMS que cifra el secreto y dejar de rotar la contraseña"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "automatic rotation with no authentication errors",
+      "explicacion": "🏠 Imagínalo: hay dos combinaciones y se cambia la que no está en uso.\n⚙️ Paso a paso:\n1. Si hay dos usuarios de base de datos → Secrets Manager alterna cuál se actualiza.\n2. Si se rota uno → el otro sigue siendo válido y las conexiones nuevas entran.\n3. Resultado → rotación automática sin rechazos ni caídas.\n✅ Por eso gana: C elimina el momento sin credencial válida.",
+      "distractores": {
+        "A": "Si eliges esto → habría menos rotaciones → no cumple porque pierdes la rotación automática.",
+        "B": "Si eliges esto → ganarías alta disponibilidad de la base → no cumple porque la réplica comparte los usuarios y la contraseña cambia igual.",
+        "D": "⚠️ Trampa: Si eliges esto → rotarías una llave → no cumple porque eso no cambia la contraseña de la base."
+      },
+      "regla": "Rotación sin errores de autenticación → usuarios alternados.",
+      "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotation-strategy.html"
+    },
+    {
+      "id": "cifrado-m4",
+      "dominio": "DOP-6",
+      "seleccion": 1,
+      "enunciado": "A company imports TLS certificates from a third-party CA into ACM in 25 accounts and uses them on load balancers. Last month one expired and caused an outage. Operations must be notified at least 30 days before any imported certificate expires, in every account, with the least custom code and no servers to patch. Certificates are renewed by hand today. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa importa en ACM, en 25 cuentas, certificados TLS de una autoridad externa y los usa en balanceadores. El mes pasado uno venció y causó una caída. Operaciones debe recibir aviso al menos 30 días antes de que venza cualquier certificado importado, en todas las cuentas, con el menor código propio y sin servidores que parchear. Hoy los certificados se renuevan a mano. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Deploy EventBridge rules for ACM expiry events with StackSets, forwarding to a central event bus and SNS",
+        "B": "Rely on ACM managed renewal, which renews every certificate stored in ACM before it can expire",
+        "C": "Run a scheduled script on an EC2 instance that connects to each load balancer and reads the expiry date",
+        "D": "Turn on Amazon Inspector in every account and review its load balancer findings once each month"
+      },
+      "opciones_es": {
+        "A": "Reglas de EventBridge para la caducidad de ACM con StackSets, hacia un bus central y SNS",
+        "B": "Confiar en la renovación administrada de ACM, que renueva todo certificado guardado en ACM antes de vencer",
+        "C": "Ejecutar en una instancia EC2 un script programado que se conecte a cada balanceador y lea la fecha",
+        "D": "Activar Amazon Inspector en todas las cuentas y revisar una vez al mes los hallazgos de los balanceadores"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "imported certificates, 30 days notice, every account",
+      "explicacion": "🏠 Imagínalo: cada bodega avisa a la central cuando un sello de fuera está por vencer.\n⚙️ Paso a paso:\n1. Si ACM envía el evento de caducidad → empieza 45 días antes en certificados importados.\n2. Si StackSets despliega la regla en las 25 cuentas → todas avisan, también las nuevas.\n3. Si el bus central publica en SNS → operaciones recibe el aviso.\n4. Resultado → hay margen para reimportar antes de la caída.\n✅ Por eso gana: A usa eventos nativos en todas las cuentas y con casi nada de código.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → esperarías renovación automática → no cumple porque ACM no renueva certificados importados.",
+        "C": "Si eliges esto → leerías las fechas tú mismo → no cumple porque es código y servidor que mantener en 25 cuentas.",
+        "D": "Si eliges esto → verías vulnerabilidades de software → no cumple porque Inspector no vigila la caducidad de certificados."
+      },
+      "regla": "Certificado importado por vencer en muchas cuentas → evento de ACM en EventBridge desplegado con StackSets.",
+      "fuente": "https://docs.aws.amazon.com/acm/latest/userguide/supported-events.html"
+    },
+    {
+      "id": "cifrado-m5",
+      "dominio": "DOP-6",
+      "seleccion": 2,
+      "enunciado": "An Amazon ECS service on AWS Fargate was moved to private subnets with no NAT gateway, and its database secret now uses a customer managed KMS key. Images still pull through existing VPC endpoints, but new tasks stop with an error that they cannot retrieve the secret referenced in the task definition. The secret must stay out of plaintext. Which TWO changes are needed? (Select TWO.)",
+      "enunciado_es": "Un servicio de ECS en Fargate pasó a subredes privadas sin NAT gateway, y su secreto de base de datos ahora usa una llave KMS administrada por el cliente. Las imágenes se siguen descargando por los VPC endpoints existentes, pero las tareas nuevas se detienen con un error de que no pueden recuperar el secreto nombrado en la definición. El secreto no puede quedar en texto plano. ¿Qué DOS cambios hacen falta? (Elige DOS.)",
+      "opciones": {
+        "A": "Grant secretsmanager:GetSecretValue and kms:Decrypt to the task role used by the application",
+        "B": "Put the secret value in a plaintext environment variable in the task definition for now",
+        "C": "Grant the task execution role GetSecretValue on the secret and kms:Decrypt on the key",
+        "D": "Create an interface VPC endpoint for Secrets Manager that the task subnets can reach",
+        "E": "Add an inbound rule to the task security group that allows HTTPS from Secrets Manager"
+      },
+      "opciones_es": {
+        "A": "Dar secretsmanager:GetSecretValue y kms:Decrypt al rol de la tarea que usa la aplicación",
+        "B": "Poner por ahora el valor del secreto en una variable de entorno en texto plano en la definición",
+        "C": "Dar al rol de ejecución GetSecretValue sobre el secreto y kms:Decrypt sobre la llave",
+        "D": "Crear un VPC endpoint de interfaz de Secrets Manager accesible desde las subredes de las tareas",
+        "E": "Agregar al security group de la tarea una regla de entrada que permita HTTPS desde Secrets Manager"
+      },
+      "correctas": ["C", "D"],
+      "palabra_decisiva": "no NAT and customer managed key",
+      "explicacion": "🏠 Imagínalo: el capataz necesita permiso para la caja fuerte y la llave, y un camino privado hasta ella.\n⚙️ Paso a paso:\n1. Si el agente lee el secreto al arrancar → lo hace con el rol de ejecución.\n2. Si la llave es propia → ese rol también necesita kms:Decrypt.\n3. Si no hay NAT → un VPC endpoint de Secrets Manager abre el camino privado.\n4. Resultado → las tareas obtienen el secreto y arrancan.\n✅ Por eso gana: C y D arreglan el permiso y el camino que faltan.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → darías permisos al código → no cumple porque el secreto lo trae el rol de ejecución antes de arrancar.",
+        "B": "Si eliges esto → evitarías la lectura → no cumple porque expone el secreto en la definición de la tarea.",
+        "E": "Si eliges esto → abrirías una entrada → no cumple porque la tarea es quien sale hacia Secrets Manager."
+      },
+      "regla": "Fargate privado con secretos → rol de ejecución más VPC endpoint de Secrets Manager.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "servicios-seguridad",
+    "pregunta": "Las llaves están cuidadas. ¿Quién vigila las 90 cuentas y reacciona cuando algo huele raro?"
+  },
+  "reglas": [
+    "Secreto en el build → nombre en el buildspec, valor en Secrets Manager o Parameter Store.",
+    "Secreto inyectado en ECS → se lee al arrancar; lo nuevo exige un despliegue forzado.",
+    "Referencia dinámica → se resuelve al desplegar; lo vigente se lee en ejecución con caché.",
+    "Rotación sin errores → usuarios alternados.",
+    "Artefactos entre cuentas → llave KMS propia, key policy, bucket policy y rol.",
+    "Certificado importado → no se renueva solo; vigila con eventos de ACM o Config."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/specifying-sensitive-data.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html",
+    "https://docs.aws.amazon.com/secretsmanager/latest/userguide/retrieving-secrets_lambda.html",
+    "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotation-strategy.html",
+    "https://docs.aws.amazon.com/secretsmanager/latest/userguide/replicate-secrets.html",
+    "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html",
+    "https://docs.aws.amazon.com/acm/latest/userguide/supported-events.html",
+    "https://docs.aws.amazon.com/acm/latest/userguide/import-certificate.html",
+    "https://docs.aws.amazon.com/config/latest/developerguide/acm-certificate-expiration-check.html",
+    "https://docs.aws.amazon.com/config/latest/developerguide/ec2-ebs-encryption-by-default.html"
+  ]
+}

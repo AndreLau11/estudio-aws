@@ -1,0 +1,349 @@
+{
+  "modulo": "lambda",
+  "examen": "DOP",
+  "orden": 4,
+  "titulo": "Serverless en producción: cambiar de versión poco a poco, escalar y sobrevivir a una Región caída",
+  "imagen": "Taxi",
+  "dominios": ["DOP-1", "DOP-3"],
+  "objetivo": "Publicar versiones de Lambda sin cortar el servicio, probar y revertir solo, escalar sin arranques lentos y repartir entre Regiones.",
+  "tareas_guia": [
+    "Task 1.4 Implementar estrategias de despliegue serverless con versiones, alias y cambio gradual",
+    "Task 3.2 Escalar cargas serverless y controlar su concurrencia",
+    "Task 4.2 Analizar trazas y registros de aplicaciones serverless"
+  ],
+  "calentamiento": [
+    {
+      "id": "lambda-c1",
+      "pregunta": "Quieres probar un taxi nuevo con unos pocos pasajeros antes de dárselo a todos. ¿Cómo lo haces?",
+      "opciones": {"A": "Cambias todos los taxis a la vez", "B": "Una etiqueta reparte 10 % al nuevo y 90 % al anterior", "C": "Apagas la central"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la etiqueta reparte pasajeros.\n✅ Respuesta: es el alias ponderado, como en un despliegue canary."
+    },
+    {
+      "id": "lambda-c2",
+      "pregunta": "El taxi nuevo falla más que el viejo durante la prueba. ¿Qué debería pasar?",
+      "opciones": {"A": "La etiqueta vuelve sola al taxi anterior", "B": "Se espera a mañana", "C": "Se apaga la central"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: una sirena hace volver la etiqueta.\n✅ Respuesta: CodeDeploy revierte al disparar la alarma."
+    },
+    {
+      "id": "lambda-c3",
+      "pregunta": "Tus pasajeros llegan de golpe sin aviso y el taxi apagado tarda en arrancar. ¿Qué pides?",
+      "opciones": {"A": "Un taxi más grande y nada más", "B": "Menos pasajeros", "C": "Taxis con el motor encendido que crecen según el uso"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: motores ya encendidos que aumentan con la demanda.\n✅ Respuesta: provisioned concurrency con Application Auto Scaling."
+    },
+    {
+      "id": "lambda-c4",
+      "pregunta": "Una ciudad entera se queda sin calles. ¿Cómo sigue la empresa de taxis?",
+      "opciones": {"A": "Con una segunda ciudad que atiende el mismo teléfono", "B": "Con más taxis en la misma ciudad", "C": "Cerrando hasta que vuelva"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: dos ciudades y un mismo teléfono.\n✅ Respuesta: dos Regiones, mismo dominio y Route 53."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "lambda-t1",
+      "titulo": "Versiones y alias en una línea de entrega",
+      "analogia": "🏠 Imagínalo: cada versión es un taxi numerado que no cambia. La etiqueta dice cuál atiende hoy.",
+      "concepto": "⚙️ Paso a paso:\n1. Si publicas una versión → queda fija, con código y configuración que no cambian.\n2. Si los clientes llaman al alias (la etiqueta) → cambias la versión sin cambiar quién llama.\n3. Si el alias reparte pesos → una parte va a la versión nueva y el resto a la anterior.\n4. Si debes volver → el alias regresa a la versión anterior sin volver a construir nada.\n✅ En corto: versiones fijas, alias móvil.",
+      "clave_examen": "Si el enunciado dice \"volver atrás al instante sin redesplegar\" → mover el alias a la versión anterior.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-aliases.html"
+    },
+    {
+      "id": "lambda-t2",
+      "titulo": "SAM: cambio gradual sin programarlo",
+      "analogia": "🏠 Imagínalo: la central pasa pasajeros al taxi nuevo en porciones, siguiendo un plan escrito en una sola línea.",
+      "concepto": "⚙️ Paso a paso:\n1. Si pones AutoPublishAlias → SAM publica una versión nueva cuando cambia el código.\n2. Si agregas DeploymentPreference → SAM crea los recursos de CodeDeploy que mueven el tráfico.\n3. Si eliges Canary10Percent5Minutes → 10 % primero y, 5 minutos después, el resto.\n4. Si eliges Linear10PercentEvery1Minute → sube 10 % cada minuto; AllAtOnce cambia todo.\n✅ En corto: dos propiedades en la plantilla y el cambio es gradual.",
+      "clave_examen": "Si el enunciado dice \"canary de Lambda con la menor operación\" → AutoPublishAlias y DeploymentPreference.",
+      "fuente": "https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/automating-updates-to-serverless-apps.html"
+    },
+    {
+      "id": "lambda-t3",
+      "titulo": "Hooks antes y después del tráfico",
+      "analogia": "🏠 Imagínalo: un inspector prueba el taxi nuevo antes de subir pasajeros y otro lo revisa al final.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres pruebas antes de mover tráfico → PreTraffic, una función Lambda que invoca la versión nueva.\n2. Si quieres comprobar después → PostTraffic.\n3. Si la función termina sus pruebas → debe avisar a CodeDeploy con PutLifecycleEventHookExecutionStatus (Succeeded o Failed).\n4. Si no avisa en una hora → el despliegue se da por fallido.\n✅ En corto: el hook prueba y además tiene que reportar.",
+      "clave_examen": "Si el enunciado dice \"el hook pasa pero el despliegue se queda esperando\" → falta reportar el estado y su permiso.",
+      "fuente": "https://docs.aws.amazon.com/codedeploy/latest/userguide/reference-appspec-file-structure-hooks.html"
+    },
+    {
+      "id": "lambda-t4",
+      "titulo": "Alarmas que revierten",
+      "analogia": "🏠 Imagínalo: si la sirena de errores suena mientras suben pasajeros, la etiqueta vuelve sola.",
+      "concepto": "⚙️ Paso a paso:\n1. Si listas alarmas en el despliegue → CodeDeploy las vigila mientras mueve el tráfico.\n2. Si una se activa → se revierte al taxi anterior.\n3. Si quieres ver solo los errores del nuevo → la alarma mira la versión o el alias nuevos.\n4. Si usas CloudFormation sin SAM → el alias usa la política CodeDeployLambdaAliasUpdate.\n✅ En corto: la sirena decide, nadie tiene que mirar.",
+      "clave_examen": "Si el enunciado dice \"revertir automáticamente si suben los errores\" → alarmas en el despliegue de CodeDeploy.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-updatepolicy.html"
+    },
+    {
+      "id": "lambda-t5",
+      "titulo": "Canary de API Gateway",
+      "analogia": "🏠 Imagínalo: la ventanilla manda una parte de los clientes a la nueva forma de atender, sin cambiar su dirección.",
+      "concepto": "⚙️ Paso a paso:\n1. Si cambias la configuración de la API (rutas, plantillas, validaciones) → un alias de Lambda no basta.\n2. Si creas un canary release en la etapa (stage) → un porcentaje de peticiones usa el despliegue nuevo.\n3. Si el canary necesita otra función → las variables de etapa del canary apuntan a ella.\n4. Si todo va bien → promueves; si no, lo apagas. La URL no cambia.\n✅ En corto: canary de la API completa, no solo del código.",
+      "clave_examen": "Si el enunciado dice \"probar cambios de la API con 5 % del tráfico sin cambiar la URL\" → canary release.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/canary-release.html"
+    },
+    {
+      "id": "lambda-t6",
+      "titulo": "Concurrencia aprovisionada que crece sola",
+      "analogia": "🏠 Imagínalo: taxis esperando con el motor encendido; si hay más pasajeros, se encienden más.",
+      "concepto": "⚙️ Paso a paso:\n1. Si no aceptas arranques lentos → provisioned concurrency en una versión o alias (no en $LATEST).\n2. Si el horario es conocido → acciones programadas de Application Auto Scaling.\n3. Si la demanda es impredecible → target tracking sobre el porcentaje de uso (ProvisionedConcurrencyUtilization).\n4. Si el lenguaje es Java, Python o .NET → SnapStart es otra opción (no sirve con provisioned concurrency).\n✅ En corto: motores encendidos, y que la cantidad siga al uso.",
+      "clave_examen": "Si el enunciado dice \"picos impredecibles y sin cold start\" → provisioned concurrency con target tracking.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html"
+    },
+    {
+      "id": "lambda-t7",
+      "titulo": "La API en dos Regiones",
+      "analogia": "🏠 Imagínalo: dos ciudades con taxis atienden el mismo teléfono, y la central manda cada llamada a la más cercana que esté viva.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas endpoints regionales en dos Regiones → creas el mismo dominio propio en ambas, con un certificado ACM en cada una.\n2. Si Route 53 usa latencia o failover con health checks → envía al lado sano.\n3. Si quieres decidir el failover a mano o por señal propia → un health check basado en una alarma de CloudWatch.\n4. Si todo se define como código → la línea despliega lo mismo en las dos Regiones.\n✅ En corto: dos copias, un dominio y DNS que decide.",
+      "clave_examen": "Si el enunciado dice \"sobrevivir a la caída de una Región sin cambiar la URL\" → mismo dominio regional en dos Regiones y Route 53.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/dns-failover.html"
+    },
+    {
+      "id": "lambda-t8",
+      "titulo": "Los datos también en dos Regiones",
+      "analogia": "🏠 Imagínalo: las dos ciudades comparten la misma libreta de viajes, escrita desde cualquiera.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ambas Regiones deben escribir → DynamoDB global tables (réplica multi-activa).\n2. Si los archivos deben estar en las dos → replicación de S3 (se ve en su módulo).\n3. Si solo una Región escribe → el failover debe cambiar quién escribe.\n4. Si pones la misma función en las dos → no basta: sin datos replicados la segunda no sirve.\n✅ En corto: taxis duplicados sin libreta duplicada no alcanzan.",
+      "clave_examen": "Si el enunciado dice \"escrituras en las dos Regiones\" → DynamoDB global tables.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GlobalTables.html"
+    },
+    {
+      "id": "lambda-t9",
+      "titulo": "Concurrencia como freno",
+      "analogia": "🏠 Imagínalo: apartas taxis para una ruta, y así no se comen toda la flota ni saturan el destino.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una función debe tener cupo seguro → reserved concurrency (lo que se aparta, los demás no lo usan).\n2. Si el destino aguanta pocas llamadas → ese mismo número sirve de tope.\n3. Si la fuente es SQS → la maximum concurrency del despachador limita sin tocar a otros.\n4. Si la central responde TooManyRequestsException → no quedan taxis libres para esa llamada.\n✅ En corto: reservar protege y limita a la vez.",
+      "clave_examen": "Si el enunciado dice \"una función no debe agotar la cuenta ni la base\" → reserved concurrency o maximum concurrency del mapping.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html"
+    },
+    {
+      "id": "lambda-t10",
+      "titulo": "Trazas del viaje",
+      "analogia": "🏠 Imagínalo: un plano marca el recorrido de cada viaje y dónde se demoró.",
+      "concepto": "⚙️ Paso a paso:\n1. Si activas active tracing → Lambda envía trazas de cada invocación a X-Ray.\n2. Si la llamada viene de SQS → las trazas se enlazan de punta a punta.\n3. Si instrumentas código nuevo → usa OpenTelemetry; los SDK de X-Ray solo reciben arreglos de seguridad desde febrero de 2026.\n4. Si X-Ray no traza todo → es por el muestreo: una por segundo y 5 % del resto.\n✅ En corto: activar la traza, y OpenTelemetry para instrumentar.",
+      "clave_examen": "Si el enunciado dice \"qué servicio demora en la cadena\" → trazas con X-Ray.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-xray.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "lambda-p1",
+      "despues_de": "lambda-t2",
+      "pregunta_libre": "Quieres un canary de Lambda sin programar el reparto de tráfico. ¿Qué dos cosas escribes en la plantilla SAM?",
+      "respuesta": "La etiqueta que se mueve sola y el plan de reparto: AutoPublishAlias y DeploymentPreference, con el tipo de canary y las alarmas.",
+      "nucleo": "AutoPublishAlias y DeploymentPreference"
+    },
+    {
+      "id": "lambda-p2",
+      "despues_de": "lambda-t3",
+      "pregunta_libre": "Las pruebas del hook previo salen bien, pero el despliegue termina en falla después de una hora. ¿Qué falta?",
+      "respuesta": "El inspector probó el taxi pero no entregó su informe. La función debe llamar a PutLifecycleEventHookExecutionStatus y tener el permiso para hacerlo.",
+      "nucleo": "Reportar el estado a CodeDeploy"
+    },
+    {
+      "id": "lambda-p3",
+      "despues_de": "lambda-t6",
+      "pregunta_libre": "Los picos llegan sin horario y no quieres pagar motores encendidos todo el día. ¿Qué configuras?",
+      "respuesta": "Taxis encendidos que crecen con la fila: provisioned concurrency en el alias y target tracking sobre su porcentaje de uso.",
+      "nucleo": "Target tracking de provisioned concurrency"
+    },
+    {
+      "id": "lambda-p4",
+      "despues_de": "lambda-t8",
+      "pregunta_libre": "Desplegaste la API en dos Regiones y la segunda no sirve cuando la primera cae. ¿Qué olvidaste revisar?",
+      "respuesta": "La libreta de viajes: los datos deben estar replicados y escribibles en las dos, por ejemplo con global tables, y el DNS con health checks.",
+      "nucleo": "Replicar datos y health checks"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Alias ponderado de Lambda",
+      "b": "Canary release de API Gateway",
+      "a_es": "La etiqueta que reparte pasajeros entre dos taxis",
+      "b_es": "La ventanilla que manda una parte a la nueva forma de atender",
+      "como_distinguir": "Si cambia solo el código de la función → alias ponderado; si cambia la configuración de la API → canary de API Gateway."
+    },
+    {
+      "a": "Provisioned concurrency",
+      "b": "Reserved concurrency",
+      "a_es": "Taxis encendidos esperando",
+      "b_es": "Taxis apartados para una ruta",
+      "como_distinguir": "Si el problema es arranque lento → provisioned; si es cupo garantizado o tope → reserved."
+    },
+    {
+      "a": "PreTraffic",
+      "b": "PostTraffic",
+      "a_es": "Inspector antes de subir pasajeros",
+      "b_es": "Inspector al terminar el cambio",
+      "como_distinguir": "Si la prueba debe frenar antes de que alguien use la versión → PreTraffic; si comprueba el resultado final → PostTraffic."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "lambda-m1",
+      "dominio": "DOP-1",
+      "seleccion": 2,
+      "enunciado": "A team deploys a Python AWS Lambda function with AWS SAM. New versions must get 10 percent of traffic for 5 minutes before receiving the rest, must roll back on their own if the error alarm fires, and must pass smoke tests before any traffic reaches them. The team wants the least custom deployment scripting. Which TWO actions should it take? (Select TWO.)",
+      "enunciado_es": "Un equipo despliega una función Lambda en Python con AWS SAM. Las versiones nuevas deben recibir 10 % del tráfico durante 5 minutos antes del resto, deben revertirse solas si suena la alarma de errores y deben pasar pruebas rápidas antes de recibir tráfico. Quiere el menor código propio de despliegue. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Set reserved concurrency on the new version to 10 percent of the account limit and raise it after five minutes",
+        "B": "Create a second function for the new code and split the traffic between both with weighted Route 53 records",
+        "C": "Set AutoPublishAlias and a DeploymentPreference of type Canary10Percent5Minutes with the alarm in its list",
+        "D": "Use a DeploymentPreference of type AllAtOnce and add a CloudWatch alarm that emails the team on errors",
+        "E": "Add a PreTraffic hook function that runs the smoke tests and reports the result to CodeDeploy"
+      },
+      "opciones_es": {
+        "A": "Poner concurrencia reservada en la versión nueva del 10 % del límite de la cuenta y subirla a los cinco minutos",
+        "B": "Crear una segunda función para el código nuevo y repartir el tráfico entre ambas con registros ponderados de Route 53",
+        "C": "Poner AutoPublishAlias y un DeploymentPreference de tipo Canary10Percent5Minutes con la alarma en su lista",
+        "D": "Usar un DeploymentPreference de tipo AllAtOnce y agregar una alarma de CloudWatch que avise por correo al equipo",
+        "E": "Agregar una función PreTraffic que corra las pruebas rápidas y reporte el resultado a CodeDeploy"
+      },
+      "correctas": ["C", "E"],
+      "palabra_decisiva": "10 percent for 5 minutes, automatic rollback, tests before traffic",
+      "explicacion": "🏠 Imagínalo: el plan de reparto y la sirena van en la etiqueta, y un inspector prueba el taxi antes de subir a nadie.\n⚙️ Paso a paso:\n1. Si usas canary de 10 % y 5 minutos con la alarma → el alias cambia en dos pasos y revierte solo.\n2. Si agregas PreTraffic → las pruebas corren antes de que haya tráfico.\n3. Resultado → se cumplen los tres requisitos sin scripts propios.\n✅ Por eso gana: C y E usan funciones de SAM y CodeDeploy.",
+      "distractores": {
+        "A": "Si eliges esto → limitarías cuántos taxis hay, no qué pasajeros van a cuál → no cumple porque la concurrencia no reparte tráfico.",
+        "B": "Si eliges esto → mantendrías dos funciones y DNS → no cumple porque es más trabajo y no revierte solo.",
+        "D": "⚠️ Trampa: Si eliges esto → todo el tráfico cambia de golpe y solo avisa → no cumple porque pide 10 % primero y reversión automática."
+      },
+      "regla": "Canary de Lambda con pruebas previas → DeploymentPreference con alarmas y hook PreTraffic.",
+      "fuente": "https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/automating-updates-to-serverless-apps.html"
+    },
+    {
+      "id": "lambda-m2",
+      "dominio": "DOP-1",
+      "seleccion": 1,
+      "enunciado": "A Lambda deployment through AWS CodeDeploy has a PreTraffic hook function that runs tests. The function logs show that every test passed, but each deployment stays in progress for an hour and then fails, and traffic never moves. No alarm is configured on the deployment. What should a DevOps engineer do?",
+      "enunciado_es": "Un despliegue de Lambda con CodeDeploy tiene una función hook PreTraffic que corre pruebas. Los logs muestran que todas pasan, pero cada despliegue queda en curso una hora y luego falla, y el tráfico nunca se mueve. No hay alarma en el despliegue. ¿Qué debe hacer un ingeniero DevOps?",
+      "opciones": {
+        "A": "Have the hook report Succeeded with PutLifecycleEventHookExecutionStatus and give its role that permission",
+        "B": "Raise the timeout of the hook function to 15 minutes so that the tests have much more time to run",
+        "C": "Change the deployment preference to AllAtOnce so that CodeDeploy does not wait for any hook result",
+        "D": "Add a CloudWatch alarm on the errors of the hook function so that the deployment learns about them"
+      },
+      "opciones_es": {
+        "A": "Hacer que el hook reporte Succeeded con PutLifecycleEventHookExecutionStatus y dar ese permiso a su rol",
+        "B": "Subir el tiempo límite de la función hook a 15 minutos para que las pruebas tengan mucho más tiempo",
+        "C": "Cambiar la preferencia de despliegue a AllAtOnce para que CodeDeploy no espere el resultado de ningún hook",
+        "D": "Agregar una alarma de CloudWatch sobre los errores de la función hook para que el despliegue se entere"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "tests passed but deployment fails after an hour",
+      "explicacion": "🏠 Imagínalo: el inspector revisó el taxi y se fue sin firmar; la central espera la firma y se cansa.\n⚙️ Paso a paso:\n1. Si la función no avisa el estado → CodeDeploy espera hasta una hora y falla.\n2. Si reporta Succeeded con el permiso → CodeDeploy continúa y mueve el tráfico.\n3. Resultado → el despliegue termina según las pruebas.\n✅ Por eso gana: falta el reporte, no la prueba.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → la función tendría más tiempo → no cumple porque las pruebas ya terminan; lo que falta es avisar.",
+        "C": "Si eliges esto → cambias el reparto, pero el hook sigue sin reportar → no cumple porque CodeDeploy seguiría esperando.",
+        "D": "Si eliges esto → vigilarías errores que no existen → no cumple porque las pruebas pasan y la alarma no informa el resultado."
+      },
+      "regla": "Hook que prueba bien pero expira → no llama a PutLifecycleEventHookExecutionStatus.",
+      "fuente": "https://docs.aws.amazon.com/codedeploy/latest/userguide/reference-appspec-file-structure-hooks.html"
+    },
+    {
+      "id": "lambda-m3",
+      "dominio": "DOP-1",
+      "seleccion": 1,
+      "enunciado": "An Amazon API Gateway REST API calls Lambda functions. A release changes request validation and mapping templates as well as the function code. The team wants only 5 percent of requests to use the whole new release, watched separately, with the same client URL, and a quick way to discard it. What should a DevOps engineer do?",
+      "enunciado_es": "Una API REST de API Gateway llama funciones Lambda. Una publicación cambia la validación de peticiones y las plantillas de mapeo además del código. El equipo quiere que solo el 5 % de las peticiones use la publicación completa, vigilada aparte, con la misma URL para los clientes y una forma rápida de descartarla. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Keep one deployment and give the Lambda alias a weight of 5 percent for the new function version",
+        "B": "Publish the new API definition and functions on a new stage, then ask every client team to move to its new URL gradually",
+        "C": "Create a second REST API and send 5 percent of requests to it with weighted Route 53 records",
+        "D": "Create a canary release on the stage with 5 percent and stage variables pointing to the new alias"
+      },
+      "opciones_es": {
+        "A": "Dejar un solo despliegue y dar al alias de Lambda un peso de 5 % para la versión nueva de la función",
+        "B": "Publicar la definición nueva y las funciones en otra etapa y pedir a cada equipo cliente que se mude poco a poco a su nueva URL",
+        "C": "Crear una segunda API REST y mandar el 5 % de las peticiones a ella con registros ponderados de Route 53",
+        "D": "Crear un canary release en la etapa con 5 % y variables de etapa que apunten al alias nuevo"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "validation and mapping templates change too; same URL",
+      "explicacion": "🏠 Imagínalo: la ventanilla usa las reglas nuevas solo con una parte de los clientes, sin cambiar su dirección.\n⚙️ Paso a paso:\n1. Si creas un canary en la etapa → el 5 % usa la configuración nueva de la API.\n2. Si las variables de etapa apuntan al alias nuevo → también usa el código nuevo.\n3. Si algo sale mal → apagas el canary y todo vuelve a lo anterior.\n4. Resultado → prueba completa con la misma URL.\n✅ Por eso gana: prueba la API y el código juntos.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → solo cambia el código → no cumple porque la validación y las plantillas no viajan en el alias.",
+        "B": "Si eliges esto → los clientes cambian de URL → no cumple porque pide la misma dirección.",
+        "C": "Si eliges esto → mantendrías dos APIs y DNS con caché → no cumple porque complica el retorno y no separa bien el 5 %."
+      },
+      "regla": "Cambia la configuración de la API y se quiere probar con poco tráfico → canary release de API Gateway.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/canary-release.html"
+    },
+    {
+      "id": "lambda-m4",
+      "dominio": "DOP-3",
+      "seleccion": 1,
+      "enunciado": "A serverless order API serves users in Europe and North America from one Region. It must keep accepting new orders if an entire Region fails, each user should reach the closer healthy Region, and both Regions must accept writes. Clients must keep the same URL. Which design meets these requirements?",
+      "enunciado_es": "Una API serverless de pedidos atiende usuarios de Europa y Norteamérica desde una sola Región. Debe seguir aceptando pedidos si una Región entera falla, cada usuario debe llegar a la Región sana más cercana y ambas Regiones deben aceptar escrituras. Los clientes deben usar la misma URL. ¿Qué diseño cumple?",
+      "opciones": {
+        "A": "Keep one Region, switch the API to edge-optimized and add CloudFront caching for every order request",
+        "B": "Use Regional APIs in two Regions on one custom domain with Route 53 latency records and global tables",
+        "C": "Run the functions with Lambda@Edge worldwide and keep the DynamoDB table in the original Region",
+        "D": "Deploy the same stack in a second Region, copy the table with nightly exports and change the DNS record by hand during an outage"
+      },
+      "opciones_es": {
+        "A": "Mantener una Región, cambiar la API a optimizada para el borde y poner caché de CloudFront a cada pedido",
+        "B": "Usar APIs regionales en dos Regiones con un mismo dominio, registros de latencia de Route 53 y global tables",
+        "C": "Correr las funciones con Lambda@Edge en todo el mundo y dejar la tabla de DynamoDB en la Región original",
+        "D": "Desplegar la misma pila en una segunda Región, copiar la tabla con exportaciones cada noche y cambiar el registro DNS a mano durante una caída"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "both Regions accept writes; survive a Region failure",
+      "explicacion": "🏠 Imagínalo: dos ciudades atienden el mismo teléfono, la central elige la más cercana y ambas escriben en la misma libreta.\n⚙️ Paso a paso:\n1. Si hay dos APIs regionales con un dominio y health checks → Route 53 envía a la sana más cercana.\n2. Si la tabla es global → las dos Regiones leen y escriben.\n3. Resultado → cae una Región y la otra sigue con los datos.\n✅ Por eso gana: es la única que duplica cómputo y datos con la misma URL.",
+      "distractores": {
+        "A": "Si eliges esto → el borde acerca la entrada, pero el cómputo sigue en una Región → no cumple porque no sobrevive su caída.",
+        "C": "⚠️ Trampa: Si eliges esto → el código estaría cerca, pero los datos en una sola Región → no cumple porque sin ella no hay escrituras.",
+        "D": "Si eliges esto → perderías los pedidos del día y dependerías de una persona → no cumple porque pide seguir aceptando pedidos."
+      },
+      "regla": "Activo-activo serverless → APIs regionales, mismo dominio, Route 53 con health checks y global tables.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GlobalTables.html"
+    },
+    {
+      "id": "lambda-m5",
+      "dominio": "DOP-3",
+      "seleccion": 1,
+      "enunciado": "A Node.js Lambda function behind a payments API has strict latency targets. Traffic bursts arrive at unpredictable times during the day, and cold starts cause timeouts. The company wants warm capacity to grow and shrink by itself with demand so it does not pay for a large fixed number all day. What should a DevOps engineer do?",
+      "enunciado_es": "Una función Lambda en Node.js detrás de una API de pagos tiene metas estrictas de latencia. Los picos llegan a horas impredecibles y los arranques en frío causan tiempos de espera agotados. La empresa quiere que la capacidad lista suba y baje sola con la demanda, sin pagar una cantidad fija grande todo el día. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Schedule provisioned concurrency to rise at set hours each morning and to fall again every evening",
+        "B": "Set a high reserved concurrency value on the function so that the account keeps capacity for bursts",
+        "C": "Publish an alias and apply Application Auto Scaling target tracking to its provisioned concurrency",
+        "D": "Raise the function memory to the maximum value and add an EventBridge warm-up rule that invokes it once every minute all day"
+      },
+      "opciones_es": {
+        "A": "Programar la concurrencia aprovisionada para subir a horas fijas cada mañana y bajar cada tarde",
+        "B": "Poner una concurrencia reservada alta en la función para que la cuenta guarde capacidad para los picos",
+        "C": "Publicar un alias y aplicar target tracking de Application Auto Scaling a su concurrencia aprovisionada",
+        "D": "Subir la memoria de la función al máximo y agregar una regla de EventBridge que la invoque una vez por minuto durante todo el día"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "unpredictable bursts; capacity follows demand",
+      "explicacion": "🏠 Imagínalo: hay taxis con motor encendido y la central enciende más cuando sube el uso.\n⚙️ Paso a paso:\n1. Si el alias tiene concurrencia aprovisionada → esos entornos responden sin arrancar.\n2. Si hay target tracking de utilización → el número sube y baja con la demanda.\n3. Resultado → sin arranques lentos y sin pagar un fijo alto todo el día.\n✅ Por eso gana: sigue la demanda sin conocer el horario.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → capacidad según el reloj → no cumple porque los picos no tienen hora conocida.",
+        "B": "Si eliges esto → apartarías cupo sin encender nada → no cumple porque reservar no quita los arranques en frío.",
+        "D": "Si eliges esto → calentarías un solo entorno → no cumple porque los picos necesitan muchos a la vez."
+      },
+      "regla": "Picos impredecibles sin cold start → provisioned concurrency con target tracking en el alias.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html"
+    }
+  ],
+  "reglas": [
+    "Canary de Lambda → AutoPublishAlias y DeploymentPreference.",
+    "Hook que prueba → debe reportar a CodeDeploy, con permiso.",
+    "Cambia la API además del código → canary release de API Gateway.",
+    "Picos sin horario → target tracking de provisioned concurrency.",
+    "Dos Regiones activas → dominio regional, Route 53 y datos replicados.",
+    "Arreglos de instrumentación nueva → OpenTelemetry con X-Ray."
+  ],
+  "avance_siguiente": {
+    "modulo": "escalado-balanceo",
+    "pregunta": "Los taxis crecen solos. ¿Cómo haces para que un restaurante de meseros cambie de personal y se recupere sin cerrar?"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/automating-updates-to-serverless-apps.html",
+    "https://docs.aws.amazon.com/codedeploy/latest/userguide/reference-appspec-file-structure-hooks.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/canary-release.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/dns-failover.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/services-xray.html",
+    "https://docs.aws.amazon.com/xray/latest/devguide/xray-sdk-daemon-timeline.html"
+  ]
+}

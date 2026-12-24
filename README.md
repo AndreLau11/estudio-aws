@@ -15,6 +15,7 @@ HTML + CSS + JavaScript sin dependencias ni CDNs. Funciona abriendo el archivo d
 | AI Practitioner | AIF-C01 | 13 | Activo (medición en frío pendiente) |
 | CloudOps Engineer – Associate | SOA-C03 | 23 | Activo (banco de práctica y medición en frío pendientes) |
 | Solutions Architect – Professional | SAP-C03 | 31 | Activo (banco de práctica y medición en frío pendientes) |
+| DevOps Engineer – Professional | DOP-C02 | 19 | Activo (banco de práctica y medición en frío pendientes) |
 
 ## Cómo usarla
 

@@ -23,8 +23,8 @@ const OUT = opcion('salida') || path.join(ROOT, 'app', 'data');
 const ESTRICTO = ARGS.has('--estricto');
 const SOLO_VALIDAR = ARGS.has('--solo-validar');
 
-// Examenes activos: CLF, SAA, SCS, DVA, AIF, SOA y SAP.
-const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP'];
+// Examenes activos: CLF, SAA, SCS, DVA, AIF, SOA, SAP y DOP.
+const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP'];
 
 // Orden oficial de modulos por examen (docs/ESPEC-CONTENIDO.md). Los modulos de cada examen salen de analogias.json
 // (los que listan el examen en "examenes"); si llega uno que no este aqui, se agrega al final con una advertencia.
@@ -70,6 +70,12 @@ const ORDEN = {
     'rds', 'dynamodb', 'cache', 'analitica', 'ia-ml', 'agentes-ia',
     'seguridad-ia', 'iac-plataforma', 'cicd', 'monitoreo', 'recuperacion-desastres', 'migracion',
     'costos-soporte'
+  ],
+  DOP: [
+    'cicd', 'pruebas-pipeline', 'contenedores', 'lambda', 'escalado-balanceo', 'iac-plataforma',
+    'organizations', 'systems-manager', 'endurecimiento-computo', 'recuperacion-desastres', 'entrega-contenido', 'monitoreo',
+    'analitica', 'mensajeria', 'respuesta-incidentes', 'iam', 'cifrado', 'servicios-seguridad',
+    'cumplimiento-auditoria'
   ]
 };
 
@@ -81,7 +87,8 @@ const CANT = {
   DVA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   AIF: { calentamiento: [4, 4], tarjetas: [6, 10], practica: [3, 4], pares: [1, 3], mini: [5, 5], reglas: [3, 6] }, // Foundational, como CLF
   SOA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
-  SAP: { calentamiento: [4, 4], tarjetas: [8, 14], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] }
+  SAP: { calentamiento: [4, 4], tarjetas: [8, 14], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  DOP: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] }
 };
 const rng = ([a, b]) => (a === b ? String(a) : a + '-' + b);
 const fuera = (n, [a, b]) => n < a || n > b;

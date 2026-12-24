@@ -1,0 +1,350 @@
+{
+  "modulo": "escalado-balanceo",
+  "examen": "DOP",
+  "orden": 5,
+  "titulo": "Flota que se reemplaza y se recupera sola: hooks, warm pools, políticas y fallas de Auto Scaling",
+  "imagen": "Restaurante en hora pico",
+  "dominios": ["DOP-1", "DOP-3", "DOP-5"],
+  "objetivo": "Reemplazar instancias sin caída, preparar las nuevas antes del tráfico, recuperar ante backend caído y leer por qué falla el grupo.",
+  "tareas_guia": [
+    "Task 1.4 Implementar reemplazo de instancias y despliegues inmutables con Auto Scaling",
+    "Task 3.1 Diseñar alta disponibilidad en varias zonas",
+    "Task 3.2 Escalar cargas con menor tiempo de arranque",
+    "Task 3.3 Automatizar la recuperación ante componentes que fallan",
+    "Task 5.3 Diagnosticar fallas de Auto Scaling y del balanceador"
+  ],
+  "calentamiento": [
+    {
+      "id": "escalado-balanceo-c1",
+      "pregunta": "Un mesero nuevo llega, pero todavía no se cambió ni aprendió el menú. ¿Qué debe hacer el gerente?",
+      "opciones": {"A": "Ponerlo a atender de inmediato", "B": "Mandarlo a casa", "C": "Dejarlo en espera hasta que termine de prepararse"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: una pausa antes de entrar al salón.\n✅ Respuesta: es el lifecycle hook del Auto Scaling group."
+    },
+    {
+      "id": "escalado-balanceo-c2",
+      "pregunta": "La hora pico llega de golpe y preparar un mesero toma diez minutos. ¿Qué conviene?",
+      "opciones": {"A": "Meseros ya preparados esperando en la trastienda", "B": "Contratar cuando ya haya fila", "C": "Cerrar la puerta"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: meseros listos en la trastienda.\n✅ Respuesta: es un warm pool."
+    },
+    {
+      "id": "escalado-balanceo-c3",
+      "pregunta": "Un mesero se comporta raro y quieres revisarlo sin que el gerente lo despida. ¿Qué pides?",
+      "opciones": {"A": "Que lo despida y ya", "B": "Apartarlo un rato sin que atienda", "C": "Poner más clientes a su cargo"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: se aparta de la sala, pero sigue en la plantilla.\n✅ Respuesta: es el estado Standby."
+    },
+    {
+      "id": "escalado-balanceo-c4",
+      "pregunta": "Se cayó la despensa y todos los meseros dicen que no pueden atender. ¿Despides a todos?",
+      "opciones": {"A": "Sí, y contratas de nuevo", "B": "Sí, pero despacio", "C": "No: la revisión del mesero debe mirar al mesero"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: el problema está en la despensa, no en ellos.\n✅ Respuesta: health check superficial y alarmas para la dependencia."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "escalado-balanceo-t1",
+      "titulo": "Lifecycle hooks: preparar antes de entrar",
+      "analogia": "🏠 Imagínalo: el gerente pone una pausa al mesero que entra o sale para que termine de prepararse o de despedirse.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una instancia nueva debe instalar y probar antes de recibir clientes → hook de lanzamiento.\n2. Si su script termina bien → llama complete-lifecycle-action con CONTINUE; si falla, con ABANDON y se reemplaza.\n3. Si necesita más tiempo → manda latidos (heartbeat); sin respuesta, por defecto espera una hora.\n4. Si vas a terminar una instancia y debes copiar logs → hook de terminación con EventBridge.\n✅ En corto: la pausa decide si entra o sale.",
+      "clave_examen": "Si el enunciado dice \"no recibir tráfico hasta terminar la configuración\" → lifecycle hook de lanzamiento.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html"
+    },
+    {
+      "id": "escalado-balanceo-t2",
+      "titulo": "Warm pools: meseros en la trastienda",
+      "analogia": "🏠 Imagínalo: meseros ya preparados esperan en la trastienda, dormidos o despiertos, para entrar de inmediato en hora pico.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el arranque toma mucho → creas un warm pool con instancias ya inicializadas.\n2. Si las dejas Stopped → pagas sus discos y direcciones, no el cómputo.\n3. Si las dejas Running → arrancan más rápido, pero pagas el cómputo.\n4. Si usan hooks → no se detienen ni entran en servicio hasta terminar de prepararse.\n✅ En corto: preparar antes para no hacer esperar al cliente.",
+      "clave_examen": "Si el enunciado dice \"arranque de varios minutos y picos súbitos, menor costo\" → warm pool Stopped.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html"
+    },
+    {
+      "id": "escalado-balanceo-t3",
+      "titulo": "Instance refresh y su vuelta atrás",
+      "analogia": "🏠 Imagínalo: el gerente cambia a los meseros por tandas y puede volver a la ficha anterior si algo sale mal.",
+      "concepto": "⚙️ Paso a paso:\n1. Si cambias la plantilla de lanzamiento → instance refresh reemplaza por tandas.\n2. Si quieres vuelta atrás → indicas la configuración deseada con una versión numerada de la plantilla.\n3. Si la plantilla usa $Latest, $Default o un alias de AMI en Parameter Store → no hay rollback.\n4. Si quieres que la alarma la deshaga → activas auto rollback con la alarma de CloudWatch.\n✅ En corto: versión fija y alarma permiten regresar solo.",
+      "clave_examen": "Si el enunciado dice \"rollback automático\" y la plantilla usa resolve:ssm → publicar versión con la AMI escrita.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-refresh-rollback.html"
+    },
+    {
+      "id": "escalado-balanceo-t4",
+      "titulo": "Política de mantenimiento de instancias",
+      "analogia": "🏠 Imagínalo: al cambiar de meseros, el gerente decide si primero llega el nuevo y luego se va el viejo, o al revés.",
+      "concepto": "⚙️ Paso a paso:\n1. Si priorizas disponibilidad → lanzar antes de terminar (mínimo sano 100 %).\n2. Si priorizas costo → terminar y lanzar, aceptando menos capacidad por un rato.\n3. Si quieres un punto medio → eliges el porcentaje mínimo y el máximo.\n4. Si hay reemplazo por salud, por antigüedad máxima o por refresh → la política aplica.\n✅ En corto: el rango dice cuánto puede bajar o subir al reemplazar.",
+      "clave_examen": "Si el enunciado dice \"nunca bajar capacidad en ningún reemplazo\" → lanzar antes de terminar.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-maintenance-policy-overview-and-considerations.html"
+    },
+    {
+      "id": "escalado-balanceo-t5",
+      "titulo": "Política de terminación",
+      "analogia": "🏠 Imagínalo: cuando baja la clientela, el gerente sigue una regla para decidir a qué mesero manda a casa.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas la política por defecto → primero equilibra zonas, luego saca las de configuración vieja.\n2. Si quieres retirar antes las de plantilla antigua → OldestLaunchTemplate.\n3. Si quieres retirar las más viejas → OldestInstance.\n4. Si la regla es propia → una función Lambda elige, o usas protección de scale-in.\n✅ En corto: la política decide quién se va; la protección impide que se vaya alguno.",
+      "clave_examen": "Si el enunciado dice \"conservar las instancias con la versión nueva al reducir\" → OldestLaunchTemplate.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-termination-policies.html"
+    },
+    {
+      "id": "escalado-balanceo-t6",
+      "titulo": "Investigar sin que el gerente lo despida",
+      "analogia": "🏠 Imagínalo: apartas a un mesero para revisarlo, o le pides al gerente que deje de despedir por un rato.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres revisar una instancia sin que la reemplacen → ponla en Standby.\n2. Si quieres frenar solo los reemplazos → suspende ReplaceUnhealthy.\n3. Si suspendes Terminate, Launch o AZRebalance → el grupo deja de hacer esa tarea.\n4. Si terminas de investigar → reanudas el proceso o devuelves la instancia.\n✅ En corto: Standby aparta una; suspender detiene una tarea del grupo.",
+      "clave_examen": "Si el enunciado dice \"depurar la instancia sin que Auto Scaling la termine\" → Standby o suspender procesos.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-suspend-resume-processes.html"
+    },
+    {
+      "id": "escalado-balanceo-t7",
+      "titulo": "Blue/green con CodeDeploy y crecimiento en medio",
+      "analogia": "🏠 Imagínalo: se arma un salón gemelo de meseros nuevos, se cambian los clientes de golpe y el viejo espera un rato.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres ambiente nuevo sin scripts → CodeDeploy blue/green copiando el Auto Scaling group.\n2. Si quieres volver rápido → dejas las instancias originales un tiempo antes de terminarlas.\n3. Si el grupo crece durante un despliegue → las nuevas reciben la revisión anterior.\n4. Si el despliegue termina bien → CodeDeploy lanza otro para ponerlas al día, salvo que lo desactives.\n✅ En corto: ambiente gemelo y una puesta al día al final.",
+      "clave_examen": "Si el enunciado dice \"instancias nuevas con la versión vieja tras un scale-out\" → despliegue de seguimiento de CodeDeploy.",
+      "fuente": "https://docs.aws.amazon.com/codedeploy/latest/userguide/integrations-aws-auto-scaling.html"
+    },
+    {
+      "id": "escalado-balanceo-t8",
+      "titulo": "Recuperar cuando algo de atrás se cae",
+      "analogia": "🏠 Imagínalo: se cae la despensa. Si el mesero dice que está mal por eso, el gerente despide a todos sin necesidad.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el health check revisa la base de datos → una caída de la base marca a todas las instancias y el grupo las reemplaza.\n2. Si el health check revisa solo a la propia instancia → el grupo no borra la flota por culpa de otro.\n3. Si quieres saber de la dependencia → una alarma aparte avisa y la aplicación degrada.\n4. Si todos los destinos fallan → el balanceador falla abierto y sigue enviando (ver métricas).\n✅ En corto: el health check decide quién se va; mira solo lo que puede arreglar reemplazando.",
+      "clave_examen": "Si el enunciado dice \"una caída de la base hizo reemplazar toda la flota\" → health check superficial.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-health-checks.html"
+    },
+    {
+      "id": "escalado-balanceo-t9",
+      "titulo": "Zona enferma: zonal shift en el grupo",
+      "analogia": "🏠 Imagínalo: un comedor está con problemas. El anfitrión deja de mandar ahí y el gerente no contrata en ese comedor.",
+      "concepto": "⚙️ Paso a paso:\n1. Si activas zonal shift en el Auto Scaling group → Amazon Application Recovery Controller lo registra.\n2. Si inicias un shift → el grupo trata esa zona como dañada.\n3. Si las instancias de esa zona no deben borrarse → eliges ignorar las no sanas ahí.\n4. Si quieres que AWS lo haga solo → zonal autoshift.\n✅ En corto: con capacidad de sobra en otras zonas, el cambio es seguro.",
+      "clave_examen": "Si el enunciado dice \"AWS mueve el tráfico fuera de la zona dañada sin intervención\" → zonal autoshift.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-zonal-shift.html"
+    },
+    {
+      "id": "escalado-balanceo-t10",
+      "titulo": "El grupo no logra lanzar",
+      "analogia": "🏠 Imagínalo: el gerente llama a un mesero y no llega; el libro de actividades dice por qué.",
+      "concepto": "⚙️ Paso a paso:\n1. Si fallan los lanzamientos → lees el historial de actividades del grupo, que dice la causa.\n2. Si falta capacidad del tipo → agregas tipos de instancia o más zonas.\n3. Si el security group o el key pair se borraron → actualizas la plantilla.\n4. Si dice Client.InternalError con discos cifrados → el rol de servicio no puede usar la llave KMS.\n✅ En corto: la actividad nombra el fallo; no adivines.",
+      "clave_examen": "Si el enunciado dice \"AMI cifrada de otra cuenta y falla el lanzamiento\" → key policy y grant para Auto Scaling.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ts-as-instancelaunchfailure.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "escalado-balanceo-p1",
+      "despues_de": "escalado-balanceo-t1",
+      "pregunta_libre": "Las instancias nuevas reciben clientes antes de terminar de instalar. ¿Qué pausa pones y qué manda el script?",
+      "respuesta": "La pausa antes de entrar al salón: hook de lanzamiento. El script llama complete-lifecycle-action con CONTINUE, o ABANDON si falla.",
+      "nucleo": "Hook de lanzamiento y complete-lifecycle-action"
+    },
+    {
+      "id": "escalado-balanceo-p2",
+      "despues_de": "escalado-balanceo-t3",
+      "pregunta_libre": "Quieres que el instance refresh regrese solo, pero la consola no te deja activar rollback. ¿Qué revisas?",
+      "respuesta": "La ficha de contratación debe tener número fijo: nada de $Latest, $Default ni alias de AMI en Parameter Store.",
+      "nucleo": "Versión numerada con AMI explícita"
+    },
+    {
+      "id": "escalado-balanceo-p3",
+      "despues_de": "escalado-balanceo-t8",
+      "pregunta_libre": "La base de datos se cayó dos minutos y el grupo reemplazó todas las instancias. ¿Qué cambias?",
+      "respuesta": "No culpes al mesero por la despensa: el health check del balanceador mira solo la instancia y la base se vigila con su propia alarma.",
+      "nucleo": "Health check superficial"
+    },
+    {
+      "id": "escalado-balanceo-p4",
+      "despues_de": "escalado-balanceo-t10",
+      "pregunta_libre": "Un grupo falla al lanzar con Client.InternalError usando una AMI cifrada de otra cuenta. ¿Qué das y a quién?",
+      "respuesta": "El mesero no puede abrir la llave de la otra cuenta: permiso en la key policy y un grant al rol AWSServiceRoleForAutoScaling.",
+      "nucleo": "Key policy y grant al rol de servicio"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Warm pool",
+      "b": "Lifecycle hook",
+      "a_es": "Meseros listos en la trastienda",
+      "b_es": "La pausa para terminar de prepararse",
+      "como_distinguir": "Si piden arrancar más rápido → warm pool; si piden hacer algo antes de entrar o salir → lifecycle hook (pueden ir juntos)."
+    },
+    {
+      "a": "Standby",
+      "b": "Suspender procesos",
+      "a_es": "Apartar un mesero para revisarlo",
+      "b_es": "Pedir al gerente que deje de despedir por un rato",
+      "como_distinguir": "Si es una instancia concreta → Standby; si es una tarea de todo el grupo → suspender el proceso."
+    },
+    {
+      "a": "Política de terminación",
+      "b": "Política de mantenimiento de instancias",
+      "a_es": "A quién se manda a casa primero",
+      "b_es": "Si el nuevo llega antes de que se vaya el viejo",
+      "como_distinguir": "Si preguntan qué instancia se elimina → terminación; si preguntan cuánta capacidad queda al reemplazar → mantenimiento."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "escalado-balanceo-m1",
+      "dominio": "DOP-1",
+      "seleccion": 1,
+      "enunciado": "A company releases a new AMI to an Auto Scaling group behind an Application Load Balancer. Each new instance downloads configuration and runs smoke tests that take several minutes. Instances whose tests fail must be discarded, and none may receive traffic before passing. What should a DevOps engineer do?",
+      "enunciado_es": "Una empresa publica una AMI nueva en un Auto Scaling group detrás de un Application Load Balancer. Cada instancia nueva baja configuración y corre pruebas rápidas que tardan varios minutos. Las que fallen deben descartarse y ninguna puede recibir tráfico antes de pasarlas. ¿Qué debe hacer un ingeniero DevOps?",
+      "opciones": {
+        "A": "Add a launch lifecycle hook and have the bootstrap script complete it with CONTINUE, or ABANDON on failure",
+        "B": "Raise the health check grace period of the group so that it waits much longer before it judges whether the new instances are healthy",
+        "C": "Turn on slow start on the target group so that new instances receive requests gradually over ten minutes",
+        "D": "Raise the deregistration delay so that the old instances stay in the target group while tests are running"
+      },
+      "opciones_es": {
+        "A": "Agregar un lifecycle hook de lanzamiento y que el script de arranque lo complete con CONTINUE, o ABANDON si falla",
+        "B": "Subir el periodo de gracia del health check del grupo para que espere mucho más antes de juzgar si las instancias nuevas están sanas",
+        "C": "Activar slow start en el target group para que las nuevas reciban peticiones poco a poco durante diez minutos",
+        "D": "Subir el deregistration delay para que las instancias viejas sigan en el target group mientras corren las pruebas"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "discard failed instances; no traffic before passing",
+      "explicacion": "🏠 Imagínalo: el mesero nuevo queda en pausa hasta que pasa la prueba; si no la pasa, no entra al salón.\n⚙️ Paso a paso:\n1. Si hay hook de lanzamiento → la instancia espera antes de entrar en servicio.\n2. Si el script termina con CONTINUE → entra y recibe tráfico.\n3. Si termina con ABANDON → se termina y se lanza otra.\n4. Resultado → solo sirven instancias que pasaron las pruebas.\n✅ Por eso gana: el hook controla la entrada según el resultado de la prueba.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → la instancia entra y se juzga más tarde → no cumple porque recibe tráfico antes de probarse.",
+        "C": "Si eliges esto → las nuevas reciben poco tráfico primero → no cumple porque igual reciben peticiones sin probar.",
+        "D": "Si eliges esto → las viejas tardan más en salir → no cumple porque no comprueba nada de las nuevas."
+      },
+      "regla": "No entrar hasta probarse y descartar si falla → lifecycle hook con CONTINUE o ABANDON.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html"
+    },
+    {
+      "id": "escalado-balanceo-m2",
+      "dominio": "DOP-1",
+      "seleccion": 1,
+      "enunciado": "An application runs in an Auto Scaling group behind an Application Load Balancer. Each release must run on a completely new set of instances, receive traffic all at once after installation, and leave the old instances running for one hour so the team can switch back quickly. The team does not want to maintain custom scripts. What should a DevOps engineer do?",
+      "enunciado_es": "Una aplicación corre en un Auto Scaling group detrás de un Application Load Balancer. Cada publicación debe correr en instancias completamente nuevas, recibir el tráfico de una vez tras instalarse y dejar las instancias viejas vivas una hora para volver rápido. El equipo no quiere mantener scripts propios. ¿Qué debe hacer un ingeniero DevOps?",
+      "opciones": {
+        "A": "Use an instance refresh with checkpoints and keep the previous AMI ready in case the team needs to go back",
+        "B": "Use an in-place CodeDeploy deployment with the OneAtATime configuration and automatic rollback on failures",
+        "C": "Use a second Auto Scaling group and a Lambda function that changes the listener target group for each release",
+        "D": "Use CodeDeploy blue/green with AllAtOnce, copying the Auto Scaling group, and terminate the old instances after an hour"
+      },
+      "opciones_es": {
+        "A": "Usar un instance refresh con checkpoints y tener lista la AMI anterior por si hay que volver",
+        "B": "Usar un despliegue in-place de CodeDeploy con la configuración OneAtATime y rollback automático ante fallas",
+        "C": "Usar un segundo Auto Scaling group y una función Lambda que cambie el target group del listener en cada publicación",
+        "D": "Usar CodeDeploy blue/green con AllAtOnce, copiando el Auto Scaling group, y terminar las instancias viejas tras una hora"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "completely new instances; old ones kept one hour",
+      "explicacion": "🏠 Imagínalo: se arma un salón gemelo, se mudan todos los clientes y el salón viejo se queda una hora por si acaso.\n⚙️ Paso a paso:\n1. Si CodeDeploy copia el grupo → instala la revisión en instancias nuevas.\n2. Si cambia el tráfico de una vez → todos pasan al salón nuevo.\n3. Si las originales esperan una hora → volver es rápido.\n4. Resultado → publicación nueva, retorno fácil y sin scripts.\n✅ Por eso gana: es la opción administrada que cumple las tres condiciones.",
+      "distractores": {
+        "A": "Si eliges esto → las instancias se cambian por tandas → no cumple porque no cambia todo de una vez ni conserva las viejas.",
+        "B": "Si eliges esto → actualizas las mismas instancias → no cumple porque pide instancias nuevas.",
+        "C": "⚠️ Trampa: Si eliges esto → funcionaría, pero tú escribes y cuidas la función → no cumple porque pide no mantener scripts."
+      },
+      "regla": "Instancias nuevas, cambio de golpe y vuelta fácil → CodeDeploy blue/green copiando el grupo.",
+      "fuente": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-groups-create-blue-green.html"
+    },
+    {
+      "id": "escalado-balanceo-m3",
+      "dominio": "DOP-3",
+      "seleccion": 1,
+      "enunciado": "An application on Amazon EC2 needs eight minutes to start because it loads a large dataset during boot. Traffic spikes come suddenly and without a fixed schedule, and users time out while new instances warm up. The company wants to pay as little as possible for idle capacity. What should a DevOps engineer do?",
+      "enunciado_es": "Una aplicación en EC2 tarda ocho minutos en arrancar porque carga muchos datos al iniciar. Los picos llegan de golpe y sin horario, y los usuarios agotan el tiempo de espera mientras las instancias nuevas se preparan. La empresa quiere pagar lo menos posible por capacidad ociosa. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Raise the desired capacity of the group to the peak number and keep those instances running all the time",
+        "B": "Add a warm pool of stopped instances and let a lifecycle hook finish the data load before they are parked",
+        "C": "Create scheduled actions that add instances every weekday morning and remove them again every evening",
+        "D": "Lower the target value of the CPU target tracking policy by half so that the group starts adding new instances much earlier in every spike"
+      },
+      "opciones_es": {
+        "A": "Subir la capacidad deseada del grupo al número del pico y dejar esas instancias encendidas todo el tiempo",
+        "B": "Agregar un warm pool de instancias detenidas y que un lifecycle hook termine de cargar los datos antes de guardarlas",
+        "C": "Crear acciones programadas que agreguen instancias cada mañana laboral y las quiten cada tarde",
+        "D": "Bajar a la mitad la meta de la política target tracking de CPU para que el grupo empiece a agregar instancias mucho antes en cada pico"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "slow boot, sudden spikes, least idle cost",
+      "explicacion": "🏠 Imagínalo: meseros ya preparados esperan dormidos en la trastienda y entran casi de inmediato.\n⚙️ Paso a paso:\n1. Si el hook deja terminar la carga → la instancia se guarda ya lista.\n2. Si el warm pool está Stopped → solo pagas discos mientras esperan.\n3. Si llega el pico → se encienden en vez de instalar desde cero.\n4. Resultado → menos espera y poco costo ocioso.\n✅ Por eso gana: prepara antes sin mantener todo encendido.",
+      "distractores": {
+        "A": "Si eliges esto → tendrías el pico encendido siempre → no cumple porque pagas capacidad ociosa.",
+        "C": "⚠️ Trampa: Si eliges esto → crecerías según un horario → no cumple porque los picos no tienen hora.",
+        "D": "Si eliges esto → crecerías antes, pero cada instancia sigue tardando ocho minutos → no cumple porque los picos son súbitos."
+      },
+      "regla": "Arranque lento y picos sin horario con poco costo → warm pool de instancias detenidas.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html"
+    },
+    {
+      "id": "escalado-balanceo-m4",
+      "dominio": "DOP-3",
+      "seleccion": 2,
+      "enunciado": "A web service runs in an Auto Scaling group behind a load balancer and reads from a database. When the database had a short outage, the health check, which queries the database, marked every instance unhealthy and the group replaced the whole fleet, which slowed recovery. Instances whose web process hangs must still be replaced. Which TWO actions should a DevOps engineer take? (Select TWO.)",
+      "enunciado_es": "Un servicio web corre en un Auto Scaling group detrás de un balanceador y lee de una base de datos. Cuando la base tuvo una caída corta, el health check, que consulta la base, marcó no sanas todas las instancias y el grupo reemplazó la flota entera, lo que atrasó la recuperación. Las instancias cuyo proceso web se cuelgue aún deben reemplazarse. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Point the load balancer health check at a page that only checks the local web process, and keep ELB checks on",
+        "B": "Make the health check interval shorter and the unhealthy threshold lower so failures are detected sooner",
+        "C": "Turn off the ELB health checks on the group and rely only on the EC2 status checks of each instance",
+        "D": "Watch the database with its own CloudWatch alarm and have the application return a degraded response",
+        "E": "Raise the maximum size of the group and its cooldown so that it can keep launching many more instances while the database is unavailable"
+      },
+      "opciones_es": {
+        "A": "Apuntar el health check del balanceador a una página que solo revise el proceso web local y mantener los checks de ELB",
+        "B": "Acortar el intervalo del health check y bajar el umbral para detectar antes las fallas",
+        "C": "Apagar los health checks de ELB del grupo y depender solo de las revisiones de estado de EC2",
+        "D": "Vigilar la base con su propia alarma de CloudWatch y que la aplicación responda en modo degradado",
+        "E": "Subir el tamaño máximo del grupo y su cooldown para que pueda seguir lanzando muchas más instancias mientras la base de datos no responde"
+      },
+      "correctas": ["A", "D"],
+      "palabra_decisiva": "database outage must not replace the fleet; hung processes must",
+      "explicacion": "🏠 Imagínalo: la revisión mira si el mesero está de pie; la despensa tiene su propia alarma.\n⚙️ Paso a paso:\n1. Si el health check mira solo el proceso local → una caída de la base no marca a todas y un proceso colgado sí.\n2. Si la base tiene su alarma y la aplicación degrada → se avisa y se responde sin borrar servidores.\n3. Resultado → la flota se conserva y los colgados se reemplazan.\n✅ Por eso gana: A y D separan la salud propia de la de la dependencia.",
+      "distractores": {
+        "B": "Si eliges esto → detectarías antes la misma falsa falla → no cumple porque reemplazarías la flota aún más rápido.",
+        "C": "⚠️ Trampa: Si eliges esto → ya no reemplaza por la base, pero tampoco por un proceso colgado → no cumple porque pide reemplazarlos.",
+        "E": "Si eliges esto → lanzarías más instancias que fallarían igual → no cumple porque la causa es la base."
+      },
+      "regla": "Dependencia caída no debe borrar la flota → health check local y alarma aparte para la dependencia.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-health-checks.html"
+    },
+    {
+      "id": "escalado-balanceo-m5",
+      "dominio": "DOP-5",
+      "seleccion": 1,
+      "enunciado": "Account A builds AMIs whose EBS snapshots are encrypted with a customer managed KMS key and shares them with account B. In account B, an Auto Scaling group fails every launch with Client.InternalError. The AMI is visible there, and the launch template is correct. The security team wants the key to remain in account A. What should a DevOps engineer do?",
+      "enunciado_es": "La cuenta A construye AMIs cuyos snapshots de EBS están cifrados con una llave KMS propia y las comparte con la cuenta B. En B, un Auto Scaling group falla cada lanzamiento con Client.InternalError. La AMI se ve allí y la plantilla de lanzamiento es correcta. Seguridad quiere que la llave siga en A. ¿Qué debe hacer un ingeniero DevOps?",
+      "opciones": {
+        "A": "Share the AMI again with account B and give the group a new launch template version that points to it",
+        "B": "Attach a policy with full KMS permissions to the instance profile that the launched instances will use",
+        "C": "Allow account B in the key policy in A, and create in B a grant for the Auto Scaling service-linked role",
+        "D": "Re-encrypt the snapshots in account A with the default AWS managed EBS key and share the AMI once more"
+      },
+      "opciones_es": {
+        "A": "Compartir otra vez la AMI con la cuenta B y dar al grupo una versión nueva de la plantilla que apunte a ella",
+        "B": "Adjuntar permisos completos de KMS al instance profile que usarán las instancias lanzadas",
+        "C": "Permitir a la cuenta B en la key policy de A y crear en B un grant para el rol de servicio de Auto Scaling",
+        "D": "Volver a cifrar en A los snapshots con la llave EBS administrada por AWS y compartir la AMI otra vez"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "Client.InternalError with an encrypted shared AMI",
+      "explicacion": "🏠 Imagínalo: el gerente de otra sucursal trae al mesero, pero no tiene permiso para abrir su casillero.\n⚙️ Paso a paso:\n1. Si A permite a B en la key policy → B puede delegar el uso de la llave.\n2. Si B crea un grant para AWSServiceRoleForAutoScaling → el grupo puede abrir los discos cifrados.\n3. Resultado → las instancias arrancan con la llave en A.\n✅ Por eso gana: quien lanza es el rol de servicio de Auto Scaling, no la instancia.",
+      "distractores": {
+        "A": "Si eliges esto → la AMI seguiría igual de inaccesible para descifrar → no cumple porque el fallo es de la llave.",
+        "B": "⚠️ Trampa: Si eliges esto → das permisos a la instancia → no cumple porque el fallo ocurre antes, al lanzarla.",
+        "D": "Si eliges esto → la llave administrada por AWS no se comparte entre cuentas → no cumple porque B no podría usarla."
+      },
+      "regla": "Client.InternalError con AMI cifrada de otra cuenta → key policy más grant al rol de Auto Scaling.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/key-policy-requirements-EBS-encryption.html"
+    }
+  ],
+  "reglas": [
+    "No entrar hasta probarse → lifecycle hook con CONTINUE o ABANDON.",
+    "Arranque lento y picos súbitos → warm pool Stopped.",
+    "Rollback de instance refresh → versión numerada, nunca $Latest ni alias de Parameter Store.",
+    "Dependencia caída → health check local y alarma aparte.",
+    "Client.InternalError con cifrado → llave KMS y rol de servicio de Auto Scaling.",
+    "Investigar una instancia → Standby o suspender el proceso, no borrarla."
+  ],
+  "avance_siguiente": {
+    "modulo": "iac-plataforma",
+    "pregunta": "La flota se arregla sola. ¿Cómo haces para que toda la infraestructura salga de un plano que se puede repetir y revertir?"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-refresh-rollback.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-maintenance-policy-overview-and-considerations.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-termination-policies.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/key-policy-requirements-EBS-encryption.html"
+  ]
+}

@@ -1,0 +1,358 @@
+{
+  "modulo": "respuesta-incidentes",
+  "examen": "DOP",
+  "orden": 15,
+  "titulo": "Responder a eventos sin esperar a nadie",
+  "imagen": "Sala de urgencias del hospital (triaje)",
+  "dominios": ["DOP-5"],
+  "objetivo": "Recibir avisos de AWS y de tus sistemas, lanzar la corrección sola, encontrar la causa de una falla y comprobar que la recuperación funciona.",
+  "tareas_guia": [
+    "Task 5.1 Recibir y procesar eventos (AWS Health, EventBridge, CloudTrail), avisar y actuar con flujos de SQS, SNS, Lambda o Step Functions",
+    "Task 5.2 Cambiar la configuración de flotas y recursos como respuesta a un evento",
+    "Task 5.3 Diagnosticar fallas de sistemas y aplicaciones y encontrar la causa raíz"
+  ],
+  "calentamiento": [
+    {
+      "id": "respuesta-incidentes-c1",
+      "pregunta": "El dueño del edificio hará obras el viernes junto a una de tus camillas. ¿Dónde te enteras a tiempo?",
+      "opciones": {"A": "En los medidores de tus pacientes", "B": "En el boletín oficial del edificio", "C": "En el libro de visitas"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el edificio publica sus obras en un boletín.\n✅ Respuesta: ese boletín es AWS Health, y sus avisos llegan a EventBridge."
+    },
+    {
+      "id": "respuesta-incidentes-c2",
+      "pregunta": "Cada vez que suena cierta alarma, alguien hace los mismos tres pasos a mano. ¿Qué pides?",
+      "opciones": {"A": "Una ambulancia automática que los haga sola", "B": "Otra persona de guardia", "C": "Una alarma más fuerte"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la ambulancia sale sola al llegar el aviso.\n✅ Respuesta: un evento de EventBridge lanza Lambda, Step Functions o Automation."
+    },
+    {
+      "id": "respuesta-incidentes-c3",
+      "pregunta": "Quieres saber si el plan de urgencias sirve antes de una emergencia real. ¿Qué haces?",
+      "opciones": {"A": "Leer el plan otra vez", "B": "Esperar a la próxima emergencia", "C": "Un simulacro que se detenga si el paciente empeora"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: el simulacro tiene un monitor que lo corta.\n✅ Respuesta: es Fault Injection Service con condición de parada."
+    },
+    {
+      "id": "respuesta-incidentes-c4",
+      "pregunta": "Se va la luz en un barrio de tu ciudad y las ambulancias siguen entrando ahí. ¿Qué haces?",
+      "opciones": {"A": "Construir otra ciudad", "B": "Desviarlas un rato a los barrios sanos", "C": "Apagar todos los hospitales"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: desvías el tráfico solo mientras dura el problema.\n✅ Respuesta: eso es un zonal shift de Application Recovery Controller (ARC)."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "respuesta-incidentes-t1",
+      "titulo": "AWS Health: el boletín que avisa de obras y averías",
+      "analogia": "🏠 Imagínalo: el edificio publica un boletín con averías, obras programadas y avisos de tu cuenta. El hospital lo lee solo y reacciona.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas una regla de EventBridge con origen aws.health → recibes avisos de tu propia cuenta (problemas, cambios programados y notificaciones).\n2. Si quieres los avisos de toda la organización → activas la vista organizacional y usas la cuenta de gestión o un administrador delegado.\n3. Si el aviso es global (por ejemplo, de IAM) → la regla debe estar en US East (N. Virginia).\n4. Si no puedes perder avisos → pones también una regla en la Región de respaldo y quitas duplicados.\n✅ En corto: Health cuenta lo que AWS sabe de tus recursos; EventBridge te lo entrega para actuar.",
+      "clave_examen": "Si el enunciado dice \"eventos de AWS Health de todas las cuentas\" → vista organizacional con administrador delegado y regla de EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/health/latest/ug/aggregating-health-events.html"
+    },
+    {
+      "id": "respuesta-incidentes-t2",
+      "titulo": "La ambulancia automática: quién hace el trabajo",
+      "analogia": "🏠 Imagínalo: para una curita basta una enfermera. Para una operación con pasos y firmas hace falta un protocolo. Para un caso largo, un coordinador.",
+      "concepto": "⚙️ Paso a paso:\n1. Si es una acción corta con lógica propia (desactivar una clave, etiquetar) → Lambda.\n2. Si son pasos de operación sobre recursos, quizá con aprobación de una persona → Systems Manager Automation (runbook con aws:approve).\n3. Si el flujo tiene ramas, esperas o varios servicios → Step Functions.\n4. Si hay muchos recursos o cuentas → Automation reparte la ejecución con límites de concurrencia y de errores.\n✅ En corto: el evento dispara; Lambda, Automation o Step Functions ejecutan.",
+      "clave_examen": "Si el enunciado dice \"requiere aprobación antes de cambiar producción\" → runbook de Automation con el paso aws:approve.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-require-approvals.html"
+    },
+    {
+      "id": "respuesta-incidentes-t3",
+      "titulo": "Cuando la ambulancia no llega: dónde se perdió el aviso",
+      "analogia": "🏠 Imagínalo: una llamada puede fallar en dos momentos. La central no logra entregarla, o la ambulancia la recibe y se avería en el camino.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la regla coincide pero el destino nunca se ejecuta → revisas FailedInvocations y el permiso del destino para events.amazonaws.com.\n2. Si EventBridge no puede entregar el evento → una cola de mensajes muertos (DLQ) en el destino de la regla lo guarda.\n3. Si la Lambda sí recibió el evento pero falló al procesarlo → configuras un destino on-failure de la función.\n4. Si dudas de que el patrón coincida → lo pruebas con TestEventPattern y miras la métrica TriggeredRules.\n✅ En corto: la DLQ de la regla cubre la entrega; el destino on-failure cubre el error de la función.",
+      "clave_examen": "Si el enunciado dice \"la función falla y se pierden eventos\" → destino on-failure de Lambda, no la DLQ de la regla.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-dlq.html"
+    },
+    {
+      "id": "respuesta-incidentes-t4",
+      "titulo": "Cambios de flota ante un evento",
+      "analogia": "🏠 Imagínalo: el boletín dice que una camilla se retira la próxima semana. La pasas a otra sala tú, antes de que el edificio la apague.",
+      "concepto": "⚙️ Paso a paso:\n1. Si Health programa el retiro de una instancia con disco EBS → una regla lanza Automation para detenerla e iniciarla en otro equipo.\n2. Si falla la comprobación de estado del sistema (hardware) → una alarma de CloudWatch puede usar la acción recover.\n3. Si la instancia está en un Auto Scaling group → dejas que el grupo la reemplace en vez de repararla.\n4. Si detienes e inicias una instancia → cambia la IP pública sin Elastic IP y se pierde el disco efímero (instance store).\n✅ En corto: programado se atiende antes; avería de hardware se recupera sola.",
+      "clave_examen": "Si el enunciado dice \"scheduled retirement\" → evento de AWS Health hacia Automation (detener e iniciar).",
+      "fuente": "https://docs.aws.amazon.com/health/latest/ug/automating-instance-actions.html"
+    },
+    {
+      "id": "respuesta-incidentes-t5",
+      "titulo": "Una clave publicada en internet",
+      "analogia": "🏠 Imagínalo: alguien dejó una llave del hospital en la calle. El boletín avisa, y la ambulancia automática la anula y revisa quién la usó.",
+      "concepto": "⚙️ Paso a paso:\n1. Si AWS detecta una access key expuesta → Health emite el evento AWS_RISK_CREDENTIALS_EXPOSED.\n2. Si una regla lo atrapa → un flujo de Step Functions desactiva o borra la clave.\n3. Si luego consultas CloudTrail → ves qué hizo esa clave y desde dónde.\n4. Si terminas → SNS avisa al equipo con el resumen.\n✅ En corto: detectar, cortar, revisar y avisar, sin esperar a un humano.",
+      "clave_examen": "Si el enunciado dice \"access key expuesta en un repositorio público\" y \"automático\" → evento de Health hacia Step Functions o Lambda.",
+      "fuente": "https://aws.amazon.com/blogs/compute/automate-your-it-operations-using-aws-step-functions-and-amazon-cloudwatch-events/"
+    },
+    {
+      "id": "respuesta-incidentes-t6",
+      "titulo": "OpsCenter: el tablero de casos abiertos",
+      "analogia": "🏠 Imagínalo: un tablero junta los casos abiertos, cada uno con sus datos y el protocolo sugerido para atenderlo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una alarma de CloudWatch o una regla de EventBridge detecta algo → crea un OpsItem (un caso) solo.\n2. Si abres el OpsItem → ves el recurso, eventos relacionados y runbooks de Automation para resolverlo.\n3. Si tienes muchas cuentas → un administrador delegado ve y atiende los casos de todas (Quick Setup lo configura).\n4. Si el enunciado nombra Incident Manager o Change Manager → están cerrados a clientes nuevos.\n✅ En corto: OpsCenter junta casos y lanza runbooks desde un solo lugar.",
+      "clave_examen": "Si el enunciado dice \"un solo lugar para ver y resolver problemas operativos\" → OpsCenter con OpsItems y runbooks.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/OpsCenter.html"
+    },
+    {
+      "id": "respuesta-incidentes-t7",
+      "titulo": "Encontrar la causa: cuatro preguntas",
+      "analogia": "🏠 Imagínalo: el especialista pregunta qué síntomas hay, qué cambió, quién lo cambió y si el problema venía del propio edificio.",
+      "concepto": "⚙️ Paso a paso:\n1. Si preguntas qué falló → CloudWatch Logs Insights y las trazas de X-Ray señalan el paso lento o con error.\n2. Si preguntas quién cambió algo → CloudTrail muestra la llamada, la identidad y la hora.\n3. Si preguntas cómo estaba antes y después → la línea de tiempo de AWS Config compara la configuración.\n4. Si preguntas si la culpa es de AWS → miras AWS Health antes de revisar tu código.\n✅ En corto: síntoma en logs y trazas, autor en CloudTrail, historia en Config, AWS en Health.",
+      "clave_examen": "Si el enunciado dice \"cómo estaba configurado antes y quién lo cambió\" → AWS Config más CloudTrail.",
+      "fuente": "https://docs.aws.amazon.com/config/latest/developerguide/view-manage-resource-console.html"
+    },
+    {
+      "id": "respuesta-incidentes-t8",
+      "titulo": "Simulacros con Fault Injection Service",
+      "analogia": "🏠 Imagínalo: un simulacro escrito dice qué se rompe, en qué camillas y cuándo se detiene. Una central puede correrlo en varios hospitales.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas una plantilla de experimento → defines acciones, objetivos (por etiqueta) y un rol de FIS.\n2. Si agregas una condición de parada con una alarma → el experimento se corta solo cuando el daño pasa el límite.\n3. Si la aplicación cruza cuentas → una cuenta orquestadora corre el experimento en las demás.\n4. Si quieres probar la caída de una zona → usas el escenario AZ Availability: Power Interruption.\n✅ En corto: rompes a propósito, con freno automático, para ver si la recuperación funciona.",
+      "clave_examen": "Si el enunciado dice \"validar la recuperación ante la caída de una zona\" → experimento de FIS con condición de parada.",
+      "fuente": "https://docs.aws.amazon.com/fis/latest/userguide/az-availability-scenario.html"
+    },
+    {
+      "id": "respuesta-incidentes-t9",
+      "titulo": "ARC: desviar el tráfico de una zona o de una Región",
+      "analogia": "🏠 Imagínalo: el tablero de ambulancias puede desviar un barrio a mano, hacerlo solo cuando la ciudad avisa, o mudar todo a otra ciudad.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tú decides sacar tráfico de una zona → zonal shift: temporal (hasta 72 horas, ampliable), con capacidad ya preparada.\n2. Si quieres que AWS lo haga al detectar un problema → zonal autoshift, con prácticas semanales y alarmas de resultado.\n3. Si debes mover la aplicación a otra Región con muchos pasos → un plan de Region switch los ejecuta en orden.\n4. Si el enunciado nombra Readiness Check → está cerrado a clientes nuevos.\n✅ En corto: shift es manual, autoshift es automático y Region switch cambia de Región.",
+      "clave_examen": "Si el enunciado dice \"AWS mueva el tráfico solo cuando detecte el problema\" → zonal autoshift.",
+      "fuente": "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-autoshift.html"
+    },
+    {
+      "id": "respuesta-incidentes-t10",
+      "titulo": "Resilience Hub: ¿cumple lo que prometió?",
+      "analogia": "🏠 Imagínalo: antes de la emergencia, un evaluador compara tu hospital con el tiempo de recuperación que prometiste y te dice qué mejorar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si defines la aplicación y sus metas de RTO y RPO (tiempo y datos que toleras perder) → Resilience Hub la evalúa.\n2. Si hay brechas → recibes recomendaciones, como respaldos, alarmas o experimentos de FIS.\n3. Si quieres probar de verdad → corres esos experimentos; la evaluación sola no rompe nada.\n✅ En corto: Resilience Hub evalúa contra la meta; FIS prueba con fallas reales.",
+      "clave_examen": "Si el enunciado dice \"evaluar si la aplicación cumple su RTO y RPO\" → Resilience Hub.",
+      "fuente": "https://docs.aws.amazon.com/resilience-hub/latest/userguide/what-is.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "respuesta-incidentes-p1",
+      "despues_de": "respuesta-incidentes-t3",
+      "pregunta_libre": "La central entregó el aviso, pero la ambulancia se averió en el camino y el caso se perdió. ¿Qué guardas y dónde?",
+      "respuesta": "La DLQ de la central solo guarda lo que no pudo entregar. Para lo que la ambulancia recibió y no atendió, pones un destino on-failure en la función de Lambda, por ejemplo una cola SQS con el error.",
+      "nucleo": "Destino on-failure de Lambda para errores de la función; DLQ de la regla para fallas de entrega"
+    },
+    {
+      "id": "respuesta-incidentes-p2",
+      "despues_de": "respuesta-incidentes-t4",
+      "pregunta_libre": "El boletín dice que una camilla se retira en diez días. ¿Qué armas para no hacerlo a mano?",
+      "respuesta": "Una regla que escuche ese aviso de AWS Health y lance un runbook de Automation que detenga e inicie la instancia en una hora acordada. Antes revisas la IP pública y el disco efímero.",
+      "nucleo": "Evento de Health → Automation para detener e iniciar"
+    },
+    {
+      "id": "respuesta-incidentes-p3",
+      "despues_de": "respuesta-incidentes-t7",
+      "pregunta_libre": "Desde las dos de la madrugada falla la aplicación y nadie desplegó nada. ¿En qué orden miras?",
+      "respuesta": "Primero el boletín del edificio (AWS Health), luego qué dicen los registros y trazas, después quién cambió algo (CloudTrail) y cómo quedó antes y después (AWS Config).",
+      "nucleo": "Health, logs y trazas, CloudTrail, Config"
+    },
+    {
+      "id": "respuesta-incidentes-p4",
+      "despues_de": "respuesta-incidentes-t9",
+      "pregunta_libre": "Quieres que una zona enferma quede sin tráfico aunque sea de noche y nadie mire. ¿Qué activas y qué debe estar listo?",
+      "respuesta": "Zonal autoshift. Debes tener capacidad de sobra para vivir sin una zona, configurar las prácticas semanales y sus alarmas de resultado.",
+      "nucleo": "Zonal autoshift con capacidad preparada y prácticas"
+    }
+  ],
+  "pares": [
+    {
+      "a": "DLQ del destino de la regla",
+      "b": "Destino on-failure de Lambda",
+      "a_es": "Guarda los avisos que la central no pudo entregar",
+      "b_es": "Guarda los avisos que la ambulancia recibió y no logró atender",
+      "como_distinguir": "Si el destino no existe o niega el permiso → DLQ de EventBridge; si la función arrojó error → destino on-failure de Lambda."
+    },
+    {
+      "a": "Zonal shift",
+      "b": "Zonal autoshift",
+      "a_es": "Tú desvías las ambulancias de un barrio por un tiempo",
+      "b_es": "La ciudad las desvía sola y ensaya cada semana",
+      "como_distinguir": "Si el enunciado dice que un operador decide → zonal shift; si dice que AWS actúe al detectar el problema → zonal autoshift."
+    },
+    {
+      "a": "Resilience Hub",
+      "b": "Fault Injection Service",
+      "a_es": "El evaluador que compara el plan con la meta prometida",
+      "b_es": "El simulacro que rompe algo de verdad, con freno",
+      "como_distinguir": "Si pide evaluar contra RTO y RPO → Resilience Hub; si pide inyectar fallas y observar → Fault Injection Service."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "respuesta-incidentes-m1",
+      "dominio": "DOP-5",
+      "seleccion": 1,
+      "enunciado": "A company has 40 accounts in AWS Organizations. A central operations account must learn when AWS schedules any EBS-backed Amazon EC2 instance for retirement in any account, and must stop and start that instance automatically, without anyone signing in to that account. Daily operations must not use the management account, and the team wants the least operational effort. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa tiene 40 cuentas en AWS Organizations. Una cuenta central de operaciones debe enterarse cuando AWS programe el retiro de cualquier instancia EC2 con disco EBS, en cualquier cuenta, y detenerla e iniciarla sola, sin que nadie entre a esa cuenta. La operación diaria no debe usar la cuenta de gestión y quieren el menor esfuerzo operativo. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Deploy an EventBridge rule and a Lambda function to every member account that reacts to local aws.health events and restarts the instance",
+        "B": "Turn on AWS Health organizational view, delegate the operations account, and start Automation for the affected account from a rule",
+        "C": "Schedule a Lambda function in the operations account that calls DescribeInstanceStatus in every account each hour and restarts instances",
+        "D": "Create a StatusCheckFailed_System alarm with the recover action on each instance and send its notifications to the operations account"
+      },
+      "opciones_es": {
+        "A": "Desplegar una regla de EventBridge y una función Lambda en cada cuenta miembro que reaccione a los eventos locales aws.health y reinicie la instancia",
+        "B": "Activar la vista organizacional de AWS Health, delegar la cuenta de operaciones y lanzar Automation hacia la cuenta afectada desde una regla",
+        "C": "Programar una Lambda en la cuenta de operaciones que llame DescribeInstanceStatus en cada cuenta cada hora y reinicie las instancias",
+        "D": "Crear una alarma StatusCheckFailed_System con la acción recover en cada instancia y enviar sus avisos a la cuenta de operaciones"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "schedules retirement in any account, least operational effort",
+      "explicacion": "🏠 Imagínalo: un solo boletín junta los avisos de todos los edificios y lo lee la sala de operaciones.\n⚙️ Paso a paso:\n1. Si activas la vista organizacional y delegas la cuenta → sus reglas reciben los eventos de Health de todas las cuentas.\n2. Si la regla detecta el retiro programado → lanza un runbook de Automation hacia la cuenta afectada.\n3. Si el runbook actúa en esa cuenta → detiene e inicia la instancia en otro equipo, sin que nadie entre.\n4. Resultado → el retiro se atiende solo, desde una cuenta que no es la de gestión.\n✅ Por eso gana: B usa la vista central de Health en vez de repetir piezas en 40 cuentas.",
+      "distractores": {
+        "A": "Si eliges esto → funcionaría cuenta por cuenta → no cumple porque obliga a mantener reglas y funciones en 40 cuentas.",
+        "C": "Si eliges esto → preguntarías cada hora en cada cuenta → no cumple porque es código propio que sondea y da más trabajo.",
+        "D": "⚠️ Trampa: Si eliges esto → recuperarías ante fallas de hardware → no cumple porque un retiro programado se avisa antes y la alarma aún no está en falla."
+      },
+      "regla": "Eventos de Health de todas las cuentas → vista organizacional con administrador delegado y EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/health/latest/ug/aggregate-events.html"
+    },
+    {
+      "id": "respuesta-incidentes-m2",
+      "dominio": "DOP-5",
+      "seleccion": 1,
+      "enunciado": "An Amazon EventBridge rule invokes a Lambda function that fixes security findings. Last week some findings were never fixed. EventBridge metrics show that the events were delivered, but the function errors rose at the same time because a downstream API throttled it. The team must keep every event that still fails after retries, with the error details, for later processing. Which change meets these requirements?",
+      "enunciado_es": "Una regla de EventBridge invoca una función Lambda que corrige hallazgos de seguridad. La semana pasada algunos hallazgos quedaron sin corregir. Las métricas de EventBridge muestran que los eventos se entregaron, pero a la vez subieron los errores de la función porque una API externa la limitaba. El equipo debe conservar cada evento que siga fallando tras los reintentos, con el detalle del error, para procesarlo después. ¿Qué cambio cumple?",
+      "opciones": {
+        "A": "Add a dead-letter queue to the rule target in EventBridge and redrive the messages that arrive there",
+        "B": "Raise the maximum event age and the retry attempts in the retry policy of the EventBridge rule target",
+        "C": "Create an archive on the event bus and replay the whole affected time range after each failure",
+        "D": "Set an on-failure destination for asynchronous invocations of the function that sends records to Amazon SQS"
+      },
+      "opciones_es": {
+        "A": "Agregar una cola de mensajes muertos (DLQ) al destino de la regla en EventBridge y reprocesar lo que llegue ahí",
+        "B": "Subir la antigüedad máxima del evento y los reintentos en la política del destino de la regla",
+        "C": "Crear un archivo de eventos en el bus y repetir todo el rango de horas afectado después de cada falla",
+        "D": "Configurar en la función un destino on-failure de invocaciones asíncronas que envíe los registros a Amazon SQS"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "delivered, but the function errors rose",
+      "explicacion": "🏠 Imagínalo: la central entregó la llamada, pero la ambulancia se averió; hay que anotar el caso en la ambulancia.\n⚙️ Paso a paso:\n1. Si EventBridge ya entregó el evento → el fallo está dentro de la función.\n2. Si Lambda agota sus reintentos asíncronos → envía el registro al destino on-failure.\n3. Si el registro llega a SQS → trae el evento y los datos del error.\n4. Resultado → ningún hallazgo se pierde y se puede reprocesar.\n✅ Por eso gana: D actúa donde ocurre el error, en la función, y conserva el detalle.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → guardarías lo que EventBridge no logra entregar → no cumple porque aquí sí entregó y falló la función.",
+        "B": "Si eliges esto → insistirías más al entregar → no cumple porque los reintentos de EventBridge no cubren errores dentro de la función.",
+        "C": "Si eliges esto → repetirías todo lo ocurrido → no cumple porque no separa lo fallido ni guarda el error."
+      },
+      "regla": "Evento entregado y función con error → destino on-failure de Lambda.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html"
+    },
+    {
+      "id": "respuesta-incidentes-m3",
+      "dominio": "DOP-5",
+      "seleccion": 1,
+      "enunciado": "A company runs a web application on Amazon EC2 behind an Application Load Balancer in three Availability Zones, already sized to run without one zone. In past incidents, engineers took 30 minutes to notice an impaired zone and move traffic. Traffic must leave an impaired zone automatically when AWS detects the problem, and the team must regularly verify that moving it is safe. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa tiene una aplicación web en EC2 detrás de un Application Load Balancer en tres zonas, ya dimensionada para funcionar sin una. En incidentes pasados, los ingenieros tardaron 30 minutos en notar la zona dañada y mover el tráfico. El tráfico debe salir solo de una zona dañada cuando AWS detecte el problema, y el equipo debe verificar con regularidad que moverlo es seguro. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Enable zonal autoshift for the load balancer in Application Recovery Controller with practice runs and outcome alarms",
+        "B": "Page the on-call engineer from a target error alarm, who then starts a zonal shift for the load balancer from the console",
+        "C": "Turn off cross-zone load balancing and let the load balancer health checks remove the unhealthy targets in that zone",
+        "D": "Add Route 53 failover records that send users to a static page when the load balancer health check reports failure"
+      },
+      "opciones_es": {
+        "A": "Activar zonal autoshift del balanceador en Application Recovery Controller con corridas de práctica y alarmas de resultado",
+        "B": "Avisar al ingeniero de guardia con una alarma de errores, y él inicia un zonal shift del balanceador desde la consola",
+        "C": "Apagar el balanceo entre zonas y dejar que las comprobaciones de salud quiten los destinos enfermos de esa zona",
+        "D": "Agregar registros de failover en Route 53 que envíen a los usuarios a una página fija cuando falle la salud del balanceador"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "automatically when AWS detects, and verify regularly",
+      "explicacion": "🏠 Imagínalo: la ciudad desvía sola las ambulancias y ensaya el desvío cada semana.\n⚙️ Paso a paso:\n1. Si activas zonal autoshift → AWS saca el tráfico de la zona cuando su telemetría ve un problema.\n2. Si configuras las corridas de práctica → cada semana ARC prueba vivir sin una zona.\n3. Si una alarma de resultado se dispara en la práctica → sabes que hay algo que corregir.\n4. Resultado → el desvío no depende de una persona y está comprobado.\n✅ Por eso gana: A es la única opción automática que además ensaya.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → moverías el tráfico bien → no cumple porque sigue esperando a que una persona reaccione.",
+        "C": "Si eliges esto → quitarías destinos que fallan la comprobación → no cumple porque los fallos parciales pueden pasarla y nada se ensaya.",
+        "D": "Si eliges esto → cambiarías a una página fija → no cumple porque dejas a los usuarios sin aplicación y no desvías solo la zona."
+      },
+      "regla": "Desvío automático de zona con ensayos → zonal autoshift de ARC.",
+      "fuente": "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-autoshift.how-it-works.html"
+    },
+    {
+      "id": "respuesta-incidentes-m4",
+      "dominio": "DOP-5",
+      "seleccion": 1,
+      "enunciado": "Since 02:00, an application cannot connect to its Amazon RDS database. No pipeline ran overnight. The team suspects that someone changed a network rule by hand. The engineer must see how the database security group looked before and after the change, and which principal made it, without reading through every API call recorded in the account. What should the engineer use?",
+      "enunciado_es": "Desde las 02:00 una aplicación no logra conectarse a su base de datos RDS. Ningún pipeline corrió en la noche. El equipo sospecha que alguien cambió una regla de red a mano. El ingeniero debe ver cómo estaba el security group de la base antes y después del cambio y quién lo hizo, sin revisar una por una todas las llamadas de la cuenta. ¿Qué debe usar?",
+      "opciones": {
+        "A": "The AWS X-Ray trace map, comparing latency between the application and the database before and after 02:00",
+        "B": "CloudWatch Logs Insights queries on the application logs, grouped by error message in five minute windows",
+        "C": "The AWS Config timeline of the security group, together with the CloudTrail events linked to that change",
+        "D": "VPC Flow Logs of the database subnets, filtered for rejected records from the application addresses"
+      },
+      "opciones_es": {
+        "A": "El mapa de trazas de AWS X-Ray, comparando la latencia entre la aplicación y la base antes y después de las 02:00",
+        "B": "Consultas de CloudWatch Logs Insights sobre los logs de la aplicación, agrupadas por error en tramos de cinco minutos",
+        "C": "La línea de tiempo de AWS Config del security group, junto con los eventos de CloudTrail ligados a ese cambio",
+        "D": "Los VPC Flow Logs de las subredes de la base, filtrados por registros rechazados desde las direcciones de la aplicación"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "before and after, and which principal",
+      "explicacion": "🏠 Imagínalo: el especialista compara la foto de ayer con la de hoy y mira quién firmó el cambio.\n⚙️ Paso a paso:\n1. Si AWS Config registra el security group → su línea de tiempo muestra la configuración anterior y la nueva.\n2. Si abres los eventos de CloudTrail ligados → ves la llamada, la identidad y la hora.\n3. Resultado → sabes qué regla cambió, cuándo y quién la cambió.\n✅ Por eso gana: C une la historia de la configuración con su autor, sin buscar en toda la cuenta.",
+      "distractores": {
+        "A": "Si eliges esto → verías dónde crece la demora → no cumple porque no muestra reglas de red ni quién las cambió.",
+        "B": "Si eliges esto → contarías errores de conexión → no cumple porque confirma el síntoma, no el cambio ni su autor.",
+        "D": "⚠️ Trampa: Si eliges esto → confirmarías que el tráfico se rechaza → no cumple porque no dice cómo estaba la regla ni quién la cambió."
+      },
+      "regla": "Antes y después de un recurso y quién lo cambió → AWS Config con CloudTrail.",
+      "fuente": "https://docs.aws.amazon.com/config/latest/developerguide/view-manage-resource-console.html"
+    },
+    {
+      "id": "respuesta-incidentes-m5",
+      "dominio": "DOP-5",
+      "seleccion": 2,
+      "enunciado": "A payments application spans two AWS accounts in one Region. The team automated recovery from the loss of an Availability Zone but has never tested it. The team must reproduce the symptoms of a zone power interruption in both accounts from one place, and the test must stop by itself if customer error rates rise. Which TWO actions should the team take? (Select TWO.)",
+      "enunciado_es": "Una aplicación de pagos abarca dos cuentas de AWS en una Región. El equipo automatizó la recuperación ante la pérdida de una zona, pero nunca la probó. Debe reproducir desde un solo lugar los síntomas de un corte de energía de una zona en ambas cuentas, y la prueba debe detenerse sola si suben los errores de los clientes. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Run the FIS AZ power interruption scenario as a multi-account experiment from an orchestrator account",
+        "B": "Run a Systems Manager Run Command document that shuts down every instance in one zone in each account",
+        "C": "Assess the application in AWS Resilience Hub against its recovery time objective and accept a passing result",
+        "D": "Add a stop condition to the experiment with a CloudWatch alarm that watches the customer error rate",
+        "E": "Turn on zonal autoshift in both accounts and wait for the weekly practice run to report the outcome"
+      },
+      "opciones_es": {
+        "A": "Correr el escenario de corte de energía de una zona de FIS como experimento multicuenta desde una cuenta orquestadora",
+        "B": "Ejecutar un documento de Run Command de Systems Manager que apague todas las instancias de una zona en cada cuenta",
+        "C": "Evaluar la aplicación en AWS Resilience Hub contra su objetivo de tiempo de recuperación y aceptar un resultado aprobado",
+        "D": "Agregar al experimento una condición de parada con una alarma de CloudWatch que vigile la tasa de errores de clientes",
+        "E": "Activar zonal autoshift en ambas cuentas y esperar la práctica semanal para que informe el resultado"
+      },
+      "correctas": ["A", "D"],
+      "palabra_decisiva": "symptoms of a zone power interruption, stop by itself",
+      "explicacion": "🏠 Imagínalo: un simulacro de apagón en el barrio, dirigido desde una central y con un monitor que lo corta.\n⚙️ Paso a paso:\n1. Si usas el escenario de FIS en modo multicuenta → una cuenta orquestadora inyecta el corte en las dos.\n2. Si el escenario imita el apagón de la zona → ves si la recuperación automática funciona.\n3. Si la alarma de errores se dispara → la condición de parada detiene el experimento.\n4. Resultado → pruebas real y segura, desde un solo lugar.\n✅ Por eso gana: A y D simulan el corte en ambas cuentas y ponen el freno automático.",
+      "distractores": {
+        "B": "Si eliges esto → apagarías máquinas con un script propio → no cumple porque no imita los demás síntomas ni se detiene sola.",
+        "C": "Si eliges esto → tendrías una evaluación en papel → no cumple porque no rompe nada y no comprueba la recuperación real.",
+        "E": "⚠️ Trampa: Si eliges esto → probarías sacar tráfico de una zona → no cumple porque no reproduce el apagón ni sus efectos en el cómputo."
+      },
+      "regla": "Probar la caída de una zona en varias cuentas → FIS multicuenta con condición de parada.",
+      "fuente": "https://docs.aws.amazon.com/fis/latest/userguide/multi-account.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "iam",
+    "pregunta": "La ambulancia ya sale sola. ¿Qué gafete lleva puesto para entrar en cada edificio, y quién puede prestárselo?"
+  },
+  "reglas": [
+    "Avisos de AWS de toda la organización → Health con vista organizacional, administrador delegado y EventBridge.",
+    "Entrega que falla → DLQ de la regla; función que falla → destino on-failure de Lambda.",
+    "Corrección con pasos y aprobación → Automation; flujo con ramas → Step Functions; acción corta → Lambda.",
+    "Antes y después y quién → AWS Config con CloudTrail; qué falló → logs y trazas.",
+    "Operador desvía una zona → zonal shift; AWS la desvía solo → zonal autoshift.",
+    "Probar la recuperación → FIS con condición de parada; evaluar contra RTO y RPO → Resilience Hub."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/health/latest/ug/aggregating-health-events.html",
+    "https://docs.aws.amazon.com/health/latest/ug/aggregate-events.html",
+    "https://docs.aws.amazon.com/health/latest/ug/choosing-a-region.html",
+    "https://docs.aws.amazon.com/health/latest/ug/automating-instance-actions.html",
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-dlq.html",
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-troubleshooting.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/OpsCenter.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/OpsCenter-setting-up-cross-account.html",
+    "https://docs.aws.amazon.com/fis/latest/userguide/multi-account.html",
+    "https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html",
+    "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-shift.html",
+    "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-autoshift.html",
+    "https://docs.aws.amazon.com/r53recovery/latest/dg/region-switch.html",
+    "https://docs.aws.amazon.com/general/latest/gr/maintenance_services.html"
+  ]
+}

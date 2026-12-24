@@ -1,0 +1,352 @@
+{
+  "modulo": "analitica",
+  "examen": "DOP",
+  "orden": 13,
+  "titulo": "Canalizar y analizar logs a escala",
+  "imagen": "Planta procesadora con cinta transportadora",
+  "dominios": ["DOP-4"],
+  "objetivo": "Llevar los logs desde CloudWatch hasta donde se puedan consultar, ordenarlos para que la consulta sea barata y mostrar el resultado sin operar servidores.",
+  "tareas_guia": [
+    "Task 4.1 Recoger y procesar datos de logs con suscripciones, Kinesis, Firehose, Lambda y OpenSearch, y manejar su ciclo de vida",
+    "Task 4.2 Analizar logs y flujos en tiempo real con Athena, Kinesis y tableros de Amazon Quick"
+  ],
+  "calentamiento": [
+    {
+      "id": "analitica-c1",
+      "pregunta": "Las cajas llegan por la cinta y quieres que se guarden solas en la bodega, sin operarios. ¿Qué cinta usas?",
+      "opciones": {"A": "La que descarga sola", "B": "La que exige operarios propios", "C": "La lupa"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la cinta entrega las cajas en la bodega sin que nadie las reciba.\n✅ Respuesta: es Amazon Data Firehose."
+    },
+    {
+      "id": "analitica-c2",
+      "pregunta": "Varios equipos quieren revisar las mismas piezas y volver atrás a las de ayer. ¿Qué cinta necesitas?",
+      "opciones": {"A": "La que descarga sola", "B": "La cinta que se puede rebobinar", "C": "El tablero de la pared"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la cinta guarda las piezas un tiempo y cada quien lee a su ritmo.\n✅ Respuesta: es Kinesis Data Streams."
+    },
+    {
+      "id": "analitica-c3",
+      "pregunta": "La bodega está ordenada por fecha. ¿Qué ahorra tiempo a la lupa?",
+      "opciones": {"A": "Revisar toda la bodega", "B": "Mover las cajas a otra planta", "C": "Ir solo al pasillo de la fecha pedida"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: la lupa solo recorre el pasillo que importa.\n✅ Respuesta: son las particiones en Athena."
+    },
+    {
+      "id": "analitica-c4",
+      "pregunta": "Un gerente quiere gráficas semanales sin entrar a la planta. ¿Qué le das?",
+      "opciones": {"A": "El tablero de la pared", "B": "Las cajas sin abrir", "C": "Las llaves de la planta"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el tablero muestra la producción sin tocar la cinta.\n✅ Respuesta: es Amazon Quick Sight."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "analitica-t1",
+      "titulo": "El camino del log: de la grabación a la bodega",
+      "analogia": "🏠 Imagínalo: la grabación sale por una cinta que descarga sola en la bodega o en el buscador de la planta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el log vive en CloudWatch Logs y lo quieres fuera → filtro de suscripción.\n2. Si debe caer en S3 sin administrar consumidores → destino Amazon Data Firehose.\n3. Si debe buscarse por texto al instante → destino Amazon OpenSearch Service.\n4. Si un registro falla al transformarse → Firehose lo guarda en S3, en una carpeta de errores.\n✅ En corto: suscripción, cinta que descarga y destino según cómo vas a preguntar.",
+      "clave_examen": "Si el enunciado dice \"logs a S3 casi en tiempo real con menos operación\" → suscripción a Data Firehose.",
+      "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/writing-with-cloudwatch-logs.html"
+    },
+    {
+      "id": "analitica-t2",
+      "titulo": "Descomprimir y sacar solo el mensaje",
+      "analogia": "🏠 Imagínalo: cada caja llega cerrada y envuelta. La cinta puede abrirla y sacar solo la pieza, sin el envoltorio.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los logs llegan desde CloudWatch → vienen comprimidos en gzip y con datos del grupo y del stream.\n2. Si activas la descompresión en Firehose → entrega los eventos sin comprimir.\n3. Si además activas la extracción del mensaje → solo queda el texto de cada evento.\n4. Si usas la descompresión → dedica ese stream solo a suscripciones de CloudWatch Logs.\n✅ En corto: dos casillas en Firehose evitan una Lambda de limpieza.",
+      "clave_examen": "Si el enunciado dice \"sin código, solo los mensajes en S3\" → descompresión y extracción de mensaje.",
+      "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/Message_extraction.html"
+    },
+    {
+      "id": "analitica-t3",
+      "titulo": "Transformar en la cinta con Lambda",
+      "analogia": "🏠 Imagínalo: un operario revisa cada lote en la cinta, lo arregla o lo descarta antes de que caiga a la bodega.",
+      "concepto": "⚙️ Paso a paso:\n1. Si hay que enriquecer o filtrar registros → transformación con AWS Lambda en Firehose.\n2. Si la función responde → marca cada registro como Ok, Dropped o ProcessingFailed.\n3. Si el lote es muy grande → la llamada tiene un tope de 6 MB por solicitud y respuesta.\n✅ En corto: código propio solo cuando las casillas de Firehose no bastan.",
+      "clave_examen": "Si el enunciado dice \"ocultar o enriquecer campos antes de guardar\" → transformación Lambda de Firehose.",
+      "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/data-transformation.html"
+    },
+    {
+      "id": "analitica-t4",
+      "titulo": "Particionado dinámico",
+      "analogia": "🏠 Imagínalo: la tolva lee la etiqueta de cada pieza y la deja en su pasillo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres carpetas por un campo del registro → particionado dinámico de Firehose.\n2. Si el dato es JSON → el análisis en línea (inline, con jq) extrae la clave.\n3. Si usas la clave en el prefijo de S3 → cada servicio queda en su carpeta.\n4. Si el stream ya existe sin esta función → crea uno nuevo; no se puede activar después.\n✅ En corto: ordenar al escribir abarata cada consulta.",
+      "clave_examen": "Si el enunciado dice \"organizar en S3 por un campo de cada registro\" → particionado dinámico.",
+      "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/dynamic-partitioning-enable.html"
+    },
+    {
+      "id": "analitica-t5",
+      "titulo": "Tiempo real: cinta que se rebobina",
+      "analogia": "🏠 Imagínalo: varios operarios revisan las mismas piezas y pueden volver atrás cuando quieren.",
+      "concepto": "⚙️ Paso a paso:\n1. Si varios consumidores leen lo mismo a su ritmo → Kinesis Data Streams.\n2. Si debes reprocesar → la cinta guarda las piezas desde 24 horas hasta 365 días.\n3. Si compiten por capacidad de lectura → enhanced fan-out da un carril a cada uno.\n4. Si solo quieres llevar datos a un destino → Firehose, sin rebobinar.\n✅ En corto: repetir y varios lectores, Streams; solo entregar, Firehose.",
+      "clave_examen": "Si el enunciado dice \"reprocesar las últimas horas\" → Kinesis Data Streams.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/SubscriptionFilters.html"
+    },
+    {
+      "id": "analitica-t6",
+      "titulo": "Athena sin mantener particiones",
+      "analogia": "🏠 Imagínalo: la lupa calcula por sí sola qué pasillo existe según la fecha, sin consultar un índice.",
+      "concepto": "⚙️ Paso a paso:\n1. Si las carpetas siguen un patrón (fechas, Regiones) → partition projection en la tabla.\n2. Si usas projection → no hace falta MSCK ni un crawler para añadir particiones.\n3. Si quieres leer menos → usa Parquet u ORC y filtra por la columna de partición.\n✅ En corto: patrón conocido, particiones calculadas.",
+      "clave_examen": "Si el enunciado dice \"sin mantenimiento de particiones nuevas\" → partition projection.",
+      "fuente": "https://docs.aws.amazon.com/athena/latest/ug/partition-projection.html"
+    },
+    {
+      "id": "analitica-t7",
+      "titulo": "Poner freno al costo de las consultas",
+      "analogia": "🏠 Imagínalo: cada equipo de la planta tiene un tope de cuántas cajas puede abrir con la lupa.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una consulta no debe pasar de cierto volumen → límite por consulta en el workgroup (se cancela).\n2. Si el grupo tiene un presupuesto de datos en el tiempo → alertas de uso del workgroup.\n3. Si separas equipos → un workgroup para cada uno.\n✅ En corto: workgroups para separar y limitar.",
+      "clave_examen": "Si el enunciado dice \"evitar que una consulta escanee demasiado\" → límite de datos en el workgroup.",
+      "fuente": "https://docs.aws.amazon.com/athena/latest/ug/workgroups-setting-control-limits-cloudwatch.html"
+    },
+    {
+      "id": "analitica-t8",
+      "titulo": "Dónde hacer la pregunta",
+      "analogia": "🏠 Imagínalo: puedes preguntar en la sala de grabaciones, en la bodega con la lupa o en el buscador de la planta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si investigas logs recientes en CloudWatch → Logs Insights, sin mover nada.\n2. Si consultas históricos en S3 con SQL → Athena.\n3. Si necesitas búsqueda de texto y tableros en vivo → OpenSearch Service.\n4. Si quieres consultar desde OpenSearch sin copiar los logs → consulta directa de CloudWatch Logs.\n✅ En corto: elige según dónde están y con qué urgencia.",
+      "clave_examen": "Si el enunciado dice \"SQL sobre archivos en S3 sin servidores\" → Athena.",
+      "fuente": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/direct-query-cloudwatch-logs-overview.html"
+    },
+    {
+      "id": "analitica-t9",
+      "titulo": "Ciclo de vida de los índices en OpenSearch",
+      "analogia": "🏠 Imagínalo: las piezas recientes quedan a mano, las viejas pasan a un depósito barato y al final se desechan.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los índices crecen sin fin → política de Index State Management (ISM).\n2. Si pasan los días → la política los mueve de hot a UltraWarm y luego a cold.\n3. Si vence el plazo → la política borra el índice.\n✅ En corto: rotar, abaratar y borrar sin manos.",
+      "clave_examen": "Si el enunciado dice \"reducir el costo de logs antiguos en OpenSearch\" → política ISM.",
+      "fuente": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/ism.html"
+    },
+    {
+      "id": "analitica-t10",
+      "titulo": "Tableros para quienes no usan la consola",
+      "analogia": "🏠 Imagínalo: el tablero de la pared muestra las gráficas a quien no pisa la planta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los datos ya se consultan con Athena → crea un dataset en Amazon Quick Sight.\n2. Si quieres gráficas rápidas → guarda una copia en SPICE y prográmale refrescos.\n3. Si los lectores no son usuarios de la consola → dales acceso a Quick, sin crear usuarios IAM.\n✅ En corto: Athena consulta y Quick dibuja.",
+      "clave_examen": "Si el enunciado dice \"gráficas para gerencia sin consola\" → Amazon Quick Sight.",
+      "fuente": "https://docs.aws.amazon.com/quick/latest/userguide/create-a-data-set-athena.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "analitica-p1",
+      "despues_de": "analitica-t2",
+      "pregunta_libre": "Los archivos en S3 vienen envueltos con datos del grupo de logs y tu lupa no los entiende. ¿Qué activas en la cinta?",
+      "respuesta": "Que la cinta abra las cajas y saque solo la pieza: descompresión de CloudWatch Logs y extracción del mensaje en Firehose.",
+      "nucleo": "Descompresión y extracción de mensaje"
+    },
+    {
+      "id": "analitica-p2",
+      "despues_de": "analitica-t4",
+      "pregunta_libre": "Quieres carpetas por servicio en S3 y el stream ya existe sin particionado dinámico. ¿Qué haces?",
+      "respuesta": "La tolva nueva no se le pone a la cinta vieja. Creas otro stream con particionado dinámico y apuntas la suscripción a él.",
+      "nucleo": "Crear un stream nuevo"
+    },
+    {
+      "id": "analitica-p3",
+      "despues_de": "analitica-t5",
+      "pregunta_libre": "Un equipo encontró un error en su programa y necesita releer lo de anoche. ¿Qué cinta lo permite?",
+      "respuesta": "La que se rebobina: Kinesis Data Streams, mientras la retención cubra la ventana. Firehose entrega y no guarda para releer.",
+      "nucleo": "Data Streams con retención"
+    },
+    {
+      "id": "analitica-p4",
+      "despues_de": "analitica-t6",
+      "pregunta_libre": "Tus carpetas son por fecha y cada día un trabajo registra la nueva. ¿Cómo te lo quitas de encima?",
+      "respuesta": "La lupa calcula el pasillo sola: partition projection en la tabla de Athena, sin trabajos ni crawlers.",
+      "nucleo": "Partition projection"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Kinesis Data Streams",
+      "b": "Amazon Data Firehose",
+      "a_es": "La cinta que se rebobina y revisan varios operarios",
+      "b_es": "La cinta que descarga sola en la bodega",
+      "como_distinguir": "Si pide varios consumidores o reprocesar → Data Streams; si pide entregar a un destino sin código → Firehose."
+    },
+    {
+      "a": "Logs Insights",
+      "b": "Athena",
+      "a_es": "Preguntar en la sala de grabaciones",
+      "b_es": "Revisar las cajas de la bodega con la lupa",
+      "como_distinguir": "Si los logs están en CloudWatch → Logs Insights; si están como archivos en S3 → Athena."
+    },
+    {
+      "a": "Partition projection",
+      "b": "Particionado dinámico",
+      "a_es": "La lupa calcula qué pasillo existe",
+      "b_es": "La tolva ordena las piezas en pasillos al guardarlas",
+      "como_distinguir": "Si es cómo consulta Athena → projection; si es cómo escribe Firehose → particionado dinámico."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "analitica-m1",
+      "dominio": "DOP-4",
+      "seleccion": 1,
+      "enunciado": "A company streams application logs from Amazon CloudWatch Logs to Amazon S3 through a subscription filter and Amazon Data Firehose. The application writes one JSON object per line, but the files in S3 are compressed envelopes with log group metadata around each message, so Amazon Athena queries fail. The team wants S3 to receive only the original JSON messages, without maintaining transformation code. What should a DevOps engineer do?",
+      "enunciado_es": "Una empresa envía logs de la aplicación desde CloudWatch Logs a S3 con un filtro de suscripción y Data Firehose. La aplicación escribe un objeto JSON por línea, pero en S3 llegan paquetes comprimidos con datos del grupo de logs alrededor de cada mensaje, y Athena falla. El equipo quiere que S3 reciba solo los mensajes JSON originales, sin mantener código de transformación. ¿Qué debe hacer un ingeniero DevOps?",
+      "opciones": {
+        "A": "Write a Firehose transformation Lambda function that unzips and parses each record",
+        "B": "Run an AWS Glue crawler every hour so that Athena learns the envelope format",
+        "C": "Replace the subscription filter with a scheduled export of the log group to Amazon S3",
+        "D": "Turn on CloudWatch Logs decompression and message extraction in the Firehose stream"
+      },
+      "opciones_es": {
+        "A": "Escribir una función Lambda de transformación en Firehose que descomprima y analice cada registro",
+        "B": "Ejecutar cada hora un crawler de Glue para que Athena aprenda el formato del sobre",
+        "C": "Cambiar el filtro de suscripción por una exportación programada del grupo de logs a S3",
+        "D": "Activar en Firehose la descompresión de CloudWatch Logs y la extracción del mensaje"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "only the original messages, no transformation code",
+      "explicacion": "🏠 Imagínalo: la cinta abre cada caja y saca solo la pieza antes de guardarla.\n⚙️ Paso a paso:\n1. Si activas la descompresión → Firehose entrega los eventos sin comprimir (Amazon Data Firehose).\n2. Si activas la extracción del mensaje → quita los datos del grupo y deja el texto.\n3. Resultado → en S3 quedan los JSON originales y Athena los lee, sin código propio.\n✅ Por eso gana: D resuelve el envoltorio con funciones administradas de la propia cinta.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el resultado sería parecido → no cumple porque obliga a escribir y mantener código.",
+        "B": "Si eliges esto → catalogarías el sobre tal como viene → no cumple porque el formato con envoltorio seguiría ahí.",
+        "C": "Si eliges esto → moverías los logs por lotes → no cumple porque no cambia el formato ni llega en continuo."
+      },
+      "regla": "Logs de CloudWatch limpios en S3 sin código → descompresión y extracción de mensaje en Firehose.",
+      "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/Message_extraction.html"
+    },
+    {
+      "id": "analitica-m2",
+      "dominio": "DOP-4",
+      "seleccion": 1,
+      "enunciado": "A team queries Application Load Balancer access logs in Amazon S3 with Amazon Athena. The logs are organized in folders by date. A nightly job runs a command to register new partitions, and queries that include today's date often return no data until the job runs. The team wants new days to be queryable immediately and no partition maintenance job at all. What should a DevOps engineer configure?",
+      "enunciado_es": "Un equipo consulta con Athena los logs de acceso de un balanceador guardados en S3. Están en carpetas por fecha. Un trabajo nocturno ejecuta un comando para registrar particiones nuevas, y las consultas del día actual no devuelven datos hasta que corre. Quieren consultar los días nuevos al instante y no tener ningún trabajo de mantenimiento de particiones. ¿Qué debe configurar un ingeniero DevOps?",
+      "opciones": {
+        "A": "Partition projection on the Athena table with a date range for the S3 folders",
+        "B": "An AWS Glue crawler that runs every five minutes to add the new partitions",
+        "C": "A larger Athena workgroup data limit so that queries can scan the whole bucket",
+        "D": "An S3 event notification that invokes a Lambda function to add each partition"
+      },
+      "opciones_es": {
+        "A": "Partition projection en la tabla de Athena con un rango de fechas para las carpetas de S3",
+        "B": "Un crawler de Glue cada cinco minutos para agregar las particiones nuevas",
+        "C": "Un límite mayor de datos en el workgroup de Athena para escanear todo el bucket",
+        "D": "Una notificación de S3 que invoque una Lambda para agregar cada partición"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "immediately queryable, no maintenance job",
+      "explicacion": "🏠 Imagínalo: la lupa sabe que hay un pasillo por día y lo calcula, sin que nadie lo apunte.\n⚙️ Paso a paso:\n1. Si defines projection con el patrón de fechas → Athena calcula las particiones al consultar (partition projection).\n2. Si llega un día nuevo → ya está cubierto por el rango.\n3. Resultado → datos del día disponibles al instante y sin tareas.\n✅ Por eso gana: A elimina el registro de particiones en vez de automatizarlo.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → las particiones llegarían antes → no cumple porque sigue siendo un trabajo de mantenimiento con retraso.",
+        "C": "Si eliges esto → podrías escanear más → no cumple porque no registra particiones y cuesta más.",
+        "D": "Si eliges esto → agregarías particiones con código → no cumple porque es mantener una tarea propia."
+      },
+      "regla": "Carpetas con patrón y sin mantenimiento → partition projection en Athena.",
+      "fuente": "https://docs.aws.amazon.com/athena/latest/ug/partition-projection.html"
+    },
+    {
+      "id": "analitica-m3",
+      "dominio": "DOP-4",
+      "seleccion": 2,
+      "enunciado": "An Amazon Data Firehose stream receives JSON log records from many microservices and writes them to Amazon S3 organized only by arrival time. Analysts almost always query a single service, so every query scans data from all services. The team wants new data organized by the service field in each record, without consumer code and with the least operational overhead, and accepts replacing the current stream. Which TWO actions should a DevOps engineer take? (Select TWO.)",
+      "enunciado_es": "Un stream de Data Firehose recibe registros JSON de muchos microservicios y los escribe en S3 ordenados solo por hora de llegada. Los analistas casi siempre consultan un solo servicio, así que cada consulta escanea los datos de todos. Quieren que los datos nuevos se organicen por el campo del servicio de cada registro, sin código consumidor y con el menor esfuerzo operativo, y aceptan reemplazar el stream actual. ¿Qué DOS acciones debe tomar un ingeniero DevOps? (Elige DOS.)",
+      "opciones": {
+        "A": "Create a separate Firehose stream and subscription filter for each of the microservices",
+        "B": "Create a new stream with dynamic partitioning that extracts the service field by inline parsing",
+        "C": "Add an S3 Lifecycle rule that moves objects of each service to its own folder",
+        "D": "Run a nightly Athena query that rewrites yesterday's data by service",
+        "E": "Use the extracted key in the S3 prefix where the new stream writes objects"
+      },
+      "opciones_es": {
+        "A": "Crear un stream de Firehose y un filtro de suscripción aparte para cada microservicio",
+        "B": "Crear un stream nuevo con particionado dinámico que extraiga el servicio con análisis en línea",
+        "C": "Agregar una regla de ciclo de vida de S3 que mueva los objetos de cada servicio a su carpeta",
+        "D": "Ejecutar cada noche una consulta de Athena que reescriba los datos de ayer por servicio",
+        "E": "Usar la clave extraída en el prefijo de S3 donde escribe el stream nuevo"
+      },
+      "correctas": ["B", "E"],
+      "palabra_decisiva": "organized by a field in each record, no consumer code",
+      "explicacion": "🏠 Imagínalo: la tolva nueva lee la etiqueta del servicio y deja cada pieza en su pasillo.\n⚙️ Paso a paso:\n1. Si creas el stream con particionado dinámico → puede leer una clave dentro de cada registro (Amazon Data Firehose).\n2. Si el análisis en línea (jq) toma el campo del servicio → tienes la clave de partición.\n3. Si el prefijo de S3 usa esa clave → cada servicio cae en su carpeta.\n4. Resultado → las consultas de un servicio leen solo su carpeta.\n✅ Por eso gana: B y E: una extrae la clave y la otra la usa en el prefijo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → separarías los datos → no cumple porque multiplicas streams y filtros que operar.",
+        "C": "Si eliges esto → cambiarías de clase o borrarías objetos → no cumple porque Lifecycle no reorganiza carpetas por contenido.",
+        "D": "Si eliges esto → reescribirías cada noche → no cumple porque los datos de hoy seguirían mezclados y repites trabajo."
+      },
+      "regla": "Organizar por un campo del registro → particionado dinámico y la clave en el prefijo.",
+      "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/dynamic-partitioning-partitioning-keys.html"
+    },
+    {
+      "id": "analitica-m4",
+      "dominio": "DOP-4",
+      "seleccion": 1,
+      "enunciado": "Three teams need the same application log events from Amazon CloudWatch Logs: one runs real-time fraud rules, one indexes events for search, and one archives them. Each team processes at its own speed, and after a bug the fraud team must be able to reprocess the last 24 hours of events. The company does not want each team to add its own subscription filter on every log group. What should a DevOps engineer build?",
+      "enunciado_es": "Tres equipos necesitan los mismos eventos de log de CloudWatch Logs: uno ejecuta reglas de fraude en tiempo real, otro indexa para búsquedas y otro archiva. Cada equipo procesa a su ritmo y, tras un fallo, el de fraude debe poder reprocesar las últimas 24 horas. La empresa no quiere que cada equipo ponga su propio filtro de suscripción en cada grupo de logs. ¿Qué debe construir un ingeniero DevOps?",
+      "opciones": {
+        "A": "One subscription filter to a single Data Firehose stream that delivers to three destinations",
+        "B": "A subscription filter to one Lambda function that forwards each event to the three teams",
+        "C": "One subscription filter to a Kinesis data stream that the three teams consume independently",
+        "D": "A daily CloudWatch Logs export to Amazon S3 that each team downloads and processes"
+      },
+      "opciones_es": {
+        "A": "Un filtro de suscripción hacia un solo stream de Data Firehose que entregue a tres destinos",
+        "B": "Un filtro de suscripción hacia una función Lambda que reenvíe cada evento a los tres equipos",
+        "C": "Un filtro de suscripción hacia un data stream de Kinesis que los tres equipos lean por separado",
+        "D": "Una exportación diaria de CloudWatch Logs a S3 que cada equipo descargue y procese"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "own speed and reprocess the last 24 hours",
+      "explicacion": "🏠 Imagínalo: una sola cinta que se puede rebobinar y cada equipo la recorre a su paso.\n⚙️ Paso a paso:\n1. Si un filtro envía todo a un data stream → un solo envío sirve a los tres (Kinesis Data Streams).\n2. Si cada equipo es un consumidor propio → avanza sin frenar a los otros.\n3. Si la retención cubre 24 horas o más → fraude puede volver a leer.\n4. Resultado → un filtro, tres consumidores y relectura disponible.\n✅ Por eso gana: C combina lectores independientes con capacidad de rebobinar.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → entregarías sin código → no cumple porque Firehose no permite releer ni entrega a tres destinos a la vez.",
+        "B": "Si eliges esto → un fallo o una demora afectaría a todos → no cumple porque no permite ritmos propios ni reprocesar.",
+        "D": "Si eliges esto → llegarían al día siguiente → no cumple porque el fraude necesita tiempo real."
+      },
+      "regla": "Varios consumidores independientes y reprocesar → Kinesis Data Streams.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/SubscriptionFilters.html"
+    },
+    {
+      "id": "analitica-m5",
+      "dominio": "DOP-4",
+      "seleccion": 1,
+      "enunciado": "Managers need weekly trend charts of deployment failures and error counts. The data already lands in Amazon S3 and can be queried with Amazon Athena. The managers do not have access to the AWS Management Console and must not receive IAM users. They want interactive charts that refresh on a schedule, and the team wants to avoid running servers. What should a DevOps engineer use?",
+      "enunciado_es": "Los gerentes necesitan gráficas semanales de fallos de despliegue y de errores. Los datos ya llegan a S3 y se consultan con Athena. Los gerentes no tienen acceso a la consola de AWS y no deben recibir usuarios IAM. Quieren gráficas interactivas que se actualicen solas en un horario, y el equipo quiere evitar operar servidores. ¿Qué debe usar un ingeniero DevOps?",
+      "opciones": {
+        "A": "A CloudWatch dashboard shared by signing the managers in with new IAM users",
+        "B": "Amazon Quick Sight dashboards on an Athena dataset with scheduled SPICE refresh",
+        "C": "A self-managed OpenSearch Dashboards server on Amazon EC2 that the team patches and runs",
+        "D": "A scheduled Lambda function that runs Athena queries and emails CSV files"
+      },
+      "opciones_es": {
+        "A": "Un dashboard de CloudWatch compartido creando usuarios IAM nuevos para los gerentes",
+        "B": "Tableros de Amazon Quick Sight sobre un dataset de Athena con refresco programado de SPICE",
+        "C": "Un servidor propio de OpenSearch Dashboards en EC2 que el equipo parchee y opere",
+        "D": "Una función Lambda programada que consulte con Athena y envíe los resultados en archivos CSV por correo"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "interactive charts, no console access, no servers",
+      "explicacion": "🏠 Imagínalo: el tablero de la pared muestra las gráficas a quien no entra a la planta.\n⚙️ Paso a paso:\n1. Si Quick Sight lee de Athena → usa los datos que ya están en S3 (Amazon Quick).\n2. Si guardas el dataset en SPICE con refresco → las gráficas se actualizan solas y responden rápido.\n3. Si los gerentes entran como usuarios de Quick → no necesitan consola ni usuarios IAM.\n4. Resultado → tableros interactivos sin servidores.\n✅ Por eso gana: B es un servicio administrado de gráficas para usuarios de negocio.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → tendrías gráficas en CloudWatch → no cumple porque piden no crear usuarios IAM ni dar consola.",
+        "C": "Si eliges esto → tendrías tableros propios → no cumple porque hay que operar y parchear el servidor.",
+        "D": "Si eliges esto → recibirían archivos → no cumple porque un CSV no es una gráfica interactiva."
+      },
+      "regla": "Gráficas para negocio sobre Athena, sin consola ni servidores → Amazon Quick Sight.",
+      "fuente": "https://docs.aws.amazon.com/quick/latest/userguide/create-a-data-set-athena.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "mensajeria",
+    "pregunta": "Las piezas ya se guardan y se grafican. Cuando ocurre algo que exige actuar, ¿cómo llega la carta al destinatario correcto?"
+  },
+  "reglas": [
+    "Logs fuera de CloudWatch → filtro de suscripción; a S3 sin operar → Firehose.",
+    "Solo el mensaje, sin código → descompresión y extracción en Firehose.",
+    "Varios lectores o reprocesar → Kinesis Data Streams.",
+    "Carpetas por un campo → particionado dinámico; consultar sin mantener particiones → projection.",
+    "Gráficas para negocio → Quick Sight; índices viejos en OpenSearch → ISM."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/firehose/latest/dev/writing-with-cloudwatch-logs.html",
+    "https://docs.aws.amazon.com/firehose/latest/dev/Message_extraction.html",
+    "https://docs.aws.amazon.com/firehose/latest/dev/data-transformation.html",
+    "https://docs.aws.amazon.com/firehose/latest/dev/dynamic-partitioning-enable.html",
+    "https://docs.aws.amazon.com/firehose/latest/dev/dynamic-partitioning-partitioning-keys.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/SubscriptionFilters.html",
+    "https://docs.aws.amazon.com/athena/latest/ug/partition-projection.html",
+    "https://docs.aws.amazon.com/athena/latest/ug/workgroups-setting-control-limits-cloudwatch.html",
+    "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/direct-query-cloudwatch-logs-overview.html",
+    "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/ism.html",
+    "https://docs.aws.amazon.com/quick/latest/userguide/create-a-data-set-athena.html"
+  ]
+}
