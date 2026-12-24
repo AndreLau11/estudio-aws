@@ -11,9 +11,18 @@ const X = EA.Extra = {};
 const IA = X.IA = { URL: 'https://chatgpt.com/?q=', MAX: 6000 };
 const ERR = { lectura: 'no vi una condición del enunciado', concepto: 'no conocía el tema', par: 'confundí dos servicios' };
 const corta = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+// Pregunta sin opciones (practica libre o regla): { tipo: 'p', preg, resp, nucleo }
+const textoLibre = (p, info) => {
+  const razon = corta(info.razon, 600);
+  return 'Estoy estudiando para la certificación ' + EA.D.examen.nombre + ' (' + EA.D.examen.codigo + '). Eres mi tutor: respóndeme en español, muy fácil, como si empezara de cero.\n\n' +
+    'PREGUNTA:\n' + p.preg + '\n\n' + (razon ? 'LO QUE RESPONDÍ DE MEMORIA: «' + razon + '»\n\n' : '') + 'RESPUESTA MODELO:\n' + p.resp + '\n' + (p.nucleo ? 'LO MÍNIMO PARA CONTAR COMO CORRECTA: ' + p.nucleo + '\n' : '') + '\n' +
+    (razon ? 'Dime:\n1. Si mi respuesta está bien, y qué le faltó o qué está mal.\n2. La explicación paso a paso, con un ejemplo de la vida diaria.\n3. Una regla corta para recordarlo.\n' : 'No me acordé. Explícamelo paso a paso, con un ejemplo de la vida diaria, y dame una regla corta para recordarlo.\n') +
+    'Después hazme una pregunta corta para comprobar que lo entendí. Si crees que la respuesta modelo está mal, dímelo.';
+};
 // info: { sel, razon, te, ok }
 IA.texto = (q, v, info) => {
   info = info || {};
+  if (q.tipo === 'p') return textoLibre(q, info);
   const op = k => (v.mapa[k] || k) + ') ' + q.op[k], sel = info.sel || [], razon = corta(info.razon, 600);
   const falle = sel.length && !info.ok;
   let s = 'Estoy estudiando para la certificación ' + EA.D.examen.nombre + ' (' + EA.D.examen.codigo + '). Eres mi tutor: respóndeme en español, muy fácil, como si empezara de cero.\n\n' +
@@ -67,7 +76,7 @@ X.reportar = (id, tipo, nota) => {
 X.htmlReportes = () => {
   const rs = (EA.P && EA.P.reportes) || [];
   return '<div class="card" id="reportes"><h3>🚩 Preguntas que reportaste (' + rs.length + ')</h3>' + (rs.length
-    ? '<ul class="rep">' + rs.map((r, i) => { const q = EA.EX[r.ex] && EA.EX[r.ex].Q[r.id]; return '<li><div><b>' + esc(r.ex) + ' · ' + TIPOS[r.tipo] + '</b> <span class="hint small">' + esc(r.id) + ' · ' + esc(r.fecha) + '</span><div class="hint">' + esc(corta(q ? q.enun : 'Pregunta ya no disponible', 110)) + '</div>' + (r.nota ? '<div>«' + esc(r.nota) + '»</div>' : '') + '</div><button class="btn ghost sm" data-qr="' + i + '">Quitar</button></li>'; }).join('') + '</ul><div class="row"><button class="btn ghost" id="repc">📋 Copiar la lista</button></div>'
+    ? '<ul class="rep">' + rs.map((r, i) => { const C = EA.EX[r.ex], q = C && (C.Q[r.id] || C.PR[r.id]); return '<li><div><b>' + esc(r.ex) + ' · ' + TIPOS[r.tipo] + '</b> <span class="hint small">' + esc(r.id) + ' · ' + esc(r.fecha) + '</span><div class="hint">' + esc(corta(q ? q.enun || q.preg : 'Pregunta ya no disponible', 110)) + '</div>' + (r.nota ? '<div>«' + esc(r.nota) + '»</div>' : '') + '</div><button class="btn ghost sm" data-qr="' + i + '">Quitar</button></li>'; }).join('') + '</ul><div class="row"><button class="btn ghost" id="repc">📋 Copiar la lista</button></div>'
     : '<div class="hint">Cuando una pregunta esté mal o no se entienda, toca 🚩 Reportar en su explicación y quedará aquí.</div>') + '</div>';
 };
 X.wireReportes = volver => {
@@ -82,6 +91,7 @@ X.wire = (card, q, v, info) => {
   const all = EA.$$('.xtra', card), root = all[all.length - 1]; if (!root) return;
   IA.wire(root, q, v, () => info || {});
   const b = EA.$('.rpt', root);
+  if (!q.id) { b.remove(); return; } // las reglas no tienen id de pregunta: solo IA
   b.onclick = () => {
     SND.tap(); if (EA.$('.rptf', root)) { EA.$('.rptf', root).remove(); return; }
     root.insertAdjacentHTML('beforeend', '<div class="rptf"><input type="text" maxlength="300" placeholder="¿Qué viste? (opcional)" aria-label="¿Qué viste?"><div class="row">' + Object.keys(TIPOS).map(k => '<button type="button" class="btn ghost sm" data-rt="' + k + '">' + TIPOS[k] + '</button>').join('') + '</div></div>');

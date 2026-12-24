@@ -309,7 +309,10 @@ P0.inicio = () => {
   const ex = window.DATA_EXAMENES ? window.DATA_EXAMENES.examenes : EA.ids.map(id => EA.EX[id].D.examen);
   const rv = EA.rachaVisible();
   let h = '<h2 style="margin:4px 0 12px">Hola, ' + esc(P.emoji) + ' ' + esc(P.nombre) + '</h2>';
+  EA.Semana.tomar();
   h += R.html(R.estado());
+  if (EA.diaSemana(EA.hoy()) === 0) h += EA.Semana.html(R.examenBase()); // resumen: domingos aqui, cualquier dia en Estadisticas
+  h += EA.Buscar.tarjeta();
   if (EA.rachaEnRiesgo()) h += '<div class="streakwarn">🔥 Tu racha de ' + rv + ' dias se pierde hoy si no estudias algo. ' + (P.racha.congelador ? '(Tienes ❄️ un congelador por si falla un dia)' : '') + '</div>';
   if (EA.Repaso.relampagoPendiente()) h += '<div class="card" style="border-color:var(--gold)"><h3>⚡ Regreso relampago</h3><p>Llevas ' + EA.diasEntre(P.ultimaVisita, EA.hoy()) + ' dias sin entrar. Calienta con 3 preguntas que habias fallado.</p><div class="row"><button class="btn" id="rel">Empezar (2 min)</button></div></div>';
   const varios = EA.ids.length > 1;
@@ -324,6 +327,7 @@ P0.inicio = () => {
   main().innerHTML = h;
   R.wire(EA.$('#rutina'));
   EA.Extra.Plan.wire();
+  EA.Buscar.wire();
   if (EA.$('#rel')) EA.$('#rel').onclick = () => EA.Repaso.relampago();
   EA.$$('[data-rep]').forEach(b => b.onclick = () => EA.Repaso.iniciar(10, b.dataset.rep));
   EA.$$('[data-ex]').forEach(b => b.onclick = () => { SND.tap(); EA.entrarExamen(b.dataset.ex); });
@@ -339,7 +343,7 @@ EA.entrarExamen = id => {
   if (!EA.setExamen(id)) return;
   EA.ir('examen');
 };
-const TABS = [['rec', '🗺️ Recorrido'], ['sim', '📝 Simulacros'], ['rep', '🔁 Repaso'], ['cheat', '📌 Cheat-sheet'], ['est', '📊 Estadisticas']];
+const TABS = [['rec', '🗺️ Recorrido'], ['sim', '📝 Simulacros'], ['rep', '🔁 Repaso'], ['comp', '⚖️ ¿Cuál es cuál?'], ['cheat', '📌 Cheat-sheet'], ['est', '📊 Estadisticas']];
 P0.examen = () => {
   const P = EA.P; if (!P) return EA.ir('perfiles');
   EA.ui.desde = 'examen';
@@ -351,7 +355,7 @@ P0.examen = () => {
   EA.$('#bIni').onclick = () => { EA.ui.mapa = false; EA.ir('inicio'); };
   EA.$$('.tab').forEach(b => b.onclick = () => { SND.tap(); EA.ui.tab = b.dataset.tab; EA.ui.mapa = false; P0.examen(); });
   const body = EA.$('#tabBody');
-  ({ rec: tabRecorrido, sim: tabSim, rep: tabRepaso, cheat: tabCheat, est: tabStats })[tab](body);
+  ({ rec: tabRecorrido, sim: tabSim, rep: tabRepaso, comp: EA.Duelos.tab, cheat: tabCheat, est: tabStats })[tab](body);
 };
 
 function bloqueador(est) { return EA.D.modulos.find(m => m.tiene_leccion && est[m.id] !== 'dom'); }
@@ -565,7 +569,7 @@ function tabStats(body) {
     return '<tr><td><span class="sem ' + (p == null ? '' : SEM(p)) + '"></span>' + esc(m.imagen) + '</td><td>' + (est[m.id] === 'dom' ? '✅' : '') + '</td><td>' + (s ? s.ok + '/' + s.vistos + ' (' + p + ' %)' : 'sin datos') + '</td></tr>';
   }).join('');
   const tot = P.total;
-  body.innerHTML = '<h2>Estadisticas</h2><div class="card"><h3>Por dominio</h3>' + doms + '<div class="key">Nota ponderada por el peso de cada dominio: <b>' + (pond == null ? 'sin datos todavia' : pond + ' %') + '</b></div><div class="hint">Cuenta el ultimo resultado de cada pregunta que ya viste.</div></div>' +
+  body.innerHTML = '<h2>Estadisticas</h2>' + EA.Semana.html(EA.exId) + '<div class="card"><h3>Por dominio</h3>' + doms + '<div class="key">Nota ponderada por el peso de cada dominio: <b>' + (pond == null ? 'sin datos todavia' : pond + ' %') + '</b></div><div class="hint">Cuenta el ultimo resultado de cada pregunta que ya viste.</div></div>' +
     '<div class="card"><h3>Errores por tipo</h3>' + (totE ? tipos : '<div class="hint">Aun no has fallado ninguna con reconsolidacion.</div>') + '<div class="row"><button class="btn" id="flo"' + (tot.resp ? '' : ' disabled') + '>💪 Atacar mis puntos débiles (10)</button></div></div>' +
     '<div class="card"><h3>Semaforo por modulo</h3><div class="hint"><span class="sem g"></span>80 % o mas <span class="sem y"></span>60-79 % <span class="sem r"></span>menos de 60 %</div><table class="t">' + sem + '</table></div>' +
     '<div class="card"><h3>Totales</h3><div class="hint">Respuestas: <b>' + tot.resp + '</b> · aciertos: <b>' + tot.ok + '</b> (' + EA.pct(tot.ok, tot.resp) + ' %) · racha: <b>' + EA.rachaVisible() + '</b> dias · XP: <b>' + P.xp + '</b></div></div>';
