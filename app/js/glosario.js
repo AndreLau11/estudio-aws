@@ -92,12 +92,20 @@ function recorre(raiz) {
   lista.forEach(procesaTexto);
 }
 
-// bloque "Glosario" al pie: siglas de la pantalla actual, en orden de aparicion
+// true si la sigla esta desplegada: nada oculto ni dentro de un "desplegar" cerrado (salvo su titulo)
+const desplegada = a => {
+  if (a.closest('[hidden]')) return false;
+  for (let d = a.closest('details:not([open])'); d; d = d.parentElement && d.parentElement.closest('details:not([open])')) {
+    const t = a.closest('summary'); if (!t || t.parentElement !== d) return false;
+  }
+  return true;
+};
+// bloque "Glosario" al pie: solo las siglas ya desplegadas, en orden de aparicion
 function pie(raiz) {
   let el = document.getElementById('glosario-pie');
   if (!el) { el = document.createElement('aside'); el.id = 'glosario-pie'; el.className = 'card noexp'; raiz.after(el); }
   const vistas = [];
-  raiz.querySelectorAll('.sg[data-g]').forEach(a => { if (!vistas.includes(a.dataset.g)) vistas.push(a.dataset.g); });
+  raiz.querySelectorAll('.sg[data-g]').forEach(a => { if (!vistas.includes(a.dataset.g) && desplegada(a)) vistas.push(a.dataset.g); });
   const firma = vistas.join('|');
   if (el.dataset.firma === firma) return;
   el.dataset.firma = firma; el.hidden = !vistas.length; el.textContent = '';
@@ -115,7 +123,7 @@ function pie(raiz) {
 G_API.iniciar = () => {
   const raiz = EA.main();
   if (!raiz || G_API.obs) return;
-  const cfg = { childList: true, subtree: true, characterData: true };
+  const cfg = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'open'] }; // hidden/open: al desplegar algo, el pie se actualiza
   const obs = G_API.obs = new MutationObserver(muts => {
     obs.disconnect();
     try {
