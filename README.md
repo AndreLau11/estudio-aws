@@ -35,6 +35,7 @@ El avance se guarda en el navegador (localStorage). Desde **Perfil → Datos** s
 - **Plan con fecha de examen:** reparte las lecciones por día, avisa si vas atrasado y reserva los últimos días para simulacros.
 - **Puntos débiles:** 10 preguntas de tus dominios más flojos y de tu error más repetido.
 - **Pregúntale a ChatGPT:** abre el chat con la pregunta y tu razonamiento ya escritos (sin claves; la app no se conecta a ninguna IA).
+- **¿Dudas?:** botón flotante en todas las pantallas de estudio; manda tu duda y lo que estás viendo. Si aún no respondes la pregunta, pide una pista y no la respuesta. No sale en los simulacros.
 - **Reportar:** marca las preguntas mal hechas o confusas.
 - **¿Cuál es cuál?:** servicios que se confunden, con la pregunta que los separa; en Security, 15 grupos con preguntas rápidas.
 - **Buscador:** lecciones, reglas, comparaciones, tarjetas y preguntas de un examen.

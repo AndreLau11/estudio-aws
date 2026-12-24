@@ -23,6 +23,7 @@ const textoLibre = (p, info) => {
 IA.texto = (q, v, info) => {
   info = info || {};
   if (q.tipo === 'p') return textoLibre(q, info);
+  if (q.tipo === 'duda') return Duda.texto(q, info);
   const op = k => (v.mapa[k] || k) + ') ' + q.op[k], sel = info.sel || [], razon = corta(info.razon, 600);
   const falle = sel.length && !info.ok;
   let s = 'Estoy estudiando para la certificación ' + EA.D.examen.nombre + ' (' + EA.D.examen.codigo + '). Eres mi tutor: respóndeme en español, muy fácil, como si empezara de cero.\n\n' +
@@ -62,6 +63,62 @@ IA.wire = (root, q, v, getInfo, listo) => {
   a.addEventListener('click', e => { upd(); if (!a.getAttribute('href')) { e.preventDefault(); return; } SND.tap(); copia(true); });
   c.onclick = () => { SND.tap(); copia(false); };
   upd(); return upd;
+};
+
+// Boton flotante "¿Dudas?": en cualquier pantalla abre el chat con la duda y lo que se esta estudiando.
+// No sale en simulacros ni en la medicion en frio. En inicio, perfil y estadisticas viaja solo la duda (nada personal).
+const Duda = X.Duda = {};
+const BLOQUE = /^(DIV|P|LI|UL|OL|H[1-6]|BUTTON|SUMMARY|DETAILS|TR|TABLE|SECTION)$/;
+const textoDe = el => {
+  if (el.nodeType === 3) return el.nodeValue.replace(/\s+/g, ' ');
+  if (el.nodeType !== 1 || el.hidden || /^(TEXTAREA|INPUT|SELECT|LABEL|FORM|SCRIPT|SVG)$/i.test(el.tagName) || el.matches('.steps,.xtra,.timer,.iatx') || (el.tagName === 'BUTTON' && !el.classList.contains('opt'))) return '';
+  const hijos = el.tagName === 'DETAILS' && !el.open ? [...el.children].filter(x => x.tagName === 'SUMMARY') : [...el.childNodes];
+  const s = hijos.map(textoDe).join(el.classList.contains('opt') ? ' ' : '');
+  if (el.classList.contains('opt')) return '\n- ' + s.trim() + (el.classList.contains('ok') ? ' (correcta)' : el.classList.contains('bad') ? ' (la que elegí)' : '') + '\n';
+  return BLOQUE.test(el.tagName) || el.tagName === 'BR' ? '\n' + s + '\n' : s;
+};
+// { tx: contenido de estudio en pantalla ('' si no hay), pend: hay una pregunta sin resolver }
+Duda.contexto = () => {
+  const m = EA.main(), qc = EA.$('#qc', m), tab = EA.$('.tabs .tab.on', m); let els = [];
+  if (qc) els = [qc];
+  else if (EA.$('.steps', m)) els = [...m.children];
+  else if (EA.$('#exBus', m) || (tab && tab.dataset.tab !== 'est')) els = EA.$$('.card', m).filter(c => { const r = c.getBoundingClientRect(); return r.bottom >= 0 && r.top <= window.innerHeight; }); // listas: solo lo que se ve
+  const tx = els.map(textoDe).join('\n').split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  return { tx, pend: !!qc && !EA.$('.xtra,.opt.ok', qc) };
+};
+Duda.texto = (d, info) => {
+  const duda = corta(info.duda, 800), arma = c => 'Estoy estudiando para la certificación ' + EA.D.examen.nombre + ' (' + EA.D.examen.codigo + '). Eres mi tutor: respóndeme en español, muy fácil, como si empezara de cero.\n\n' +
+    (c ? 'ESTO ES LO QUE ESTOY VIENDO:\n' + c + '\n\n' : '') + 'MI DUDA: ' + (duda || (d.pend ? 'Dame una pista para pensar esta pregunta.' : 'Explícame esto paso a paso.')) + '\n\n' +
+    (d.pend ? 'IMPORTANTE: todavía no he respondido esta pregunta. No me digas cuál es la correcta ni descartes opciones: aclárame los conceptos y dame una pista.'
+      : 'Explícamelo paso a paso, con un ejemplo de la vida diaria, y termina con una regla corta para recordarlo. Si algo de lo que te pasé está mal, dímelo.');
+  // se recorta lo de la pantalla hasta que quepa en el enlace
+  let n = 3000, c = d.tx.slice(0, n), r = arma(c);
+  while (c && n > 400 && (IA.URL + encodeURIComponent(r.toWellFormed ? r.toWellFormed() : r)).length > IA.MAX) { n -= 200; c = d.tx.slice(0, n); if (c.length < d.tx.length) c += '…'; r = arma(c); }
+  return r.toWellFormed ? r.toWellFormed() : r;
+};
+Duda.abrir = () => {
+  const d = Object.assign({ tipo: 'duda' }, Duda.contexto()), foco = document.activeElement;
+  const rap = d.pend ? ['Dame una pista', 'Explícame los términos'] : d.tx ? ['Explícamelo más fácil', 'Dame un ejemplo real', '¿Cuándo se usa y cuándo no?', '¿Cómo lo preguntan en el examen?'] : [];
+  const bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'mDuda';
+  bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="Pregunta tu duda"><div class="row sp" style="margin-top:0"><h3 style="margin:0">🤖 ¿Qué duda tienes?</h3><button type="button" class="btn ghost sm" id="duX" aria-label="Cerrar">✕</button></div>' +
+    '<p class="hint">' + (d.pend ? 'Aún no respondes esta pregunta: pediré una pista, no la respuesta.' : d.tx ? 'Tu duda va junto con lo que estás viendo en la pantalla.' : 'Escribe tu duda. Aquí no se manda nada de la pantalla.') + '</p>' +
+    (rap.length ? '<div class="chips">' + rap.map(x => '<button type="button" class="btn ghost sm" data-dr="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>' : '') +
+    '<textarea id="duTx" maxlength="800" aria-label="Tu duda" placeholder="Por ejemplo: ¿qué es una partición?"></textarea><div class="row">' + IA.html() + '</div></div>';
+  document.body.appendChild(bg);
+  const ta = EA.$('#duTx', bg), upd = IA.wire(bg, d, null, () => ({ duda: ta.value }), () => !!(d.tx || ta.value.trim()));
+  const fin = () => { document.removeEventListener('keydown', tecla); bg.remove(); if (foco && foco.isConnected) foco.focus(); };
+  const tecla = e => { if (e.key === 'Escape') fin(); };
+  document.addEventListener('keydown', tecla);
+  bg.onclick = e => { if (e.target === bg) fin(); }; EA.$('#duX', bg).onclick = fin;
+  ta.oninput = upd; EA.$$('[data-dr]', bg).forEach(b => b.onclick = () => { SND.tap(); ta.value = b.dataset.dr; upd(); });
+  ta.focus();
+};
+Duda.iniciar = () => {
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'bDuda'; b.className = 'btn'; b.textContent = '🤖 ¿Dudas?'; b.hidden = true;
+  b.onclick = () => { SND.tap(); if (!EA.$('#mDuda')) Duda.abrir(); };
+  document.body.appendChild(b);
+  const ver = () => { const no = !EA.P || !!EA.bloqueo || document.getElementById('hud').hidden; if (b.hidden !== no) b.hidden = no; };
+  new MutationObserver(ver).observe(EA.main(), { childList: true, subtree: true }); ver();
 };
 
 // ---------- 2. Reportar una pregunta ----------
