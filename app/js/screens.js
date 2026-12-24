@@ -311,6 +311,7 @@ P0.inicio = () => {
   let h = '<h2 style="margin:4px 0 12px">Hola, ' + esc(P.emoji) + ' ' + esc(P.nombre) + '</h2>';
   EA.Semana.tomar();
   h += R.html(R.estado());
+  h += '<div id="goat-inicio"></div>';
   if (EA.diaSemana(EA.hoy()) === 0) h += EA.Semana.html(R.examenBase()); // resumen: domingos aqui, cualquier dia en Estadisticas
   h += EA.Buscar.tarjeta();
   if (EA.rachaEnRiesgo()) h += '<div class="streakwarn">🔥 Tu racha de ' + rv + ' dias se pierde hoy si no estudias algo. ' + (P.racha.congelador ? '(Tienes ❄️ un congelador por si falla un dia)' : '') + '</div>';
@@ -325,6 +326,7 @@ P0.inicio = () => {
   h += '<div class="card"><h3>🏅 Insignias</h3>' + EA.INSIGNIAS.map(i => '<span class="badge' + (P.insignias[i.id] ? '' : ' off') + '" title="' + esc(i.d) + '">' + i.ico + ' ' + esc(i.n) + '</span>').join('') + '</div>';
   h += '<div class="row"><button class="btn ghost" id="datos">🙂 Perfil y datos</button><button class="btn ghost" id="cambiar">Cambiar de perfil</button></div>';
   main().innerHTML = h;
+  if (EA.Goat) EA.Goat.inicio(EA.$('#goat-inicio'));
   R.wire(EA.$('#rutina'));
   EA.Extra.Plan.wire();
   EA.Buscar.wire();
