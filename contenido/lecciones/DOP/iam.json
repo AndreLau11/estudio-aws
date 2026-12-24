@@ -1,0 +1,353 @@
+{
+  "modulo": "iam",
+  "examen": "DOP",
+  "orden": 16,
+  "titulo": "Identidad a escala: personas, pipelines y pods",
+  "imagen": "Edificio de oficinas con control de acceso",
+  "dominios": ["DOP-6"],
+  "objetivo": "Dar permisos a pipelines, sistemas externos, contenedores y equipos en muchas cuentas sin claves permanentes, y revisar las políticas antes de desplegarlas.",
+  "tareas_guia": [
+    "Task 6.1 Administrar identidades de personas y máquinas a escala, con roles, federación y credenciales temporales",
+    "Task 6.1 Automatizar la gestión de permisos y sus límites (boundaries, políticas de organización, revisión de accesos)"
+  ],
+  "calentamiento": [
+    {
+      "id": "iam-c1",
+      "pregunta": "El robot de la fábrica entra cada noche a la oficina del edificio vecino. ¿Con qué entra?",
+      "opciones": {"A": "Una llave permanente guardada en el robot", "B": "Un gafete temporal que el vecino le presta", "C": "La llave maestra del dueño"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el gafete se presta y vence solo.\n✅ Respuesta: es un rol entre cuentas que se asume con STS."
+    },
+    {
+      "id": "iam-c2",
+      "pregunta": "Un sistema de otra empresa necesita entrar a tu edificio. ¿Cómo evitas darle una llave permanente?",
+      "opciones": {"A": "Aceptando el carnet firmado de una empresa de confianza", "B": "Copiando tu llave", "C": "Dejando la puerta abierta"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la recepción acepta un carnet de fuera.\n✅ Respuesta: es federación con OIDC, y el rol se presta solo a quien cumple."
+    },
+    {
+      "id": "iam-c3",
+      "pregunta": "Cada una de tus 90 oficinas guarda una llave maestra propia. ¿Qué conviene?",
+      "opciones": {"A": "Hacer copias para todos", "B": "Guardarlas en el mostrador", "C": "Quitarlas y abrir desde una central solo cuando haga falta"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: una sola central abre lo especial cuando hace falta.\n✅ Respuesta: es la gestión centralizada del root de las cuentas miembro."
+    },
+    {
+      "id": "iam-c4",
+      "pregunta": "Antes de colgar un reglamento nuevo, quieres saber si abre una puerta que está prohibida. ¿Qué haces?",
+      "opciones": {"A": "Lo cuelgas y esperas quejas", "B": "Pides una revisión automática antes de colgarlo", "C": "Lo lees por encima"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: un inspector revisa el reglamento antes.\n✅ Respuesta: son las comprobaciones de IAM Access Analyzer en el pipeline."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "iam-t1",
+      "titulo": "Repaso: quién presta el gafete y qué abre",
+      "analogia": "🏠 Imagínalo: cada gafete tiene una lista de recepción (quién puede pedirlo) y un reglamento (qué puertas abre).",
+      "concepto": "⚙️ Paso a paso:\n1. Si alguien quiere asumir un rol → la trust policy debe aceptarlo y él necesita permiso para pedirlo.\n2. Si ya lo asumió → la política del rol dice qué puertas abre, con límites de SCP y boundary.\n3. Si hay un Deny explícito en cualquier capa → gana sobre cualquier Allow.\n✅ En corto: confianza para entrar, permisos para actuar, el Deny manda.",
+      "clave_examen": "Si el enunciado dice \"rol entre cuentas\" → revisar la trust policy y la política de quien asume.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html"
+    },
+    {
+      "id": "iam-t2",
+      "titulo": "Pipeline que despliega en otra cuenta",
+      "analogia": "🏠 Imagínalo: el supervisor de la fábrica pide un gafete en el edificio vecino. Allí otro gafete, más limitado, hace la obra.",
+      "concepto": "⚙️ Paso a paso:\n1. Si CodePipeline de la cuenta de herramientas despliega en producción → asume un rol creado en producción.\n2. Si ese rol solo puede lanzar CloudFormation → el cambio de recursos lo hace un rol de servicio de CloudFormation aparte.\n3. Si el artefacto viaja entre cuentas → se cifra con una llave KMS propia que el otro lado puede usar.\n✅ En corto: un rol para lanzar, otro para construir, y la llave de los artefactos compartida.",
+      "clave_examen": "Si el enunciado dice \"pipeline en una cuenta despliega en otra\" → rol de acción en la cuenta destino y rol de servicio de CloudFormation.",
+      "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html"
+    },
+    {
+      "id": "iam-t3",
+      "titulo": "Rol de servicio de CloudFormation: desplegar sin ser administrador",
+      "analogia": "🏠 Imagínalo: el empleado entrega el plano a un contratista con su propio gafete. El empleado no necesita las llaves de la obra.",
+      "concepto": "⚙️ Paso a paso:\n1. Si das a la pila un rol de servicio → CloudFormation usa ese rol, no los permisos de quien lanza.\n2. Si el desarrollador puede lanzar pilas → necesita iam:PassRole solo sobre ese rol.\n3. Si quieres que no use otro → limitas con la condición cloudformation:RoleArn.\n4. Si el rol tiene más permisos de los necesarios → quien lo pase hereda ese poder sin tenerlo.\n✅ En corto: la persona solo pasa el gafete; el rol de servicio limita la obra.",
+      "clave_examen": "Si el enunciado dice \"los desarrolladores despliegan sin permisos sobre los recursos\" → rol de servicio de CloudFormation con PassRole acotado.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html"
+    },
+    {
+      "id": "iam-t4",
+      "titulo": "Entrar desde fuera sin claves: OIDC",
+      "analogia": "🏠 Imagínalo: la recepción acepta el carnet de una empresa de confianza, pero solo si dice el nombre del proyecto y de la puerta correctos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el sistema externo emite tokens OIDC (como GitHub Actions) → creas un proveedor OIDC en IAM y un rol.\n2. Si la trust policy no limita el claim sub → cualquier repositorio o rama podría pedir el gafete.\n3. Si exiges sub con tu repositorio y rama, y aud correcto → solo ese flujo lo asume.\n4. Si el trabajo termina → las credenciales vencen solas.\n✅ En corto: nada de access keys guardadas; la condición sobre sub decide quién entra.",
+      "clave_examen": "Si el enunciado dice \"CI externo sin credenciales de larga duración\" → rol con proveedor OIDC y condición sobre sub.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html"
+    },
+    {
+      "id": "iam-t5",
+      "titulo": "Permisos para pods: EKS Pod Identity",
+      "analogia": "🏠 Imagínalo: en el edificio de contenedores, cada equipo recibe su gafete en la puerta, sin que la recepción registre cada edificio nuevo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un pod necesita AWS → asocias su cuenta de servicio con un rol (Pod Identity association).\n2. Si usas Pod Identity → el rol confía en pods.eks.amazonaws.com y no creas proveedores OIDC por clúster.\n3. Si instalas el complemento Pod Identity Agent → entrega las credenciales a los pods de cada nodo.\n4. Si tus pods corren en Fargate o Windows → Pod Identity no aplica; usas roles for service accounts (IRSA).\n✅ En corto: Pod Identity es lo simple; IRSA cubre lo que Pod Identity no.",
+      "clave_examen": "Si el enunciado dice \"sin proveedor OIDC por clúster\" y pods en EC2 Linux → EKS Pod Identity.",
+      "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html"
+    },
+    {
+      "id": "iam-t6",
+      "titulo": "Quién entra al clúster: access entries",
+      "analogia": "🏠 Imagínalo: la lista de entrada al puerto de contenedores se administra desde la recepción del edificio, no escribiendo en una pared interna.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un rol de IAM (persona o pipeline) debe usar la API de Kubernetes → creas un access entry para ese rol.\n2. Si le adjuntas una access policy o un grupo de Kubernetes → decides qué puede hacer dentro.\n3. Si lo defines en CloudFormation, CDK o Terraform → el acceso queda como código y con auditoría.\n4. Si hoy editas el ConfigMap aws-auth → es la forma anterior; AWS recomienda access entries.\n✅ En corto: el acceso al clúster se da con la API de EKS, no editando un archivo del clúster.",
+      "clave_examen": "Si el enunciado dice \"administrar acceso al clúster sin editar aws-auth\" → EKS access entries.",
+      "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/access-entries.html"
+    },
+    {
+      "id": "iam-t7",
+      "titulo": "Root de las cuentas miembro, desde una central",
+      "analogia": "🏠 Imagínalo: cada oficina tenía su llave maestra. Ahora se retiran todas y una central abre solo para tareas puntuales.",
+      "concepto": "⚙️ Paso a paso:\n1. Si activas la gestión centralizada del root → puedes borrar contraseñas, claves y MFA del root de cada cuenta miembro.\n2. Si creas cuentas nuevas en Organizations → nacen sin credenciales de root.\n3. Si hace falta una tarea especial (quitar una bucket policy que bloquea a todos) → usas una sesión de root temporal desde la central.\n✅ En corto: sin llaves maestras sueltas; lo delicado se hace con sesiones puntuales.",
+      "clave_examen": "Si el enunciado dice \"las cuentas miembro no deben tener credenciales de root\" → gestión centralizada de root en IAM.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-enable-root-access.html"
+    },
+    {
+      "id": "iam-t8",
+      "titulo": "Roles y permisos como código en todas las cuentas",
+      "analogia": "🏠 Imagínalo: el holding imprime el mismo gafete en todos sus edificios, también en los que se compren mañana.",
+      "concepto": "⚙️ Paso a paso:\n1. Si todas las cuentas necesitan el mismo rol → lo defines en una plantilla y lo despliegas con StackSets.\n2. Si usas permisos administrados por servicio y despliegue automático → las cuentas nuevas lo reciben solas.\n3. Si los permisos son para personas → defines permission sets de IAM Identity Center también como código.\n✅ En corto: plantilla y StackSets para roles de máquinas; permission sets para personas.",
+      "clave_examen": "Si el enunciado dice \"el mismo rol en todas las cuentas, incluidas las nuevas\" → StackSets con despliegue automático.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html"
+    },
+    {
+      "id": "iam-t9",
+      "titulo": "Revisar políticas en el pipeline",
+      "analogia": "🏠 Imagínalo: antes de colgar un reglamento, un inspector lo compara con la lista de puertas prohibidas y con el reglamento anterior.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres que ciertas acciones nunca se concedan → CheckAccessNotGranted falla el pipeline.\n2. Si no quieres que un cambio amplíe permisos → CheckNoNewAccess compara con la política anterior.\n3. Si temes recursos públicos → CheckNoPublicAccess lo detecta.\n4. Si buscas errores y malas prácticas → ValidatePolicy los señala.\n✅ En corto: cuatro revisiones que corren antes de desplegar, sin escribir tu propio analizador.",
+      "clave_examen": "Si el enunciado dice \"que ninguna política conceda cierta acción\" → CheckAccessNotGranted.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-custom-policy-checks.html"
+    },
+    {
+      "id": "iam-t10",
+      "titulo": "Permisos que nadie usa: detectar y limpiar solo",
+      "analogia": "🏠 Imagínalo: el inspector anota los gafetes que no se usan hace meses y la central abre un caso para recortarlos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas un analizador de acceso sin usar en la organización → lista roles, claves y permisos inactivos.\n2. Si cada hallazgo llega a EventBridge → una regla lanza un aviso o una automatización.\n3. Si quieres reglas propias (por ejemplo, excluir cuentas de prueba) → las pones en el analizador o en la regla.\n✅ En corto: Access Analyzer encuentra; EventBridge convierte el hallazgo en una acción.",
+      "clave_examen": "Si el enunciado dice \"encontrar permisos sin usar en toda la organización y actuar\" → analizador de acceso sin usar con EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-eventbridge.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "iam-p1",
+      "despues_de": "iam-t3",
+      "pregunta_libre": "Un desarrollador debe lanzar pilas, pero no tener permisos sobre RDS ni EC2. ¿Qué le das y qué no?",
+      "respuesta": "Le das CloudFormation y iam:PassRole solo sobre el rol de servicio de la pila. El rol de servicio tiene los permisos sobre los recursos. El desarrollador no.",
+      "nucleo": "PassRole acotado al rol de servicio de CloudFormation"
+    },
+    {
+      "id": "iam-p2",
+      "despues_de": "iam-t4",
+      "pregunta_libre": "El rol de GitHub lo pueden asumir ramas que no deben. ¿Qué parte de la confianza revisas?",
+      "respuesta": "La condición sobre el claim sub del token, para que nombre tu repositorio y la rama o el entorno permitido, además de aud.",
+      "nucleo": "Condición sobre sub (y aud) en la trust policy"
+    },
+    {
+      "id": "iam-p3",
+      "despues_de": "iam-t7",
+      "pregunta_libre": "Una bucket policy mal escrita deja fuera a todos, hasta a los administradores. Las cuentas ya no tienen root. ¿Cómo se arregla?",
+      "respuesta": "Desde la cuenta de gestión o el administrador delegado de IAM abres una sesión de root temporal sobre esa cuenta y quitas la política del bucket.",
+      "nucleo": "Sesión de root privilegiada desde la central"
+    },
+    {
+      "id": "iam-p4",
+      "despues_de": "iam-t9",
+      "pregunta_libre": "Quieres que ningún cambio amplíe permisos y que nunca se conceda borrar buckets. ¿Qué dos revisiones pones?",
+      "respuesta": "CheckNoNewAccess compara con la política anterior. CheckAccessNotGranted comprueba que no se conceda s3:DeleteBucket.",
+      "nucleo": "CheckNoNewAccess y CheckAccessNotGranted"
+    }
+  ],
+  "pares": [
+    {
+      "a": "EKS Pod Identity",
+      "b": "IAM roles for service accounts (IRSA)",
+      "a_es": "El gafete en la puerta, sin registrar cada edificio nuevo",
+      "b_es": "El carnet de fuera que exige registrar cada edificio en la recepción",
+      "como_distinguir": "Si dice pods en EC2 Linux sin OIDC por clúster → Pod Identity; si dice Fargate, Windows o clúster fuera de EKS → IRSA."
+    },
+    {
+      "a": "CheckNoNewAccess",
+      "b": "CheckAccessNotGranted",
+      "a_es": "Comparar el reglamento nuevo con el anterior",
+      "b_es": "Buscar en el reglamento una puerta prohibida",
+      "como_distinguir": "Si pide que no se amplíen permisos → CheckNoNewAccess; si pide que nunca se conceda una acción → CheckAccessNotGranted."
+    },
+    {
+      "a": "Rol de acción del pipeline",
+      "b": "Rol de servicio de CloudFormation",
+      "a_es": "El gafete del supervisor que da la orden",
+      "b_es": "El gafete del contratista que hace la obra",
+      "como_distinguir": "Si habla de lanzar o actualizar la pila → rol de la acción; si habla de crear los recursos → rol de servicio."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "iam-m1",
+      "dominio": "DOP-6",
+      "seleccion": 2,
+      "enunciado": "A company runs AWS CodePipeline in a tools account and deploys AWS CloudFormation stacks into a production account. The pipeline role in the tools account must not hold permissions to create production resources, and the production account must control exactly what a deployment can create. The artifact bucket and its KMS key are already shared. Which TWO actions meet these requirements? (Select TWO.)",
+      "enunciado_es": "Una empresa ejecuta CodePipeline en una cuenta de herramientas y despliega pilas de CloudFormation en una cuenta de producción. El rol del pipeline en herramientas no debe tener permisos para crear recursos de producción, y producción debe controlar exactamente qué puede crear un despliegue. El bucket de artefactos y su llave KMS ya están compartidos. ¿Qué DOS acciones cumplen? (Elige DOS.)",
+      "opciones": {
+        "A": "Give the pipeline role AdministratorAccess and let it call CloudFormation in the production account by itself",
+        "B": "Create a role in production that the pipeline role can assume, limited to CloudFormation calls and iam:PassRole",
+        "C": "Create an IAM user in production, keep its keys in Secrets Manager, and use them from a CodeBuild deploy project",
+        "D": "Put a production account root access key in a SecureString parameter that the pipeline reads at deploy time",
+        "E": "Create a CloudFormation service role in production with only what the templates need and set it on the action"
+      },
+      "opciones_es": {
+        "A": "Dar al rol del pipeline AdministratorAccess y dejarlo llamar a CloudFormation en la cuenta de producción por su cuenta",
+        "B": "Crear en producción un rol que el rol del pipeline pueda asumir, limitado a CloudFormation y a iam:PassRole",
+        "C": "Crear un usuario IAM en producción, guardar sus claves en Secrets Manager y usarlas desde un proyecto de CodeBuild",
+        "D": "Poner una access key del root de producción en un parámetro SecureString que el pipeline lee al desplegar",
+        "E": "Crear en producción un rol de servicio de CloudFormation solo con lo que las plantillas necesitan y asignarlo a la acción"
+      },
+      "correctas": ["B", "E"],
+      "palabra_decisiva": "tools role must not create resources, production controls them",
+      "explicacion": "🏠 Imagínalo: el supervisor pide gafete en el edificio vecino, y un contratista de allí hace la obra con el suyo.\n⚙️ Paso a paso:\n1. Si el rol de herramientas asume un rol de producción → solo puede pedir despliegues y pasar el rol de servicio.\n2. Si CloudFormation usa su rol de servicio → solo crea lo que producción permitió en ese rol.\n3. Si cambia la lista permitida → se edita en producción, sin tocar la cuenta de herramientas.\n4. Resultado → el pipeline no tiene permisos de recursos y producción manda.\n✅ Por eso gana: B y E separan quién pide de quién construye, con los límites en producción.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → funcionaría rápido → no cumple porque el rol de herramientas tendría todo el poder sobre producción.",
+        "C": "Si eliges esto → usarías claves permanentes → no cumple porque crea credenciales de larga duración y no separa los permisos de la obra.",
+        "D": "Si eliges esto → usarías la llave maestra → no cumple porque el root no se limita ni debe usarse en pipelines."
+      },
+      "regla": "Desplegar entre cuentas → rol asumible en destino más rol de servicio de CloudFormation.",
+      "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html"
+    },
+    {
+      "id": "iam-m2",
+      "dominio": "DOP-6",
+      "seleccion": 1,
+      "enunciado": "A team deploys to AWS from GitHub Actions through an IAM OIDC provider and a role. A review finds that a workflow on any branch of any repository in the GitHub organization can assume the production role. Only workflows from the main branch of one repository may assume it, and the company forbids new long-term access keys. What should the DevOps engineer change?",
+      "enunciado_es": "Un equipo despliega desde GitHub Actions mediante un proveedor OIDC de IAM y un rol. Una revisión descubre que un flujo de cualquier rama de cualquier repositorio de la organización de GitHub puede asumir el rol de producción. Solo los flujos de la rama main de un repositorio pueden asumirlo, y la empresa prohíbe claves de larga duración nuevas. ¿Qué debe cambiar el ingeniero?",
+      "opciones": {
+        "A": "Attach an SCP to the production account that denies sts:AssumeRoleWithWebIdentity to every principal",
+        "B": "Replace the OIDC provider with an IAM user whose access keys are stored as secrets for the main branch",
+        "C": "Limit the trust policy condition on token.actions.githubusercontent.com:sub to that repository and branch",
+        "D": "Add a permissions boundary to the role that denies all actions when the request comes from a feature branch"
+      },
+      "opciones_es": {
+        "A": "Adjuntar a la cuenta de producción una SCP que niegue sts:AssumeRoleWithWebIdentity a todos",
+        "B": "Reemplazar el proveedor OIDC por un usuario IAM cuyas claves se guarden como secretos de la rama main",
+        "C": "Limitar en la trust policy la condición sobre el claim sub del token a ese repositorio y esa rama",
+        "D": "Agregar al rol un permissions boundary que niegue todo cuando la petición venga de una rama de funcionalidad"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "only the main branch of one repository",
+      "explicacion": "🏠 Imagínalo: la recepción exige que el carnet externo diga el nombre del proyecto y de la puerta correcta.\n⚙️ Paso a paso:\n1. Si el token trae el claim sub → describe el repositorio y la rama del flujo.\n2. Si la trust policy exige ese valor exacto → otros repositorios y ramas no pueden asumir el rol.\n3. Resultado → solo el flujo de main despliega, con credenciales temporales.\n✅ Por eso gana: C cierra la puerta en quién puede asumir, sin crear claves.",
+      "distractores": {
+        "A": "Si eliges esto → nadie podría entrar por OIDC → no cumple porque también bloquea el flujo de main.",
+        "B": "Si eliges esto → guardarías claves permanentes → no cumple porque la empresa las prohíbe y siguen sin caducar.",
+        "D": "⚠️ Trampa: Si eliges esto → parecería limitar por rama → no cumple porque el boundary recorta permisos, no decide quién asume el rol."
+      },
+      "regla": "CI externo que entra de más → condición sobre sub y aud en la trust policy.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html"
+    },
+    {
+      "id": "iam-m3",
+      "dominio": "DOP-6",
+      "seleccion": 1,
+      "enunciado": "A company runs several Amazon EKS clusters on Amazon EC2 Linux managed node groups. Each application needs its own AWS permissions, and the same IAM roles must be reused across clusters. The IAM team does not want to create or maintain an OIDC identity provider for every new cluster, and no long-term credentials may be stored in the pods. Which solution meets these requirements with the LEAST operational effort?",
+      "enunciado_es": "Una empresa ejecuta varios clústeres de Amazon EKS con grupos de nodos administrados EC2 Linux. Cada aplicación necesita sus propios permisos de AWS y los mismos roles de IAM deben reutilizarse entre clústeres. El equipo de IAM no quiere crear ni mantener un proveedor OIDC por cada clúster nuevo, y no se pueden guardar credenciales permanentes en los pods. ¿Qué solución cumple con el MENOR esfuerzo operativo?",
+      "opciones": {
+        "A": "Install the EKS Pod Identity Agent add-on and link each service account to its role with associations",
+        "B": "Use IAM roles for service accounts and add an OIDC provider and trust statement per cluster to each role",
+        "C": "Attach all application permissions to the node instance role so that every pod inherits them from the node",
+        "D": "Store IAM user access keys as Kubernetes secrets and mount them into the pods of each application"
+      },
+      "opciones_es": {
+        "A": "Instalar el complemento EKS Pod Identity Agent y asociar cada cuenta de servicio con su rol",
+        "B": "Usar roles para cuentas de servicio y agregar a cada rol un proveedor OIDC y una confianza por clúster",
+        "C": "Poner todos los permisos de las aplicaciones en el rol de los nodos para que cada pod los herede del nodo",
+        "D": "Guardar claves de acceso de usuarios IAM como secretos de Kubernetes y montarlas en los pods"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "no OIDC provider per cluster",
+      "explicacion": "🏠 Imagínalo: cada equipo recoge su gafete en la puerta del edificio sin registrar cada edificio nuevo.\n⚙️ Paso a paso:\n1. Si instalas el Pod Identity Agent → entrega credenciales temporales a los pods de cada nodo.\n2. Si asocias cuenta de servicio y rol → no necesitas proveedores OIDC y el rol se reutiliza.\n3. Resultado → cada aplicación tiene sus permisos con muy poco mantenimiento.\n✅ Por eso gana: A cubre pods en EC2 Linux sin registrar un proveedor por clúster.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → tendrías permisos por pod → no cumple porque exige crear y mantener un proveedor OIDC por clúster.",
+        "C": "Si eliges esto → todos los pods compartirían permisos → no cumple porque cada aplicación debe tener los suyos.",
+        "D": "Si eliges esto → repartirías claves permanentes → no cumple porque hay que rotarlas y se pueden filtrar."
+      },
+      "regla": "Permisos por pod en EC2 Linux sin OIDC por clúster → EKS Pod Identity.",
+      "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html"
+    },
+    {
+      "id": "iam-m4",
+      "dominio": "DOP-6",
+      "seleccion": 1,
+      "enunciado": "An organization has 90 accounts and adds more each month. Auditors found root passwords and MFA devices registered in many member accounts. Member accounts must not keep root credentials, new accounts must not receive them, and the security team must still be able to remove a misconfigured S3 bucket policy that locks every principal out. Which solution meets these requirements?",
+      "enunciado_es": "Una organización tiene 90 cuentas y suma más cada mes. Los auditores hallaron contraseñas y dispositivos MFA del root en muchas cuentas miembro. Las cuentas miembro no deben conservar credenciales de root, las nuevas no deben recibirlas, y el equipo de seguridad debe poder quitar una bucket policy que deje fuera a todos. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Apply an SCP that denies every action of the root user in member accounts and keep the passwords in a vault",
+        "B": "Create a break-glass IAM administrator user with MFA in each member account for the security team",
+        "C": "Deploy an AWS Config organization rule that reports root users without MFA and open a ticket for each",
+        "D": "Turn on centralized root access, delete member root credentials, and use privileged root sessions when needed"
+      },
+      "opciones_es": {
+        "A": "Aplicar una SCP que niegue todo al usuario root en las cuentas miembro y guardar las contraseñas en una caja fuerte",
+        "B": "Crear en cada cuenta un usuario IAM administrador de emergencia con MFA para el equipo de seguridad",
+        "C": "Desplegar una regla de organización de Config que informe usuarios root sin MFA y abrir un ticket por cada uno",
+        "D": "Activar la gestión centralizada del root, borrar sus credenciales en las cuentas miembro y usar sesiones de root cuando haga falta"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "no root credentials, still able to unlock bucket",
+      "explicacion": "🏠 Imagínalo: se retiran las llaves maestras de cada oficina y una central abre solo lo puntual.\n⚙️ Paso a paso:\n1. Si activas la gestión centralizada → borras contraseñas y MFA del root en las cuentas miembro.\n2. Si se crea una cuenta nueva → nace sin credenciales de root.\n3. Si una bucket policy deja fuera a todos → una sesión de root temporal la quita.\n4. Resultado → sin llaves maestras y con una salida para emergencias.\n✅ Por eso gana: D cumple las tres condiciones con una función nativa.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el root no podría actuar → no cumple porque las contraseñas siguen existiendo y tampoco podrías desbloquear con él.",
+        "B": "Si eliges esto → tendrías un atajo de emergencia → no cumple porque no quita las credenciales de root y agrega usuarios permanentes.",
+        "C": "Si eliges esto → sabrías dónde falta MFA → no cumple porque solo informa y no retira las credenciales."
+      },
+      "regla": "Cuentas miembro sin credenciales de root → gestión centralizada de root con sesiones privilegiadas.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-enable-root-access.html"
+    },
+    {
+      "id": "iam-m5",
+      "dominio": "DOP-6",
+      "seleccion": 1,
+      "enunciado": "A platform team keeps the IAM policies of its services in AWS CloudFormation templates. Every pull request must fail before deployment if any policy grants iam:PassRole or s3:DeleteBucket on any resource, even if the deployed version already grants other broad access. The team does not want to write or maintain its own policy parser for this gate. Which solution meets these requirements?",
+      "enunciado_es": "Un equipo de plataforma guarda las políticas de IAM de sus servicios en plantillas de CloudFormation. Cada pull request debe fallar antes del despliegue si alguna política concede iam:PassRole o s3:DeleteBucket sobre cualquier recurso, aunque la versión desplegada ya conceda otros accesos amplios. No quieren escribir ni mantener un analizador de políticas propio. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Run an IAM Access Analyzer external access analyzer after deployment and alert on each new finding",
+        "B": "Call IAM Access Analyzer CheckAccessNotGranted in a pipeline step and fail when the result is FAIL",
+        "C": "Call IAM Access Analyzer CheckNoNewAccess to compare each policy with the one that is deployed now",
+        "D": "Add a permissions boundary to the deployment role that lists every action services are allowed to use"
+      },
+      "opciones_es": {
+        "A": "Ejecutar un analizador de acceso externo de IAM Access Analyzer después del despliegue y avisar de cada hallazgo",
+        "B": "Llamar a CheckAccessNotGranted de IAM Access Analyzer en un paso del pipeline y fallar si el resultado es FAIL",
+        "C": "Llamar a CheckNoNewAccess de IAM Access Analyzer para comparar cada política con la que está desplegada",
+        "D": "Agregar al rol de despliegue un permissions boundary con la lista de todas las acciones permitidas a los servicios"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "fail if grants specific actions, even if already broad",
+      "explicacion": "🏠 Imagínalo: el inspector revisa si el reglamento nuevo abre alguna puerta de la lista prohibida.\n⚙️ Paso a paso:\n1. Si el paso del pipeline envía cada política a CheckAccessNotGranted → se comprueba contra las acciones prohibidas.\n2. Si la política concede iam:PassRole o s3:DeleteBucket → el resultado es FAIL.\n3. Si el paso falla → el pull request no se despliega.\n4. Resultado → la regla se cumple antes del despliegue sin código de análisis propio.\n✅ Por eso gana: B prohíbe acciones concretas, sin importar lo que ya estuviera desplegado.",
+      "distractores": {
+        "A": "Si eliges esto → verías recursos compartidos fuera → no cumple porque actúa tarde y no mira esas acciones.",
+        "C": "⚠️ Trampa: Si eliges esto → detectarías ampliaciones → no cumple porque si la acción ya estaba desplegada, no la señala.",
+        "D": "Si eliges esto → limitarías al rol que despliega → no cumple porque no revisa las políticas que la plantilla crea."
+      },
+      "regla": "Prohibir acciones concretas antes de desplegar → CheckAccessNotGranted.",
+      "fuente": "https://docs.aws.amazon.com/access-analyzer/latest/APIReference/API_CheckAccessNotGranted.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cifrado",
+    "pregunta": "El gafete ya se presta bien. ¿Y la contraseña de la base: dónde vive mientras el pipeline construye y despliega?"
+  },
+  "reglas": [
+    "Pipeline entre cuentas → rol asumible en la cuenta destino más rol de servicio de CloudFormation.",
+    "CI externo sin claves → proveedor OIDC con condición sobre sub y aud.",
+    "Permisos por pod en EC2 Linux → EKS Pod Identity; en Fargate o Windows → IRSA.",
+    "Acceso al clúster de EKS como código → access entries, no editar aws-auth.",
+    "Sin root en cuentas miembro → gestión centralizada con sesiones de root puntuales.",
+    "Acciones prohibidas → CheckAccessNotGranted; no ampliar permisos → CheckNoNewAccess."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
+    "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html",
+    "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html",
+    "https://docs.aws.amazon.com/eks/latest/userguide/access-entries.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-enable-root-access.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-custom-policy-checks.html",
+    "https://docs.aws.amazon.com/access-analyzer/latest/APIReference/API_CheckAccessNotGranted.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-eventbridge.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html"
+  ]
+}

@@ -1,0 +1,309 @@
+{
+  "modulo": "systems-manager",
+  "examen": "DOP",
+  "orden": 8,
+  "titulo": "La flota que se arregla sola: eventos, runbooks, inventario y configuración",
+  "imagen": "Taller de mantenimiento de la flota",
+  "dominios": ["DOP-2", "DOP-4", "DOP-5"],
+  "objetivo": "Saber operar cientos de instancias sin entrar a ellas: registrarlas solas, lanzar runbooks por eventos en muchas cuentas, consultar el inventario y cambiar configuración sin redesplegar.",
+  "tareas_guia": [
+    "Task 2.1 Definir componentes reutilizables: documentos, runbooks y configuración con AWS AppConfig",
+    "Task 2.3 Automatizar tareas complejas a gran escala con Systems Manager en varias cuentas y Regiones",
+    "Task 4.3 Automatizar el monitoreo y la gestión de eventos: inventario central y eventos de Systems Manager",
+    "Task 5.2 Aplicar cambios de configuración en respuesta a eventos"
+  ],
+  "calentamiento": [
+    {
+      "id": "systems-manager-c1",
+      "pregunta": "Suena una alarma en un carro. ¿Qué es mejor para un arreglo de tres pasos que se repite?",
+      "opciones": {"A": "Llamar a un mecánico cada vez", "B": "Un manual que el taller ejecuta solo, disparado por la alarma", "C": "Anotarlo para revisarlo el lunes"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el taller sigue el manual solo.\n✅ Respuesta: es Systems Manager Automation iniciado por un evento de EventBridge."
+    },
+    {
+      "id": "systems-manager-c2",
+      "pregunta": "Llegan carros nuevos cada día y nadie les instala la credencial del taller. ¿Qué haces?",
+      "opciones": {"A": "Un ajuste que les da acceso al taller por defecto", "B": "Instalarla a mano cada viernes", "C": "Dejar de atender esos carros"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el taller reconoce por defecto a los carros de casa.\n✅ Respuesta: es Default Host Management Configuration."
+    },
+    {
+      "id": "systems-manager-c3",
+      "pregunta": "Quieres cambiar una opción del mueble sin volver a fabricarlo. ¿Cómo lo haces con seguridad?",
+      "opciones": {"A": "Cambiar todos a la vez sin revisar", "B": "Fabricar muebles nuevos", "C": "Repartir la etiqueta poco a poco, revisada, con vuelta atrás"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: la etiqueta se revisa y se reparte por partes.\n✅ Respuesta: es AWS AppConfig con validadores y estrategia gradual."
+    },
+    {
+      "id": "systems-manager-c4",
+      "pregunta": "Te preguntan qué carros de doce sucursales tienen un programa viejo. ¿Qué te sirve?",
+      "opciones": {"A": "Entrar carro por carro", "B": "Las hojas de inventario juntadas en un solo archivo que se puede consultar", "C": "Preguntar a cada chofer"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: todas las hojas llegan a un solo archivador.\n✅ Respuesta: Inventory con resource data sync hacia S3, consultado con Athena."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "systems-manager-t1",
+      "titulo": "Repaso: nodo, orden y manual",
+      "analogia": "🏠 Imagínalo: el carro con radio y permiso recibe órdenes sueltas o entra a un manual de varios pasos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la instancia debe obedecer → necesita SSM Agent, permisos y camino de red (nodo administrado).\n2. Si es una sola orden para muchos → Run Command con etiquetas y control de velocidad.\n3. Si son varios pasos con decisiones → Automation con un runbook.\n✅ En corto: Run Command ordena; Automation encadena pasos.",
+      "clave_examen": "Si el enunciado dice \"varios pasos, con decisiones y esperas\" → Automation.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-automation.html"
+    },
+    {
+      "id": "systems-manager-t2",
+      "titulo": "Que toda la flota se registre sola",
+      "analogia": "🏠 Imagínalo: el taller reconoce los carros de la casa sin repartir una credencial a cada uno.",
+      "concepto": "⚙️ Paso a paso:\n1. Si no quieres poner un instance profile en cada EC2 → activas Default Host Management Configuration (DHMC).\n2. Si usas DHMC → la instancia necesita IMDSv2 y SSM Agent 3.2.582.0 o superior.\n3. Si lo quieres en toda la organización → lo configuras con Quick Setup, por cuenta y Región.\n4. Si son servidores fuera de AWS → usas una activación híbrida.\n✅ En corto: DHMC para EC2; activación híbrida para lo demás.",
+      "clave_examen": "Si el enunciado dice \"administrar las EC2 sin adjuntar un perfil a cada una\" → Default Host Management Configuration.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/fleet-manager-default-host-management-configuration.html"
+    },
+    {
+      "id": "systems-manager-t3",
+      "titulo": "Runbooks que piensan",
+      "analogia": "🏠 Imagínalo: el manual puede llamar a la agencia, hacer un cálculo, elegir un camino y pedir firma al jefe.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un paso debe llamar una API de AWS → aws:executeAwsApi, sin escribir código.\n2. Si necesitas lógica propia → aws:executeScript con Python o PowerShell (máximo 10 minutos por paso).\n3. Si el camino depende de un resultado → aws:branch; para esperar un estado → aws:waitForAwsResourceProperty.\n4. Si un humano debe autorizar → aws:approve, que no sirve en ejecuciones multicuenta o multirregión.\n✅ En corto: acciones nativas primero; script solo para lo que falte.",
+      "clave_examen": "Si el enunciado dice \"menos código propio\" en un runbook → acciones nativas antes que Lambda.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-executeScript.html"
+    },
+    {
+      "id": "systems-manager-t4",
+      "titulo": "Remediar por eventos",
+      "analogia": "🏠 Imagínalo: cuando suena la sirena, el taller toma el manual correcto sin que nadie lo pida.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una alarma de CloudWatch cambia a ALARM → una regla de EventBridge puede iniciar un runbook.\n2. Si el runbook necesita saber qué recurso falló → el input transformer pasa el ID desde el evento.\n3. Si quien detecta es AWS Config → la regla usa remediación con un runbook.\n4. Si quieres avisar de fallos del taller → EventBridge también recibe eventos de Automation y Run Command.\n✅ En corto: evento, regla y runbook; nadie conectado.",
+      "clave_examen": "Si el enunciado dice \"sin intervención, al cambiar de estado la alarma\" → EventBridge con un runbook como destino.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-event-bridge.html"
+    },
+    {
+      "id": "systems-manager-t5",
+      "titulo": "Automation en muchas cuentas",
+      "analogia": "🏠 Imagínalo: la central lanza la misma campaña en todas las sucursales y cuida el ritmo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la campaña sale de una cuenta central → rol de administración allí y rol de ejecución en cada destino.\n2. Si los destinos son OU → usas target locations con OU y Regiones.\n3. Si quieres cuidar el ritmo → fijas concurrencia y umbral de errores por cuenta y Región.\n4. Si llegan cuentas nuevas → repartes el rol de ejecución con un StackSet con despliegue automático.\n✅ En corto: dos roles, destinos por OU y freno.",
+      "clave_examen": "Si el enunciado dice \"desde una cuenta central a todas las cuentas y Regiones de una OU\" → Automation multicuenta.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-multiple-accounts-regions.html"
+    },
+    {
+      "id": "systems-manager-t6",
+      "titulo": "Estado deseado y turnos",
+      "analogia": "🏠 Imagínalo: un mantenedor repasa cada carro con la misma regla y un turno de noche reserva las obras delicadas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una configuración debe mantenerse, también en carros nuevos → asociación de State Manager por etiqueta.\n2. Si la tarea interrumpe y solo puede ocurrir en una franja → Maintenance Windows.\n3. Si State Manager debe repetir un runbook → la asociación puede apuntar a una Automation.\n✅ En corto: State Manager mantiene; la ventana limita cuándo.",
+      "clave_examen": "Si el enunciado dice \"las instancias nuevas del Auto Scaling group deben quedar igual\" → asociación de State Manager.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/state-manager-vs-maintenance-windows.html"
+    },
+    {
+      "id": "systems-manager-t7",
+      "titulo": "Inventario central y consultable",
+      "analogia": "🏠 Imagínalo: cada carro llena su hoja y todas viajan al mismo archivador.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres saber qué programas hay → activas Inventory con una asociación.\n2. Si debes juntar varias cuentas y Regiones → creas resource data syncs hacia un bucket S3 central.\n3. Si quieres preguntar con SQL → consultas el bucket con Athena y armas tableros en Quick.\n4. Si algo está prohibido → una regla de Config lo marca.\n✅ En corto: Inventory recoge, el sync junta y Athena pregunta.",
+      "clave_examen": "Si el enunciado dice \"consultar el software instalado de toda la flota en un solo lugar\" → resource data sync a S3 más Athena.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/inventory-resource-data-sync.html"
+    },
+    {
+      "id": "systems-manager-t8",
+      "titulo": "Cumplimiento del taller",
+      "analogia": "🏠 Imagínalo: cada carro lleva un sello que dice si está al día. Si se vence, alguien se entera.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ejecutas parches o asociaciones → Compliance muestra qué nodos cumplen y cuáles no.\n2. Si un nodo deja de cumplir → el evento llega a EventBridge y puede iniciar un arreglo.\n3. Si quieres un aviso central → ese evento publica en SNS.\n✅ En corto: el sello se mira y también dispara acciones.",
+      "clave_examen": "Si el enunciado dice \"actuar cuando una instancia quede no conforme\" → evento de Compliance en EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/compliance-fixing.html"
+    },
+    {
+      "id": "systems-manager-t9",
+      "titulo": "AppConfig: cambiar sin redesplegar",
+      "analogia": "🏠 Imagínalo: las etiquetas de configuración del mueble se revisan antes de pegarlas y se reparten poco a poco, con vuelta atrás si suena la alarma.",
+      "concepto": "⚙️ Paso a paso:\n1. Si cambias feature flags o límites sin desplegar código → los publicas con AWS AppConfig.\n2. Si no quieres valores mal formados → validadores: JSON Schema o una función Lambda.\n3. Si quieres limitar el daño → estrategia lineal o exponencial con bake time.\n4. Si una alarma suena durante el despliegue → AppConfig vuelve a la versión anterior.\n✅ En corto: validar, repartir poco a poco y revertir solo.",
+      "clave_examen": "Si el enunciado dice \"cambiar configuración en caliente con validación y reversión automática\" → AWS AppConfig.",
+      "fuente": "https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-appconfig.html"
+    }
+  ],
+  "practica": [
+    {"id": "systems-manager-p1", "despues_de": "systems-manager-t2", "pregunta_libre": "Tienes cientos de carros sin credencial del taller y no quieres ponérsela uno por uno. ¿Qué ajuste activas?", "respuesta": "El acceso por defecto del taller: Default Host Management Configuration. Los carros necesitan IMDSv2 y un SSM Agent reciente.", "nucleo": "DHMC con IMDSv2"},
+    {"id": "systems-manager-p2", "despues_de": "systems-manager-t4", "pregunta_libre": "Una alarma avisa que el motor se colgó. ¿Cómo se arregla solo?", "respuesta": "La sirena cambia a ALARM, una regla de EventBridge toma el ID del carro y lanza un manual que guarda evidencia y reinicia el servicio.", "nucleo": "Alarma, EventBridge y runbook"},
+    {"id": "systems-manager-p3", "despues_de": "systems-manager-t7", "pregunta_libre": "Auditoría quiere una tabla con las versiones instaladas en todas las sucursales. ¿Cómo la armas?", "respuesta": "Cada carro llena su hoja con Inventory, el sync manda todas a un mismo bucket y Athena las consulta con SQL.", "nucleo": "Inventory, sync y Athena"},
+    {"id": "systems-manager-p4", "despues_de": "systems-manager-t9", "pregunta_libre": "Vas a subir un límite en producción y temes romper algo. ¿Cómo lo sueltas?", "respuesta": "Con AppConfig: se valida, sale poco a poco, se vigila una alarma y, si suena, vuelve solo al valor anterior.", "nucleo": "Validar, gradual y rollback"}
+  ],
+  "pares": [
+    {"a": "AppConfig", "b": "Parameter Store", "a_es": "Etiquetas revisadas que se reparten poco a poco con vuelta atrás", "b_es": "Cajón con llave donde se guardan valores", "como_distinguir": "Si pide despliegue gradual, validación o rollback → AppConfig; si solo pide guardar y leer un valor → Parameter Store."},
+    {"a": "Automation", "b": "Run Command", "a_es": "Manual de varios pasos que se ejecuta solo", "b_es": "Orden suelta enviada a muchos carros", "como_distinguir": "Si hay varios pasos, ramas o llamadas a AWS → Automation; si es un comando dentro de la instancia → Run Command."},
+    {"a": "Resource data sync", "b": "Consulta de inventario en la consola", "a_es": "Las hojas viajan a un archivador central en S3", "b_es": "Se miran las hojas en el propio taller", "como_distinguir": "Si pide SQL, historial o varias cuentas en un bucket → resource data sync; si solo pide mirar → la consola."}
+  ],
+  "mini_examen": [
+    {
+      "id": "systems-manager-m1",
+      "dominio": "DOP-2",
+      "seleccion": 1,
+      "enunciado": "A company runs an application on Amazon EC2 and Amazon ECS. The team needs to change request throttling limits several times a week without redeploying the application. A wrongly formatted value caused an outage last month. Changes must be validated before release, reach the hosts gradually, and revert automatically if a CloudWatch alarm on errors fires. Which solution meets these requirements with the LEAST custom code?",
+      "enunciado_es": "Una empresa corre una aplicación en EC2 y ECS. El equipo necesita cambiar límites de peticiones varias veces por semana sin redesplegar la aplicación. Un valor mal formado causó una caída el mes pasado. Los cambios deben validarse antes de salir, llegar poco a poco a los hosts y revertirse solos si suena una alarma de errores en CloudWatch. ¿Qué solución cumple con el MENOR código propio?",
+      "opciones": {
+        "A": "Store the limits in Parameter Store, and use an EventBridge rule with a Lambda function to restore the old value on alarm",
+        "B": "Put the limits in the task definition and environment variables, then use CodeDeploy blue/green with an alarm rollback",
+        "C": "Keep the limits in an S3 object with versioning and have each host poll it, restoring the previous version on alarm",
+        "D": "Use AWS AppConfig with a validator, a gradual deployment strategy with bake time, and a CloudWatch alarm monitor"
+      },
+      "opciones_es": {
+        "A": "Guardar los límites en Parameter Store y usar una regla de EventBridge con Lambda para restaurar el valor anterior si hay alarma",
+        "B": "Poner los límites en la definición de tarea y variables de entorno, y usar blue/green de CodeDeploy con reversión por alarma",
+        "C": "Guardar los límites en un objeto de S3 con versiones y que cada host lo consulte, restaurando la anterior si hay alarma",
+        "D": "Usar AWS AppConfig con un validador, una estrategia gradual con bake time y un monitor de alarma de CloudWatch"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "without redeploying the application",
+      "explicacion": "🏠 Imagínalo: las etiquetas se revisan antes de pegarlas y se reparten poco a poco, con vuelta atrás.\n⚙️ Paso a paso:\n1. Si el perfil lleva un validador → un valor mal formado se rechaza antes de salir (AppConfig).\n2. Si la estrategia es gradual con bake time → pocos hosts lo reciben primero.\n3. Si la alarma suena → AppConfig vuelve a la versión anterior.\n4. Resultado → cambios seguros sin redesplegar y casi sin código.\n✅ Por eso gana: cubre validación, reparto gradual y reversión como funciones ya hechas.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → guardarías el valor en un cajón → no cumple porque Parameter Store no reparte poco a poco y la reversión sería código propio.",
+        "B": "Si eliges esto → cambiarías el límite desplegando una versión → no cumple porque se pide no redesplegar la aplicación y solo cubre ECS.",
+        "C": "Si eliges esto → escribirías la consulta, la validación y la reversión → no cumple porque se pide el menor código propio."
+      },
+      "regla": "Configuración sin redesplegar, validada, gradual y con rollback por alarma → AWS AppConfig.",
+      "fuente": "https://docs.aws.amazon.com/appconfig/latest/userguide/monitoring-deployments.html"
+    },
+    {
+      "id": "systems-manager-m2",
+      "dominio": "DOP-2",
+      "seleccion": 1,
+      "enunciado": "A company has hundreds of Amazon EC2 instances in one account and Region, and new ones appear every day from many teams. Many instances have no instance profile, so they do not appear in Systems Manager. All instances require IMDSv2 and run a recent SSM Agent. The operations team wants every instance to become a managed node without attaching or changing instance profiles one by one. What should a DevOps engineer do?",
+      "enunciado_es": "Una empresa tiene cientos de instancias EC2 en una cuenta y Región, y cada día muchos equipos crean más. Muchas no tienen instance profile y por eso no aparecen en Systems Manager. Todas exigen IMDSv2 y tienen un SSM Agent reciente. Operaciones quiere que cada instancia sea un nodo administrado sin adjuntar ni cambiar perfiles una por una. ¿Qué debe hacer un ingeniero DevOps?",
+      "opciones": {
+        "A": "Create an AWS Config rule that finds instances without a profile and attaches one through an automatic remediation",
+        "B": "Turn on Default Host Management Configuration in that Region with a role that grants the Systems Manager permissions",
+        "C": "Create a hybrid activation and run a script on every instance that registers the agent with the activation code",
+        "D": "Write a Lambda function on RunInstances events that attaches an instance profile to each new instance as it starts"
+      },
+      "opciones_es": {
+        "A": "Crear una regla de Config que halle las instancias sin perfil y les adjunte uno con remediación automática",
+        "B": "Activar Default Host Management Configuration en esa Región con un rol que dé los permisos de Systems Manager",
+        "C": "Crear una activación híbrida y ejecutar en cada instancia un script que registre el agente con el código",
+        "D": "Escribir una función Lambda para eventos RunInstances que adjunte un instance profile a cada instancia al arrancar"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "without attaching or changing instance profiles",
+      "explicacion": "🏠 Imagínalo: el taller reconoce por defecto a los carros de la casa, sin credencial individual.\n⚙️ Paso a paso:\n1. Si activas DHMC → Systems Manager aplica un rol por defecto a las instancias de la Región.\n2. Si las instancias usan IMDSv2 y agente reciente → se registran solas, también las nuevas.\n3. Resultado → toda la flota queda administrada sin tocar perfiles.\n✅ Por eso gana: es un solo ajuste que cubre las actuales y las futuras.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → corregirías cada instancia sin perfil → no cumple porque sigue adjuntando perfiles una por una.",
+        "C": "Si eliges esto → registrarías EC2 como servidores externos → no cumple porque la activación híbrida es para máquinas fuera de EC2.",
+        "D": "Si eliges esto → adjuntarías un perfil al crear cada una → no cumple porque toca perfiles y deja fuera las ya existentes."
+      },
+      "regla": "EC2 administradas sin tocar perfiles → Default Host Management Configuration (con IMDSv2).",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/fleet-manager-default-host-management-configuration.html"
+    },
+    {
+      "id": "systems-manager-m3",
+      "dominio": "DOP-5",
+      "seleccion": 1,
+      "enunciado": "An application on Amazon EC2 sometimes hangs. A CloudWatch alarm on a custom metric detects it. When the alarm fires, the company wants to capture a thread dump on the affected instance, store it in Amazon S3, and then restart only the application service, not the instance. No one may connect to the instances over SSH, and the team wants an auditable, repeatable procedure with little code. What should a DevOps engineer do?",
+      "enunciado_es": "Una aplicación en EC2 a veces se cuelga. Una alarma de CloudWatch sobre una métrica propia lo detecta. Cuando suena, la empresa quiere capturar un volcado de hilos en la instancia afectada, guardarlo en S3 y reiniciar solo el servicio, no la instancia. Nadie puede conectarse por SSH y el equipo quiere un procedimiento repetible, auditable y con poco código. ¿Qué debe hacer un ingeniero DevOps?",
+      "opciones": {
+        "A": "Add an EC2 reboot action to the alarm and configure the application service to start automatically after boot",
+        "B": "Create a State Manager association that runs every five minutes and restarts the service on all instances",
+        "C": "Use an EventBridge rule on the alarm state change to start an Automation runbook that runs commands on that instance",
+        "D": "Have the alarm notify a Lambda function that opens an SSH connection with a stored key and runs a shell script"
+      },
+      "opciones_es": {
+        "A": "Agregar a la alarma la acción de reiniciar la instancia y configurar el servicio para arrancar solo",
+        "B": "Crear una asociación de State Manager cada cinco minutos que reinicie el servicio en todas las instancias",
+        "C": "Usar una regla de EventBridge al cambiar la alarma que inicie un runbook de Automation con órdenes en esa instancia",
+        "D": "Que la alarma avise a una función Lambda que abra una conexión SSH con una llave guardada y ejecute un script"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "restart only the application service",
+      "explicacion": "🏠 Imagínalo: suena la sirena y el taller sigue su manual en ese carro, sin abrir puertas.\n⚙️ Paso a paso:\n1. Si la alarma pasa a ALARM → EventBridge inicia el runbook con el ID de la instancia.\n2. Si el runbook usa Run Command → toma el volcado, lo sube a S3 y reinicia el servicio.\n3. Resultado → arreglo automático, registrado y sin SSH.\n✅ Por eso gana: actúa solo en la instancia afectada y deja evidencia antes de reiniciar.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → reiniciarías toda la máquina → no cumple porque pierdes el volcado y solo se pedía reiniciar el servicio.",
+        "B": "Si eliges esto → reiniciarías en horario a toda la flota → no cumple porque no responde a la alarma ni guarda el volcado.",
+        "D": "Si eliges esto → abrirías sesiones SSH desde código → no cumple porque se prohíbe SSH y habría que guardar una llave."
+      },
+      "regla": "Alarma que exige varios pasos dentro de la instancia → EventBridge + runbook de Automation con Run Command.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-event-bridge.html"
+    },
+    {
+      "id": "systems-manager-m4",
+      "dominio": "DOP-4",
+      "seleccion": 1,
+      "enunciado": "A company runs managed nodes in 25 accounts and three Regions. The security team must be able to run SQL queries over the installed applications and versions of all of them, keep the data in one place, and see it update when nodes change. The team wants to avoid writing collection scripts. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa tiene nodos administrados en 25 cuentas y tres Regiones. Seguridad debe poder hacer consultas SQL sobre las aplicaciones y versiones instaladas de todos, tener los datos en un solo lugar y verlos actualizarse cuando cambien los nodos. El equipo quiere evitar escribir scripts de recolección. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Turn on Inventory and create resource data syncs to one central S3 bucket, then query the data with Amazon Athena",
+        "B": "Run a Run Command script on a schedule that lists the applications and sends the output to CloudWatch Logs for later queries",
+        "C": "Use a Lambda function that calls DescribeInstanceInformation in every account and writes rows to DynamoDB",
+        "D": "Enable AWS CloudTrail in all accounts and query the software installation events with CloudTrail Lake"
+      },
+      "opciones_es": {
+        "A": "Activar Inventory y crear resource data syncs hacia un bucket S3 central, y consultar los datos con Athena",
+        "B": "Ejecutar por horario un script de Run Command que liste aplicaciones y envíe la salida a CloudWatch Logs",
+        "C": "Usar una función Lambda que llame a DescribeInstanceInformation en cada cuenta y escriba filas en DynamoDB",
+        "D": "Activar CloudTrail en todas las cuentas y consultar con CloudTrail Lake los eventos de instalación de software"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "SQL queries over the installed applications",
+      "explicacion": "🏠 Imagínalo: cada carro llena su hoja y todas van a un solo archivador que se puede preguntar.\n⚙️ Paso a paso:\n1. Si activas Inventory → cada nodo reporta aplicaciones y versiones.\n2. Si creas los resource data syncs → todo llega a un bucket central y se actualiza solo.\n3. Si consultas con Athena → respondes con SQL.\n4. Resultado → una vista central sin scripts.\n✅ Por eso gana: es la función nativa que junta el inventario de varias cuentas en S3.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → tendrías listas en logs → no cumple porque hay que mantener el script y Inventory ya recoge esos datos.",
+        "C": "Si eliges esto → verías datos del agente y la plataforma → no cumple porque esa API no devuelve las aplicaciones instaladas y es código propio.",
+        "D": "Si eliges esto → verías llamadas a las APIs de AWS → no cumple porque CloudTrail no registra qué se instala dentro del servidor."
+      },
+      "regla": "Inventario de muchas cuentas con SQL → Inventory + resource data sync a S3 + Athena.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/inventory-resource-data-sync.html"
+    },
+    {
+      "id": "systems-manager-m5",
+      "dominio": "DOP-2",
+      "seleccion": 2,
+      "enunciado": "A central operations account must run an Automation runbook that restarts an agent on instances in every account of one OU and in three Regions. Accounts added to the OU later must be ready without manual setup. The execution must stop if too many targets fail. The team does not want to sign in to each account. Which TWO actions should a DevOps engineer take? (Select TWO.)",
+      "enunciado_es": "Una cuenta central de operaciones debe ejecutar un runbook de Automation que reinicie un agente en instancias de cada cuenta de una OU y en tres Regiones. Las cuentas que entren después a la OU deben quedar listas sin configuración manual. La ejecución debe detenerse si fallan demasiados destinos. El equipo no quiere entrar a cada cuenta. ¿Qué DOS acciones debe tomar un ingeniero DevOps? (Elige DOS.)",
+      "opciones": {
+        "A": "Create a maintenance window in each account and Region that runs the runbook at the same agreed time",
+        "B": "Send one Run Command from the central account that targets instances in the other accounts by tag",
+        "C": "Start the runbook from the central account with target locations for the OU and Regions and an error threshold",
+        "D": "Add an aws:approve step so that a central operator confirms the execution in each target account",
+        "E": "Deploy the Automation execution role to the OU with a service-managed StackSet that has automatic deployment"
+      },
+      "opciones_es": {
+        "A": "Crear en cada cuenta y Región una ventana de mantenimiento que ejecute el runbook a la misma hora",
+        "B": "Enviar un solo Run Command desde la cuenta central que apunte por etiqueta a instancias de las otras cuentas",
+        "C": "Lanzar el runbook desde la cuenta central con target locations de la OU y las Regiones y un umbral de errores",
+        "D": "Agregar un paso aws:approve para que un operador central confirme la ejecución en cada cuenta destino",
+        "E": "Repartir en la OU el rol de ejecución de Automation con un StackSet de despliegue automático"
+      },
+      "correctas": ["C", "E"],
+      "palabra_decisiva": "ready without manual setup",
+      "explicacion": "🏠 Imagínalo: la central lanza la campaña a las sucursales y cada sucursal nueva ya trae el permiso.\n⚙️ Paso a paso:\n1. Si repartes el rol de ejecución con un StackSet automático → las cuentas nuevas de la OU lo reciben solas.\n2. Si lanzas el runbook con target locations → corre en la OU y las tres Regiones desde el centro.\n3. Si fijas el umbral de errores → la campaña se detiene al pasarlo.\n4. Resultado → un solo lanzamiento, con freno y sin entrar a cada cuenta.\n✅ Por eso gana: C y E: una lanza y frena desde el centro, la otra prepara también las cuentas futuras.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → repetirías la ventana en cada cuenta → no cumple porque no hay freno común y las nuevas requieren configuración.",
+        "B": "Si eliges esto → intentarías ordenar a carros de otra cuenta → no cumple porque Run Command no alcanza instancias de otras cuentas.",
+        "D": "Si eliges esto → pedirías firmas en la campaña → no cumple porque aws:approve no funciona en ejecuciones multicuenta."
+      },
+      "regla": "Runbook en una OU entera → target locations con umbral de errores + rol de ejecución repartido por StackSets.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-multiple-accounts-regions.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "endurecimiento-computo",
+    "pregunta": "El taller ya cuida la flota. ¿Cómo haces para que cada carro nuevo salga de fábrica limpio y probado?"
+  },
+  "reglas": [
+    "EC2 administradas sin perfil individual → Default Host Management Configuration; fuera de AWS → activación híbrida.",
+    "Alarma o evento que exige arreglar → EventBridge o Config con un runbook de Automation.",
+    "Automation multicuenta → rol de administración, rol de ejecución, target locations y umbral de errores.",
+    "Inventario de toda la flota con SQL → resource data sync a S3 y Athena.",
+    "Mantener estado → State Manager; actuar solo en una franja → Maintenance Windows.",
+    "Cambiar configuración sin redesplegar, con validación y rollback → AppConfig."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-automation.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/fleet-manager-default-host-management-configuration.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/activations.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/quick-setup-default-host-management-configuration.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-executeScript.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-approve.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-event-bridge.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-multiple-accounts-regions.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/state-manager-vs-maintenance-windows.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/inventory-resource-data-sync.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/compliance-fixing.html",
+    "https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-appconfig.html",
+    "https://docs.aws.amazon.com/appconfig/latest/userguide/appconfig-creating-configuration-and-profile-validators.html",
+    "https://docs.aws.amazon.com/appconfig/latest/userguide/appconfig-creating-deployment-strategy.html",
+    "https://docs.aws.amazon.com/appconfig/latest/userguide/monitoring-deployments.html"
+  ]
+}

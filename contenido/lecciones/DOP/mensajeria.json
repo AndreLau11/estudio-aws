@@ -1,0 +1,373 @@
+{
+  "modulo": "mensajeria",
+  "examen": "DOP",
+  "orden": 14,
+  "titulo": "Eventos que actúan: reglas, varias cuentas, colas y fallas",
+  "imagen": "Oficina de correos",
+  "dominios": ["DOP-4", "DOP-5"],
+  "objetivo": "Convertir los eventos de AWS en acciones automáticas en muchas cuentas, sin perder ninguno y sabiendo por qué una regla o un consumidor falla.",
+  "tareas_guia": [
+    "Task 4.3 Automatizar la gestión de eventos con patrones de EventBridge, eventos de S3 y diseños asíncronos",
+    "Task 5.1 Integrar fuentes de eventos (AWS Health, CloudTrail, EventBridge) y construir flujos con SQS, SNS, Lambda y Step Functions",
+    "Task 5.3 Diagnosticar fallas en el procesamiento de eventos"
+  ],
+  "calentamiento": [
+    {
+      "id": "mensajeria-c1",
+      "pregunta": "El clasificador debe mandar solo las cartas de cierto remitente y tipo. ¿Qué le escribes?",
+      "opciones": {"A": "Una regla con un patrón", "B": "Un apartado más grande", "C": "Una copia para todos"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el clasificador compara la carta con un molde.\n✅ Respuesta: es un patrón de evento de EventBridge."
+    },
+    {
+      "id": "mensajeria-c2",
+      "pregunta": "Llegan miles de cartas a la vez y el empleado solo atiende pocas. ¿Qué pones en medio?",
+      "opciones": {"A": "Otro empleado que las tire", "B": "Un apartado postal donde esperen", "C": "Una circular"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el apartado guarda las cartas hasta que haya manos libres.\n✅ Respuesta: es una cola SQS como amortiguador."
+    },
+    {
+      "id": "mensajeria-c3",
+      "pregunta": "Una carta no se pudo entregar tras insistir. ¿Dónde debe quedar para revisarla?",
+      "opciones": {"A": "En la basura", "B": "En el mostrador de otra ciudad", "C": "En el cajón de no entregadas"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: hay un cajón para las que no llegaron.\n✅ Respuesta: es una dead-letter queue."
+    },
+    {
+      "id": "mensajeria-c4",
+      "pregunta": "En un lote de diez cartas solo una está rota. ¿Qué devuelves al apartado?",
+      "opciones": {"A": "Solo la rota", "B": "Las diez", "C": "Ninguna, aunque se pierda"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: devolver todo repite trabajo ya hecho.\n✅ Respuesta: es la respuesta parcial de lote."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "mensajeria-t1",
+      "titulo": "Repaso: apartado, circular y clasificador",
+      "analogia": "🏠 Imagínalo: el apartado guarda cartas, la circular manda copias a todos y el clasificador reparte según reglas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un consumidor debe tomar el trabajo a su ritmo → cola (Amazon SQS).\n2. Si muchos deben recibir una copia → tema (Amazon SNS).\n3. Si hay que filtrar eventos de servicios de AWS y llevarlos a destinos → Amazon EventBridge.\n✅ En corto: esperar, difundir o clasificar.",
+      "clave_examen": "Si el enunciado dice \"reaccionar a cambios de estado de un servicio de AWS\" → regla de EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-patterns.html"
+    },
+    {
+      "id": "mensajeria-t2",
+      "titulo": "Patrones: filtrar en la regla y no con código",
+      "analogia": "🏠 Imagínalo: el clasificador puede pedir remitente que empiece con algo, o que no sea cierto valor.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres ciertos valores → el patrón los lista en el campo del evento.\n2. Si quieres excluir → usa anything-but, incluso por prefijo o sufijo.\n3. Si quieres comparar → numeric, prefix o exists.\n4. Si el filtro cabe en el patrón → no necesitas una Lambda que descarte.\n✅ En corto: filtra en la regla y ahorra código.",
+      "clave_examen": "Si el enunciado dice \"excluir algunos recursos sin código\" → anything-but en el patrón.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-pattern-operators.html"
+    },
+    {
+      "id": "mensajeria-t3",
+      "titulo": "Eventos de llamadas a la API",
+      "analogia": "🏠 Imagínalo: el libro de actas también manda cartas, pero las de solo mirar no llegan si no las pides.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres reaccionar a una llamada de API → patrón AWS API Call via CloudTrail, con un trail activo.\n2. Si la llamada cambia algo → una regla con estado normal (ENABLED) la ve.\n3. Si la llamada solo lee (Describe, List, Get) → la regla necesita ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS.\n4. Si reenvías esas lecturas a otro bus → ambas reglas necesitan ese estado.\n✅ En corto: las lecturas piden un permiso de regla especial.",
+      "clave_examen": "Si el enunciado dice \"la regla no dispara con llamadas de solo lectura\" → estado que incluye eventos de gestión de lectura.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-service-event-cloudtrail.html"
+    },
+    {
+      "id": "mensajeria-t4",
+      "titulo": "Eventos entre cuentas y Regiones",
+      "analogia": "🏠 Imagínalo: una oficina central acepta cartas de las sucursales, pero solo si su puerta lo permite.",
+      "concepto": "⚙️ Paso a paso:\n1. Si varias cuentas envían a un bus central → ese bus necesita una política que las permita (puede ser toda la organización).\n2. Si la regla de origen apunta a otro bus → usa un rol IAM para enviar.\n3. Si las cuentas nuevas deben entrar solas → despliega las reglas con StackSets.\n✅ En corto: permiso en la puerta central y regla con rol en cada origen.",
+      "clave_examen": "Si el enunciado dice \"centralizar eventos de toda la organización\" → bus central con política de organización.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-account.html"
+    },
+    {
+      "id": "mensajeria-t5",
+      "titulo": "AWS Health como fuente de eventos",
+      "analogia": "🏠 Imagínalo: la ciudad avisa de cortes y obras que afectan a tus casas, y una sola oficina puede recibirlos todos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres reaccionar a avisos de AWS que afectan tus recursos → regla de EventBridge sobre AWS Health.\n2. Si son muchas cuentas → activa la vista organizacional y crea la regla en la cuenta delegada.\n3. Si solo tienes la regla local → recibe los eventos de esa cuenta.\n4. Si trabajas en varias Regiones → crea la regla en cada una.\n✅ En corto: eventos de Health, con vista de organización.",
+      "clave_examen": "Si el enunciado dice \"avisos de Health de todas las cuentas en un lugar\" → vista organizacional y EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/health/latest/ug/aggregating-health-events.html"
+    },
+    {
+      "id": "mensajeria-t6",
+      "titulo": "No perder eventos: reintentos y cajón",
+      "analogia": "🏠 Imagínalo: el clasificador insiste un día entero antes de rendirse; un cajón guarda lo que no llegó.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el destino falla → EventBridge reintenta hasta 24 horas y 185 veces.\n2. Si no hay DLQ y se agotan los intentos → el evento se descarta.\n3. Si faltan permisos o el destino no existe → no reintenta; va directo a la DLQ.\n4. Si quieres enterarte → alarma sobre fallos de invocación y mensajes en la DLQ.\n✅ En corto: DLQ en el destino y alarma encima.",
+      "clave_examen": "Si el enunciado dice \"no perder eventos que no se entreguen\" → DLQ en el destino de la regla.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-dlq.html"
+    },
+    {
+      "id": "mensajeria-t7",
+      "titulo": "La cola como amortiguador",
+      "analogia": "🏠 Imagínalo: ante la avalancha, las cartas esperan en el apartado y pocos empleados las atienden a la vez.",
+      "concepto": "⚙️ Paso a paso:\n1. Si las ráfagas ahogan una base o una API → pon una cola antes del consumidor.\n2. Si Lambda lee la cola → limita con maximum concurrency en el origen de eventos.\n3. Si trabajan instancias EC2 → escala por mensajes pendientes por instancia (backlog).\n4. Si el trabajo tarda → el visibility timeout debe cubrirlo.\n✅ En corto: la cola absorbe y el límite protege.",
+      "clave_examen": "Si el enunciado dice \"no saturar la base en picos\" → SQS y concurrencia máxima.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html"
+    },
+    {
+      "id": "mensajeria-t8",
+      "titulo": "Lotes: devolver solo lo que falló",
+      "analogia": "🏠 Imagínalo: de un lote de diez cartas, el despachador devuelve solo la rota.",
+      "concepto": "⚙️ Paso a paso:\n1. Si Lambda lanza un error → vuelve todo el lote a la cola.\n2. Si activas ReportBatchItemFailures → la función devuelve los IDs fallidos.\n3. Si un mensaje falla una y otra vez → la redrive policy lo manda a la DLQ.\n4. Si arreglas la causa → redrive devuelve los mensajes a la cola original.\n✅ En corto: fallos parciales, cajón y vuelta atrás.",
+      "clave_examen": "Si el enunciado dice \"no repetir lo que ya salió bien\" → respuesta parcial de lote.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html"
+    },
+    {
+      "id": "mensajeria-t9",
+      "titulo": "Fan-out con filtros",
+      "analogia": "🏠 Imagínalo: la circular deja copia en varios apartados, y cada uno pide solo cierto tipo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si varios equipos consumen el mismo suceso → tema SNS con una cola SQS por equipo.\n2. Si cada uno quiere solo una parte → filter policy en su suscripción.\n3. Si uno está caído → su cola guarda sus mensajes sin frenar a los otros.\n✅ En corto: una publicación, colas independientes y filtros.",
+      "clave_examen": "Si el enunciado dice \"cada servicio a su ritmo y solo lo que le toca\" → SNS a SQS con filter policy.",
+      "fuente": "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html"
+    },
+    {
+      "id": "mensajeria-t10",
+      "titulo": "Step Functions cuando hay varios pasos",
+      "analogia": "🏠 Imagínalo: el maestro de obra sigue el cronograma, reintenta y, si hace falta, espera la firma del ingeniero.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la respuesta a un evento tiene varios pasos y decisiones → una state machine (AWS Step Functions).\n2. Si un paso falla → Retry y Catch definen el reintento y el plan B.\n3. Si hace falta aprobación humana → callback con task token.\n4. Si llamas servicios de AWS → usa sus integraciones en vez de una Lambda puente.\n✅ En corto: orden, errores y aprobación sin coser funciones.",
+      "clave_examen": "Si el enunciado dice \"flujo con pasos, errores y aprobación\" → Step Functions.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+    },
+    {
+      "id": "mensajeria-t11",
+      "titulo": "Archivar y volver a repartir",
+      "analogia": "🏠 Imagínalo: el cuarto de clasificación guarda copias de las cartas y puede volver a repartirlas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres poder repetir eventos → crea un archive en el bus (EventBridge).\n2. Si corriges un error → lanza un replay por un periodo de tiempo.\n3. Si repites → vuelven al mismo bus y puedes elegir reglas.\n✅ En corto: copia guardada y repetición dirigida.",
+      "clave_examen": "Si el enunciado dice \"reprocesar eventos pasados de un bus\" → archive y replay.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html"
+    },
+    {
+      "id": "mensajeria-t12",
+      "titulo": "Archivos que llegan a la bodega",
+      "analogia": "🏠 Imagínalo: cada vez que cae una caja en la bodega, sale una carta que avisa a quien debe abrirla.",
+      "concepto": "⚙️ Paso a paso:\n1. Si debes procesar archivos al llegar → notificación de eventos de S3 o EventBridge.\n2. Si necesitas filtros ricos o varios destinos → activa EventBridge en el bucket.\n3. Si hay picos → entra por una cola SQS antes de la función.\n✅ En corto: evento de S3, cola si hay picos, función que procesa.",
+      "clave_examen": "Si el enunciado dice \"procesar cada archivo de log al subirlo\" → evento de S3 hacia Lambda o SQS.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventBridge.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "mensajeria-p1",
+      "despues_de": "mensajeria-t3",
+      "pregunta_libre": "Tu regla reacciona cuando alguien crea un recurso, pero no cuando lo consulta. ¿Qué cambias?",
+      "respuesta": "Las cartas de solo mirar no llegan con la regla normal. Pones la regla en el estado que incluye todos los eventos de gestión de CloudTrail.",
+      "nucleo": "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS"
+    },
+    {
+      "id": "mensajeria-p2",
+      "despues_de": "mensajeria-t6",
+      "pregunta_libre": "El destino de una regla perdió un permiso y los eventos desaparecen. ¿Qué te habría salvado?",
+      "respuesta": "El cajón de no entregadas en el destino. Con errores de permiso el clasificador no insiste, así que van directo a la DLQ.",
+      "nucleo": "DLQ en el destino y alarma"
+    },
+    {
+      "id": "mensajeria-p3",
+      "despues_de": "mensajeria-t7",
+      "pregunta_libre": "Un pico de archivos abre cientos de funciones y la base no aguanta. ¿Qué pones en medio?",
+      "respuesta": "Un apartado donde esperen las cartas y pocos empleados: cola SQS con concurrencia máxima en el origen de eventos.",
+      "nucleo": "SQS con maximum concurrency"
+    },
+    {
+      "id": "mensajeria-p4",
+      "despues_de": "mensajeria-t8",
+      "pregunta_libre": "Una carta rota hace que las diez del lote vuelvan una y otra vez. ¿Qué dos cosas configuras?",
+      "respuesta": "Que la función devuelva solo las que fallaron y que la rota vaya al cajón tras varios intentos: respuesta parcial de lote y DLQ.",
+      "nucleo": "ReportBatchItemFailures y DLQ"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Regla de EventBridge",
+      "b": "Filter policy de SNS",
+      "a_es": "El clasificador que mira remitente y tipo",
+      "b_es": "Cada suscrito pide solo cierto tipo de circular",
+      "como_distinguir": "Si pide enrutar eventos de AWS a destinos → EventBridge; si pide filtrar lo publicado en un tema → filter policy de SNS."
+    },
+    {
+      "a": "DLQ de una cola SQS",
+      "b": "DLQ de un destino de EventBridge",
+      "a_es": "El cajón del apartado tras varios retiros fallidos",
+      "b_es": "El cajón del clasificador cuando no pudo entregar",
+      "como_distinguir": "Si falla el consumidor que lee la cola → DLQ de SQS; si falla la entrega de la regla → DLQ del destino."
+    },
+    {
+      "a": "Archive y replay",
+      "b": "DLQ redrive",
+      "a_es": "Volver a repartir copias guardadas",
+      "b_es": "Devolver al apartado las cartas del cajón",
+      "como_distinguir": "Si pide repetir eventos ya procesados del bus → replay; si pide reintentar los fallidos de una cola → redrive."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "mensajeria-m1",
+      "dominio": "DOP-4",
+      "seleccion": 1,
+      "enunciado": "A platform team wants an Amazon SNS notification whenever an AWS CodePipeline execution fails, for every pipeline in the account, including pipelines created later. Pipelines whose names start with sandbox- must be ignored. The team does not want to run code that polls or filters events. What should a DevOps engineer configure?",
+      "enunciado_es": "Un equipo de plataforma quiere un aviso de SNS cada vez que falle una ejecución de CodePipeline, para todos los pipelines de la cuenta, también los que se creen después. Los pipelines cuyo nombre empieza con sandbox- deben ignorarse. No quieren ejecutar código que consulte o filtre eventos. ¿Qué debe configurar un ingeniero DevOps?",
+      "opciones": {
+        "A": "A separate EventBridge rule for every existing pipeline, listing its name in the event pattern",
+        "B": "A rule for all pipeline events that invokes a Lambda function to discard sandbox names",
+        "C": "An EventBridge rule for failed executions with an anything-but prefix filter on the name",
+        "D": "An SNS subscription filter policy that removes messages about successful executions"
+      },
+      "opciones_es": {
+        "A": "Una regla de EventBridge aparte para cada pipeline actual, con su nombre en el patrón",
+        "B": "Una regla para todos los eventos que invoque una Lambda que descarte los nombres que empiecen con sandbox-",
+        "C": "Una regla de EventBridge para ejecuciones fallidas con un filtro anything-but de prefijo en el nombre",
+        "D": "Una filter policy de SNS que quite los mensajes de ejecuciones exitosas"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "every pipeline, including future ones, excluding a prefix, no code",
+      "explicacion": "🏠 Imagínalo: el clasificador deja pasar toda carta de fallo, salvo las que vienen del cuarto de pruebas.\n⚙️ Paso a paso:\n1. Si el patrón pide el estado fallido de ejecución → entran los fallos de todos los pipelines (Amazon EventBridge).\n2. Si excluyes nombres con anything-but y prefix → se ignoran los sandbox.\n3. Si el destino es el tema SNS → llega el aviso.\n4. Resultado → también cubre pipelines nuevos, sin código.\n✅ Por eso gana: C filtra en la regla y no depende de una lista de nombres.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → cubrirías los actuales → no cumple porque cada pipeline nuevo exige otra regla.",
+        "B": "Si eliges esto → filtrarías con tu función → no cumple porque piden no ejecutar código que filtre.",
+        "D": "Si eliges esto → filtrarías en la suscripción → no cumple porque sin regla los eventos no llegan al tema y no excluye nombres."
+      },
+      "regla": "Excluir por prefijo sin código → anything-but en el patrón de EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-pattern-operators.html"
+    },
+    {
+      "id": "mensajeria-m2",
+      "dominio": "DOP-4",
+      "seleccion": 1,
+      "enunciado": "Users upload log files to an Amazon S3 bucket, and each upload invokes a Lambda function that parses the file and writes rows to an Amazon RDS database. During nightly bursts, thousands of concurrent invocations exhaust the database connections and some files are never processed. All files must be processed, even if later. What should a DevOps engineer change?",
+      "enunciado_es": "Los usuarios suben archivos de log a un bucket de S3 y cada subida invoca una función Lambda que los analiza y escribe filas en una base RDS. En los picos nocturnos, miles de invocaciones a la vez agotan las conexiones de la base y algunos archivos nunca se procesan. Todos los archivos deben procesarse, aunque sea más tarde. ¿Qué debe cambiar un ingeniero DevOps?",
+      "opciones": {
+        "A": "Send S3 events to an SQS queue with a DLQ and limit the event source maximum concurrency",
+        "B": "Increase the timeout and memory of the Lambda function so that each invocation finishes much faster",
+        "C": "Publish S3 events to an SNS topic that invokes the same Lambda function directly",
+        "D": "Set the Lambda function reserved concurrency to zero during the nightly window"
+      },
+      "opciones_es": {
+        "A": "Enviar los eventos de S3 a una cola SQS con DLQ y limitar la concurrencia máxima del origen de eventos",
+        "B": "Subir el tiempo límite y la memoria de la función Lambda para que cada invocación termine mucho antes",
+        "C": "Publicar los eventos de S3 en un tema SNS que invoque la misma función directamente",
+        "D": "Poner la concurrencia reservada de la función en cero durante la ventana nocturna"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "bursts exhaust connections, all files processed even if later",
+      "explicacion": "🏠 Imagínalo: en la avalancha, las cartas esperan en el apartado y solo unos pocos empleados las atienden.\n⚙️ Paso a paso:\n1. Si S3 manda los eventos a una cola → los archivos esperan sin perderse (Amazon SQS).\n2. Si limitas la concurrencia del origen de eventos → la base recibe pocas conexiones a la vez (AWS Lambda).\n3. Si algo falla varias veces → queda en la DLQ para revisarlo.\n4. Resultado → todo se procesa a un ritmo que la base soporta.\n✅ Por eso gana: A amortigua el pico y protege la base sin perder archivos.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → cada función sería más rápida → no cumple porque seguirían abriendo miles de conexiones a la vez.",
+        "C": "Si eliges esto → repartirías el mismo golpe por otra vía → no cumple porque SNS no limita el ritmo.",
+        "D": "Si eliges esto → detendrías la función → no cumple porque dejaría archivos sin procesar de noche."
+      },
+      "regla": "Picos que ahogan una base → cola SQS y concurrencia máxima, con DLQ.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html"
+    },
+    {
+      "id": "mensajeria-m3",
+      "dominio": "DOP-5",
+      "seleccion": 1,
+      "enunciado": "A company uses AWS Organizations with 60 accounts, and all workloads run in us-east-1. The operations team wants one place that receives every AWS Health event about scheduled EC2 maintenance for all accounts, including accounts added later, so that automation can create tickets. They do not want to build polling code or maintain rules in each member account. What should a DevOps engineer do?",
+      "enunciado_es": "Una empresa usa AWS Organizations con 60 cuentas y todas sus cargas están en us-east-1. El equipo de operaciones quiere un solo lugar que reciba todos los eventos de AWS Health sobre mantenimiento programado de EC2 de todas las cuentas, también las nuevas, para que una automatización cree tickets. No quieren código de consulta ni mantener reglas en cada cuenta. ¿Qué debe hacer un ingeniero DevOps?",
+      "opciones": {
+        "A": "Deploy an EventBridge rule to every account with a CloudFormation StackSet and forward events",
+        "B": "Schedule a Lambda function in the management account that assumes a role in each account and calls the AWS Health API",
+        "C": "Enable AWS Health organizational view and create an EventBridge rule in the delegated administrator account",
+        "D": "Subscribe the operations team to the public AWS Health Dashboard RSS feed"
+      },
+      "opciones_es": {
+        "A": "Desplegar con StackSets una regla de EventBridge en cada cuenta y reenviar los eventos",
+        "B": "Programar una Lambda en la cuenta de administración que asuma un rol en cada cuenta y consulte la API de Health",
+        "C": "Activar la vista organizacional de AWS Health y crear una regla de EventBridge en la cuenta delegada",
+        "D": "Suscribir al equipo de operaciones al feed RSS público del AWS Health Dashboard"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "one place, all accounts, no rules per member account",
+      "explicacion": "🏠 Imagínalo: el holding pide que todos los avisos de la ciudad lleguen a una sola oficina.\n⚙️ Paso a paso:\n1. Si activas la vista organizacional → AWS Health junta los eventos de todas las cuentas (AWS Health).\n2. Si la regla vive en la cuenta delegada → recibe un solo flujo, también de cuentas nuevas.\n3. Si su destino es la automatización → crea los tickets.\n4. Resultado → un solo lugar sin consultas ni reglas por cuenta.\n✅ Por eso gana: C usa la agregación que AWS Health ya ofrece.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → llegarían los eventos a un bus central → no cumple porque piden no mantener reglas en cada cuenta.",
+        "B": "Si eliges esto → consultarías cuenta por cuenta → no cumple porque es código de consulta que hay que mantener.",
+        "D": "Si eliges esto → verías cortes generales → no cumple porque no muestra lo que afecta a tus cuentas ni automatiza."
+      },
+      "regla": "Avisos de Health de toda la organización en un lugar → vista organizacional y regla en la cuenta delegada.",
+      "fuente": "https://docs.aws.amazon.com/health/latest/ug/aggregating-health-events.html"
+    },
+    {
+      "id": "mensajeria-m4",
+      "dominio": "DOP-5",
+      "seleccion": 2,
+      "enunciado": "A remediation function processes Amazon SQS messages in batches of ten. When one malformed message fails, the function raises an error and all ten messages return to the queue, so successful remediations run again and the bad message is retried until it expires. The team wants to stop repeating successful work and to isolate bad messages for later analysis. Which TWO actions should a DevOps engineer take? (Select TWO.)",
+      "enunciado_es": "Una función de remediación procesa mensajes de SQS en lotes de diez. Cuando un mensaje mal formado falla, la función lanza un error y los diez vuelven a la cola, así que las remediaciones correctas se repiten y el mensaje malo se reintenta hasta que caduca. Quieren dejar de repetir el trabajo ya hecho y apartar los mensajes malos para analizarlos. ¿Qué DOS acciones debe tomar un ingeniero DevOps? (Elige DOS.)",
+      "opciones": {
+        "A": "Set the batch window to zero so that the function receives messages as fast as possible",
+        "B": "Enable ReportBatchItemFailures and return only the identifiers of the failed messages",
+        "C": "Reduce the visibility timeout so that failed messages return to the queue sooner",
+        "D": "Configure a redrive policy on the source queue that points to a dead-letter queue",
+        "E": "Switch the queue to FIFO so that the service removes duplicate remediations"
+      },
+      "opciones_es": {
+        "A": "Poner la ventana de lote en cero para que la función reciba los mensajes lo antes posible",
+        "B": "Activar ReportBatchItemFailures y devolver solo los identificadores de los mensajes fallidos",
+        "C": "Reducir el visibility timeout para que los fallidos vuelvan antes a la cola",
+        "D": "Configurar en la cola de origen una redrive policy hacia una dead-letter queue",
+        "E": "Cambiar la cola a FIFO para que el servicio elimine remediaciones duplicadas"
+      },
+      "correctas": ["B", "D"],
+      "palabra_decisiva": "stop repeating successful work and isolate bad messages",
+      "explicacion": "🏠 Imagínalo: el despachador devuelve solo la carta rota, y después de varios intentos va al cajón.\n⚙️ Paso a paso:\n1. Si la función informa los fallidos → solo ellos vuelven a la cola (ReportBatchItemFailures).\n2. Si la cola tiene redrive policy → tras varios intentos el mensaje malo pasa a la DLQ (Amazon SQS).\n3. Si los demás salieron bien → se borran y no se repiten.\n4. Resultado → sin trabajo repetido y con los malos apartados para analizar.\n✅ Por eso gana: B y D: una evita repetir y la otra aísla el mensaje dañado.",
+      "distractores": {
+        "A": "Si eliges esto → los lotes saldrían antes → no cumple porque el lote seguiría volviendo entero.",
+        "C": "⚠️ Trampa: Si eliges esto → los reintentos serían más rápidos → no cumple porque repetirías antes el trabajo ya hecho.",
+        "E": "Si eliges esto → tendrías orden y deduplicación al enviar → no cumple porque no evita reprocesar el lote que falló."
+      },
+      "regla": "Lote con un mensaje malo → respuesta parcial de lote y DLQ.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html"
+    },
+    {
+      "id": "mensajeria-m5",
+      "dominio": "DOP-5",
+      "seleccion": 1,
+      "enunciado": "A security team wants an automated response when a contractor role calls ListSecrets or DescribeInstances. An AWS CloudTrail trail already records all management events. An Amazon EventBridge rule on the default event bus matches these calls by role, but its target is never invoked, while similar rules for write calls such as RunInstances work. What should a DevOps engineer do?",
+      "enunciado_es": "Un equipo de seguridad quiere una respuesta automática cuando un rol de contratista llame a ListSecrets o DescribeInstances. Un trail de CloudTrail ya registra todos los eventos de gestión. Una regla de EventBridge en el bus por defecto coincide con esas llamadas y ese rol, pero su destino nunca se invoca, mientras reglas parecidas para escrituras como RunInstances sí funcionan. ¿Qué debe hacer un ingeniero DevOps?",
+      "opciones": {
+        "A": "Enable data events for Secrets Manager and EC2 in the trail",
+        "B": "Move the rule to a custom event bus so that it can receive the read-only API calls",
+        "C": "Add a resource-based policy to the target so that CloudTrail can invoke it directly",
+        "D": "Set the rule state to ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS"
+      },
+      "opciones_es": {
+        "A": "Activar en el trail los eventos de datos de Secrets Manager y EC2",
+        "B": "Mover la regla a un bus personalizado para que reciba las llamadas de lectura",
+        "C": "Agregar al destino una política de recurso para que CloudTrail lo invoque directamente",
+        "D": "Poner la regla en estado ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "read-only calls not matched, write calls work",
+      "explicacion": "🏠 Imagínalo: el libro de actas manda las cartas de cambios, pero las de solo mirar quedan fuera si la regla no las pide.\n⚙️ Paso a paso:\n1. Si la regla está en ENABLED → no coincide con eventos de gestión de solo lectura (Amazon EventBridge).\n2. Si cambias el estado a ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS → también ve ListSecrets y DescribeInstances.\n3. Resultado → el destino se invoca ante esas lecturas.\n✅ Por eso gana: D es lo único que falta, porque el trail y el patrón ya están bien.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → registrarías acciones sobre los datos → no cumple porque estas llamadas son de gestión y ya se registran.",
+        "B": "Si eliges esto → moverías la regla de bus → no cumple porque los eventos de AWS llegan al bus por defecto.",
+        "C": "Si eliges esto → abrirías el destino a CloudTrail → no cumple porque CloudTrail no invoca destinos y falta la coincidencia."
+      },
+      "regla": "Reaccionar a llamadas de solo lectura → estado de regla que incluye todos los eventos de gestión.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-service-event-cloudtrail.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "respuesta-incidentes",
+    "pregunta": "La carta de alarma ya llegó. ¿Quién decide en urgencias qué se atiende primero y qué se arregla solo?"
+  },
+  "reglas": [
+    "Filtrar eventos sin código → patrón de EventBridge (anything-but, prefix, numeric).",
+    "Llamadas de solo lectura → ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS.",
+    "Health de toda la organización → vista organizacional y regla en la cuenta delegada.",
+    "Picos hacia una base → SQS con concurrencia máxima.",
+    "Lote con fallos → respuesta parcial y DLQ.",
+    "Entrega que no se puede perder → DLQ en el destino y alarma."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-patterns.html",
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-pattern-operators.html",
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-service-event-cloudtrail.html",
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-cross-account.html",
+    "https://docs.aws.amazon.com/health/latest/ug/aggregating-health-events.html",
+    "https://docs.aws.amazon.com/health/latest/ug/cloudwatch-events-health.html",
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html",
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-dlq.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html",
+    "https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html",
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventBridge.html"
+  ]
+}

@@ -1,0 +1,358 @@
+{
+  "modulo": "contenedores",
+  "examen": "DOP",
+  "orden": 3,
+  "titulo": "Contenedores en operación: desplegar sin caída, escalar y diagnosticar en ECS y EKS",
+  "imagen": "Puerto de carga",
+  "dominios": ["DOP-1", "DOP-3", "DOP-5"],
+  "objetivo": "Elegir cómo desplegar contenedores sin caída y con vuelta atrás, hacer crecer tareas y servidores, y encontrar por qué no arrancan.",
+  "tareas_guia": [
+    "Task 1.3 Construir y gestionar imágenes de contenedor y sus artefactos",
+    "Task 1.4 Implementar estrategias de despliegue en ECS y EKS",
+    "Task 3.2 Escalar cargas y capacidad de cómputo en contenedores",
+    "Task 5.3 Diagnosticar tareas y pods que fallan"
+  ],
+  "calentamiento": [
+    {
+      "id": "contenedores-c1",
+      "pregunta": "El puerto va a cambiar de grúa nueva. Quiere probarla con carga de ensayo antes de usarla con los clientes. ¿Qué hace?",
+      "opciones": {"A": "La usa de una vez", "B": "Arma un muelle gemelo y prueba ahí primero", "C": "Cierra el puerto un día"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: un muelle gemelo con carga de prueba.\n✅ Respuesta: es el blue/green de ECS con un listener de prueba."
+    },
+    {
+      "id": "contenedores-c2",
+      "pregunta": "Hay más viajes de carga que barcos en el muelle. ¿Qué falta?",
+      "opciones": {"A": "Más barcos", "B": "Más manifiestos", "C": "Más etiquetas"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: los viajes esperan porque no hay barco.\n✅ Respuesta: en ECS con EC2 lo resuelve un capacity provider."
+    },
+    {
+      "id": "contenedores-c3",
+      "pregunta": "Un viaje falla y quieres mirar adentro del contenedor sin abrir puertas al exterior. ¿Qué usas?",
+      "opciones": {"A": "Abrir el puerto 22 a internet", "B": "Borrar el contenedor", "C": "Una puerta interna con registro de todo lo que se hizo"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: se entra por dentro y queda anotado.\n✅ Respuesta: es ECS Exec."
+    },
+    {
+      "id": "contenedores-c4",
+      "pregunta": "En el puerto internacional crece la fila de carga. ¿Qué dos cosas pueden crecer?",
+      "opciones": {"A": "Los libros de registro y los manifiestos", "B": "Las copias de contenedores y los barcos donde ponerlos", "C": "Las puertas y las llaves"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: más contenedores y más barcos.\n✅ Respuesta: Horizontal Pod Autoscaler y Cluster Autoscaler o Karpenter."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "contenedores-t1",
+      "titulo": "Rolling con freno de emergencia",
+      "analogia": "🏠 Imagínalo: el jefe de muelle cambia los viajes viejos por nuevos de a poco. Si los nuevos no arrancan, vuelve al manifiesto anterior.",
+      "concepto": "⚙️ Paso a paso:\n1. Si basta cambiar tareas poco a poco → rolling update de ECS.\n2. Si las tareas nuevas no llegan a estar sanas → el circuit breaker marca la falla y puede revertir solo.\n3. Si el problema aparece con tráfico real y no al arrancar → agregas alarmas al despliegue.\n4. Si piden probar antes del tráfico real → usa blue/green.\n✅ En corto: rolling es simple y barato; no ofrece ambiente de prueba aparte.",
+      "clave_examen": "Si el enunciado dice \"las tareas nuevas no arrancan y debe revertir solo\" → deployment circuit breaker con rollback.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html"
+    },
+    {
+      "id": "contenedores-t2",
+      "titulo": "Blue/green, canary y linear propios de ECS",
+      "analogia": "🏠 Imagínalo: el jefe de muelle prepara un muelle gemelo y pasa los barcos de golpe, unos pocos primero o por partes iguales.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ECS maneja el despliegue con balanceador, Service Connect o VPC Lattice → mueve el tráfico sin CodeDeploy.\n2. Si usas blue/green → pasa todo de golpe; canary pasa un poco primero; linear sube en pasos iguales.\n3. Si quieres probar sin clientes → agregas un listener de prueba (otra puerta) que va al ambiente nuevo.\n4. Si quieres volver al instante → el bake time (tiempo de observación) deja vivo el ambiente viejo.\n✅ En corto: ambiente nuevo, pruebas, cambio y espera antes de borrar el viejo.",
+      "clave_examen": "Si el enunciado dice \"probar la versión nueva antes del tráfico real en ECS\" → blue/green con listener de prueba.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-blue-green.html"
+    },
+    {
+      "id": "contenedores-t3",
+      "titulo": "Hooks del despliegue de ECS",
+      "analogia": "🏠 Imagínalo: inspectores revisan el muelle nuevo en cada paso antes de dejar pasar más barcos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres correr pruebas en un punto del despliegue → asocias una función Lambda a esa etapa (lifecycle hook).\n2. Si la función responde SUCCEEDED, FAILED o IN_PROGRESS → ECS sigue, revierte o espera.\n3. Si la prueba usa el listener de prueba → el punto es después del cambio de tráfico de prueba (POST_TEST_TRAFFIC_SHIFT).\n4. Si debe esperar una decisión externa → usas un pause hook y llamas ContinueServiceDeployment.\n✅ En corto: el hook decide si el despliegue avanza.",
+      "clave_examen": "Si el enunciado dice \"pruebas automáticas antes de mover producción\" → lifecycle hook Lambda.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-lifecycle-hooks.html"
+    },
+    {
+      "id": "contenedores-t4",
+      "titulo": "Dos acciones de ECS en CodePipeline",
+      "analogia": "🏠 Imagínalo: la fábrica entrega al puerto una nota con el contenedor nuevo, y el formato cambia según la grúa.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas la acción estándar de ECS → el artefacto trae imagedefinitions.json con nombre del contenedor e imagen.\n2. Si usas ECS con CodeDeploy (blue/green) → entregas taskdef.json y appspec.yaml.\n3. Si usas blue/green → la imagen llega en imageDetail.json y reemplaza un marcador como <IMAGE1_NAME>.\n4. Si usas <TASK_DEFINITION> en el appspec → la acción pone el ARN de la tarea nueva.\n✅ En corto: estándar usa imagedefinitions; blue/green usa taskdef, appspec e imageDetail.",
+      "clave_examen": "Si el enunciado dice \"falta un archivo en el despliegue ECS\" → revisar qué acción usa y qué archivo pide.",
+      "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-ECSbluegreen.html"
+    },
+    {
+      "id": "contenedores-t5",
+      "titulo": "Desplegar en EKS desde la línea",
+      "analogia": "🏠 Imagínalo: la línea de la fábrica manda órdenes al puerto internacional sin una grúa propia que mantener.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tu línea es V2 → la acción Amazon EKS despliega con Helm o kubectl.\n2. Si el clúster es privado → indicas subredes y security groups de su VPC.\n3. Si la acción debe poder dar órdenes → agregas el rol de la línea como access entry del clúster.\n4. Si otra cuenta tiene el clúster → usas un rol de acción en esa cuenta.\n✅ En corto: acción propia, red del clúster y permiso de entrada.",
+      "clave_examen": "Si el enunciado dice \"desplegar un chart de Helm en un EKS privado con poco trabajo\" → acción Amazon EKS de CodePipeline.",
+      "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-EKS.html"
+    },
+    {
+      "id": "contenedores-t6",
+      "titulo": "Escalar tareas de ECS",
+      "analogia": "🏠 Imagínalo: el jefe de muelle agrega o quita viajes de carga según la fila.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la carga sube y baja → Service Auto Scaling cambia la cantidad de tareas.\n2. Si quieres mantener una meta → target tracking (CPU, memoria o peticiones por destino del ALB).\n3. Si conoces el horario → usas una acción programada.\n4. Si las tareas suben pero no hay dónde ponerlas → falta capacidad de servidores, no de tareas.\n✅ En corto: esto escala viajes; los barcos se escalan aparte.",
+      "clave_examen": "Si el enunciado dice \"mantener CPU en 60 %\" → target tracking en el servicio.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html"
+    },
+    {
+      "id": "contenedores-t7",
+      "titulo": "Capacity provider: escalar los barcos",
+      "analogia": "🏠 Imagínalo: si hay más viajes que barcos, el puerto pide barcos. Y no hunde uno que todavía lleva carga.",
+      "concepto": "⚙️ Paso a paso:\n1. Si las tareas corren en EC2 → creas un capacity provider sobre el Auto Scaling group.\n2. Si activas managed scaling → ECS publica cuánta capacidad falta y el grupo crece o se achica.\n3. Si activas managed termination protection → no se termina una instancia con tareas (requiere protección de scale-in).\n4. Si usas Fargate → no gestionas instancias; AWS pone la capacidad.\n✅ En corto: capacity provider conecta tareas con servidores.",
+      "clave_examen": "Si el enunciado dice \"tareas en PENDING porque el clúster está lleno\" → capacity provider con managed scaling.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/cluster-auto-scaling.html"
+    },
+    {
+      "id": "contenedores-t8",
+      "titulo": "Escalar en EKS: pods y nodos",
+      "analogia": "🏠 Imagínalo: uno agrega contenedores iguales y el otro agrega barcos donde ponerlos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres más copias de un pod según CPU u otra métrica → Horizontal Pod Autoscaler (necesita Metrics Server).\n2. Si los pods quedan Pending por falta de nodos → Cluster Autoscaler o Karpenter agregan nodos.\n3. Si no quieres administrar nodos → EKS Auto Mode los crea y los consolida.\n4. Si solo agregas pods sin nodos → se quedan esperando.\n✅ En corto: primero pods, y si no caben, nodos.",
+      "clave_examen": "Si el enunciado dice \"pods Pending por recursos insuficientes\" → Cluster Autoscaler, Karpenter o Auto Mode.",
+      "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/autoscaling.html"
+    },
+    {
+      "id": "contenedores-t9",
+      "titulo": "Diagnosticar una tarea de ECS",
+      "analogia": "🏠 Imagínalo: cuando un viaje se detiene, lees el papel con el motivo antes de culpar al barco.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la tarea se detuvo → lees el motivo de parada (stopped reason) y los eventos del servicio.\n2. Si dice CannotPullContainer → imagen, permisos o red hacia el registro.\n3. Si dice ResourceInitializationError → no pudo traer secretos o configuración; revisa red y rol de ejecución.\n4. Si arrancó y se comporta mal → entra con ECS Exec.\n✅ En corto: el motivo de parada dice en qué paso se cortó.",
+      "clave_examen": "Si el enunciado dice \"la tarea nunca llega a RUNNING\" → stopped reason y eventos del servicio.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/stopped-task-error-codes.html"
+    },
+    {
+      "id": "contenedores-t10",
+      "titulo": "ECS Exec: entrar sin abrir puertas",
+      "analogia": "🏠 Imagínalo: se entra al contenedor por una puerta interna y todo queda anotado.",
+      "concepto": "⚙️ Paso a paso:\n1. Si necesitas una consola dentro del contenedor → activas ECS Exec en el servicio o la tarea.\n2. Si el contenedor debe conectarse → el rol de la tarea permite los canales de ssmmessages.\n3. Si quieres evidencia → CloudTrail anota quién entró y puedes guardar comandos en CloudWatch Logs o S3.\n4. Si la subred es privada → agregas el endpoint de ssmmessages.\n✅ En corto: sin SSH, sin puertos abiertos y con registro.",
+      "clave_examen": "Si el enunciado dice \"depurar un contenedor de Fargate sin SSH\" → ECS Exec.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-exec.html"
+    },
+    {
+      "id": "contenedores-t11",
+      "titulo": "Pods que no arrancan en EKS",
+      "analogia": "🏠 Imagínalo: el reglamento internacional usa otras etiquetas para decir por qué un contenedor no zarpa.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el pod está Pending → no hay nodo con recursos o reglas que lo acepten.\n2. Si dice ImagePullBackOff → no puede bajar la imagen (nombre, permiso o red).\n3. Si dice CrashLoopBackOff → arranca y muere; revisa los logs de la corrida anterior (kubectl logs --previous).\n4. Si necesitas detalle → kubectl describe pod muestra los eventos.\n✅ En corto: el estado del pod apunta a la causa.",
+      "clave_examen": "Si el enunciado dice \"CrashLoopBackOff\" → logs del contenedor anterior y eventos del pod.",
+      "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/troubleshooting.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "contenedores-p1",
+      "despues_de": "contenedores-t2",
+      "pregunta_libre": "Quieres mandar peticiones de prueba a la versión nueva antes de que la vea un cliente, y poder volver en segundos. ¿Qué armas?",
+      "respuesta": "Un muelle gemelo con su puerta de prueba: blue/green de ECS con listener de prueba y un bake time que mantiene vivo lo viejo.",
+      "nucleo": "Blue/green con listener de prueba y bake time"
+    },
+    {
+      "id": "contenedores-p2",
+      "despues_de": "contenedores-t7",
+      "pregunta_libre": "Las tareas quedan PENDING en un clúster de EC2 lleno. ¿Qué cambias y cómo evitas perder tareas al reducir?",
+      "respuesta": "Hay más viajes que barcos: capacity provider con managed scaling y managed termination protection, con protección de scale-in en el grupo.",
+      "nucleo": "Capacity provider con termination protection"
+    },
+    {
+      "id": "contenedores-p3",
+      "despues_de": "contenedores-t9",
+      "pregunta_libre": "La tarea se detiene antes de arrancar con ResourceInitializationError. ¿Dónde miras?",
+      "respuesta": "El papel del motivo dice que no pudo traer algo para empezar: secretos, configuración o imagen. Reviso la red y el rol de ejecución.",
+      "nucleo": "Red y rol de ejecución"
+    },
+    {
+      "id": "contenedores-p4",
+      "despues_de": "contenedores-t11",
+      "pregunta_libre": "Un pod está en CrashLoopBackOff y otro en Pending. ¿Qué te dice cada uno?",
+      "respuesta": "Uno zarpa y se hunde: la aplicación muere y hay que leer sus logs anteriores. El otro no encuentra barco: faltan recursos o nodos.",
+      "nucleo": "CrashLoop: la app muere; Pending: no hay dónde ponerlo"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Service Auto Scaling",
+      "b": "Capacity provider",
+      "a_es": "El jefe de muelle que agrega viajes",
+      "b_es": "El que consigue más barcos",
+      "como_distinguir": "Si faltan copias de la aplicación → escalar el servicio; si faltan instancias donde ponerlas → capacity provider."
+    },
+    {
+      "a": "Horizontal Pod Autoscaler",
+      "b": "Cluster Autoscaler",
+      "a_es": "Agrega contenedores iguales",
+      "b_es": "Agrega barcos donde ponerlos",
+      "como_distinguir": "Si sube el uso de CPU de los pods → HPA; si hay pods Pending por falta de nodos → Cluster Autoscaler o Karpenter."
+    },
+    {
+      "a": "Circuit breaker",
+      "b": "Blue/green",
+      "a_es": "Volver al manifiesto anterior si los viajes no arrancan",
+      "b_es": "Probar en un muelle gemelo antes de cambiar",
+      "como_distinguir": "Si basta revertir tareas rotas al arrancar → circuit breaker; si hay que probar antes del tráfico real → blue/green."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "contenedores-m1",
+      "dominio": "DOP-1",
+      "seleccion": 1,
+      "enunciado": "A company runs an Amazon ECS service on AWS Fargate behind an Application Load Balancer. New releases must be exercised by automated tests on a separate port before any production user reaches them, a failed test must stop the release, and the old version must stay available for 30 minutes after the switch. The company does not want to use AWS CodeDeploy. What should a DevOps engineer do?",
+      "enunciado_es": "Una empresa corre un servicio de ECS en Fargate detrás de un Application Load Balancer. Cada versión nueva debe probarse automáticamente en otro puerto antes de que llegue ningún usuario, una prueba fallida debe detener la publicación y la versión vieja debe seguir disponible 30 minutos después del cambio. No quiere usar CodeDeploy. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Use a rolling update with the deployment circuit breaker and a longer health check grace period on the service",
+        "B": "Use the ECS canary strategy that moves 10 percent of production traffic first and set a 30 minute bake time",
+        "C": "Run two separate ECS services behind their own load balancers and switch a Route 53 weighted record from a script once tests on the new one pass",
+        "D": "Use ECS blue/green with a test listener, a Lambda lifecycle hook after test traffic shifts, and a 30 minute bake time"
+      },
+      "opciones_es": {
+        "A": "Usar un rolling update con el deployment circuit breaker y un periodo de gracia del health check más largo",
+        "B": "Usar la estrategia canary de ECS que mueve primero el 10 % del tráfico de producción y poner un bake time de 30 minutos",
+        "C": "Correr dos servicios de ECS separados con su propio balanceador y cambiar un registro ponderado de Route 53 desde un script cuando pasen las pruebas del nuevo",
+        "D": "Usar blue/green de ECS con listener de prueba, un lifecycle hook Lambda tras el tráfico de prueba y un bake time de 30 minutos"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "tests on a separate port before any production user",
+      "explicacion": "🏠 Imagínalo: el muelle gemelo recibe carga de prueba por su propia puerta antes de abrir a los clientes.\n⚙️ Paso a paso:\n1. Si hay listener de prueba → las pruebas llegan a la versión nueva sin tocar producción.\n2. Si un lifecycle hook ejecuta las pruebas y responde FAILED → ECS detiene y revierte.\n3. Si el bake time es de 30 minutos → la versión vieja sigue viva para volver rápido.\n4. Resultado → se prueba, se cambia y se puede volver, sin CodeDeploy.\n✅ Por eso gana: es la única que prueba en otro puerto antes del primer usuario.",
+      "distractores": {
+        "A": "Si eliges esto → las tareas nuevas reciben tráfico real al instalarse → no cumple porque no hay puerto de prueba antes de producción.",
+        "B": "⚠️ Trampa: Si eliges esto → el 10 % de los usuarios sería la prueba → no cumple porque pide probar antes de que llegue un usuario.",
+        "C": "Si eliges esto → mantendrías un script y dependerías del DNS → no cumple porque es código propio y el cambio no es inmediato."
+      },
+      "regla": "Probar en otro puerto antes de producción en ECS → blue/green con listener de prueba y hook.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/alb-resources-for-blue-green.html"
+    },
+    {
+      "id": "contenedores-m2",
+      "dominio": "DOP-1",
+      "seleccion": 2,
+      "enunciado": "A team moves a CodePipeline release for an Amazon ECS service to blue/green deployments with AWS CodeDeploy. The pipeline already has a Git source action and an Amazon ECR source action, and the CodeDeploy application, deployment group and two target groups exist. The deploy action must use the image that triggered each run. Which TWO steps are required? (Select TWO.)",
+      "enunciado_es": "Un equipo cambia una línea de CodePipeline de un servicio de ECS a despliegues blue/green con CodeDeploy. La línea ya tiene una fuente Git y una fuente de ECR, y ya existen la aplicación de CodeDeploy, el grupo de despliegue y dos target groups. El despliegue debe usar la imagen que disparó cada corrida. ¿Qué DOS pasos se requieren? (Elige DOS.)",
+      "opciones": {
+        "A": "Add taskdef.json with an image placeholder and appspec.yaml with the TASK_DEFINITION placeholder to the source",
+        "B": "Generate an imagedefinitions.json file in a build action and pass it to the blue/green deploy action",
+        "C": "Map the ECR source output, which holds imageDetail.json, to the image input and placeholder of the action",
+        "D": "Put the image URI in the BeforeInstall hook of the AppSpec file so that CodeDeploy pulls it during deployment",
+        "E": "Replace the deploy action with a CloudFormation action that updates the service with a fixed image tag"
+      },
+      "opciones_es": {
+        "A": "Agregar a la fuente taskdef.json con un marcador de imagen y appspec.yaml con el marcador TASK_DEFINITION",
+        "B": "Generar un archivo imagedefinitions.json en una acción de build y pasarlo a la acción de despliegue blue/green",
+        "C": "Conectar la salida de la fuente de ECR, que trae imageDetail.json, a la entrada de imagen y marcador de la acción",
+        "D": "Poner el URI de la imagen en el hook BeforeInstall del appspec para que CodeDeploy la baje al desplegar",
+        "E": "Cambiar la acción de despliegue por una de CloudFormation que actualice el servicio con una etiqueta fija"
+      },
+      "correctas": ["A", "C"],
+      "palabra_decisiva": "blue/green; image that triggered each run",
+      "explicacion": "🏠 Imagínalo: el puerto pide el manifiesto y la orden de atraque, con un hueco que se llena con el contenedor recién llegado.\n⚙️ Paso a paso:\n1. Si das taskdef.json y appspec.yaml con marcadores → la acción arma la revisión nueva.\n2. Si conectas imageDetail.json de ECR → reemplaza el marcador con la imagen de esa corrida.\n3. Resultado → cada despliegue usa la imagen que lo disparó.\n✅ Por eso gana: A y C son los dos insumos que la acción blue/green necesita.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usarías el archivo de la acción estándar → no cumple porque blue/green usa imageDetail.json.",
+        "D": "Si eliges esto → pondrías una imagen en un hook que no despliega imágenes → no cumple porque la imagen va en la definición de la tarea.",
+        "E": "Si eliges esto → cambias de método y fijas la etiqueta → no cumple porque pide blue/green con CodeDeploy y la imagen de cada corrida."
+      },
+      "regla": "ECS blue/green en CodePipeline → taskdef.json, appspec.yaml e imageDetail.json.",
+      "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-ECSbluegreen.html"
+    },
+    {
+      "id": "contenedores-m3",
+      "dominio": "DOP-1",
+      "seleccion": 1,
+      "enunciado": "A company must deploy a Helm chart from its CodePipeline V2 pipeline to an Amazon EKS cluster whose API endpoint is private. The team does not want to run or patch build servers of its own, store a long-lived kubeconfig, or open the cluster to the internet. Which solution meets these requirements with the LEAST custom code?",
+      "enunciado_es": "Una empresa debe desplegar un chart de Helm desde su línea V2 de CodePipeline en un clúster de EKS con endpoint privado. El equipo no quiere operar ni parchar servidores de build propios, guardar un kubeconfig de larga duración ni abrir el clúster a internet. ¿Qué solución cumple con la MENOR cantidad de código propio?",
+      "opciones": {
+        "A": "Enable the public endpoint and run helm from a CodeBuild project that reads an admin kubeconfig kept in Amazon S3",
+        "B": "Use the CodePipeline Amazon EKS action with the cluster subnets, security group and an access entry for the role",
+        "C": "Launch an EC2 bastion in the cluster VPC with helm installed and have a Lambda action run every command through Systems Manager",
+        "D": "Add the worker nodes to a CodeDeploy deployment group and run the helm commands from the lifecycle hooks"
+      },
+      "opciones_es": {
+        "A": "Activar el endpoint público y correr helm desde CodeBuild leyendo un kubeconfig de administrador guardado en S3",
+        "B": "Usar la acción Amazon EKS de CodePipeline con subredes, security group del clúster y un access entry para el rol",
+        "C": "Encender un bastión EC2 en la VPC del clúster con helm y hacer que una acción Lambda ejecute cada comando por Systems Manager",
+        "D": "Meter los nodos de trabajo en un grupo de CodeDeploy y correr los comandos de helm desde los hooks"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "private endpoint, no own servers, least custom code",
+      "explicacion": "🏠 Imagínalo: la fábrica manda la orden al puerto por un pasillo interno, sin levantar una grúa propia.\n⚙️ Paso a paso:\n1. Si usas la acción de EKS con la red del clúster → llega al endpoint privado.\n2. Si el rol de la línea es un access entry → puede dar órdenes sin guardar kubeconfig.\n3. Resultado → se despliega el chart sin servidores propios ni internet.\n✅ Por eso gana: es una acción administrada, con permisos de rol.",
+      "distractores": {
+        "A": "Si eliges esto → abres el clúster y guardas una llave permanente → no cumple porque el enunciado prohíbe ambas.",
+        "C": "⚠️ Trampa: Si eliges esto → tendrías que mantener un bastión y la función → no cumple porque pide no operar servidores y poco código.",
+        "D": "Si eliges esto → instalas un agente en cada nodo y corres helm varias veces → no cumple porque los nodos no son el destino de un chart."
+      },
+      "regla": "Helm en EKS privado desde la línea → acción Amazon EKS con VPC y access entry.",
+      "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-EKS.html"
+    },
+    {
+      "id": "contenedores-m4",
+      "dominio": "DOP-3",
+      "seleccion": 1,
+      "enunciado": "An Amazon ECS service runs on EC2 instances in an Auto Scaling group. During spikes, service auto scaling raises the desired task count, but new tasks stay pending because the cluster has no room. When traffic drops, instances that still run tasks must not be terminated. The team wants capacity to follow the tasks automatically. What should a DevOps engineer do?",
+      "enunciado_es": "Un servicio de ECS corre en instancias EC2 de un Auto Scaling group. En los picos, el autoescalado sube las tareas deseadas, pero las nuevas quedan pendientes porque el clúster no tiene espacio. Al bajar el tráfico, no se deben terminar instancias que todavía tienen tareas. El equipo quiere que la capacidad siga a las tareas sola. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Add a target tracking policy on the Auto Scaling group that keeps the average CPU of the instances at 50 percent",
+        "B": "Raise the service maximum capacity and set the deployment maximum percent to 200 so more tasks can start",
+        "C": "Create an ECS capacity provider for the group with managed scaling and managed termination protection",
+        "D": "Add scheduled actions that raise the group size every morning and lower it again every night"
+      },
+      "opciones_es": {
+        "A": "Agregar al Auto Scaling group una política target tracking que mantenga la CPU promedio de las instancias en 50 %",
+        "B": "Subir la capacidad máxima del servicio y poner el porcentaje máximo de despliegue en 200 para que arranquen más tareas",
+        "C": "Crear un capacity provider de ECS para el grupo con managed scaling y managed termination protection",
+        "D": "Agregar acciones programadas que suban el tamaño del grupo cada mañana y lo bajen cada noche"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "pending because the cluster has no room",
+      "explicacion": "🏠 Imagínalo: el puerto pide barcos según los viajes que esperan y no retira un barco que todavía lleva carga.\n⚙️ Paso a paso:\n1. Si el capacity provider tiene managed scaling → el grupo crece según las tareas que faltan.\n2. Si tiene managed termination protection → no termina instancias con tareas.\n3. Resultado → las tareas encuentran lugar y no se pierden al reducir.\n✅ Por eso gana: une las tareas con los servidores sin reglas hechas a mano.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el grupo crecería por CPU, no por tareas → no cumple porque las pendientes no suben la CPU y puede terminar instancias ocupadas.",
+        "B": "Si eliges esto → pedirías más tareas sin dar espacio → no cumple porque el problema es de capacidad.",
+        "D": "Si eliges esto → seguirías un horario fijo → no cumple porque los picos no tienen hora y no protege las tareas."
+      },
+      "regla": "Tareas pendientes por clúster lleno → capacity provider con managed scaling y protección.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/cluster-auto-scaling.html"
+    },
+    {
+      "id": "contenedores-m5",
+      "dominio": "DOP-5",
+      "seleccion": 1,
+      "enunciado": "A task on AWS Fargate starts returning wrong data in production. Engineers need an interactive shell inside the running container to investigate. Policy forbids inbound ports and SSH keys, and every command must be recorded for later review. The service must stay on Fargate. What should a DevOps engineer do?",
+      "enunciado_es": "Una tarea en Fargate empieza a devolver datos incorrectos en producción. Los ingenieros necesitan una consola dentro del contenedor en ejecución para investigar. La política prohíbe puertos de entrada y llaves SSH, y cada comando debe quedar registrado. El servicio debe seguir en Fargate. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Enable ECS Exec, grant the task role the Session Manager channel actions, and log commands to CloudWatch Logs",
+        "B": "Add an SSH server to the image, open port 22 from the VPN range, and collect the shell history in a log group",
+        "C": "Move the service from Fargate to EC2 capacity and use Session Manager on the host to run docker exec into the running container",
+        "D": "Turn on Container Insights with enhanced observability and review the metrics and logs of the failing task"
+      },
+      "opciones_es": {
+        "A": "Activar ECS Exec, dar al rol de la tarea los permisos de canal de Session Manager y registrar los comandos en CloudWatch Logs",
+        "B": "Agregar un servidor SSH a la imagen, abrir el puerto 22 al rango de la VPN y recoger el historial en un grupo de logs",
+        "C": "Pasar el servicio de Fargate a capacidad EC2 y usar Session Manager en el servidor para hacer docker exec al contenedor que está en ejecución",
+        "D": "Activar Container Insights con observabilidad mejorada y revisar métricas y logs de la tarea que falla"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "shell inside the container; no inbound ports; stays on Fargate",
+      "explicacion": "🏠 Imagínalo: se entra al contenedor por una puerta interna, con registro de todo.\n⚙️ Paso a paso:\n1. Si activas ECS Exec y el rol de la tarea permite los canales → abres una consola sin puertos.\n2. Si configuras el registro → los comandos quedan en CloudWatch Logs.\n3. Resultado → se investiga en Fargate, sin SSH y con evidencia.\n✅ Por eso gana: es la forma administrada de entrar a un contenedor en ejecución.",
+      "distractores": {
+        "B": "Si eliges esto → abres un puerto y manejas llaves → no cumple porque la política los prohíbe.",
+        "C": "⚠️ Trampa: Si eliges esto → usarías Session Manager en el servidor → no cumple porque el servicio debe seguir en Fargate.",
+        "D": "Si eliges esto → verías gráficas y logs → no cumple porque no abre una consola dentro del contenedor."
+      },
+      "regla": "Consola en un contenedor sin SSH ni puertos → ECS Exec con registro.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-exec.html"
+    }
+  ],
+  "reglas": [
+    "Tareas que no arrancan → circuit breaker con rollback; prueba antes de tráfico → blue/green.",
+    "Pruebas en otro puerto → listener de prueba y lifecycle hook.",
+    "Acción estándar de ECS → imagedefinitions.json; blue/green → taskdef, appspec e imageDetail.",
+    "Tareas pendientes en EC2 → capacity provider; pods Pending → autoscaler de nodos.",
+    "Consola sin SSH en Fargate → ECS Exec.",
+    "Tarea que no arranca → leer el motivo de parada antes de cambiar nada."
+  ],
+  "avance_siguiente": {
+    "modulo": "lambda",
+    "pregunta": "Los barcos ya se cambian sin parar. ¿Y si en lugar de barcos usas taxis que aparecen solo cuando alguien llama?"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-blue-green.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-lifecycle-hooks.html",
+    "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-ECSbluegreen.html",
+    "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-EKS.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/cluster-auto-scaling.html",
+    "https://docs.aws.amazon.com/eks/latest/userguide/autoscaling.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-exec.html"
+  ]
+}

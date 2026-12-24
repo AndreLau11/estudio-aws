@@ -1,0 +1,307 @@
+{
+  "modulo": "endurecimiento-computo",
+  "examen": "DOP",
+  "orden": 9,
+  "titulo": "Imágenes en la línea de producción: fabricar, probar, repartir, desplegar y parchar",
+  "imagen": "Laboratorio de sala limpia",
+  "dominios": ["DOP-1", "DOP-2", "DOP-6"],
+  "objetivo": "Saber meter EC2 Image Builder en un pipeline, repartir AMIs y sus IDs, desplegarlas con reversión, parchar la flota y demostrar qué software cumple.",
+  "tareas_guia": [
+    "Task 1.3 Construir y gestionar artefactos: AMIs e imágenes de contenedor y su ciclo de vida",
+    "Task 1.4 Aplicar estrategias de despliegue en instancias: AMIs nuevas con instance refresh y reversión",
+    "Task 2.3 Automatizar a gran escala el parchado y el cumplimiento de software de la flota"
+  ],
+  "calentamiento": [
+    {
+      "id": "endurecimiento-computo-c1",
+      "pregunta": "Tu sala limpia fabrica una pieza nueva. ¿Qué haces antes de entregarla a las fábricas?",
+      "opciones": {"A": "Entregarla de inmediato", "B": "Probarla y, si hace falta, esperar una firma", "C": "Guardarla sin revisar"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la línea prueba y pide firma antes de entregar.\n✅ Respuesta: Image Builder usa pruebas y un paso que espera aprobación (WaitForAction)."
+    },
+    {
+      "id": "endurecimiento-computo-c2",
+      "pregunta": "Cien equipos preguntan cuál es la pieza más nueva. ¿Qué es mejor?",
+      "opciones": {"A": "Un cartel central que la línea actualiza sola", "B": "Que cada uno la apunte a mano", "C": "Mandar correos cada lunes"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: un solo cartel muestra la pieza vigente.\n✅ Respuesta: el ID de la AMI se escribe en Parameter Store."
+    },
+    {
+      "id": "endurecimiento-computo-c3",
+      "pregunta": "Hay un molde nuevo y las piezas en uso son viejas. ¿Cómo las cambias sin parar la fábrica?",
+      "opciones": {"A": "Lijar cada pieza mientras trabaja", "B": "Parar todo y cambiarlas juntas", "C": "Reemplazarlas por tandas, con vuelta atrás"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: se cambian por tandas.\n✅ Respuesta: es un instance refresh del Auto Scaling group con reversión automática."
+    },
+    {
+      "id": "endurecimiento-computo-c4",
+      "pregunta": "El almacén se llena de moldes viejos. ¿Qué pones?",
+      "opciones": {"A": "Más estantes cada mes", "B": "Una regla que retira los viejos y protege los que aún se usan", "C": "Tirar todo sin mirar"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el almacén retira lo viejo con reglas.\n✅ Respuesta: son las políticas de ciclo de vida de Image Builder y de ECR."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "endurecimiento-computo-t1",
+      "titulo": "Repaso: imagen nueva o parche en sitio",
+      "analogia": "🏠 Imagínalo: puedes limpiar un cuarto ya ocupado o entregar uno esterilizado desde el principio.",
+      "concepto": "⚙️ Paso a paso:\n1. Si las instancias se reemplazan (Auto Scaling) → horneas una AMI nueva con parches y la despliegas.\n2. Si las instancias viven mucho tiempo → parchas en sitio con Patch Manager.\n3. Si mezclas ambas cosas en un grupo → las instancias nuevas salen sin los parches aplicados a mano.\n✅ En corto: grupo que escala, imagen nueva; servidor fijo, parche en sitio.",
+      "clave_examen": "Si el enunciado dice \"infraestructura inmutable\" → AMI nueva con Image Builder y reemplazo.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/what-is-image-builder.html"
+    },
+    {
+      "id": "endurecimiento-computo-t2",
+      "titulo": "La línea y lo que la arranca",
+      "analogia": "🏠 Imagínalo: la línea automática tiene receta, sala y destino. Arranca por horario, por material nuevo o por un timbre.",
+      "concepto": "⚙️ Paso a paso:\n1. Si defines receta, infraestructura y distribución → un pipeline de Image Builder las une.\n2. Si solo quieres construir cuando hay algo nuevo → horario con condición de actualizaciones de dependencias.\n3. Si debe arrancar por un evento de otro servicio → una regla de EventBridge con el pipeline como destino.\n4. Si el pipeline de código debe pedirla → un paso llama a la API que inicia el pipeline de imagen.\n✅ En corto: tres piezas y varios disparadores.",
+      "clave_examen": "Si el enunciado dice \"reconstruir la imagen cuando llegue un evento\" → regla de EventBridge hacia el pipeline de Image Builder.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/ev-rules-for-pipeline.html"
+    },
+    {
+      "id": "endurecimiento-computo-t3",
+      "titulo": "Workflows: pruebas y aprobación",
+      "analogia": "🏠 Imagínalo: la línea sigue un guion de pasos. Puede detenerse y esperar la firma del jefe.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres decidir los pasos de construir, probar o distribuir → usas image workflows en YAML.\n2. Si un humano debe aprobar → un paso WaitForAction pausa y avisa por SNS o EventBridge.\n3. Si llega la respuesta con SendWorkflowStepAction → la línea continúa o se detiene.\n4. Si hay pruebas → van como componentes de test antes de distribuir.\n✅ En corto: probar y aprobar antes de repartir.",
+      "clave_examen": "Si el enunciado dice \"aprobación manual antes de distribuir la AMI\" → workflow con WaitForAction.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/wfdoc-step-actions.html"
+    },
+    {
+      "id": "endurecimiento-computo-t4",
+      "titulo": "Repartir la imagen y su ID",
+      "analogia": "🏠 Imagínalo: la pieza sale a otras ciudades y empresas, y un cartel central dice cuál es la vigente.",
+      "concepto": "⚙️ Paso a paso:\n1. Si otras cuentas, OU o Regiones deben usarla → se declara en la distribución (con llave KMS propia si va cifrada).\n2. Si hay que publicar el ID → la distribución lo escribe en un parámetro de SSM.\n3. Si una launch template debe apuntar a la nueva → la distribución crea una versión nueva y puede hacerla la predeterminada.\n4. Si usas plantillas de CloudFormation → un parámetro de tipo AWS::SSM::Parameter::Value lee el ID.\n✅ En corto: la línea reparte la AMI y actualiza quién la apunta.",
+      "clave_examen": "Si el enunciado dice \"sin editar plantillas al salir una AMI nueva\" → ID en Parameter Store desde la distribución.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/cr-upd-ami-distribution-settings.html"
+    },
+    {
+      "id": "endurecimiento-computo-t5",
+      "titulo": "Desplegar la AMI con vuelta atrás",
+      "analogia": "🏠 Imagínalo: cambias el personal por tandas. Para volver atrás necesitas saber exactamente la ficha anterior.",
+      "concepto": "⚙️ Paso a paso:\n1. Si sale una AMI nueva → se crea una versión numerada de la launch template y se lanza un instance refresh.\n2. Si sube una alarma → la reversión automática vuelve a la versión anterior.\n3. Si la plantilla usa $Latest, $Default o un alias de SSM → no hay reversión automática de instance refresh.\n4. Si usas un alias de SSM → tampoco hay skip matching ni warm pools.\n✅ En corto: para revertir, versión numerada e ID fijo.",
+      "clave_examen": "Si el enunciado dice \"instance refresh con reversión automática\" → versión numerada de la launch template.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-refresh-rollback.html"
+    },
+    {
+      "id": "endurecimiento-computo-t6",
+      "titulo": "Retirar lo viejo",
+      "analogia": "🏠 Imagínalo: el almacén retira moldes viejos, pero no los que alguien usó hace poco.",
+      "concepto": "⚙️ Paso a paso:\n1. Si sobran AMIs → una política de ciclo de vida de Image Builder las depreca, deshabilita o borra.\n2. Si algunas deben salvarse → exclusiones por etiqueta, último lanzamiento, cuenta compartida o Región.\n3. Si sobran imágenes de contenedor → lifecycle policy de ECR, probada primero con la vista previa.\n✅ En corto: retirar con reglas, no a mano.",
+      "clave_examen": "Si el enunciado dice \"borrar AMIs viejas sin tocar las que aún se lanzan\" → ciclo de vida con exclusión por último lanzamiento.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/image-lifecycle-rules.html"
+    },
+    {
+      "id": "endurecimiento-computo-t7",
+      "titulo": "Imágenes de contenedor bajo vigilancia",
+      "analogia": "🏠 Imagínalo: el inspector no mira solo al salir la pieza; vuelve cuando aparece un riesgo nuevo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres analizar al subir y de forma continua → enhanced scanning de ECR con Amazon Inspector.\n2. Si hay un hallazgo grave → el evento llega a EventBridge y puede frenar la promoción o avisar.\n3. Si el pipeline debe cortar → un paso consulta los hallazgos antes de promover.\n✅ En corto: escanear una vez no basta; las vulnerabilidades nuevas aparecen después.",
+      "clave_examen": "Si el enunciado dice \"detectar CVE nuevas en imágenes ya publicadas\" → escaneo continuo (enhanced) con Inspector.",
+      "fuente": "https://docs.aws.amazon.com/inspector/latest/user/scanning-ecr.html"
+    },
+    {
+      "id": "endurecimiento-computo-t8",
+      "titulo": "Parchado con ganchos",
+      "analogia": "🏠 Imagínalo: antes de limpiar apagas la máquina con cuidado y después compruebas que volvió a andar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si toda la organización parcha igual → patch policy de Quick Setup.\n2. Si hay que detener la aplicación antes y revisarla después → AWS-RunPatchBaselineWithHooks.\n3. Si usas los ganchos → corren antes de instalar, después de instalar y tras el reinicio.\n4. Si debe ocurrir en una franja → Maintenance Windows.\n✅ En corto: la política fija el qué; los ganchos cuidan la aplicación.",
+      "clave_examen": "Si el enunciado dice \"ejecutar pasos propios antes y después de parchar\" → AWS-RunPatchBaselineWithHooks.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-aws-runpatchbaselinewithhooks.html"
+    },
+    {
+      "id": "endurecimiento-computo-t9",
+      "titulo": "Demostrar qué software cumple",
+      "analogia": "🏠 Imagínalo: la hoja de cada equipo dice qué lleva instalado y una regla marca lo prohibido.",
+      "concepto": "⚙️ Paso a paso:\n1. Si hay que saber qué está instalado → Inventory de Systems Manager.\n2. Si ciertas aplicaciones están prohibidas → regla de Config ec2-managedinstance-applications-blacklisted.\n3. Si el problema son vulnerabilidades conocidas → eso es Inspector, no una lista de programas.\n✅ En corto: presencia de software, Config; fallas conocidas, Inspector.",
+      "clave_examen": "Si el enunciado dice \"reportar instancias con un programa no permitido\" → Inventory más regla de Config.",
+      "fuente": "https://docs.aws.amazon.com/config/latest/developerguide/ec2-managedinstance-applications-blacklisted.html"
+    }
+  ],
+  "practica": [
+    {"id": "endurecimiento-computo-p1", "despues_de": "endurecimiento-computo-t3", "pregunta_libre": "La AMI no puede salir sin una firma. ¿Dónde pones la espera?", "respuesta": "En el guion de la línea, antes de repartir: un paso WaitForAction que avisa y espera la respuesta antes de continuar.", "nucleo": "WaitForAction antes de distribuir"},
+    {"id": "endurecimiento-computo-p2", "despues_de": "endurecimiento-computo-t4", "pregunta_libre": "Cada equipo tiene el ID de la AMI escrito a mano en su plano. ¿Cómo lo evitas?", "respuesta": "La línea escribe el ID en un cartel central (Parameter Store) y las plantillas leen ese parámetro al crear o actualizar.", "nucleo": "Parámetro SSM con el ID"},
+    {"id": "endurecimiento-computo-p3", "despues_de": "endurecimiento-computo-t5", "pregunta_libre": "Quieres que el cambio de molde vuelva atrás solo si falla. ¿Qué ficha usas?", "respuesta": "Una versión numerada de la launch template y un instance refresh con alarmas y reversión automática. Sin $Latest ni alias de SSM.", "nucleo": "Versión numerada y alarmas"},
+    {"id": "endurecimiento-computo-p4", "despues_de": "endurecimiento-computo-t8", "pregunta_libre": "Antes de parchar hay que sacar la aplicación y luego comprobarla. ¿Qué usas?", "respuesta": "El parchado con ganchos: un documento antes de instalar, otro después y otro tras el reinicio.", "nucleo": "RunPatchBaselineWithHooks"}
+  ],
+  "pares": [
+    {"a": "Parámetro SSM en CloudFormation", "b": "resolve:ssm en launch template", "a_es": "El plano lee el cartel al construir o actualizar", "b_es": "La ficha lee el cartel cada vez que se contrata a alguien", "como_distinguir": "Si el ID debe fijarse al actualizar el stack → parámetro de CloudFormation; si debe leerse al lanzar → resolve:ssm, sin reversión de instance refresh."},
+    {"a": "Ciclo de vida de Image Builder", "b": "Lifecycle policy de ECR", "a_es": "Retira piezas AMI del almacén", "b_es": "Retira imágenes de contenedor de un repositorio", "como_distinguir": "Si son AMIs creadas por el pipeline → Image Builder; si son imágenes en un repositorio → ECR."},
+    {"a": "Inspector", "b": "Regla de Config de aplicaciones prohibidas", "a_es": "Busca fallas conocidas en lo instalado", "b_es": "Marca programas que no deberían estar", "como_distinguir": "Si pregunta por CVE → Inspector; si pregunta por programas no permitidos → Config con Inventory."}
+  ],
+  "mini_examen": [
+    {
+      "id": "endurecimiento-computo-m1",
+      "dominio": "DOP-1",
+      "seleccion": 1,
+      "enunciado": "An EC2 Image Builder pipeline produces a hardened AMI each week. The application runs on an Auto Scaling group that must adopt each new AMI automatically, replacing instances gradually while keeping capacity. If a CloudWatch alarm fires during the replacement, the group must return to the previous AMI without manual work. No one should edit the launch template by hand. Which solution meets these requirements?",
+      "enunciado_es": "Un pipeline de Image Builder produce una AMI endurecida cada semana. La aplicación corre en un Auto Scaling group que debe adoptar cada AMI nueva de forma automática, reemplazando instancias poco a poco y manteniendo capacidad. Si suena una alarma de CloudWatch durante el reemplazo, el grupo debe volver a la AMI anterior sin trabajo manual. Nadie debe editar la launch template a mano. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Point the launch template at an SSM parameter alias, and start an instance refresh with auto rollback after each build",
+        "B": "Set the group to the $Latest launch template version and start an instance refresh with auto rollback after each build",
+        "C": "Have Image Builder create a numbered template version and start an instance refresh with alarms and auto rollback",
+        "D": "Have Image Builder create a new template version and terminate the old instances in batches so new ones launch"
+      },
+      "opciones_es": {
+        "A": "Apuntar la launch template a un alias de parámetro de SSM e iniciar un instance refresh con reversión automática después de cada build",
+        "B": "Poner el grupo en la versión $Latest de la launch template e iniciar un instance refresh con reversión automática",
+        "C": "Que Image Builder cree una versión numerada de la plantilla e iniciar un instance refresh con alarmas y reversión automática",
+        "D": "Que Image Builder cree una versión nueva de la plantilla y terminar las instancias viejas por tandas para que salgan nuevas"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "return to the previous AMI without manual work",
+      "explicacion": "🏠 Imagínalo: cada tanda de personal sigue una ficha numerada, así se puede volver a la ficha anterior.\n⚙️ Paso a paso:\n1. Si Image Builder actualiza la launch template → queda una versión numerada con la AMI nueva.\n2. Si el instance refresh usa esa versión → reemplaza por tandas respetando la capacidad mínima.\n3. Si la alarma suena → la reversión automática vuelve a la versión anterior.\n4. Resultado → despliegue gradual con vuelta atrás, sin manos.\n✅ Por eso gana: la reversión de instance refresh exige una versión fija y esta la tiene.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → la plantilla leería siempre el ID vigente → no cumple porque instance refresh no puede revertir con un alias de Parameter Store.",
+        "B": "Si eliges esto → usarías siempre la última versión → no cumple porque la reversión no está disponible con $Latest.",
+        "D": "Si eliges esto → reemplazarías a golpe de terminar instancias → no cumple porque nada vuelve a la AMI anterior cuando suena la alarma."
+      },
+      "regla": "Instance refresh con reversión → versión numerada de la launch template, nunca $Latest ni alias de SSM.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-refresh-rollback.html"
+    },
+    {
+      "id": "endurecimiento-computo-m2",
+      "dominio": "DOP-2",
+      "seleccion": 1,
+      "enunciado": "Many teams in several accounts deploy EC2 instances with AWS CloudFormation and hardcode the approved AMI ID in their templates. A central Image Builder pipeline releases a new AMI every month. The company wants each account to have one source of the current AMI ID that is updated by the pipeline itself, so that, after one initial change, templates pick up each new AMI on their next stack update without further edits. Which solution meets these requirements?",
+      "enunciado_es": "Muchos equipos en varias cuentas despliegan instancias EC2 con CloudFormation y escriben a mano el ID de la AMI aprobada en sus plantillas. Un pipeline central de Image Builder publica una AMI nueva cada mes. Quieren que cada cuenta tenga una sola fuente del ID vigente, actualizada por el propio pipeline, para que, tras un cambio inicial, las plantillas tomen cada AMI nueva en su siguiente actualización sin volver a editarse. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Have the distribution settings write the AMI ID to an SSM parameter in each account and use an SSM parameter type in templates",
+        "B": "Have a Lambda function add the new AMI ID to a Mappings section in every template and commit the change to each team repository",
+        "C": "Have the pipeline account export the AMI ID as a stack output and have each team import it with Fn::ImportValue in templates",
+        "D": "Have the pipeline write the AMI ID to an object in a shared S3 bucket and have templates read it with a custom resource"
+      },
+      "opciones_es": {
+        "A": "Que la distribución escriba el ID en un parámetro SSM de cada cuenta y usar en las plantillas un tipo de parámetro SSM",
+        "B": "Que una función Lambda agregue el ID nuevo a la sección Mappings de cada plantilla y confirme el cambio en el repositorio de cada equipo",
+        "C": "Que la cuenta del pipeline exporte el ID como salida de un stack y que cada equipo lo importe con Fn::ImportValue",
+        "D": "Que el pipeline escriba el ID en un objeto de un bucket S3 compartido y las plantillas lo lean con un custom resource"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "without further edits",
+      "explicacion": "🏠 Imagínalo: la línea cuelga un cartel en cada empresa con la pieza vigente y los planos lo leen.\n⚙️ Paso a paso:\n1. Si la distribución escribe el ID en Parameter Store de cada cuenta → cada una tiene su fuente al día.\n2. Si la plantilla usa AWS::SSM::Parameter::Value → lee el valor al actualizar el stack.\n3. Resultado → la AMI nueva entra sin tocar las plantillas.\n✅ Por eso gana: el pipeline actualiza la fuente y CloudFormation la lee de forma nativa.",
+      "distractores": {
+        "B": "Si eliges esto → reescribirías plantillas → no cumple porque el enunciado pide no volver a editarlas y además añade código propio.",
+        "C": "⚠️ Trampa: Si eliges esto → compartirías un valor entre stacks → no cumple porque los exports solo sirven en la misma cuenta y Región.",
+        "D": "Si eliges esto → mantendrías un custom resource para leer un archivo → no cumple porque hay un tipo de parámetro nativo que evita ese código."
+      },
+      "regla": "ID de la AMI vigente para muchas cuentas → la distribución escribe el parámetro SSM y la plantilla lo lee.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/cr-upd-ami-distribution-settings.html"
+    },
+    {
+      "id": "endurecimiento-computo-m3",
+      "dominio": "DOP-6",
+      "seleccion": 1,
+      "enunciado": "A company forbids a file-sharing application on any of its managed EC2 instances. Security must see continuously which instances have it installed and keep the compliance history for audits. The team wants an AWS managed check and does not want to write scripts that search each server. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa prohíbe una aplicación de compartir archivos en sus instancias EC2 administradas. Seguridad debe ver de forma continua qué instancias la tienen instalada y conservar el historial de cumplimiento para auditorías. El equipo quiere una comprobación administrada por AWS y no escribir scripts que busquen en cada servidor. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Turn on Amazon Inspector for the accounts and filter the findings by the name of the forbidden application package",
+        "B": "Collect Systems Manager Inventory and use the AWS Config managed rule for applications that must not be installed",
+        "C": "Turn on GuardDuty Runtime Monitoring and create a rule for processes that start from the forbidden application",
+        "D": "Add the application package to the rejected patches list of a custom Patch Manager baseline and run a Scan"
+      },
+      "opciones_es": {
+        "A": "Activar Amazon Inspector en las cuentas y filtrar los hallazgos por el nombre del paquete prohibido",
+        "B": "Recoger Inventory de Systems Manager y usar la regla administrada de Config para aplicaciones que no deben instalarse",
+        "C": "Activar GuardDuty Runtime Monitoring y crear una regla que avise por cada proceso que arranque la aplicación prohibida",
+        "D": "Agregar el paquete a la lista de parches rechazados de una línea base propia de Patch Manager y ejecutar Scan"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "which instances have it installed",
+      "explicacion": "🏠 Imagínalo: la hoja de cada equipo lista lo instalado y una regla marca lo que está prohibido.\n⚙️ Paso a paso:\n1. Si Inventory recoge las aplicaciones → se sabe qué hay en cada instancia.\n2. Si Config evalúa la regla de aplicaciones prohibidas → marca no conforme y guarda el historial.\n3. Resultado → reporte continuo sin escribir scripts.\n✅ Por eso gana: es la única que comprueba presencia de un programa y conserva la historia.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → verías paquetes con vulnerabilidades → no cumple porque Inspector reporta fallas conocidas, no programas prohibidos sin fallas.",
+        "C": "Si eliges esto → detectarías actividad sospechosa en ejecución → no cumple porque una aplicación instalada y quieta no se vería.",
+        "D": "Si eliges esto → evitarías instalarla por parche → no cumple porque la lista rechazada solo gobierna lo que Patch Manager instala."
+      },
+      "regla": "Programa prohibido instalado → Inventory + regla de Config; vulnerabilidad conocida → Inspector.",
+      "fuente": "https://docs.aws.amazon.com/config/latest/developerguide/ec2-managedinstance-applications-blacklisted.html"
+    },
+    {
+      "id": "endurecimiento-computo-m4",
+      "dominio": "DOP-1",
+      "seleccion": 1,
+      "enunciado": "An Image Builder pipeline shares a finished AMI with 30 accounts. The company now requires that automated tests run on the image and that a release manager approve it before any account can use it. The approval must be part of the image build itself, and the manager must be notified automatically. What should a DevOps engineer do?",
+      "enunciado_es": "Un pipeline de Image Builder comparte la AMI terminada con 30 cuentas. La empresa ahora exige que se ejecuten pruebas automáticas sobre la imagen y que un responsable de versiones la apruebe antes de que cualquier cuenta pueda usarla. La aprobación debe ser parte de la propia construcción y el responsable debe recibir aviso automático. ¿Qué debe hacer un ingeniero DevOps?",
+      "opciones": {
+        "A": "Distribute the AMI to all accounts, then add a manual approval action in CodePipeline that tags the image as released",
+        "B": "Run a Lambda function on the AVAILABLE event that removes the launch permissions until the manager approves",
+        "C": "Add a test component with a shell script that sleeps and checks an S3 object until the manager writes approval",
+        "D": "Add test components and an image workflow with a WaitForAction step that notifies through SNS before distribution"
+      },
+      "opciones_es": {
+        "A": "Distribuir la AMI a todas las cuentas y luego agregar una aprobación manual en CodePipeline que la etiquete como publicada",
+        "B": "Ejecutar una Lambda en el evento AVAILABLE que quite los permisos de lanzamiento hasta que el responsable apruebe",
+        "C": "Agregar un componente de prueba con un script que duerma y revise un objeto de S3 hasta que se escriba la aprobación",
+        "D": "Agregar componentes de prueba y un image workflow con un paso WaitForAction que avise por SNS antes de distribuir"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "before any account can use it",
+      "explicacion": "🏠 Imagínalo: la línea prueba la pieza y se detiene a esperar la firma antes de repartirla.\n⚙️ Paso a paso:\n1. Si las pruebas van como componentes de test → una imagen defectuosa no avanza.\n2. Si el workflow pausa en WaitForAction → publica en SNS y espera la respuesta.\n3. Si el responsable aprueba con SendWorkflowStepAction → recién entonces se distribuye.\n4. Resultado → nadie usa la AMI sin pruebas y firma.\n✅ Por eso gana: la aprobación queda dentro de la construcción y antes del reparto.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → tendrías una aprobación formal → no cumple porque las 30 cuentas ya pueden usar la AMI antes de aprobar.",
+        "B": "Si eliges esto → quitarías permisos después de repartir → no cumple porque hay una ventana de uso y la aprobación queda fuera de la construcción.",
+        "C": "Si eliges esto → programarías la espera dentro de un script → no cumple porque ocupas una máquina, no avisas solo y es código propio."
+      },
+      "regla": "Aprobación dentro de Image Builder antes de distribuir → workflow con WaitForAction.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/wfdoc-step-actions.html"
+    },
+    {
+      "id": "endurecimiento-computo-m5",
+      "dominio": "DOP-2",
+      "seleccion": 2,
+      "enunciado": "A company has long-lived EC2 instances behind a load balancer and several Auto Scaling groups. Long-lived instances must be patched with Patch Manager, stopping the application before the patches and checking it after the reboot. Instances in the Auto Scaling groups must never be patched in place, and new ones must already include the patches. Which TWO actions should a DevOps engineer take? (Select TWO.)",
+      "enunciado_es": "Una empresa tiene instancias EC2 de larga vida detrás de un balanceador y varios Auto Scaling groups. Las de larga vida deben parcharse con Patch Manager, deteniendo la aplicación antes y comprobándola después del reinicio. Las instancias de los grupos nunca deben parcharse en sitio y las nuevas ya deben traer los parches. ¿Qué DOS acciones debe tomar un ingeniero DevOps? (Elige DOS.)",
+      "opciones": {
+        "A": "Run AWS-RunPatchBaseline with NoReboot and later restart the instances with a separate State Manager association",
+        "B": "Patch long-lived instances with AWS-RunPatchBaselineWithHooks, using documents for pre-install and post-reboot checks",
+        "C": "Create a State Manager association that installs patches on every instance of the Auto Scaling groups each week",
+        "D": "Rebuild the golden AMI with Image Builder, including updates, and replace group instances with an instance refresh",
+        "E": "Add a user data command that installs all available updates whenever a new instance in the group starts"
+      },
+      "opciones_es": {
+        "A": "Ejecutar AWS-RunPatchBaseline con NoReboot y luego reiniciar las instancias con otra asociación de State Manager",
+        "B": "Parchar las de larga vida con AWS-RunPatchBaselineWithHooks, con documentos para antes de instalar y después del reinicio",
+        "C": "Crear una asociación de State Manager que instale parches cada semana en todas las instancias de los grupos",
+        "D": "Reconstruir la AMI dorada con Image Builder, con las actualizaciones, y reemplazar las del grupo con instance refresh",
+        "E": "Agregar en user data un comando que instale todas las actualizaciones cuando arranque cada instancia del grupo"
+      },
+      "correctas": ["B", "D"],
+      "palabra_decisiva": "never be patched in place",
+      "explicacion": "🏠 Imagínalo: al equipo fijo lo limpias con cuidado; al que se reemplaza le entregas uno esterilizado desde la sala.\n⚙️ Paso a paso:\n1. Si usas AWS-RunPatchBaselineWithHooks → detienes la aplicación antes y la compruebas tras el reinicio.\n2. Si horneas una AMI con parches en Image Builder → las instancias nuevas ya los traen.\n3. Si el grupo usa instance refresh → se reemplazan sin parchar en sitio.\n4. Resultado → cada tipo de servidor se trata como exige.\n✅ Por eso gana: B y D: una cuida los servidores fijos y la otra reemplaza los del grupo.",
+      "distractores": {
+        "A": "Si eliges esto → separarías el reinicio del parchado → no cumple porque no garantiza detener la aplicación antes ni comprobarla después.",
+        "C": "⚠️ Trampa: Si eliges esto → parcharías a los del grupo en sitio → no cumple porque está prohibido y las instancias nuevas saldrían sin parches.",
+        "E": "Si eliges esto → instalarías al arrancar → no cumple porque cada arranque cambia la instancia sin pruebas y no es una imagen ya parchada."
+      },
+      "regla": "Servidores fijos → parche con ganchos; grupos que escalan → AMI nueva e instance refresh.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-aws-runpatchbaselinewithhooks.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "recuperacion-desastres",
+    "pregunta": "La fábrica ya produce limpio y despliega sola. ¿Qué pasa si toda una ciudad se apaga?"
+  },
+  "reglas": [
+    "Grupo que escala → AMI nueva y reemplazo; servidor fijo → parche en sitio.",
+    "Aprobar o probar antes de repartir → componentes de test y workflow con WaitForAction.",
+    "ID vigente para todos → la distribución escribe el parámetro SSM.",
+    "Reversión de instance refresh → versión numerada, no $Latest ni alias de SSM.",
+    "Retirar imágenes → ciclo de vida de Image Builder (AMI) y lifecycle policy de ECR.",
+    "Parches con pasos propios → RunPatchBaselineWithHooks; programa prohibido → Inventory + Config."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/imagebuilder/latest/userguide/what-is-image-builder.html",
+    "https://docs.aws.amazon.com/imagebuilder/latest/userguide/ev-rules-for-pipeline.html",
+    "https://docs.aws.amazon.com/imagebuilder/latest/userguide/manage-image-workflows.html",
+    "https://docs.aws.amazon.com/imagebuilder/latest/userguide/wfdoc-step-actions.html",
+    "https://docs.aws.amazon.com/imagebuilder/latest/userguide/cr-upd-ami-distribution-settings.html",
+    "https://docs.aws.amazon.com/imagebuilder/latest/userguide/image-lifecycle-rules.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cloudformation-supplied-parameter-types.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-refresh-rollback.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/using-systems-manager-parameters.html",
+    "https://docs.aws.amazon.com/AmazonECR/latest/userguide/LifecyclePolicies.html",
+    "https://docs.aws.amazon.com/inspector/latest/user/scanning-ecr.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-policies.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-aws-runpatchbaselinewithhooks.html",
+    "https://docs.aws.amazon.com/config/latest/developerguide/ec2-managedinstance-applications-blacklisted.html"
+  ]
+}

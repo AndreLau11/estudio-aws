@@ -1,0 +1,328 @@
+{
+  "modulo": "iac-plataforma",
+  "examen": "DOP",
+  "orden": 6,
+  "titulo": "Infraestructura como código en automático: encargos especiales, reemplazos sin caída y obras atoradas",
+  "imagen": "Constructora con planos",
+  "dominios": ["DOP-1", "DOP-2", "DOP-5"],
+  "objetivo": "Saber automatizar CloudFormation, CDK y Elastic Beanstalk: extender el plano, reemplazar instancias sin caída, repetirlo en muchas cuentas y destrabar obras fallidas.",
+  "tareas_guia": [
+    "Task 1.4 Aplicar estrategias de despliegue en instancias, contenedores y serverless: políticas de actualización de CloudFormation y de Elastic Beanstalk",
+    "Task 2.1 Definir infraestructura y componentes reutilizables: CloudFormation, custom resources, módulos, CDK y StackSets",
+    "Task 5.3 Diagnosticar fallas de sistemas y aplicaciones: stacks fallidos, señales que no llegan y reversión"
+  ],
+  "calentamiento": [
+    {
+      "id": "iac-plataforma-c1",
+      "pregunta": "La constructora no sabe instalar tu antena especial. ¿Qué pones en el plano?",
+      "opciones": {"A": "Una nota para instalarla a mano después", "B": "Un encargo especial que hace un contratista y avisa al terminar", "C": "Otro plano idéntico sin la antena"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: un contratista hace lo que la constructora no sabe.\n✅ Respuesta: en CloudFormation es un custom resource, casi siempre atendido por Lambda."
+    },
+    {
+      "id": "iac-plataforma-c2",
+      "pregunta": "La casa ya está levantada, pero por dentro faltan muebles. ¿Cuándo la das por terminada?",
+      "opciones": {"A": "Cuando las paredes están en pie", "B": "Al pasar una hora, pase lo que pase", "C": "Cuando el capataz avisa por radio que todo quedó listo"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: la constructora espera el aviso del capataz.\n✅ Respuesta: es cfn-signal junto con CreationPolicy o UpdatePolicy."
+    },
+    {
+      "id": "iac-plataforma-c3",
+      "pregunta": "Hay que cambiar diez cuartos ocupados. ¿Cómo evitas dejar a la gente sin casa?",
+      "opciones": {"A": "Por tandas, dejando siempre un mínimo en uso", "B": "Todos a la vez para terminar antes", "C": "Demoliendo la casa y empezando de nuevo"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: se remodela por tandas.\n✅ Respuesta: se declara en el atributo UpdatePolicy del grupo."
+    },
+    {
+      "id": "iac-plataforma-c4",
+      "pregunta": "La obra se atoró mientras volvía al plano anterior. ¿Qué haces primero?",
+      "opciones": {"A": "Pedir otro cambio encima", "B": "Arreglar lo que estorba y ordenar que siga", "C": "Esperar unos días sin tocar nada"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: quitas el estorbo y la obra sigue regresando.\n✅ Respuesta: es continuar la reversión desde UPDATE_ROLLBACK_FAILED."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "iac-plataforma-t1",
+      "titulo": "Repaso: el plano dentro de la línea de producción",
+      "analogia": "🏠 Imagínalo: el plano se guarda en Git. La línea de producción lo revisa, muestra qué cambiará y la constructora lo levanta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres revisar antes de cambiar → la línea crea un change set, pide aprobación y luego lo ejecuta (CodePipeline).\n2. Si las personas no deben tener permisos amplios → CloudFormation actúa con un rol de servicio.\n3. Si cada cambio debe quedar revisado → el plano vive en Git y solo la línea lo despliega.\n✅ En corto: en DevOps el plano no se aplica a mano; pasa por la línea.",
+      "clave_examen": "Si el enunciado dice \"revisar los cambios y aprobar antes de producción\" → change set más acción de aprobación en CodePipeline.",
+      "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-CloudFormation.html"
+    },
+    {
+      "id": "iac-plataforma-t2",
+      "titulo": "Custom resource: el contratista externo",
+      "analogia": "🏠 Imagínalo: la constructora no sabe hacer algo. Contrata a alguien de fuera, espera su aviso de listo o fallo y sigue la obra.",
+      "concepto": "⚙️ Paso a paso:\n1. Si CloudFormation no cubre algo → declaras un custom resource que llama a una función Lambda o a un tema de SNS.\n2. Si llega un pedido Create, Update o Delete → tu código lo atiende y responde SUCCESS o FAILED a una URL prefirmada de S3.\n3. Si el código falla sin responder → la obra espera hasta el tiempo límite (ServiceTimeout, por defecto 3600 segundos).\n4. Si quieres enterarte antes → atrapas los errores, respondes FAILED y bajas el ServiceTimeout.\n✅ En corto: el encargo siempre debe contestar, también al borrar.",
+      "clave_examen": "Si el enunciado dice \"el stack queda una hora en progreso con un custom resource\" → la función no está respondiendo a la URL prefirmada.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/template-custom-resources.html"
+    },
+    {
+      "id": "iac-plataforma-t3",
+      "titulo": "cfn-init, cfn-signal y cfn-hup",
+      "analogia": "🏠 Imagínalo: la casa trae una lista de acabados. Ella misma la cumple, avisa al capataz y vigila si la lista cambia.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el servidor debe instalar paquetes, archivos y servicios → los describes en AWS::CloudFormation::Init y corres cfn-init.\n2. Si la obra debe esperar a que quede listo → cfn-signal avisa éxito o fallo a la CreationPolicy o a la UpdatePolicy.\n3. Si cambias la lista y quieres aplicarla en servidores vivos → cfn-hup detecta el cambio y ejecuta tu acción.\n4. Si la señal no llega → revisas /var/log/cfn-init.log y /var/log/cloud-init.log, y la salida de red.\n✅ En corto: cfn-init arma, cfn-signal avisa y cfn-hup vigila.",
+      "clave_examen": "Si el enunciado dice \"aplicar cambios de configuración sin reemplazar la instancia\" → cfn-hup con cfn-init.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/cfn-hup.html"
+    },
+    {
+      "id": "iac-plataforma-t4",
+      "titulo": "UpdatePolicy: cómo reemplazar un grupo",
+      "analogia": "🏠 Imagínalo: puedes remodelar los cuartos por tandas o construir un ala gemela y mudar a todos cuando esté lista.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres reemplazar por tandas → AutoScalingRollingUpdate con MinInstancesInService, MaxBatchSize y PauseTime.\n2. Si cada tanda debe demostrar que funciona → WaitOnResourceSignals en true, y PauseTime pasa a ser el tiempo límite.\n3. Si quieres un grupo gemelo completo → AutoScalingReplacingUpdate con WillReplace; el viejo se conserva hasta terminar.\n4. Si quieres usar instance refresh desde el plano → AutoScalingInstanceRefresh, con alarmas y checkpoints.\n✅ En corto: sin UpdatePolicy, cambiar el launch template no reemplaza las instancias que ya corren.",
+      "clave_examen": "Si el enunciado dice \"actualizar el Auto Scaling group por tandas desde CloudFormation\" → UpdatePolicy con AutoScalingRollingUpdate.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-updatepolicy.html"
+    },
+    {
+      "id": "iac-plataforma-t5",
+      "titulo": "UpdateReplacePolicy y DeletionPolicy",
+      "analogia": "🏠 Imagínalo: una remodelación obliga a construir un cuarto nuevo. Tú decides si el viejo se tira, se deja o se fotografía.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el cambio obliga a reemplazar el recurso → UpdateReplacePolicy decide qué pasa con el viejo.\n2. Si se borra el stack o quitas el recurso del plano → decide DeletionPolicy.\n3. Si es una base de datos con datos valiosos → pones las dos en Retain o Snapshot.\n✅ En corto: una cubre el reemplazo y la otra el borrado; no se sustituyen.",
+      "clave_examen": "Si el enunciado dice \"un cambio de propiedad reemplaza la base de datos\" → UpdateReplacePolicy.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-updatereplacepolicy.html"
+    },
+    {
+      "id": "iac-plataforma-t6",
+      "titulo": "Módulos, registro y Hooks",
+      "analogia": "🏠 Imagínalo: la empresa tiene un catálogo de cuartos prefabricados y un inspector en la puerta de cada obra.",
+      "concepto": "⚙️ Paso a paso:\n1. Si varios equipos repiten el mismo grupo de recursos → lo publicas como módulo con versiones en el registro de CloudFormation.\n2. Si un equipo usa el módulo → sus recursos quedan dentro de su propio stack, no en un stack hijo.\n3. Si el catálogo debe estar en otras cuentas o Regiones → lo registras o activas en cada una.\n4. Si hay que rechazar recursos que incumplen → activas un Hook que revisa antes de crear.\n✅ En corto: el módulo da piezas reutilizables y el Hook pone la regla.",
+      "clave_examen": "Si el enunciado dice \"bloque reutilizable y versionado dentro de la plantilla de cada equipo\" → módulo de CloudFormation.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/modules.html"
+    },
+    {
+      "id": "iac-plataforma-t7",
+      "titulo": "StackSets a escala: ritmo, freno y cuentas nuevas",
+      "analogia": "🏠 Imagínalo: el mismo plano se construye en muchas ciudades. Decides cuántas obras van a la vez y con cuántas fallas te detienes.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres ir de Región en Región → defines el orden de Regiones y las cuentas simultáneas.\n2. Si las fallas en una Región pasan la tolerancia → la operación se detiene y no sigue a la siguiente.\n3. Si llegan cuentas nuevas a la OU → con despliegue automático reciben el stack; al salir, se borra o se conserva.\n4. Si hay muchas operaciones que no chocan → managed execution las ejecuta a la vez.\n✅ En corto: ritmo, tolerancia y despliegue automático se configuran por separado.",
+      "clave_examen": "Si el enunciado dice \"detener el despliegue a varias cuentas si fallan demasiadas\" → tolerancia a fallos del StackSet.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-concepts.html"
+    },
+    {
+      "id": "iac-plataforma-t8",
+      "titulo": "CDK Pipelines y Aspects",
+      "analogia": "🏠 Imagínalo: el plano está escrito como programa. La propia línea de producción se actualiza y un revisor recorre cada pieza.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres que el pipeline se actualice solo al agregar etapas → usas CDK Pipelines, que es autoactualizable.\n2. Si hay que revisar o etiquetar todos los constructs → aplicas un Aspect; si marca un error, synth falla.\n3. Si el pipeline despliega en otra cuenta → preparas el destino con cdk bootstrap y --trust.\n✅ En corto: CDK Pipelines mueve, Aspects revisa y bootstrap da el permiso.",
+      "clave_examen": "Si el enunciado dice \"el pipeline de CDK debe actualizarse solo\" → CDK Pipelines.",
+      "fuente": "https://docs.aws.amazon.com/cdk/v2/guide/cdk-pipeline.html"
+    },
+    {
+      "id": "iac-plataforma-t9",
+      "titulo": "Beanstalk: desplegar y personalizar",
+      "analogia": "🏠 Imagínalo: en la casa prefabricada eliges cómo remodelar. También dejas notas sobre qué hacer antes y después de la mudanza.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres probar con una parte del tráfico real → traffic splitting, que exige un Application Load Balancer.\n2. Si una tarea debe correr una sola vez por despliegue (migrar la base) → container_commands con leader_only.\n3. Si quieres scripts en puntos fijos del despliegue → platform hooks: prebuild, predeploy y postdeploy.\n4. Si prefieres dos entornos completos → despliegas en el gemelo e intercambias los CNAME.\n✅ En corto: la política decide el riesgo; las notas deciden qué se ejecuta.",
+      "clave_examen": "Si el enunciado dice \"un porcentaje del tráfico a la versión nueva en Elastic Beanstalk\" → traffic splitting.",
+      "fuente": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html"
+    },
+    {
+      "id": "iac-plataforma-t10",
+      "titulo": "Obras atoradas: leer el estado",
+      "analogia": "🏠 Imagínalo: según dónde se atoró la obra, solo hay ciertas salidas. Primero lees el cartel del estado.",
+      "concepto": "⚙️ Paso a paso:\n1. Si falló la creación y quedó ROLLBACK_COMPLETE → ese stack solo se puede borrar y crear de nuevo.\n2. Si quedó UPDATE_ROLLBACK_FAILED → arreglas la causa y continúas la reversión; saltar recursos es el último recurso.\n3. Si quedó DELETE_FAILED → borras reteniendo el recurso que estorba, o fuerzas el borrado.\n4. Si quieres investigar sin perder lo creado → eliges preservar los recursos aprovisionados.\n✅ En corto: cada estado tiene su salida; no sirve reintentar a ciegas.",
+      "clave_examen": "Si el enunciado dice \"ROLLBACK_COMPLETE y no deja actualizar\" → borrar el stack y volver a crearlo.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/view-stack-events.html"
+    },
+    {
+      "id": "iac-plataforma-t11",
+      "titulo": "Rollback triggers: volver atrás por alarma",
+      "analogia": "🏠 Imagínalo: la obra terminó, pero un vigilante escucha las alarmas un rato. Si suena alguna, se vuelve al plano anterior.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres revertir según la salud de la aplicación → registras alarmas de CloudWatch como rollback triggers.\n2. Si una alarma suena durante la operación → CloudFormation revierte todo el stack.\n3. Si quieres seguir vigilando al final → defines un tiempo de monitoreo de 0 a 180 minutos.\n✅ En corto: hasta cinco alarmas deciden si el cambio se queda.",
+      "clave_examen": "Si el enunciado dice \"revertir el stack si sube la tasa de errores\" → rollback triggers con alarmas.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-rollback-triggers.html"
+    }
+  ],
+  "practica": [
+    {"id": "iac-plataforma-p1", "despues_de": "iac-plataforma-t2", "pregunta_libre": "Tu encargo especial falla y la obra se queda una hora esperando. ¿Qué arreglas?", "respuesta": "El contratista no está avisando. La función debe atrapar errores, responder SUCCESS o FAILED a la URL prefirmada también en Delete, y puedes bajar el ServiceTimeout.", "nucleo": "Responder siempre y acortar la espera"},
+    {"id": "iac-plataforma-p2", "despues_de": "iac-plataforma-t4", "pregunta_libre": "Cambiaste la AMI en el plano y las casas viejas siguen ahí. ¿Qué le falta al grupo?", "respuesta": "La regla de remodelación: UpdatePolicy. Por tandas con AutoScalingRollingUpdate, con un mínimo en servicio y señales de que cada tanda quedó lista.", "nucleo": "UpdatePolicy con señales"},
+    {"id": "iac-plataforma-p3", "despues_de": "iac-plataforma-t7", "pregunta_libre": "Quieres actualizar cien cuentas, pero detenerte si la primera ciudad sale mal. ¿Qué ajustas?", "respuesta": "Ordenas las Regiones, limitas las cuentas simultáneas y fijas una tolerancia a fallos baja. Si se supera en una Región, no se pasa a la siguiente.", "nucleo": "Orden, concurrencia y tolerancia"},
+    {"id": "iac-plataforma-p4", "despues_de": "iac-plataforma-t10", "pregunta_libre": "La obra nueva falló y quedó en ROLLBACK_COMPLETE. ¿Puedes corregir el plano y actualizar?", "respuesta": "No. Esa obra ya se limpió y solo admite borrado. Borras el stack, corriges el plano y lo creas de nuevo.", "nucleo": "Borrar y volver a crear"}
+  ],
+  "pares": [
+    {"a": "CreationPolicy", "b": "UpdatePolicy", "a_es": "Esperar el aviso cuando se construye un cuarto nuevo", "b_es": "Decidir cómo se remodela un grupo que ya existe", "como_distinguir": "Si habla de crear y esperar el arranque → CreationPolicy; si habla de cambiar un grupo sin caída → UpdatePolicy."},
+    {"a": "Módulo de CloudFormation", "b": "Nested stack", "a_es": "Pieza del catálogo que queda dentro de tu propia casa", "b_es": "Plano aparte que se levanta como obra hija", "como_distinguir": "Si pide versiones en el registro y recursos dentro del mismo stack → módulo; si pide partir un plano grande en hijos → nested stack."},
+    {"a": "Custom resource", "b": "CloudFormation Hook", "a_es": "Contratista que hace un trabajo que la constructora no sabe", "b_es": "Inspector que rechaza antes de construir", "como_distinguir": "Si pide crear o configurar algo no cubierto → custom resource; si pide impedir algo que incumple → Hook."},
+    {"a": "Rollback triggers", "b": "Detección de drift", "a_es": "Vigilante de alarmas que ordena volver al plano anterior", "b_es": "Revisión de si alguien remodeló a mano", "como_distinguir": "Si pide revertir un despliegue por alarmas → rollback triggers; si pide hallar cambios manuales → drift."}
+  ],
+  "mini_examen": [
+    {
+      "id": "iac-plataforma-m1",
+      "dominio": "DOP-2",
+      "seleccion": 1,
+      "enunciado": "A company uses an AWS Lambda-backed custom resource in an AWS CloudFormation template to register each new environment in an external licensing system. When the function throws an unhandled exception, stack operations remain in progress for about an hour before they fail. The team wants failures reported quickly, wants the registration removed when a stack is deleted, and does not want to add another orchestration tool. What should the team do?",
+      "enunciado_es": "Una empresa usa en una plantilla de CloudFormation un custom resource atendido por Lambda que registra cada ambiente en un sistema externo de licencias. Cuando la función lanza una excepción no controlada, la operación del stack queda en progreso cerca de una hora antes de fallar. El equipo quiere que las fallas se reporten rápido, que el registro se elimine al borrar el stack y no agregar otra herramienta de orquestación. ¿Qué debe hacer el equipo?",
+      "opciones": {
+        "A": "Raise the function timeout to 15 minutes and configure two asynchronous retries with a dead-letter queue to capture every event that fails",
+        "B": "Handle Create, Update and Delete, catch errors, always send SUCCESS or FAILED to the response URL, and set a shorter ServiceTimeout",
+        "C": "Add a CreationPolicy to the custom resource and have the function call cfn-signal after the registration finishes",
+        "D": "Replace the custom resource with a user data script on an instance that registers the environment and deregisters it on shutdown"
+      },
+      "opciones_es": {
+        "A": "Subir el tiempo límite de la función a 15 minutos y configurar dos reintentos asíncronos con una cola de mensajes fallidos que capture los eventos",
+        "B": "Atender Create, Update y Delete, atrapar errores, responder siempre SUCCESS o FAILED a la URL de respuesta y fijar un ServiceTimeout menor",
+        "C": "Agregar una CreationPolicy al custom resource y que la función llame a cfn-signal cuando termine el registro",
+        "D": "Cambiar el custom resource por un script de user data en una instancia que registre el ambiente y lo dé de baja al apagarse"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "remain in progress for about an hour",
+      "explicacion": "🏠 Imagínalo: el contratista falló y nunca avisó, así que la constructora esperó hasta el límite.\n⚙️ Paso a paso:\n1. Si la función atrapa el error y responde FAILED → CloudFormation falla la operación de inmediato (custom resource).\n2. Si también atiende Delete → al borrar el stack se elimina el registro externo.\n3. Si bajas ServiceTimeout → una función colgada ya no frena una hora entera.\n4. Resultado → fallas rápidas y limpieza al borrar, sin herramientas nuevas.\n✅ Por eso gana: ataca la causa de la espera, que es la falta de respuesta a CloudFormation.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → la función tendría más tiempo y reintentos → no cumple porque sigue sin responder a CloudFormation cuando lanza la excepción.",
+        "C": "Si eliges esto → pondrías una señal de arranque de instancias → no cumple porque el custom resource contesta a su URL de respuesta, no con cfn-signal.",
+        "D": "Si eliges esto → dependerías de un servidor encendido → no cumple porque borrar el stack no garantiza que el script alcance a dar de baja."
+      },
+      "regla": "Custom resource que se queda esperando → la función debe responder siempre SUCCESS o FAILED, también en Delete.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/template-custom-resources.html"
+    },
+    {
+      "id": "iac-plataforma-m2",
+      "dominio": "DOP-1",
+      "seleccion": 1,
+      "enunciado": "An application runs on an Amazon EC2 Auto Scaling group behind an Application Load Balancer, all defined in AWS CloudFormation. A new AMI must reach the running instances through a stack update. At least four instances must stay in service, instances must be replaced two at a time, each new batch must confirm that the application started, and a failed batch must roll the update back. Which solution meets these requirements?",
+      "enunciado_es": "Una aplicación corre en un Auto Scaling group de EC2 detrás de un Application Load Balancer, todo definido en CloudFormation. Una AMI nueva debe llegar a las instancias activas mediante una actualización del stack. Deben quedar al menos cuatro instancias en servicio, reemplazarse de dos en dos, cada tanda nueva debe confirmar que la aplicación arrancó y una tanda fallida debe revertir la actualización. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Add a CreationPolicy with a signal count of four to the Auto Scaling group and run cfn-signal from user data after the application starts",
+        "B": "Set an AutoScalingReplacingUpdate policy with WillReplace set to true and send one signal per instance after the application starts",
+        "C": "Increase the health check grace period and use an AWS Lambda function that terminates two old instances every ten minutes",
+        "D": "Set an AutoScalingRollingUpdate policy with a minimum of four in service, batches of two and resource signals, and call cfn-signal"
+      },
+      "opciones_es": {
+        "A": "Agregar al Auto Scaling group una CreationPolicy con cuatro señales y ejecutar cfn-signal desde user data cuando arranque la aplicación",
+        "B": "Poner una política AutoScalingReplacingUpdate con WillReplace en true y enviar una señal por instancia al arrancar la aplicación",
+        "C": "Aumentar el periodo de gracia del health check y usar una función Lambda que termine dos instancias viejas cada diez minutos",
+        "D": "Poner una política AutoScalingRollingUpdate con mínimo cuatro en servicio, tandas de dos y señales, y llamar a cfn-signal"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "replaced two at a time",
+      "explicacion": "🏠 Imagínalo: se remodelan dos cuartos a la vez, con cuatro siempre ocupados, y cada tanda avisa que quedó bien.\n⚙️ Paso a paso:\n1. Si pones MinInstancesInService en 4 y MaxBatchSize en 2 → CloudFormation reemplaza por tandas sin bajar del mínimo.\n2. Si activas WaitOnResourceSignals → espera el aviso de cada tanda durante PauseTime.\n3. Si la señal no llega o es de fallo → la actualización falla y el stack revierte.\n4. Resultado → la AMI nueva entra por tandas, verificada y con reversión.\n✅ Por eso gana: es la única que fija mínimo, tamaño de tanda y confirmación dentro del mismo stack.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → CloudFormation esperaría señales al crear el grupo → no cumple porque CreationPolicy no controla cómo se actualiza uno existente.",
+        "B": "Si eliges esto → levantarías un grupo completo nuevo → no cumple porque cambia todo el grupo de una vez, no de dos en dos.",
+        "C": "Si eliges esto → mantendrías código que borra instancias por reloj → no cumple porque no confirma que la aplicación arrancó ni revierte el stack."
+      },
+      "regla": "Reemplazo por tandas con confirmación desde CloudFormation → AutoScalingRollingUpdate con señales cfn-signal.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-updatepolicy.html"
+    },
+    {
+      "id": "iac-plataforma-m3",
+      "dominio": "DOP-5",
+      "seleccion": 1,
+      "enunciado": "A new CloudFormation stack creates an EC2 instance that installs software with cfn-init and then sends a success signal. Stack creation fails because the required signal is not received. CloudFormation rolls back and terminates the instance before anyone can inspect it. An engineer must find the cause of the failure with the least change to the template. What should the engineer do?",
+      "enunciado_es": "Un stack nuevo de CloudFormation crea una instancia EC2 que instala software con cfn-init y luego envía una señal de éxito. La creación falla porque no se recibe la señal esperada. CloudFormation revierte y termina la instancia antes de que alguien pueda revisarla. Un ingeniero debe hallar la causa con el menor cambio a la plantilla. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Create the stack again, preserving provisioned resources on failure, then review the cfn-init and cloud-init logs on the instance",
+        "B": "Increase the signal timeout in the CreationPolicy to one hour and create the stack again, repeating until the success signal is eventually received",
+        "C": "Search AWS CloudTrail for the CreateStack event and read the error that cfn-init recorded inside the request parameters",
+        "D": "Run drift detection on the failed stack to list the software packages that are different from the values in the template"
+      },
+      "opciones_es": {
+        "A": "Crear de nuevo el stack conservando lo aprovisionado si falla y revisar en la instancia los registros de cfn-init y cloud-init",
+        "B": "Subir a una hora el tiempo límite de la señal en la CreationPolicy y crear el stack de nuevo, repitiendo hasta que por fin llegue la señal",
+        "C": "Buscar en CloudTrail el evento CreateStack y leer el error que cfn-init guardó dentro de los parámetros de la petición",
+        "D": "Ejecutar detección de drift sobre el stack fallido para listar los paquetes de software distintos a los de la plantilla"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "terminates the instance before anyone can inspect it",
+      "explicacion": "🏠 Imagínalo: el capataz no avisó y la constructora demolió el cuarto. Hay que pedir que no lo demuela y entrar a mirar.\n⚙️ Paso a paso:\n1. Si eliges preservar recursos aprovisionados → la instancia sigue viva aunque la creación falle.\n2. Si lees /var/log/cfn-init.log y /var/log/cloud-init.log → ves qué paso falló o si cfn-signal nunca corrió.\n3. Resultado → se halla la causa sin tocar la plantilla.\n✅ Por eso gana: el detalle del fallo está dentro de la instancia, y así deja de borrarse.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → esperarías más por la señal → no cumple porque si la instalación falla, el aviso de éxito nunca llega y no ves la causa.",
+        "C": "Si eliges esto → verías quién pidió crear el stack → no cumple porque CloudTrail no guarda lo que cfn-init hizo dentro del servidor.",
+        "D": "Si eliges esto → buscarías cambios manuales en recursos → no cumple porque drift no revisa paquetes del sistema ni explica una señal ausente."
+      },
+      "regla": "Señal que no llega y la instancia desaparece → preservar recursos al fallar y leer cfn-init.log.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/troubleshooting.html"
+    },
+    {
+      "id": "iac-plataforma-m4",
+      "dominio": "DOP-2",
+      "seleccion": 2,
+      "enunciado": "A company runs a web application on a load-balanced AWS Elastic Beanstalk environment that uses an Application Load Balancer. Each release must first receive 10 percent of production traffic on newly launched instances for 15 minutes and roll back automatically if those instances are unhealthy. A database migration must run only once per deployment, not on every instance. Which TWO actions should a DevOps engineer take? (Select TWO.)",
+      "enunciado_es": "Una empresa corre una aplicación web en un entorno de Elastic Beanstalk con Application Load Balancer. Cada versión debe recibir primero el 10 % del tráfico de producción en instancias nuevas durante 15 minutos y revertirse sola si esas instancias no están sanas. Una migración de base de datos debe correr una sola vez por despliegue, no en cada instancia. ¿Qué DOS acciones debe tomar un ingeniero DevOps? (Elige DOS.)",
+      "opciones": {
+        "A": "Set the deployment policy to Immutable and set the health check grace period to 15 minutes",
+        "B": "Set the deployment policy to Traffic splitting with a 10 percent share and a 15 minute evaluation time",
+        "C": "Put the migration in the commands section of a configuration file in the .ebextensions folder",
+        "D": "Set the deployment policy to Rolling with additional batch and configure a batch size of 10 percent of the instances",
+        "E": "Put the migration in container_commands in .ebextensions and set leader_only to true"
+      },
+      "opciones_es": {
+        "A": "Poner la política de despliegue en Immutable y el periodo de gracia del health check en 15 minutos",
+        "B": "Poner la política de despliegue en Traffic splitting con un 10 % y 15 minutos de evaluación",
+        "C": "Poner la migración en la sección commands de un archivo de configuración en la carpeta .ebextensions",
+        "D": "Poner la política de despliegue en Rolling with additional batch con tandas del 10 % de las instancias",
+        "E": "Poner la migración en container_commands dentro de .ebextensions y marcar leader_only en true"
+      },
+      "correctas": ["B", "E"],
+      "palabra_decisiva": "10 percent of production traffic",
+      "explicacion": "🏠 Imagínalo: unas pocas familias prueban la casa gemela y una sola persona hace la mudanza del archivo.\n⚙️ Paso a paso:\n1. Si usas Traffic splitting → Beanstalk lanza instancias nuevas y les envía el porcentaje que pides.\n2. Si fallan los health checks en la evaluación → el tráfico vuelve a las viejas y las nuevas se terminan.\n3. Si la migración va en container_commands con leader_only → la ejecuta una sola instancia.\n4. Resultado → prueba con 10 % del tráfico y migración única.\n✅ Por eso gana: B y E: una da el porcentaje con reversión y la otra evita repetir la migración.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → tendrías instancias nuevas aparte → no cumple porque Immutable no envía un porcentaje elegido del tráfico durante una evaluación.",
+        "C": "Si eliges esto → cada instancia ejecutaría la migración → no cumple porque la sección commands corre en todas y no hay líder.",
+        "D": "Si eliges esto → cambiarías las instancias por tandas → no cumple porque no controla qué porcentaje del tráfico recibe la versión nueva."
+      },
+      "regla": "Porcentaje de tráfico en Beanstalk → traffic splitting; tarea única por despliegue → container_commands con leader_only.",
+      "fuente": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/customize-containers-ec2.html"
+    },
+    {
+      "id": "iac-plataforma-m5",
+      "dominio": "DOP-2",
+      "seleccion": 1,
+      "enunciado": "A platform team maintains an approved set of resources for application logging: a log bucket, its bucket policy and an encryption key. Application teams write their own CloudFormation templates in YAML. The platform team wants the teams to include this set as one versioned building block, with the resources belonging to each team's own stack rather than to a child stack, and without copying YAML between repositories. What should the platform team do?",
+      "enunciado_es": "Un equipo de plataforma mantiene un conjunto aprobado de recursos para registros: un bucket, su bucket policy y una llave de cifrado. Los equipos de aplicación escriben sus propias plantillas de CloudFormation en YAML. Plataforma quiere que incluyan ese conjunto como un solo bloque con versiones, con los recursos dentro del stack de cada equipo y no en un stack hijo, y sin copiar YAML entre repositorios. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Publish a nested stack template to a versioned S3 bucket and ask teams to reference its URL in their templates",
+        "B": "Create the resources in one shared stack and export their names so that teams import them with Fn::ImportValue",
+        "C": "Package the resources as a CloudFormation module and register its versions in the registry of each account",
+        "D": "Publish the template as an AWS Service Catalog product and ask each team to launch it before deploying"
+      },
+      "opciones_es": {
+        "A": "Publicar una plantilla de nested stack en un bucket S3 con versiones y pedir que la referencien por URL",
+        "B": "Crear los recursos en un stack compartido y exportar sus nombres para que se importen con Fn::ImportValue",
+        "C": "Empaquetar los recursos como módulo de CloudFormation y registrar sus versiones en el registro de cada cuenta",
+        "D": "Publicar la plantilla como producto de Service Catalog y pedir que cada equipo lo lance antes de desplegar la suya"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "rather than to a child stack",
+      "explicacion": "🏠 Imagínalo: un cuarto prefabricado del catálogo se monta dentro de la casa de cada equipo, no en un anexo.\n⚙️ Paso a paso:\n1. Si empaquetas los recursos como módulo → quedan versionados en el registro de CloudFormation.\n2. Si un equipo lo declara en su plantilla → sus recursos se crean dentro de su mismo stack.\n3. Resultado → un bloque aprobado, con versiones y sin copiar YAML.\n✅ Por eso gana: el módulo es la pieza reutilizable que se expande dentro del stack que la usa.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → los equipos reutilizarían el plano → no cumple porque un nested stack crea un stack hijo aparte.",
+        "B": "Si eliges esto → todos usarían los mismos recursos → no cumple porque pertenecen al stack compartido, no al de cada equipo.",
+        "D": "Si eliges esto → cada equipo lanzaría un producto aparte → no cumple porque no queda como bloque dentro de su plantilla."
+      },
+      "regla": "Bloque versionado cuyos recursos viven en el stack de quien lo usa → módulo de CloudFormation.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/modules.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "organizations",
+    "pregunta": "Ya sabes levantar planos en muchas cuentas. ¿Cómo abre el holding cuentas nuevas en serie, ya con su dotación?"
+  },
+  "reglas": [
+    "Algo que CloudFormation no cubre → custom resource que siempre responde SUCCESS o FAILED.",
+    "Reemplazar un grupo sin caída → UpdatePolicy rolling con señales; DeletionPolicy y UpdateReplacePolicy protegen datos.",
+    "Bloque reutilizable dentro del stack → módulo; rechazar recursos que incumplen → Hook.",
+    "Muchas cuentas → StackSets con orden de Regiones, concurrencia y tolerancia a fallos.",
+    "ROLLBACK_COMPLETE → borrar y recrear; UPDATE_ROLLBACK_FAILED → arreglar y continuar.",
+    "Porcentaje de tráfico en Beanstalk → traffic splitting; una sola vez por despliegue → leader_only."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-CloudFormation.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/template-custom-resources.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudformation-customresource.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/cfn-hup.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-updatepolicy.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-attribute-updatereplacepolicy.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/modules.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-concepts.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html",
+    "https://docs.aws.amazon.com/cdk/v2/guide/cdk-pipeline.html",
+    "https://docs.aws.amazon.com/cdk/v2/guide/aspects.html",
+    "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/platforms-linux-extend.hooks.html",
+    "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/using-features.rolling-version-deploy.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/view-stack-events.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stack-failure-options.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/troubleshooting.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-rollback-triggers.html"
+  ]
+}
