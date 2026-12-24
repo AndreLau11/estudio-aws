@@ -68,7 +68,7 @@ P0.perfiles = () => {
 // Marcas por perfil en P.rut (fechas AAAA-MM-DD; semanal guarda el lunes de la semana) y P.guia (fecha en que se abrio la guia).
 // La hora local se lee con EA.ahora() y el dia con EA.hoy() (asi se pueden simular en pruebas).
 const R = EA.Rutina = { HORA_NOCHE: 19, XP_NOCHE: 5, XP_SEMANAL: 20 };
-R.examenBase = () => { const P = EA.P; return P.ultimoExamen && EA.EX[P.ultimoExamen] ? P.ultimoExamen : (EA.exId && EA.EX[EA.exId] ? EA.exId : EA.ids[0]); };
+R.examenBase = () => { const P = EA.P, pe = EA.Extra.Plan.examen(); if (pe) return pe; return P.ultimoExamen && EA.EX[P.ultimoExamen] ? P.ultimoExamen : (EA.exId && EA.EX[EA.exId] ? EA.exId : EA.ids[0]); };
 // Examen con mas reglas #nocturno marcadas (si no hay ninguna, el base)
 R.cheatExamen = () => {
   let mejor = R.examenBase(), n0 = 0, total = 0;
@@ -161,11 +161,14 @@ R.html = e => {
   // aviso arriba de la rutina: mas de 30 pendientes en la noche (solo informa, no bloquea nada)
   let h = e.scs && e.cq.p + e.cq.r > EA.Cola.AVISO ? '<div class="aviso info" role="status" id="rut-pend">Tienes ' + (e.cq.p + e.cq.r) + ' pendientes en la noche: vacíalas antes de ver otra lección.</div>' : '';
   h += '<div class="card rutina" id="rutina"><div class="row sp" style="margin-top:0"><h3 style="margin:0">📋 Tu rutina de hoy</h3><button class="btn ghost sm" data-rut="guia">❓ Cómo estudiar</button></div>';
+  const plan = EA.Extra.Plan.partes(); // examen y fecha van en esta misma tarjeta
+  h += plan.cab;
   if (e.domingo && !e.semanalOk) h += '<div class="rut-aviso" role="status">📅 Hoy es domingo: toca tu repaso semanal.</div>';
   if (e.noche && !e.nocheOk) h += '<div class="rut-aviso" role="status">' + (e.scs ? '🌙 Es de noche: tu repaso nocturno tiene ' + pl(e.cn.p, 'pregunta', 'preguntas') + ' y ' + pl(e.cn.r, 'regla', 'reglas') + '.' : '🌙 Es de noche: 5 min de Cheat-sheet #nocturno y a dormir.') + '</div>';
   h += '<ul class="rut">';
-  h += fila(e.repasoOk, 'Repaso de hoy (' + e.venc + ')', e.venc ? 'Hazlo primero: son las preguntas que toca repasar hoy.' : 'Nada pendiente hoy.', b('repaso', 'Repasar', '', !e.venc));
-  h += fila(e.leccionOk, '1 lección (15-20 min)', e.scs ? 'Con su mini examen de 5 al final, de una vez y sin mirar notas. Lo que falles y las reglas de la lección entran solos a tu repaso nocturno.' : 'Con su mini examen de 5 al final, de una vez.', b('leccion', 'Ir al recorrido'));
+  h += fila(e.repasoOk, 'Repaso de hoy (' + e.venc + ')', e.venc ? (e.repasoOk ? 'Ya hiciste una tanda; te ' + (e.venc === 1 ? 'queda 1 pregunta' : 'quedan ' + e.venc + ' preguntas') + ' por si quieres terminar.' : 'Hazlo primero: son las preguntas que toca repasar hoy.') : 'Nada pendiente hoy.', b('repaso', 'Repasar', '', !e.venc));
+  h += plan.lec !== null ? plan.lec : fila(e.leccionOk, '1 lección (15-20 min)', e.scs ? 'Con su mini examen de 5 al final, de una vez y sin mirar notas. Lo que falles y las reglas de la lección entran solos a tu repaso nocturno.' : 'Con su mini examen de 5 al final, de una vez.', b('leccion', 'Ir al recorrido'));
+  h += plan.mas;
   if (e.scs) {
     // Noche: fila apagada antes de la hora; desde la hora, boton Empezar; queda ✅ sola al terminar la tanda (o si no hay nada en cola)
     const cn = e.cn, enCola = e.cq.p + e.cq.r;
@@ -310,14 +313,17 @@ P0.inicio = () => {
   if (EA.rachaEnRiesgo()) h += '<div class="streakwarn">🔥 Tu racha de ' + rv + ' dias se pierde hoy si no estudias algo. ' + (P.racha.congelador ? '(Tienes ❄️ un congelador por si falla un dia)' : '') + '</div>';
   if (EA.Repaso.relampagoPendiente()) h += '<div class="card" style="border-color:var(--gold)"><h3>⚡ Regreso relampago</h3><p>Llevas ' + EA.diasEntre(P.ultimaVisita, EA.hoy()) + ' dias sin entrar. Calienta con 3 preguntas que habias fallado.</p><div class="row"><button class="btn" id="rel">Empezar (2 min)</button></div></div>';
   const varios = EA.ids.length > 1;
-  h += '<div class="card"><div class="row sp" style="margin-top:0"><div><h3 style="margin:0">🔁 Repaso de hoy (' + vencTotal + ')</h3><div class="hint">' + (vencTotal ? 'Preguntas que toca repasar hoy' + (varios ? ': ' + EA.ids.map(id => esc(EA.EX[id].D.examen.codigo) + ' ' + venc[id]).join(' · ') : '') + '.' : 'Nada pendiente hoy. Lo que respondas hoy volvera mas adelante.') + '</div></div><div class="row" style="margin-top:0">' +
-    EA.ids.map(id => '<button class="btn" id="rep-' + id + '" data-rep="' + id + '"' + (venc[id] ? '' : ' disabled') + '>Repasar' + (varios ? ' ' + esc(EA.EX[id].D.examen.codigo) + ' (' + venc[id] + ')' : '') + '</button>').join('') + '</div></div></div>';
+  // Con pendientes en un solo examen basta la fila de la rutina; esta tarjeta sale cuando hay que elegir entre varios
+  const conV = EA.ids.filter(id => venc[id]);
+  if (conV.length > 1) h += '<div class="card"><div class="row sp" style="margin-top:0"><div><h3 style="margin:0">🔁 Repaso de hoy (' + vencTotal + ')</h3><div class="hint">' + (vencTotal ? 'Preguntas que toca repasar hoy' + (varios ? ': ' + conV.map(id => esc(EA.EX[id].D.examen.codigo) + ' ' + venc[id]).join(' · ') : '') + '.' : 'Nada pendiente hoy. Lo que respondas hoy volvera mas adelante.') + '</div></div><div class="row" style="margin-top:0">' +
+    conV.map(id => '<button class="btn" id="rep-' + id + '" data-rep="' + id + '"' + (venc[id] ? '' : ' disabled') + '>Repasar' + (varios ? ' ' + esc(EA.EX[id].D.examen.codigo) + ' (' + venc[id] + ')' : '') + '</button>').join('') + '</div></div></div>';
   h += examenesPorNivel(ex);
   h += '<div class="card"><h3>🎯 Meta del dia</h3><div class="hint">Elige cuanto quieres estudiar cada dia: <b>' + metaTxt(P.meta) + '</b>. Llevas ' + EA.metaProgreso().txt + '.</div>' + pillsMeta() + '</div>';
   h += '<div class="card"><h3>🏅 Insignias</h3>' + EA.INSIGNIAS.map(i => '<span class="badge' + (P.insignias[i.id] ? '' : ' off') + '" title="' + esc(i.d) + '">' + i.ico + ' ' + esc(i.n) + '</span>').join('') + '</div>';
   h += '<div class="row"><button class="btn ghost" id="datos">🙂 Perfil y datos</button><button class="btn ghost" id="cambiar">Cambiar de perfil</button></div>';
   main().innerHTML = h;
   R.wire(EA.$('#rutina'));
+  EA.Extra.Plan.wire();
   if (EA.$('#rel')) EA.$('#rel').onclick = () => EA.Repaso.relampago();
   EA.$$('[data-rep]').forEach(b => b.onclick = () => EA.Repaso.iniciar(10, b.dataset.rep));
   EA.$$('[data-ex]').forEach(b => b.onclick = () => { SND.tap(); EA.entrarExamen(b.dataset.ex); });
@@ -560,9 +566,10 @@ function tabStats(body) {
   }).join('');
   const tot = P.total;
   body.innerHTML = '<h2>Estadisticas</h2><div class="card"><h3>Por dominio</h3>' + doms + '<div class="key">Nota ponderada por el peso de cada dominio: <b>' + (pond == null ? 'sin datos todavia' : pond + ' %') + '</b></div><div class="hint">Cuenta el ultimo resultado de cada pregunta que ya viste.</div></div>' +
-    '<div class="card"><h3>Errores por tipo</h3>' + (totE ? tipos : '<div class="hint">Aun no has fallado ninguna con reconsolidacion.</div>') + '</div>' +
+    '<div class="card"><h3>Errores por tipo</h3>' + (totE ? tipos : '<div class="hint">Aun no has fallado ninguna con reconsolidacion.</div>') + '<div class="row"><button class="btn" id="flo"' + (tot.resp ? '' : ' disabled') + '>💪 Atacar mis puntos débiles (10)</button></div></div>' +
     '<div class="card"><h3>Semaforo por modulo</h3><div class="hint"><span class="sem g"></span>80 % o mas <span class="sem y"></span>60-79 % <span class="sem r"></span>menos de 60 %</div><table class="t">' + sem + '</table></div>' +
     '<div class="card"><h3>Totales</h3><div class="hint">Respuestas: <b>' + tot.resp + '</b> · aciertos: <b>' + tot.ok + '</b> (' + EA.pct(tot.ok, tot.resp) + ' %) · racha: <b>' + EA.rachaVisible() + '</b> dias · XP: <b>' + P.xp + '</b></div></div>';
+  EA.$('#flo').onclick = () => EA.Extra.Flojos.iniciar(null, () => { EA.ui.tab = 'est'; EA.ir('examen'); });
 }
 
 // ---------- 4. Perfil y datos ----------
@@ -598,6 +605,7 @@ P0.perfil = () => {
     '<div class="card"><h3>🏆 Tarjeta de progreso y ranking local</h3><p class="hint">Exporta tu tarjeta, pasasela a tus hermanos e importa las suyas. No necesita internet.</p><div class="row"><button class="btn" id="expT">Exportar mi tarjeta</button><button class="btn ghost" id="impTB">Importar tarjetas</button><input type="file" id="impT" accept=".json,application/json" multiple hidden></div>' +
     '<table class="t" style="margin-top:10px"><tr><th>#</th><th>Perfil</th><th>XP</th><th>Nivel</th>' + EA.ids.map(id => '<th>' + esc(id) + '</th>').join('') + '<th>Racha</th></tr>' +
     todas.map((c, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(c.emoji || '') + ' ' + esc(c.nombre) + (c.nombre === P.nombre ? ' (tu)' : '') + '<div class="hint small">' + esc(c.fecha || '') + '</div></td><td>' + (+c.xp || 0) + '</td><td>' + (+c.nivel || 0) + ' ' + esc(c.rango) + '</td>' + EA.ids.map(id => { const x = pctDe(c, id); return '<td>' + (x ? x.pct + ' %' + (x.listo ? ' 🎓' : '') : '—') + '</td>'; }).join('') + '<td>' + (+c.racha || 0) + '</td></tr>').join('') + '</table></div>' +
+    EA.Extra.htmlReportes() +
     '<div class="card"><h3>🎯 Meta del dia</h3>' + pillsMeta() + '</div>' +
     '<div class="card"><h3>🎨 Tema</h3><div class="pills">' + [['auto', 'Automatico'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([k, lb]) => '<button class="pill' + (EA.aj.tema === k ? ' on' : '') + '" data-tema="' + k + '">' + lb + '</button>').join('') + '</div></div>' +
     '<div class="card"><h3>🏅 Insignias</h3>' + EA.INSIGNIAS.map(i => '<span class="badge' + (P.insignias[i.id] ? '' : ' off') + '">' + i.ico + ' ' + esc(i.n) + (P.insignias[i.id] ? ' <span class="hint small">' + esc(P.insignias[i.id]) + '</span>' : '<span class="hint small"> · ' + esc(i.d) + '</span>') + '</span>').join('') + '</div>' +
@@ -605,6 +613,7 @@ P0.perfil = () => {
   EA.$('#bIni').onclick = () => EA.ir('inicio');
   EA.$('#cambiar').onclick = () => EA.ir('perfiles');
   ligarMeta(main(), () => EA.ir('perfil'));
+  EA.Extra.wireReportes(() => EA.ir('perfil'));
   EA.$$('[data-tema]').forEach(b => b.onclick = () => { EA.aj.tema = b.dataset.tema; EA.guardarAjustes(); EA.aplicarTema(); EA.ir('perfil'); });
   const msg = t => { EA.$('#msg').textContent = t; };
   EA.$('#exp').onclick = async () => {
