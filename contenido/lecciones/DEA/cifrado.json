@@ -1,0 +1,362 @@
+{
+  "modulo": "cifrado",
+  "examen": "DEA",
+  "orden": 18,
+  "titulo": "Cifrar, rotar y enmascarar datos",
+  "imagen": "Cerrajeria",
+  "dominios": ["DEA-4"],
+  "objetivo": "Proteger datos guardados, en viaje y a la vista: llaves entre cuentas, cifrado en Glue, Redshift y EMR, secretos y datos tachados.",
+  "tareas_guia": [
+    "Task 4.1 Crear y rotar credenciales de bases de datos con AWS Secrets Manager",
+    "Task 4.2 Guardar credenciales de aplicaciones y bases de datos",
+    "Task 4.3 Enmascarar y anonimizar datos, cifrar con AWS KMS, cifrar entre cuentas y cifrar en tránsito o antes del tránsito"
+  ],
+  "calentamiento": [
+    {
+      "id": "cifrado-c1",
+      "pregunta": "Vas a prestar cajas cerradas al edificio vecino. ¿Qué llave conviene?",
+      "opciones": {"A": "La que el cerrajero maneja solo y no deja compartir", "B": "Una llave tuya, donde anotas quién puede pedirla", "C": "Ninguna: dejas la caja abierta"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: en tu llave sí puedes anotar al vecino.\n✅ Respuesta: es una llave KMS administrada por el cliente."
+    },
+    {
+      "id": "cifrado-c2",
+      "pregunta": "Por cada una de un millón de cajas pequeñas vas a buscar al cerrajero. ¿Cómo ahorras viajes?",
+      "opciones": {"A": "Pides un candado maestro de pasillo que sirve un rato para muchas cajas", "B": "Dejas de usar candados", "C": "Contratas más mensajeros"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el pasillo guarda un candado intermedio y visitas menos al cerrajero.\n✅ Respuesta: en S3 se llama S3 Bucket Key."
+    },
+    {
+      "id": "cifrado-c3",
+      "pregunta": "Un empleado necesita ver una ficha, pero solo los últimos cuatro dígitos. ¿Qué haces?",
+      "opciones": {"A": "Rompes la ficha original", "B": "Le das la ficha completa y le pides que no mire", "C": "Le muestras una vista con lo demás tachado, sin cambiar la original"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: el tachado se pone al mostrar.\n✅ Respuesta: es enmascaramiento dinámico."
+    },
+    {
+      "id": "cifrado-c4",
+      "pregunta": "La clave de la base de datos está escrita en las instrucciones de la cuadrilla. ¿Dónde debería estar?",
+      "opciones": {"A": "En un papel pegado a la puerta", "B": "En una caja fuerte que además cambia la combinación sola", "C": "En el nombre de la cuadrilla"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la cuadrilla pide la combinación a la caja fuerte.\n✅ Respuesta: es AWS Secrets Manager con rotación."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cifrado-t1",
+      "titulo": "Repaso: quién maneja la llave",
+      "analogia": "🏠 Imagínalo: el cerrajero guarda las llaves maestras; tú decides si la lista de permisos es tuya o suya.",
+      "concepto": "⚙️ Paso a paso:\n1. Si solo quieres cifrado en reposo básico en S3 → SSE-S3, que viene por defecto.\n2. Si quieres controlar y auditar la llave → SSE-KMS con llave administrada por el cliente.\n3. Si usas SSE-KMS → quien lee necesita permiso en S3 y también sobre la llave.\n✅ En corto: control y auditoría → llave KMS tuya.",
+      "clave_examen": "Si el enunciado dice \"la empresa controla quién usa la llave\" → llave KMS administrada por el cliente.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html"
+    },
+    {
+      "id": "cifrado-t2",
+      "titulo": "Millones de objetos: S3 Bucket Keys",
+      "analogia": "🏠 Imagínalo: el pasillo tiene un candado intermedio, así no visitas al cerrajero por cada caja.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el lago tiene millones de objetos con SSE-KMS → cada uso puede llamar a KMS.\n2. Si activas S3 Bucket Key → S3 usa una llave intermedia por cubeta y llama mucho menos.\n3. Si ya había objetos → la opción vale para los nuevos; copias los viejos para aprovecharla.\n✅ En corto: menos llamadas a KMS, menos costo y menos límites, con tu misma llave.",
+      "clave_examen": "Si el enunciado dice \"costo alto de solicitudes KMS\" o \"KMS throttling\" con S3 → Bucket Key.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html"
+    },
+    {
+      "id": "cifrado-t3",
+      "titulo": "Cifrado entre cuentas",
+      "analogia": "🏠 Imagínalo: para que el vecino abra la caja, tu lista lo debe nombrar y su jefe debe autorizarlo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si otra cuenta debe leer datos cifrados → no uses la llave aws/s3, porque no se puede compartir.\n2. Si usas llave del cliente → su key policy permite al rol o cuenta externa.\n3. Si el rol es de la otra cuenta → su política IAM también permite usar esa llave.\n4. Si los objetos ya estaban con aws/s3 → los vuelves a cifrar con tu llave.\n✅ En corto: llave propia + key policy + IAM del consumidor.",
+      "clave_examen": "Si el enunciado dice \"otra cuenta\" y \"AWS managed key\" → cambiar a llave del cliente.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html"
+    },
+    {
+      "id": "cifrado-t4",
+      "titulo": "Cifrado en AWS Glue",
+      "analogia": "🏠 Imagínalo: la cuadrilla recibe la orden de poner candado a todo lo que produce y anota.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres cifrar lo que escribe un job → creas una security configuration de Glue.\n2. Si la asocias al job → cifra salida en S3, logs de CloudWatch y job bookmarks.\n3. Si quieres cifrar metadatos o contraseñas de conexiones → activas el cifrado del Data Catalog.\n✅ En corto: security configuration para lo que produce; catálogo cifrado para lo que describe.",
+      "clave_examen": "Si el enunciado dice \"cifrar salida, logs y bookmarks de Glue\" → security configuration.",
+      "fuente": "https://docs.aws.amazon.com/glue/latest/dg/encryption-security-configuration.html"
+    },
+    {
+      "id": "cifrado-t5",
+      "titulo": "Redshift en reposo y en tránsito",
+      "analogia": "🏠 Imagínalo: el almacén tiene candado en sus estantes y precinto en cada caja que viaja.",
+      "concepto": "⚙️ Paso a paso:\n1. Si cifras el clúster con AWS KMS → quedan protegidos los datos y sus snapshots.\n2. Si exiges conexiones cifradas → el parámetro require_ssl debe estar en true.\n3. Si el clúster es nuevo → desde enero de 2025 require_ssl viene activado por defecto.\n4. Si un grupo de parámetros tuyo lo pone en false → Redshift respeta tu valor.\n✅ En corto: KMS para el reposo y require_ssl para el viaje.",
+      "clave_examen": "Si el enunciado dice \"rechazar conexiones sin cifrar\" → require_ssl = true.",
+      "fuente": "https://docs.aws.amazon.com/redshift/latest/mgmt/behavior-changes.html"
+    },
+    {
+      "id": "cifrado-t6",
+      "titulo": "Cifrado en Amazon EMR",
+      "analogia": "🏠 Imagínalo: antes de abrir la obra entregas un instructivo de candados y precintos para todos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el clúster procesa datos sensibles → creas una security configuration de EMR.\n2. Si activas cifrado en reposo → cubre datos en S3 (EMRFS) y discos locales.\n3. Si activas cifrado en tránsito → das certificados TLS para el tráfico entre nodos y servicios.\n4. Si tienes varios clústeres → reutilizas la misma security configuration.\n✅ En corto: una security configuration define reposo y tránsito.",
+      "clave_examen": "Si el enunciado dice \"cifrar entre nodos del clúster Spark\" → security configuration de EMR con tránsito.",
+      "fuente": "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-data-encryption-options.html"
+    },
+    {
+      "id": "cifrado-t7",
+      "titulo": "Antes del viaje y durante el viaje",
+      "analogia": "🏠 Imagínalo: puedes cerrar la caja en tu taller antes de entregarla, o confiar en el precinto del camino.",
+      "concepto": "⚙️ Paso a paso:\n1. Si basta proteger el camino → usas TLS (HTTPS, conexiones SSL).\n2. Si S3 debe rechazar HTTP → bucket policy que niega cuando aws:SecureTransport es false.\n3. Si el dato debe salir ya cifrado → cifrado del lado del cliente con la AWS Encryption SDK y KMS.\n✅ En corto: TLS protege el viaje; cifrar en el cliente protege desde antes.",
+      "clave_examen": "Si el enunciado dice \"cifrado antes de enviar\" o \"AWS nunca ve el texto\" → cifrado del lado del cliente.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html"
+    },
+    {
+      "id": "cifrado-t8",
+      "titulo": "Credenciales de bases de datos",
+      "analogia": "🏠 Imagínalo: la cuadrilla pide la combinación a la caja fuerte en vez de llevarla escrita.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un job usa usuario y contraseña → guardas el secreto en Secrets Manager con rotación.\n2. Si lo usa una conexión de Glue → la conexión apunta al secreto y el rol recibe permiso para leerlo.\n3. Si el rol solo tiene AWSGlueServiceRole → no basta, porque no incluye permisos de Secrets Manager.\n4. Si usuarios de IAM o federados entran a Redshift → credenciales temporales en vez de contraseñas.\n✅ En corto: secreto rotado o credencial temporal, nunca texto plano.",
+      "clave_examen": "Si el enunciado dice \"rotar sin editar los jobs\" → Secrets Manager referenciado por la conexión.",
+      "fuente": "https://docs.aws.amazon.com/glue/latest/dg/connection-properties-secrets-manager.html"
+    },
+    {
+      "id": "cifrado-t9",
+      "titulo": "Enmascarar, seudonimizar y anonimizar",
+      "analogia": "🏠 Imagínalo: puedes tachar una copia, cambiar nombres por códigos, o borrar para siempre lo que identifica.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el original se conserva y solo se oculta al mostrar → enmascaramiento.\n2. Si cambias el dato por un código o hash constante → seudonimización, que aún permite unir tablas.\n3. Si eliminas o agregas para que nadie sea identificable → anonimización.\n4. Si los valores posibles son pocos → un hash se puede adivinar; no lo trates como anónimo.\n✅ En corto: tachar oculta, el código relaciona y anonimizar no tiene vuelta.",
+      "clave_examen": "Si el enunciado dice \"irreversible pero que permita unir\" → hash; si dice \"que nadie pueda identificar\" → anonimizar.",
+      "fuente": "https://docs.aws.amazon.com/redshift/latest/dg/t_ddm.html"
+    },
+    {
+      "id": "cifrado-t10",
+      "titulo": "Enmascaramiento dinámico en Redshift",
+      "analogia": "🏠 Imagínalo: el jefe de turno muestra la misma ficha con tachas distintas según quién la pida.",
+      "concepto": "⚙️ Paso a paso:\n1. Si unos ven todo y otros solo una parte → creas masking policies.\n2. Si las adjuntas a la columna y a un rol → Redshift tacha al responder la consulta.\n3. Si el dato guardado no cambia → no hay copias ni consultas reescritas.\n4. Si prefieres ocultar la columna entera → permisos por columna, que no muestran una versión tachada.\n✅ En corto: tachado al consultar, según el rol.",
+      "clave_examen": "Si el enunciado dice \"mismo tabla, vistas distintas por rol, sin copias\" → dynamic data masking.",
+      "fuente": "https://docs.aws.amazon.com/redshift/latest/dg/t_ddm.html"
+    },
+    {
+      "id": "cifrado-t11",
+      "titulo": "Tachar dentro del pipeline con Glue",
+      "analogia": "🏠 Imagínalo: en la cinta de reempaque un operario detecta y tacha los datos personales antes de guardar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si hay PII (datos personales) antes de la zona curada → usas la transformación Detect Sensitive Data.\n2. Si eliges la acción → puedes ocultar todo o parte, o aplicar hash SHA-256.\n3. Si Amazon Macie halla PII en S3 → informa, pero no transforma el archivo.\n✅ En corto: Glue transforma en la cinta; Macie descubre y avisa.",
+      "clave_examen": "Si el enunciado dice \"detectar y ocultar PII en el ETL con poco código\" → Detect Sensitive Data de Glue.",
+      "fuente": "https://docs.aws.amazon.com/glue/latest/dg/detect-PII.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cifrado-p1",
+      "despues_de": "cifrado-t2",
+      "pregunta_libre": "Activaste Bucket Key y los objetos antiguos siguen generando llamadas a KMS. ¿Por qué?",
+      "respuesta": "El candado de pasillo solo se puso a las cajas nuevas. Debes copiar los objetos existentes para que usen la Bucket Key.",
+      "nucleo": "Solo aplica a objetos nuevos; copiar los viejos"
+    },
+    {
+      "id": "cifrado-p2",
+      "despues_de": "cifrado-t3",
+      "pregunta_libre": "Otra cuenta recibe AccessDenied al leer tus objetos cifrados con aws/s3. ¿Qué cambias?",
+      "respuesta": "Esa llave la maneja el cerrajero y no la puedes prestar. Cambias a una llave tuya, la compartes en la key policy y el vecino la permite en IAM.",
+      "nucleo": "Llave del cliente, key policy e IAM del consumidor"
+    },
+    {
+      "id": "cifrado-p3",
+      "despues_de": "cifrado-t8",
+      "pregunta_libre": "Tu job de Glue no puede leer el secreto, aunque su rol tiene AWSGlueServiceRole. ¿Qué falta?",
+      "respuesta": "El gafete base no abre la caja fuerte. Falta permiso para leer ese secreto y, si el job está en VPC, un camino a Secrets Manager.",
+      "nucleo": "Permiso sobre el secreto y ruta a Secrets Manager"
+    },
+    {
+      "id": "cifrado-p4",
+      "despues_de": "cifrado-t10",
+      "pregunta_libre": "Soporte debe ver solo los últimos cuatro dígitos y fraude el número completo. ¿Creas dos tablas?",
+      "respuesta": "No hace falta copiar fichas: el jefe de turno tacha al mostrar. Usas masking policies por rol sobre la misma columna.",
+      "nucleo": "Una tabla con masking policies por rol"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Enmascaramiento dinámico",
+      "b": "Transformación en Glue",
+      "a_es": "Tachar al mostrar, sin tocar la ficha guardada",
+      "b_es": "Tachar en la cinta, antes de guardar la copia",
+      "como_distinguir": "Si unos deben seguir viendo el original → enmascaramiento dinámico; si el dato no debe llegar legible al destino → transformación en Glue."
+    },
+    {
+      "a": "Seudonimización",
+      "b": "Anonimización",
+      "a_es": "Cambiar el nombre por un código constante",
+      "b_es": "Quitar para siempre lo que identifica",
+      "como_distinguir": "Si pide relacionar registros de la misma persona → seudonimización; si pide que nadie sea identificable → anonimización."
+    },
+    {
+      "a": "Secrets Manager",
+      "b": "Parameter Store SecureString",
+      "a_es": "Caja fuerte que cambia sola la combinación",
+      "b_es": "Cajón con llave sin cambio automático",
+      "como_distinguir": "Si pide rotación automática de la contraseña → Secrets Manager; si pide guardar configuración cifrada barata → SecureString."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cifrado-m1",
+      "dominio": "DEA-4",
+      "seleccion": 2,
+      "enunciado": "A data engineer in account B runs an AWS Glue job that reads objects from an Amazon S3 bucket in account A. The objects are encrypted with SSE-KMS by using the AWS managed key aws/s3. The bucket policy already allows the job role, but reads fail with AccessDenied. Which TWO actions fix the problem? (Select TWO.)",
+      "enunciado_es": "Una ingeniera de la cuenta B ejecuta un job de Glue que lee una cubeta de la cuenta A. Los objetos usan SSE-KMS con la llave aws/s3. La bucket policy ya permite el rol del job, pero la lectura da AccessDenied. ¿Qué DOS acciones lo resuelven? (Elige DOS.)",
+      "opciones": {
+        "A": "Edit the key policy of the aws/s3 key in account A so that it allows the job role of account B",
+        "B": "Re-encrypt the objects with a customer managed KMS key in account A whose key policy allows the job role",
+        "C": "Turn on S3 Bucket Keys for the bucket so that account B no longer needs permission on any KMS key to read",
+        "D": "Use a KMS key from account B in the job's security configuration",
+        "E": "Allow kms:Decrypt on the customer managed key of account A in the job role's IAM policy"
+      },
+      "opciones_es": {
+        "A": "Editar la key policy de aws/s3 en la cuenta A para que permita el rol del job de la cuenta B",
+        "B": "Volver a cifrar los objetos con una llave KMS del cliente de la cuenta A cuya key policy permita el rol",
+        "C": "Activar S3 Bucket Keys para que la cuenta B ya no necesite permiso sobre ninguna llave KMS para leer",
+        "D": "Usar una llave KMS de la cuenta B en la security configuration del job",
+        "E": "Permitir kms:Decrypt sobre la llave del cliente de la cuenta A en la política IAM del rol del job"
+      },
+      "correctas": ["B", "E"],
+      "palabra_decisiva": "account B; AWS managed key aws/s3",
+      "explicacion": "🏠 Imagínalo: la llave del cerrajero no se puede prestar; necesitas una tuya donde anotar al vecino.\n⚙️ Paso a paso:\n1. Si el cifrado usa aws/s3 → otra cuenta no puede usar esa llave.\n2. Si cifras con una llave del cliente que permite el rol → la cuenta A abre la puerta.\n3. Si el rol de B permite kms:Decrypt → su propia cuenta también autoriza.\n4. Resultado → el job descifra y lee.\n✅ Por eso gana: B y E son los dos permisos de la llave compartida.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → intentarías compartir la llave existente → no cumple porque la key policy de una llave administrada por AWS no se edita.",
+        "C": "Si eliges esto → bajarías llamadas a KMS → no cumple porque Bucket Key no quita la necesidad de permisos ni cambia la llave.",
+        "D": "Si eliges esto → cifrarías lo que el job escribe → no cumple porque no permite descifrar los objetos de la cuenta A."
+      },
+      "regla": "Leer SSE-KMS desde otra cuenta → llave del cliente, permitida en la key policy y en IAM.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html"
+    },
+    {
+      "id": "cifrado-m2",
+      "dominio": "DEA-4",
+      "seleccion": 1,
+      "enunciado": "Analysts and fraud investigators query the same Amazon Redshift table that contains credit card numbers. Analysts must see only the last four digits, and investigators must see the full value. Existing dashboards must keep using the same table name, and the company does not want extra copies of the data. Which solution meets these requirements with the LEAST effort?",
+      "enunciado_es": "Analistas e investigadores de fraude consultan la misma tabla de Redshift con números de tarjeta. Los analistas ven solo los últimos cuatro dígitos; fraude ve todo. Los tableros deben seguir usando el mismo nombre de tabla y no quieren copias. ¿Qué solución cumple con MENOR esfuerzo?",
+      "opciones": {
+        "A": "Revoke SELECT on the card column from analysts by using column-level access control in Amazon Redshift",
+        "B": "Run UNLOAD every night to write a masked copy of the table and load it into a second table",
+        "C": "Attach a dynamic data masking policy to the card column and apply it to the analyst role",
+        "D": "Create a masked view with a new name and grant only that view to the analysts group"
+      },
+      "opciones_es": {
+        "A": "Quitar el SELECT sobre la columna a los analistas con control de acceso por columna en Redshift",
+        "B": "Ejecutar UNLOAD cada noche para generar una copia tachada y cargarla en una segunda tabla",
+        "C": "Adjuntar una política de enmascaramiento dinámico a la columna y aplicarla al rol de analistas",
+        "D": "Crear una vista tachada con otro nombre y dar acceso solo a esa vista a los analistas"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "only the last four digits; same table name; no extra copies",
+      "explicacion": "🏠 Imagínalo: el jefe de turno muestra la misma ficha tachada o completa según quién la pida.\n⚙️ Paso a paso:\n1. Si la política se adjunta a la columna → Redshift tacha al consultar (dynamic data masking).\n2. Si se aplica al rol de analistas → ellos ven solo cuatro dígitos.\n3. Si el dato guardado no cambia → los investigadores ven el valor completo y no hay copias.\n4. Resultado → los tableros siguen igual.\n✅ Por eso gana: C tacha por rol sobre la misma tabla.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → los analistas no verían la columna → no cumple porque deben ver los últimos cuatro dígitos.",
+        "B": "Si eliges esto → mantendrías una segunda tabla → no cumple porque piden no hacer copias y añade trabajo nocturno.",
+        "D": "Si eliges esto → los analistas usarían otro objeto → no cumple porque los tableros deben seguir con el mismo nombre."
+      },
+      "regla": "Misma tabla, distinta vista por rol, sin copias → dynamic data masking.",
+      "fuente": "https://docs.aws.amazon.com/redshift/latest/dg/t_ddm.html"
+    },
+    {
+      "id": "cifrado-m3",
+      "dominio": "DEA-4",
+      "seleccion": 1,
+      "enunciado": "A company builds a curated data zone with AWS Glue. Before records reach the curated zone, email addresses and national ID numbers must be replaced with values that nobody can turn back with a key. The same original value must still produce the same output so that analysts can join datasets. The team wants to write as little custom code as possible. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa construye su zona curada con Glue. Antes de llegar ahí, correos y números de identidad deben reemplazarse por valores que nadie pueda revertir con una llave. El mismo valor debe producir la misma salida para unir datasets. Quieren poco código. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Use the Detect Sensitive Data transform in the Glue job and apply a SHA-256 cryptographic hash",
+        "B": "Run an Amazon Macie sensitive data discovery job and let it rewrite the fields that it finds",
+        "C": "Turn on SSE-KMS for the curated bucket and allow only the ETL role to use the KMS key",
+        "D": "Use the Detect Sensitive Data transform in the Glue job and replace every match with a fixed text"
+      },
+      "opciones_es": {
+        "A": "Usar la transformación Detect Sensitive Data en el job de Glue y aplicar un hash criptográfico SHA-256",
+        "B": "Ejecutar un job de descubrimiento de Amazon Macie para que reescriba los campos que encuentre",
+        "C": "Activar SSE-KMS en la cubeta curada y permitir usar la llave solo al rol del ETL",
+        "D": "Usar Detect Sensitive Data en el job de Glue y reemplazar cada hallazgo por un texto fijo"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "same value, same output; little custom code",
+      "explicacion": "🏠 Imagínalo: en la cinta, un operario cambia cada dato por un sello que siempre sale igual.\n⚙️ Paso a paso:\n1. Si el job usa Detect Sensitive Data → encuentra correos e identificaciones sin que programes la búsqueda.\n2. Si aplica hash SHA-256 → no hay llave que devuelva el original.\n3. Si el valor de entrada es igual → el hash sale igual y permite unir.\n4. Resultado → datos ocultos y todavía relacionables.\n✅ Por eso gana: A oculta y conserva la unión con poco código.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → sabrías dónde hay datos personales → no cumple porque Macie descubre y avisa, pero no reescribe archivos.",
+        "C": "Si eliges esto → los datos quedarían cifrados en disco → no cumple porque quien lee la zona curada ve los valores reales.",
+        "D": "Si eliges esto → todos los valores quedarían iguales → no cumple porque ya no podrías unir registros de la misma persona."
+      },
+      "regla": "Ocultar PII en el ETL y aun así poder unir → Detect Sensitive Data con hash.",
+      "fuente": "https://docs.aws.amazon.com/glue/latest/dg/detect-PII.html"
+    },
+    {
+      "id": "cifrado-m4",
+      "dominio": "DEA-4",
+      "seleccion": 1,
+      "enunciado": "Several AWS Glue jobs connect to an Amazon Aurora database. The database password is stored today as a plaintext job parameter in each job. The security team now requires encrypted storage, automatic rotation every 30 days, and no job edits after each rotation. Which solution meets these requirements with the LEAST operational effort?",
+      "enunciado_es": "Varios jobs de Glue se conectan a una base Aurora. La contraseña está hoy en texto plano como parámetro de cada job. Seguridad exige almacenamiento cifrado, rotación automática cada 30 días y no editar jobs tras cada rotación. ¿Qué solución cumple con el MENOR esfuerzo?",
+      "opciones": {
+        "A": "Keep the password in a job parameter and encrypt the parameter value with an AWS KMS key in the script",
+        "B": "Store the password in Parameter Store as a SecureString and edit each job when the password changes",
+        "C": "Encrypt connection passwords in the Glue Data Catalog and change the password in the database by hand monthly",
+        "D": "Store the credentials in Secrets Manager with automatic rotation and point the Glue connection to the secret"
+      },
+      "opciones_es": {
+        "A": "Mantener la contraseña como parámetro y cifrar su valor con una llave KMS dentro del script",
+        "B": "Guardar la contraseña en Parameter Store como SecureString y editar cada job cuando cambie",
+        "C": "Cifrar las contraseñas de conexión en el Data Catalog y cambiar a mano la contraseña en la base de datos cada mes",
+        "D": "Guardar las credenciales en Secrets Manager con rotación automática y apuntar la conexión de Glue al secreto"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "automatic rotation; no job edits",
+      "explicacion": "🏠 Imagínalo: la cuadrilla pregunta la combinación a la caja fuerte, que la cambia sola.\n⚙️ Paso a paso:\n1. Si el secreto vive en Secrets Manager → queda cifrado y rota solo.\n2. Si la conexión de Glue apunta al secreto → lee el valor vigente al ejecutar.\n3. Si el rol tiene permiso de leerlo → no hay contraseñas en los jobs.\n4. Resultado → rotación cada 30 días sin editar nada.\n✅ Por eso gana: D es la única que rota sola sin tocar los jobs.",
+      "distractores": {
+        "A": "Si eliges esto → ocultarías el texto plano → no cumple porque nadie rota la contraseña y cada cambio obliga a editar.",
+        "B": "⚠️ Trampa: Si eliges esto → la guardarías cifrada → no cumple porque SecureString no rota sola y piden no editar jobs.",
+        "C": "Si eliges esto → cifrarías lo guardado en el catálogo → no cumple porque la rotación sigue siendo manual."
+      },
+      "regla": "Contraseña de base en Glue que rota sola → Secrets Manager referenciado por la conexión.",
+      "fuente": "https://docs.aws.amazon.com/glue/latest/dg/connection-properties-secrets-manager.html"
+    },
+    {
+      "id": "cifrado-m5",
+      "dominio": "DEA-4",
+      "seleccion": 1,
+      "enunciado": "A data lake queried by Amazon Athena and AWS Glue stores millions of small objects encrypted with SSE-KMS under a customer managed key. KMS request charges have grown sharply, and queries sometimes fail because of KMS throttling. Auditors require that the data stays encrypted with the company's own key. What should the data engineer do?",
+      "enunciado_es": "Un lago de datos consultado con Athena y Glue guarda millones de objetos pequeños con SSE-KMS y una llave del cliente. Los cargos de KMS crecieron y a veces las consultas fallan por throttling. Los auditores exigen seguir cifrando con la llave propia. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Change the bucket default encryption to SSE-S3 so that Amazon S3 stops calling AWS KMS",
+        "B": "Turn on an S3 Bucket Key for SSE-KMS and copy the existing objects so that they use it",
+        "C": "Ask for a higher AWS KMS request quota and keep the current encryption settings on the bucket",
+        "D": "Encrypt every object on the client side with one data key that is stored in the Glue job"
+      },
+      "opciones_es": {
+        "A": "Cambiar el cifrado por defecto de la cubeta a SSE-S3 para que S3 deje de llamar a KMS",
+        "B": "Activar S3 Bucket Key para SSE-KMS y copiar los objetos existentes para que la usen",
+        "C": "Pedir una cuota mayor de solicitudes de KMS y mantener la configuración de cifrado actual",
+        "D": "Cifrar cada objeto en el cliente con una sola llave de datos guardada en el job de Glue"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "KMS charges and throttling; company's own key",
+      "explicacion": "🏠 Imagínalo: el pasillo usa un candado intermedio y casi no visita al cerrajero.\n⚙️ Paso a paso:\n1. Si activas la Bucket Key → S3 llama a KMS muchas menos veces.\n2. Si copias los objetos existentes → también quedan bajo ese esquema.\n3. Si la llave sigue siendo la del cliente → se cumple la auditoría.\n4. Resultado → bajan el costo y los límites de KMS.\n✅ Por eso gana: B reduce las llamadas sin cambiar de llave.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → dejarías de pagar KMS → no cumple porque SSE-S3 no usa la llave de la empresa.",
+        "C": "Si eliges esto → habría menos fallos por límite → no cumple porque los cargos siguen iguales o crecen.",
+        "D": "Si eliges esto → repartirías una llave fija en el código → no cumple porque es insegura y obliga a reescribir los consumidores."
+      },
+      "regla": "Millones de objetos con SSE-KMS y costo de KMS → S3 Bucket Key.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cumplimiento-auditoria",
+    "pregunta": "Las cajas ya tienen candado y tachas. ¿Cómo demuestras después quién las tocó, dónde hay datos personales y que nada salió de la ciudad permitida?"
+  },
+  "reglas": [
+    "Otra cuenta lee datos cifrados → llave del cliente, key policy e IAM.",
+    "Costo o límites de KMS en S3 → S3 Bucket Key.",
+    "Rotación sin editar jobs → Secrets Manager referenciado.",
+    "Vista distinta por rol sin copias → dynamic data masking.",
+    "PII tachada dentro del ETL → Detect Sensitive Data de Glue.",
+    "Redshift sin conexiones en claro → require_ssl en true."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+    "https://docs.aws.amazon.com/glue/latest/dg/encryption-security-configuration.html",
+    "https://docs.aws.amazon.com/redshift/latest/mgmt/connecting-ssl-support.html",
+    "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-data-encryption-options.html",
+    "https://docs.aws.amazon.com/glue/latest/dg/connection-properties-secrets-manager.html",
+    "https://docs.aws.amazon.com/redshift/latest/dg/t_ddm.html",
+    "https://docs.aws.amazon.com/glue/latest/dg/detect-PII.html",
+    "https://docs.aws.amazon.com/redshift/latest/mgmt/behavior-changes.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html"
+  ]
+}

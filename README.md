@@ -16,6 +16,7 @@ HTML + CSS + JavaScript sin dependencias ni CDNs. Funciona abriendo el archivo d
 | CloudOps Engineer – Associate | SOA-C03 | 23 | Activo (banco de práctica y medición en frío pendientes) |
 | Solutions Architect – Professional | SAP-C03 | 31 | Activo (banco de práctica y medición en frío pendientes) |
 | DevOps Engineer – Professional | DOP-C02 | 19 | Activo (banco de práctica y medición en frío pendientes) |
+| Data Engineer – Associate | DEA-C01 | 19 | Activo (banco de práctica y medición en frío pendientes) |
 
 ## Cómo usarla
 

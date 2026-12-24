@@ -1,0 +1,400 @@
+{
+  "modulo": "analitica",
+  "examen": "DEA",
+  "orden": 6,
+  "titulo": "Datos en movimiento: Kinesis, Firehose, MSK y Flink",
+  "imagen": "Planta procesadora con cinta transportadora",
+  "dominios": [
+    "DEA-1",
+    "DEA-3"
+  ],
+  "objetivo": "Traer datos que no paran de llegar y elegir la cinta correcta: cuánto aguanta, quién la lee, si se puede rebobinar y cómo saber que alguien se quedó atrás.",
+  "tareas_guia": [
+    "Task 1.1 Ingesta: leer de fuentes en streaming, limitar y superar cuotas, fan-in y fan-out, repetibilidad de la ingesta y procesamiento con y sin estado",
+    "Task 2.1 Elegir Kinesis Data Streams o Amazon MSK según costo y rendimiento",
+    "Task 3.1 Procesar datos en vivo con servicios administrados"
+  ],
+  "calentamiento": [
+    {
+      "id": "analitica-c1",
+      "pregunta": "En la planta, la cinta lleva piezas sin parar y tres operarios quieren revisar la misma pieza. ¿Qué cinta te sirve?",
+      "opciones": {
+        "A": "Una que entrega cada pieza a uno solo y la borra",
+        "B": "Una que guarda las piezas y deja que varios las lean",
+        "C": "Un camión que pasa una vez por semana"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: la cinta guarda las piezas y cada operario las recorre a su ritmo.\n✅ Respuesta: en AWS es Kinesis Data Streams (o Amazon MSK)."
+    },
+    {
+      "id": "analitica-c2",
+      "pregunta": "Casi todas las piezas llevan la misma etiqueta y caen en el mismo carril. ¿Qué arregla el atasco?",
+      "opciones": {
+        "A": "Usar etiquetas más variadas",
+        "B": "Guardar las piezas más días",
+        "C": "Cambiar el color de la cinta"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: la etiqueta decide el carril de cada pieza.\n✅ Respuesta: esa etiqueta es la partition key; con pocas etiquetas distintas aparece un hot shard."
+    },
+    {
+      "id": "analitica-c3",
+      "pregunta": "Solo quieres que las piezas acaben en la bodega, sin contratar operarios. ¿Qué pides?",
+      "opciones": {
+        "A": "Una cuadrilla grande",
+        "B": "Un guardia en la puerta",
+        "C": "Una cinta que descargue sola en la bodega"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: al final de la cinta hay una tolva que vacía las cajas en la bodega.\n✅ Respuesta: es Amazon Data Firehose."
+    },
+    {
+      "id": "analitica-c4",
+      "pregunta": "El sistema de reglas tenía un error desde ayer y quieres revisar de nuevo las piezas. ¿Qué necesitas?",
+      "opciones": {
+        "A": "Que la cinta conserve las piezas y se pueda rebobinar",
+        "B": "Que la cinta sea más ancha",
+        "C": "Que las piezas se borren al leerse"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: solo puedes rebobinar lo que la cinta todavía guarda.\n✅ Respuesta: es la retención y el replay (volver a leer) del stream."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "analitica-t1",
+      "titulo": "Repaso: la cinta y sus cuatro herramientas",
+      "analogia": "🏠 Imagínalo: la planta tiene una cinta con carriles, una tolva que descarga sola, una cinta de otra marca y operarios que miran las piezas al pasar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si necesitas que varios lean los datos y puedas releerlos → Kinesis Data Streams (la cinta).\n2. Si solo quieres entregar los datos a la bodega sin escribir consumidores → Amazon Data Firehose (la tolva).\n3. Si tu equipo ya usa Apache Kafka → Amazon MSK, la cinta de otra marca administrada por AWS.\n4. Si hay que calcular mientras las piezas pasan → Amazon Managed Service for Apache Flink (los operarios).\n✅ En corto: transportar, entregar, hablar Kafka o calcular en vivo: cada necesidad tiene su pieza.",
+      "clave_examen": "Si el enunciado dice \"sin administrar consumidores\" → Firehose; si dice \"Apache Kafka\" → MSK.",
+      "fuente": "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html"
+    },
+    {
+      "id": "analitica-t2",
+      "titulo": "Carriles: cuánto aguanta cada shard y los dos modos",
+      "analogia": "🏠 Imagínalo: cada carril (shard) acepta una cantidad fija de piezas por segundo. Puedes poner tú los carriles o dejar que la planta los abra y cierre sola.",
+      "concepto": "⚙️ Paso a paso:\n1. Si escribes en un shard → caben hasta 1 MB/s o 1.000 registros por segundo.\n2. Si lees de un shard sin lectura dedicada → caben hasta 2 MB/s, repartidos entre todos los que leen.\n3. Si el tráfico es desconocido o irregular → modo on-demand (la planta ajusta los carriles).\n4. Si el tráfico es estable y lo conoces → modo aprovisionado y cambias shards con UpdateShardCount.\n5. Si un registro pasa de 1 MB → puedes subir el tope por registro hasta 10 MiB para envíos ocasionales.\n✅ En corto: calcula carriles con 1 MB/s de entrada y 2 MB/s de salida por shard.",
+      "clave_examen": "Si el enunciado dice \"tráfico impredecible, sin planear capacidad\" → modo on-demand.",
+      "fuente": "https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html"
+    },
+    {
+      "id": "analitica-t3",
+      "titulo": "Partition key, orden y carril saturado",
+      "analogia": "🏠 Imagínalo: cada pieza lleva una etiqueta que decide su carril. Las piezas con la misma etiqueta van al mismo carril y salen en orden.",
+      "concepto": "⚙️ Paso a paso:\n1. Si necesitas orden por cliente → usas el ID del cliente como partition key.\n2. Si casi todo lleva la misma etiqueta → un shard se satura (hot shard) y los demás van vacíos.\n3. Si agregas shards sin cambiar esa clave → la etiqueta repetida sigue cayendo en un solo carril.\n4. Si no necesitas orden → una clave aleatoria reparte mejor la carga.\n✅ En corto: muchas claves distintas reparten; la misma clave mantiene el orden.",
+      "clave_examen": "Si el enunciado dice \"throttling aunque el stream tiene capacidad de sobra\" → revisar la partition key (hot shard).",
+      "fuente": "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html"
+    },
+    {
+      "id": "analitica-t4",
+      "titulo": "Cuando el productor recibe un \"frena\"",
+      "analogia": "🏠 Imagínalo: la cinta levanta una bandera cuando un carril ya no admite más piezas. El que las pone debe esperar y volver a intentar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ves ProvisionedThroughputExceededException → reintentas esperando cada vez más (exponential backoff).\n2. Si envías miles de registros diminutos → la KPL (librería del productor) los agrupa en pocos envíos grandes.\n3. Si usas PutRecords y unas piezas fallan → reenvías solo las que fallaron.\n4. Si todos los shards están al tope de forma constante → agregas shards o pasas a on-demand.\n✅ En corto: primero reintenta con paciencia, después agrupa, y si falta sitio, más carriles.",
+      "clave_examen": "Si el enunciado dice \"el productor recibe errores de throughput en picos cortos\" → reintentos con backoff exponencial.",
+      "fuente": "https://docs.aws.amazon.com/streams/latest/dev/developing-producers-with-kpl.html"
+    },
+    {
+      "id": "analitica-t5",
+      "titulo": "Fan-in y fan-out",
+      "analogia": "🏠 Imagínalo: varias cintas pequeñas pueden vaciar en una grande (fan-in). Una cinta puede tener muchos operarios mirándola a la vez (fan-out).",
+      "concepto": "⚙️ Paso a paso:\n1. Si muchos productores envían a un mismo stream → es fan-in; la partition key reparte los carriles.\n2. Si varias aplicaciones leen el mismo stream → comparten 2 MB/s por shard y cinco lecturas por segundo.\n3. Si se quedan atrás o necesitan poca demora → registras cada una con enhanced fan-out: 2 MB/s propios por shard.\n4. Si necesitas más de 20 consumidores registrados → existe el modo On-demand Advantage, con hasta 50.\n✅ En corto: enhanced fan-out es un carril de lectura propio para cada operario.",
+      "clave_examen": "Si el enunciado dice \"varios consumidores, poca latencia, sin competir\" → enhanced fan-out.",
+      "fuente": "https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html"
+    },
+    {
+      "id": "analitica-t6",
+      "titulo": "Replay: rebobinar la cinta",
+      "analogia": "🏠 Imagínalo: la cinta conserva las piezas un tiempo. Mientras estén ahí, puedes rebobinar y revisarlas otra vez.",
+      "concepto": "⚙️ Paso a paso:\n1. Si no cambias nada → Kinesis guarda 24 horas; puedes subirlo hasta 365 días.\n2. Si descubres un error en tu cálculo → vuelves a leer desde un momento o desde el inicio del stream.\n3. Si usas Amazon Data Firehose → no hay rebobinado; para releer guardas una copia cruda en S3.\n4. Si usas una cola SQS → el mensaje procesado se borra y ya no se puede releer.\n✅ En corto: repetir la ingesta exige guardar el origen: stream, tema de Kafka o copia en S3.",
+      "clave_examen": "Si el enunciado dice \"volver a procesar los datos de los últimos días\" → stream con retención ampliada.",
+      "fuente": "https://docs.aws.amazon.com/streams/latest/dev/kinesis-extended-retention.html"
+    },
+    {
+      "id": "analitica-t7",
+      "titulo": "Firehose: tolva, formato y carpetas",
+      "analogia": "🏠 Imagínalo: la tolva junta piezas durante un tiempo o hasta un tamaño. Luego puede reempacarlas en columnas y dejarlas en pasillos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si configuras la tolva (buffer) → entrega cuando se cumple el tamaño o el tiempo, lo primero que ocurra.\n2. Si quieres Parquet u ORC → activas conversión de formato desde JSON, con una tabla de Glue como molde.\n3. Si la entrada es CSV o texto → una función Lambda la convierte primero a JSON.\n4. Si quieres carpetas por cliente o fecha → activas el particionado dinámico.\n✅ En corto: Firehose entrega casi en tiempo real, no al instante, y sin código de consumidor.",
+      "clave_examen": "Si el enunciado dice \"guardar en S3 como Parquet sin administrar servidores\" → Firehose con conversión de formato.",
+      "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/record-format-conversion.html"
+    },
+    {
+      "id": "analitica-t8",
+      "titulo": "Amazon MSK: si ya hablas Kafka",
+      "analogia": "🏠 Imagínalo: es una cinta de otra marca que la planta administra. Tus piezas y herramientas de Apache Kafka siguen sirviendo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tienes productores y consumidores de Kafka → MSK los acepta sin reescribir el protocolo.\n2. Si no quieres dimensionar brokers (servidores de Kafka) → MSK Serverless.\n3. Si debes mover datos entre Kafka y otros sistemas con conectores → MSK Connect.\n4. Si quieres guardar mensajes más tiempo → ajustas la retención del tema (topic).\n✅ En corto: MSK es la opción cuando Kafka es un requisito, no por defecto.",
+      "clave_examen": "Si el enunciado dice \"Apache Kafka existente, migrar con pocos cambios\" → Amazon MSK.",
+      "fuente": "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html"
+    },
+    {
+      "id": "analitica-t9",
+      "titulo": "Flink: con estado y sin estado",
+      "analogia": "🏠 Imagínalo: un operario puede mirar solo la pieza que tiene delante. Otro lleva una libreta con las piezas anteriores.",
+      "concepto": "⚙️ Paso a paso:\n1. Si cada registro se resuelve solo (filtrar, cambiar formato) → proceso sin estado; basta una Lambda o Firehose.\n2. Si necesitas sumas, promedios o patrones de los últimos minutos → proceso con estado, con ventanas de tiempo.\n3. Si usas Managed Service for Apache Flink → guarda el estado y hace checkpoints (fotos de recuperación).\n4. Si prefieres SQL o notebooks → también puedes usar Flink con SQL o Studio.\n✅ En corto: ventanas y memoria entre registros piden Flink.",
+      "clave_examen": "Si el enunciado dice \"ventana móvil\" o \"estado entre eventos\" → Managed Service for Apache Flink.",
+      "fuente": "https://docs.aws.amazon.com/managed-flink/latest/java/what-is.html"
+    },
+    {
+      "id": "analitica-t10",
+      "titulo": "Saber si el lector se quedó atrás",
+      "analogia": "🏠 Imagínalo: en cada carril un reloj muestra cuánto lleva esperando la pieza más vieja que todavía nadie ha recogido.",
+      "concepto": "⚙️ Paso a paso:\n1. Si GetRecords.IteratorAgeMilliseconds crece → el consumidor procesa más lento de lo que llegan los datos.\n2. Si ves ReadProvisionedThroughputExceeded → hay demasiados lectores compartiendo; usa enhanced fan-out.\n3. Si ves WriteProvisionedThroughputExceeded → faltan shards o la clave está desbalanceada.\n4. Si el consumidor es Lambda y está lento → subes ParallelizationFactor (lotes a la vez por shard), de 1 a 10.\n✅ En corto: cada métrica señala si el cuello está al escribir, al leer o al procesar.",
+      "clave_examen": "Si el enunciado dice \"el consumidor va cada vez más retrasado\" → métrica de IteratorAge.",
+      "fuente": "https://docs.aws.amazon.com/streams/latest/dev/monitoring-with-cloudwatch.html"
+    },
+    {
+      "id": "analitica-t11",
+      "titulo": "Directo al almacén: ingesta en streaming de Redshift",
+      "analogia": "🏠 Imagínalo: el almacén histórico puede tomar piezas de la cinta sin pasar antes por la bodega.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres consultar datos casi en vivo en Redshift → creas una vista materializada sobre el stream.\n2. Si el origen es Kinesis Data Streams o Amazon MSK → Redshift lee los carriles sin zona temporal en S3.\n3. Si llegan registros en JSON → los conviertes en columnas con SQL dentro de la vista.\n4. Si refrescas la vista → Redshift trae lo nuevo hasta ponerse al día.\n✅ En corto: para analizar en SQL sin armar un paso por S3, usa streaming ingestion.",
+      "clave_examen": "Si el enunciado dice \"datos del stream en Redshift sin escalas en S3\" → streaming ingestion con vista materializada.",
+      "fuente": "https://docs.aws.amazon.com/redshift/latest/dg/materialized-view-streaming-ingestion.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "analitica-p1",
+      "despues_de": "analitica-t3",
+      "pregunta_libre": "Un solo cliente gigante genera casi todo el tráfico y su carril se llena. ¿Por qué no basta con más carriles?",
+      "respuesta": "Es como una etiqueta repetida: la planta siempre manda esa pieza al mismo carril, haya cuatro o cuarenta. Hay que cambiar la etiqueta (partition key) por otra con más variedad.",
+      "nucleo": "Misma clave, mismo shard: cambiar la clave"
+    },
+    {
+      "id": "analitica-p2",
+      "despues_de": "analitica-t5",
+      "pregunta_libre": "Cuatro equipos leen el mismo stream y todos se quedan atrás. ¿Qué les das y qué cambia?",
+      "respuesta": "Cada operario recibe su carril de lectura: enhanced fan-out. Ya no comparten los 2 MB/s y la cinta les empuja las piezas sin que tengan que preguntar.",
+      "nucleo": "Enhanced fan-out: 2 MB/s propios por consumidor"
+    },
+    {
+      "id": "analitica-p3",
+      "despues_de": "analitica-t6",
+      "pregunta_libre": "Vas a necesitar releer una semana de eventos. ¿Qué dos cosas confirmas antes de elegir la cinta?",
+      "respuesta": "Que la cinta guarde las piezas al menos ese tiempo y que alguien pueda rebobinar. En Kinesis subes la retención; en Firehose guardas una copia cruda en S3.",
+      "nucleo": "Retención suficiente y poder releer"
+    },
+    {
+      "id": "analitica-p4",
+      "despues_de": "analitica-t9",
+      "pregunta_libre": "¿Qué operario necesita libreta: el que convierte cada registro o el que suma las compras de los últimos cinco minutos?",
+      "respuesta": "El que suma necesita recordar lo anterior: es proceso con estado y pide Flink. El que convierte mira solo su pieza y no guarda nada.",
+      "nucleo": "Sumas en ventana = con estado"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Kinesis Data Streams",
+      "b": "Amazon Data Firehose",
+      "a_es": "La cinta que varios leen y se puede rebobinar",
+      "b_es": "La tolva que descarga sola en la bodega",
+      "como_distinguir": "Si pide releer o varios consumidores propios → Data Streams; si pide solo entregar a S3 u otro destino sin código → Firehose."
+    },
+    {
+      "a": "Enhanced fan-out",
+      "b": "Más shards",
+      "a_es": "Un carril de lectura propio para cada operario",
+      "b_es": "Más carriles para la cinta",
+      "como_distinguir": "Si falta velocidad de lectura por varios consumidores → enhanced fan-out; si falta capacidad de escritura → más shards."
+    },
+    {
+      "a": "Amazon MSK",
+      "b": "Kinesis Data Streams",
+      "a_es": "La cinta de otra marca (Apache Kafka)",
+      "b_es": "La cinta propia de la planta",
+      "como_distinguir": "Si ya usa Kafka y quiere mantenerlo → MSK; si empieza en AWS y quiere lo más simple → Kinesis Data Streams."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "analitica-m1",
+      "dominio": "DEA-1",
+      "seleccion": 1,
+      "enunciado": "A retailer writes orders to a Kinesis data stream with 8 provisioned shards and uses the store ID as the partition key. During promotions, one large store produces most of the traffic and writes fail with ProvisionedThroughputExceededException, although total traffic is well below the stream capacity. Orders from the same customer must stay in sequence. Which change solves the problem?",
+      "enunciado_es": "Un comercio escribe pedidos en un stream de Kinesis con 8 shards aprovisionados y usa el ID de la tienda como partition key. En las promociones, una tienda grande genera casi todo el tráfico y las escrituras fallan con ProvisionedThroughputExceededException, aunque el total está muy por debajo de la capacidad. Los pedidos de un mismo cliente deben quedar en orden. ¿Qué cambio lo resuelve?",
+      "opciones": {
+        "A": "Increase the stream to 32 shards and keep the store ID as the partition key",
+        "B": "Use the customer ID as the partition key for every order",
+        "C": "Use a random value as the partition key",
+        "D": "Register the reading applications as enhanced fan-out consumers"
+      },
+      "opciones_es": {
+        "A": "Subir el stream a 32 shards y mantener el ID de tienda como partition key",
+        "B": "Usar el ID del cliente como partition key de cada pedido",
+        "C": "Usar un valor aleatorio como partition key",
+        "D": "Registrar las aplicaciones lectoras como consumidores con enhanced fan-out"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "one large store produces most of the traffic",
+      "explicacion": "🏠 Imagínalo: casi todas las piezas llevan la etiqueta de la misma tienda y caen en un solo carril.\n⚙️ Paso a paso:\n1. Si la clave es la tienda → la tienda grande llena un shard y los otros quedan libres.\n2. Si la clave pasa a ser el cliente → la carga se reparte en muchos shards.\n3. Si cada cliente conserva su clave → sus pedidos siguen en el mismo shard y en orden.\n4. Resultado → desaparece el throttling sin perder el orden por cliente\n✅ Por eso gana: una clave con muchos valores reparte la carga y mantiene el orden que se pide.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → habría más carriles → no cumple porque la clave de la tienda grande sigue apuntando a un solo shard.",
+        "C": "Si eliges esto → la carga se repartiría muy bien → no cumple porque los pedidos de un cliente caerían en shards distintos y perderían el orden.",
+        "D": "Si eliges esto → los lectores tendrían más velocidad → no cumple porque el fallo está al escribir, no al leer."
+      },
+      "regla": "Throttling con capacidad de sobra → hay un hot shard; cambia la partition key.",
+      "fuente": "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html"
+    },
+    {
+      "id": "analitica-m2",
+      "dominio": "DEA-1",
+      "seleccion": 1,
+      "enunciado": "Five independent applications read the same provisioned Kinesis data stream and each one polls with GetRecords. They now fall behind and receive ReadProvisionedThroughputExceededException, while writes use only a small part of the shard capacity. Every application needs records with low latency, and the team does not want to add shards or copy the data to other streams. What should the team do?",
+      "enunciado_es": "Cinco aplicaciones independientes leen el mismo stream aprovisionado y cada una consulta con GetRecords. Ahora se atrasan y reciben ReadProvisionedThroughputExceededException, y las escrituras usan solo una pequeña parte de los shards. Todas necesitan los registros con poca latencia y el equipo no quiere agregar shards ni copiar los datos a otros streams. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Double the number of shards and keep the applications polling",
+        "B": "Place an Amazon Data Firehose stream between the stream and the applications",
+        "C": "Increase the retention period to seven days",
+        "D": "Register each application as an enhanced fan-out consumer"
+      },
+      "opciones_es": {
+        "A": "Duplicar los shards y seguir consultando desde las aplicaciones",
+        "B": "Poner un Firehose entre el stream y las aplicaciones",
+        "C": "Subir la retención a siete días",
+        "D": "Registrar cada aplicación como consumidor con enhanced fan-out"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "fall behind with ReadProvisionedThroughputExceededException",
+      "explicacion": "🏠 Imagínalo: cinco operarios se pelean por el mismo mostrador de un carril.\n⚙️ Paso a paso:\n1. Si todos consultan igual → comparten 2 MB/s y cinco lecturas por segundo por shard.\n2. Si registras cada aplicación con enhanced fan-out → cada una recibe 2 MB/s propios por shard.\n3. Si el stream les empuja los datos → bajan la demora y los errores de lectura.\n4. Resultado → las cinco leen rápido desde un solo stream\n✅ Por eso gana: da ancho de lectura propio a cada consumidor sin duplicar datos.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → habría más ancho total → no cumple porque piden no agregar shards y las cinco seguirían compartiendo cada uno.",
+        "B": "Si eliges esto → los datos irían a un destino de entrega → no cumple porque Firehose no sirve como fuente que varias aplicaciones consulten.",
+        "C": "Si eliges esto → guardarías datos más días → no cumple porque la retención no cambia la velocidad de lectura."
+      },
+      "regla": "Muchos consumidores que se estorban al leer → enhanced fan-out.",
+      "fuente": "https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html"
+    },
+    {
+      "id": "analitica-m3",
+      "dominio": "DEA-1",
+      "seleccion": 1,
+      "enunciado": "A company collects JSON clickstream events that analysts query with Amazon Athena. The events must be available in Amazon S3 as Apache Parquet within a few minutes of arrival. A table for the events already exists in the AWS Glue Data Catalog, and the team does not want to manage servers, shards, or consumer code. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa recoge eventos de clics en JSON que los analistas consultan con Athena. Los eventos deben estar en S3 como Apache Parquet pocos minutos después de llegar. Ya existe una tabla de los eventos en el Glue Data Catalog y el equipo no quiere administrar servidores, shards ni código consumidor. ¿Qué solución lo cumple?",
+      "opciones": {
+        "A": "Send events to Amazon Data Firehose with record format conversion using the Glue table",
+        "B": "Send events to Kinesis Data Streams and run a consumer application on Amazon EC2 that writes Parquet",
+        "C": "Send events to Amazon MSK and use MSK Connect to deliver JSON objects to S3",
+        "D": "Deliver JSON to S3 with Firehose and run a Glue job every hour to convert it"
+      },
+      "opciones_es": {
+        "A": "Enviar los eventos a Amazon Data Firehose con conversión de formato usando la tabla de Glue",
+        "B": "Enviar los eventos a Kinesis Data Streams y correr en EC2 una aplicación consumidora que escriba Parquet",
+        "C": "Enviar los eventos a Amazon MSK y usar MSK Connect para dejar objetos JSON en S3",
+        "D": "Entregar JSON a S3 con Firehose y correr un job de Glue cada hora para convertirlo"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "does not want to manage servers, shards, or consumer code",
+      "explicacion": "🏠 Imagínalo: la tolva reempaca en cajas por columnas antes de vaciar en la bodega.\n⚙️ Paso a paso:\n1. Si activas la conversión de formato → Firehose lee el molde de la tabla de Glue.\n2. Si la tolva entrega por tiempo o tamaño → los Parquet aparecen en minutos.\n3. Si Firehose se encarga de escalar → no hay shards ni servidores que cuidar.\n4. Resultado → Parquet en S3 en minutos, sin operar nada\n✅ Por eso gana: une entrega, conversión y escalado en un solo servicio administrado.",
+      "distractores": {
+        "B": "Si eliges esto → tendrías Parquet → no cumple porque hay que administrar instancias, shards y el código del consumidor.",
+        "C": "Si eliges esto → los datos llegarían a S3 → no cumple porque quedan en JSON y además operarías Kafka y conectores.",
+        "D": "⚠️ Trampa: Si eliges esto → habría Parquet al final → no cumple porque el job corre cada hora y no en pocos minutos."
+      },
+      "regla": "Stream a S3 en Parquet sin código → Firehose con conversión de formato y tabla de Glue.",
+      "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/record-format-conversion.html"
+    },
+    {
+      "id": "analitica-m4",
+      "dominio": "DEA-1",
+      "seleccion": 2,
+      "enunciado": "A payments company must be able to reprocess the last three days of transaction events whenever its fraud rules contain a bug. It must also calculate spending totals per card over a rolling five-minute window while events arrive. The team wants managed services with little custom state management. Which TWO actions meet these requirements? (Select TWO.)",
+      "enunciado_es": "Una empresa de pagos debe poder reprocesar los eventos de los últimos tres días si sus reglas antifraude tienen un error. Además debe calcular el total gastado por tarjeta en una ventana móvil de cinco minutos mientras llegan los eventos. Quiere servicios administrados y poco manejo propio del estado. ¿Qué DOS acciones lo cumplen? (Elige DOS.)",
+      "opciones": {
+        "A": "Set the retention of a Kinesis data stream to seven days",
+        "B": "Replay the events from the Amazon Data Firehose buffer",
+        "C": "Run a windowed, keyed application in Managed Service for Apache Flink",
+        "D": "Publish the events to an Amazon SQS queue and reread them after processing",
+        "E": "Invoke a Lambda function for each batch and keep the five-minute totals in global variables"
+      },
+      "opciones_es": {
+        "A": "Poner la retención de un stream de Kinesis en siete días",
+        "B": "Volver a leer los eventos desde el buffer de Amazon Data Firehose",
+        "C": "Correr en Managed Service for Apache Flink una aplicación con ventanas y estado por clave",
+        "D": "Publicar los eventos en una cola SQS y releerlos después de procesarlos",
+        "E": "Invocar una Lambda por lote y guardar los totales de cinco minutos en variables globales"
+      },
+      "correctas": [
+        "A",
+        "C"
+      ],
+      "palabra_decisiva": "reprocess the last three days and rolling five-minute window",
+      "explicacion": "🏠 Imagínalo: para rebobinar hace falta una cinta que guarde, y para sumar, un operario con libreta.\n⚙️ Paso a paso:\n1. Si el stream conserva siete días → puedes volver a leer los tres últimos tras corregir las reglas.\n2. Si Flink agrupa por tarjeta en ventanas → lleva la suma y guarda su estado solo.\n3. Si Flink hace checkpoints → la suma se recupera tras una falla.\n4. Resultado → hay replay y totales en vivo sin construir el estado a mano\n✅ Por eso gana: A y C: una resuelve el releer y la otra el cálculo con estado.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → buscarías releer en la tolva → no cumple porque Firehose no guarda los datos para volver a leerlos.",
+        "D": "Si eliges esto → usarías una cola → no cumple porque el mensaje procesado se borra y no se puede rebobinar.",
+        "E": "Si eliges esto → sumarías en la memoria de la función → no cumple porque los entornos se reciclan y varios corren a la vez."
+      },
+      "regla": "Releer días → retención del stream; ventana con memoria → Flink.",
+      "fuente": "https://docs.aws.amazon.com/managed-flink/latest/java/what-is.html"
+    },
+    {
+      "id": "analitica-m5",
+      "dominio": "DEA-3",
+      "seleccion": 1,
+      "enunciado": "An AWS Lambda function consumes a Kinesis data stream with 4 shards. It calls a slow external service for each record, so the iterator age metric keeps growing even though no invocation fails and the stream is not throttled. Records with the same partition key must still be processed in order. What is the most operationally efficient fix?",
+      "enunciado_es": "Una función Lambda consume un stream de Kinesis de 4 shards. Llama a un servicio externo lento por cada registro, así que la antigüedad del iterador crece aunque ninguna invocación falla y no hay throttling. Los registros con la misma partition key deben seguir en orden. ¿Cuál es el arreglo con menor esfuerzo operativo?",
+      "opciones": {
+        "A": "Extend the retention period of the stream to seven days",
+        "B": "Register the function as an enhanced fan-out consumer of the stream",
+        "C": "Increase the parallelization factor of the event source mapping",
+        "D": "Replace the stream with an Amazon SQS standard queue"
+      },
+      "opciones_es": {
+        "A": "Subir la retención del stream a siete días",
+        "B": "Registrar la función como consumidor del stream con enhanced fan-out",
+        "C": "Subir el factor de paralelismo del event source mapping",
+        "D": "Cambiar el stream por una cola SQS estándar"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "IteratorAge keeps growing with no errors and no throttling",
+      "explicacion": "🏠 Imagínalo: el problema no es la cinta, es que hay un solo operario por carril y es lento.\n⚙️ Paso a paso:\n1. Si subes ParallelizationFactor → Lambda procesa varios lotes del mismo shard a la vez.\n2. Si usa la partition key para repartir → los registros de una clave siguen en orden.\n3. Si hay más lotes en paralelo → el atraso deja de crecer.\n4. Resultado → el consumidor alcanza el ritmo sin tocar el stream\n✅ Por eso gana: añade paralelismo donde está el atasco y conserva el orden por clave.",
+      "distractores": {
+        "A": "Si eliges esto → tendrías más días de margen → no cumple porque no procesa más rápido; el atraso seguiría creciendo.",
+        "B": "⚠️ Trampa: Si eliges esto → darías ancho de lectura propio → no cumple porque no hay throttling de lectura; la función es la lenta.",
+        "D": "Si eliges esto → procesarías sin carriles → no cumple porque una cola estándar no garantiza el orden."
+      },
+      "regla": "Lambda atrasada con Kinesis y sin errores → sube ParallelizationFactor.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "migracion",
+    "pregunta": "Los datos en vivo ya entran por la cinta. ¿Y los que viven en archivadores, carpetas o software de otra empresa: con qué mudanza los traes?"
+  },
+  "reglas": [
+    "Varios lectores o releer → Kinesis Data Streams; solo entregar a S3 → Amazon Data Firehose.",
+    "Capacidad por shard → 1 MB/s o 1.000 registros/s al escribir y 2 MB/s al leer.",
+    "Un shard saturado con capacidad libre → cambia la partition key.",
+    "Consumidores que se pelean por leer → enhanced fan-out.",
+    "Sumas en ventanas de tiempo → Managed Service for Apache Flink.",
+    "Atraso creciente del consumidor → mira IteratorAge."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html",
+    "https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html",
+    "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html",
+    "https://docs.aws.amazon.com/streams/latest/dev/developing-producers-with-kpl.html",
+    "https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html",
+    "https://docs.aws.amazon.com/streams/latest/dev/kinesis-extended-retention.html",
+    "https://docs.aws.amazon.com/firehose/latest/dev/record-format-conversion.html",
+    "https://docs.aws.amazon.com/managed-flink/latest/java/what-is.html",
+    "https://docs.aws.amazon.com/streams/latest/dev/monitoring-with-cloudwatch.html",
+    "https://docs.aws.amazon.com/redshift/latest/dg/materialized-view-streaming-ingestion.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis.html"
+  ]
+}
