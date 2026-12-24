@@ -89,6 +89,8 @@ function palabra(w) {
   const t = tilde(l); if (!t) return w;
   return /^[A-Z]/.test(w) ? t[0].toUpperCase() + t.slice(1) : t;
 }
+// solo pone las tildes que faltan (para textos en pantalla)
+T.tildes = s => String(s).replace(PAL, w => { const t = /^[A-Z]{2}/.test(w) ? null : tilde(w.toLowerCase()); return !t ? w : /^[A-Z]/.test(w) ? t[0].toUpperCase() + t.slice(1) : t; });
 T.espanol = s => s
   .replace(/\s*(?:->|=>)\s*/g, ', ').replace(/\bEc2(?=[A-Z:]|\b)/g, 'EC2 ').replace(/([\p{L}\d]):(?=\p{L})/gu, '$1 ').replace(/\bCI\/CD\b/g, 'ce i, ce de').replace(/\bAZ\b/g, 'zona').replace(/\bAZs\b/g, 'zonas')
   .replace(/\b(\d+(?:[.,]\d+)?)\s*ms\b/g, '$1 milisegundos').replace(/\b(\d+)\s*h\b/g, '$1 horas').replace(/\b(\d+)\s*min\b/g, '$1 minutos')

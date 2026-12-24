@@ -365,6 +365,7 @@ Dia.html = e => {
     (EA.P.plan ? '' : '<button class="btn ghost sm" id="diaFecha">📅 Poner la fecha de mi examen</button>') + '</div>';
 };
 // Todo lo que no hace falta para estudiar hoy va en secciones cerradas; se recuerda cuál dejaste abierta
+const recuerdaSecciones = el => EA.$$('details.sec', el).forEach(d => d.addEventListener('toggle', () => { (EA.ui.sec = EA.ui.sec || {})[d.dataset.sec] = d.open; }));
 const seccion = (k, tit, dentro) => '<details class="sec" data-sec="' + k + '"' + ((EA.ui.sec || {})[k] ? ' open' : '') + '><summary>' + tit + '</summary>' + dentro + '</details>';
 Seguir.html = s => '<div class="seguir-caja">' + (s.felicita ? '<h3 class="seg-fel">' + s.felicita + '</h3>' + (s.ayuda ? '<div class="seg-a">' + esc(s.ayuda) + '</div>' : '') : '') +
   '<button class="btn seguir' + (s.k === 'listo' ? ' opc' : '') + '" id="bSeguir" data-k="' + s.k + '"><span class="seg-tx"><span class="seg-t">' + esc(s.titulo) + '</span><span class="seg-d">' + esc(s.det) + '</span></span><span class="seg-f" aria-hidden="true">→</span></button>' +
@@ -382,10 +383,10 @@ const botonExamen = e => {
   const det = lg.temas + ' de ' + total + ' temas conquistados · ' + lg.resp + ' preguntas respondidas' + (listo ? ' · Listo para agendar' : '');
   return '<button class="exb" id="ex-' + e.id + '" data-ex="' + e.id + '" title="' + esc(det) + '" aria-label="' + esc(e.nombre + ' (' + e.codigo + '): ' + det) + '"><span class="est" aria-hidden="true">' + '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i></span><b>' + esc(nombreCorto(e)) + '</b><small>' + esc(e.codigo) + ' · ' + lg.temas + '/' + total + (listo ? ' 🎓' : '') + '</small></button>';
 };
-// Con examen propio, los demás quedan plegados; un perfil nuevo ve la lista abierta
+// La lista de los demás exámenes sale abierta; si la cierras, se recuerda mientras uses la app
 const examenesPorNivel = (ex, mio) => {
   const otros = ex.filter(e => e.id !== mio);
-  return '<details class="card masex" id="masex"' + (!mio || EA.ui.masex ? ' open' : '') + '><summary>' + (mio ? 'Ver más exámenes (' + otros.length + ')' : '¿Qué examen quieres estudiar?') + '</summary><div class="hint">Toca uno para entrar a su recorrido. ★ empezaste · ★★ la mitad de los temas · ★★★ todos.</div>' +
+  return '<details class="card masex" id="masex"' + (!mio || EA.ui.masex !== false ? ' open' : '') + '><summary>' + (mio ? 'Más exámenes (' + otros.length + ')' : '¿Qué examen quieres estudiar?') + '</summary><div class="hint">Toca uno para entrar a su recorrido. ★ empezaste · ★★ la mitad de los temas · ★★★ todos.</div>' +
     NIVELES.map(n => {
       const es = otros.filter(e => nivelDe(e) === n[0]);
       return es.length ? '<section class="niv niv-' + n[0] + '"><h4>' + n[1] + ' <span>' + es.length + '</span></h4><div class="exs">' + es.map(botonExamen).join('') + '</div></section>' : '';
@@ -441,7 +442,7 @@ P0.inicio = () => {
   if (EA.Goat) EA.Goat.inicio(EA.$('#goat-inicio'));
   EA.$('#bSeguir').onclick = () => { SND.tap(); seg.ir(); };
   const det = EA.$('#masex'); if (mio) det.addEventListener('toggle', () => { EA.ui.masex = det.open; }); // recuerda si la dejó abierta
-  EA.$$('details.sec').forEach(d => d.addEventListener('toggle', () => { (EA.ui.sec = EA.ui.sec || {})[d.dataset.sec] = d.open; }));
+  recuerdaSecciones(main());
   if (EA.$('#diaFecha')) EA.$('#diaFecha').onclick = () => { SND.tap(); const d = EA.$('[data-sec="rutina"]'), f = EA.$('#plForm'); d.open = true; if (f) f.hidden = false; EA.enfocar(d); };
   R.wire(EA.$('#rutina'));
   EA.Extra.Plan.wire();
@@ -471,7 +472,7 @@ P0.examen = () => {
   EA.ui.desde = 'examen';
   const tab = EA.ui.tab || 'rec';
   const lg = EA.logros(), venc = EA.SRS.vencidos().length;
-  main().innerHTML = '<div class="row sp" style="margin-top:0"><div><h2 style="margin:0">' + esc(EA.D.examen.nombre) + '</h2><div class="hint">' + esc(EA.D.examen.codigo) + ' · ⭐ ' + lg.temas + ' temas conquistados · ' + lg.resp + ' preguntas respondidas</div></div><button class="btn ghost sm" id="bIni">← Inicio</button></div>' +
+  main().innerHTML = '<div class="row sp cab-ex" style="margin-top:0"><div><h2 style="margin:0">' + esc(EA.D.examen.nombre) + '</h2><div class="hint">' + esc(EA.D.examen.codigo) + ' · ⭐ ' + lg.temas + ' temas conquistados · ' + lg.resp + ' preguntas respondidas</div></div><button class="btn ghost sm" id="bIni">← Inicio</button></div>' +
     '<div style="margin:8px 0 12px"></div>' +
     '<div class="tabs">' + TABS.map(([k, lb]) => '<button class="tab' + (k === tab ? ' on' : '') + '" data-tab="' + k + '">' + lb + (k === 'rep' && venc ? ' (' + venc + ')' : '') + '</button>').join('') + '</div><div id="tabBody"></div>';
   EA.$('#bIni').onclick = () => { EA.ui.mapa = false; EA.ir('inicio'); };
@@ -512,6 +513,10 @@ function modalMod(id) {
 // Mapa de la ciudad por barrios: un barrio por zona del examen; cada modulo en su sitio fijo (orden de EA.D.modulos)
 function tabMapa(body) {
   const est = EA.estados(), nb = EA.niebla(est);
+  if (EA.Mapa && EA.Mapa.tiene(EA.exId)) { // examen con mapa ilustrado (js/mapa.js)
+    body.innerHTML = EA.Mapa.html(est, nb.ids, zonaDe);
+    return EA.Mapa.wire(body, modalMod, () => { EA.ui.mapa = false; window.scrollTo(0, 0); tabRecorrido(body); });
+  }
   const actual = EA.D.modulos.find(m => est[m.id] === 'curso' || est[m.id] === 'disp');
   const bld = m => {
     const e = est[m.id], nom = m.nombre.split(':')[0];
@@ -565,6 +570,15 @@ function conquistadosHtml(est) {
   }).join('');
   return '<details class="conq"><summary>✅ ' + dom.length + ' temas conquistados</summary>' + grupos + '</details>';
 }
+// Recorrido corto: el último conquistado, el actual (con su botón) y el siguiente, rayado. El resto va en «Ver todo mi camino»
+function tramoHtml(est) {
+  const ms = EA.D.modulos.filter(m => m.tiene_leccion), i = ms.findIndex(m => est[m.id] === 'curso' || est[m.id] === 'disp');
+  const fecha = m => (EA.P.mods[m.id] || {}).dominado || '';
+  const dom = ms.filter(m => est[m.id] === 'dom'), ult = dom.reduce((a, m) => (!a || fecha(m) >= fecha(a) ? m : a), null);
+  const sig = i < 0 ? null : ms.slice(i + 1).find(m => est[m.id] === 'bloq');
+  const fila = (m, cls, ico, tag) => '<button class="tramo ' + cls + '" data-m="' + m.id + '"><span class="tramo-i" aria-hidden="true">' + ico + '</span><span><small>' + tag + '</small><b>' + esc(m.nombre.split(':')[0]) + '</b></span></button>';
+  return '<div class="tramos">' + (ult ? fila(ult, 'gano', '✅', 'Último conquistado') : '') + continuaHtml(est) + (sig ? fila(sig, 'sigue', '🔒', 'Después sigue') : '') + '</div>';
+}
 // Mapa con niebla: se ve lo conquistado, el modulo actual y 1-2 mas; el resto son nodos de niebla (sin nombre, numero ni total)
 const NIEBLA_VISTA = 3; // nodos de niebla que se dibujan como maximo (no dicen cuanto camino queda)
 function tabRecorrido(body) {
@@ -585,13 +599,14 @@ function tabRecorrido(body) {
     return '<button class="node ' + e + (nuevos.includes(m.id) ? ' revela' : '') + '" data-m="' + m.id + '" style="transform:translateX(' + OFF[k % 8] + 'px)"><span class="dot">' + (stIco[e] || emo(m.id)) + '</span><span class="lbl">' + (i + 1) + '. ' + esc(m.nombre.split(':')[0]) + '</span><span class="sub">' + esc(m.imagen) + (e === 'prep' ? ' · en preparación' : '') + '</span></button>' + (k < vis.length - 1 || nFog ? '<span class="sep"></span>' : '');
   }).join('') + Array.from({ length: nFog }, (_, j) => '<div class="node niebla" aria-hidden="true" style="transform:translateX(' + OFF[(vis.length + j) % 8] + 'px)"><span class="dot">☁️</span><span class="lbl">&nbsp;</span></div>' + (j < nFog - 1 ? '<span class="sep"></span>' : '')).join('');
   const zc = EA.zonasCompletas().map(id => EA.dom[id]).filter(Boolean);
-  body.innerHTML = '<h2>Parte 1 — Recorrido por la ciudad</h2><div class="logro" role="status">⭐ ' + lg.temas + ' temas conquistados · ' + lg.resp + ' preguntas respondidas</div>' +
-    (zc.length ? '<div class="zonas">' + zc.map(d => '<span class="chip ok">🏆 Zona ' + esc(d.nombre) + '</span>').join(' ') + '</div>' : '') +
-    continuaHtml(est) +
-    '<p class="hint">Domina cada módulo con su mini examen (80 %) para encender su edificio y despejar la niebla del siguiente. ' + (EA.D.modulos.length - EA.disponibles.length ? 'Los módulos «en preparación» todavía no tienen lección y no bloquean el camino.' : '') + '</p>' +
-    conquistadosHtml(est) +
-    '<div class="card"><div class="path">' + nodes + '</div>' + (nFog ? '<p class="hint niebla-txt">☁️ Más camino por descubrir…</p>' : '') + '</div>' +
-    '<div class="row"><button class="btn ghost" id="bMapa">🗺️ Ver el mapa de la ciudad</button></div>';
+  body.innerHTML = '<h2 class="sr">Recorrido por la ciudad</h2>' + tramoHtml(est) +
+    '<div class="row"><button class="btn ghost" id="bMapa">🗺️ Ver el mapa de la ciudad</button></div>' +
+    seccion('camino', '👣 Ver todo mi camino', '<div class="logro" role="status">⭐ ' + lg.temas + ' temas conquistados · ' + lg.resp + ' preguntas respondidas</div>' +
+      (zc.length ? '<div class="zonas">' + zc.map(d => '<span class="chip ok">🏆 Zona ' + esc(d.nombre) + '</span>').join(' ') + '</div>' : '') +
+      conquistadosHtml(est) +
+      '<div class="card"><div class="path">' + nodes + '</div>' + (nFog ? '<p class="hint niebla-txt">☁️ Más camino por descubrir…</p>' : '') + '</div>' +
+      '<p class="hint">Domina cada módulo con su mini examen (80 %) para encender su edificio y despejar la niebla del siguiente. ' + (EA.D.modulos.length - EA.disponibles.length ? 'Los módulos «en preparación» todavía no tienen lección y no bloquean el camino.' : '') + '</p>');
+  recuerdaSecciones(body);
   EA.$$('button[data-m]', body).forEach(b => b.onclick = () => { SND.tap(); modalMod(b.dataset.m); });
   EA.$('#bMapa', body).onclick = () => { SND.tap(); EA.ui.mapa = true; window.scrollTo(0, 0); tabRecorrido(body); };
   const bc = EA.$('#bCont', body), bs = EA.$('#bSim', body);

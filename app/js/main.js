@@ -107,7 +107,9 @@ function boot() {
     EA.cargarDatos();
     ponerPuertas();
   } catch (e) {
-    app.innerHTML = '<div class="aviso">No se pudo iniciar: ' + EA.esc(e.message) + '</div>';
+    const red = !window.DATA_INDICE || !window.DATA_EXAMENES; // no llegó un archivo: casi siempre es la conexión
+    app.innerHTML = '<div class="aviso" role="alert">' + (red ? 'No se pudo abrir la app: revisa tu conexión. Tu avance está a salvo.' : 'No se pudo iniciar: ' + EA.esc(e.message)) + '</div><div class="row"><button class="btn" id="reAbrir">Reintentar</button></div>';
+    document.getElementById('reAbrir').onclick = () => location.reload();
     return;
   }
   document.getElementById('bHome').onclick = () => nav('inicio');
