@@ -277,6 +277,24 @@ P0.guia = () => {
   EA.$('#gOk').onclick = salir; EA.$('#gOk1').onclick = salir;
 };
 
+// Examenes del inicio: un grupo por nivel (color propio) y, dentro, un boton compacto por examen con sus estrellas de avance.
+const NIVELES = [['pra', 'Practitioner', /practitioner/i], ['aso', 'Associate', /associate/i], ['pro', 'Professional', /professional/i], ['esp', 'Specialty', /specialty/i], ['otr', 'Otros', /./]];
+const nivelDe = e => NIVELES.find(n => n[2].test(e.nombre))[0];
+const nombreCorto = e => e.nombre.replace(/^AWS Certified /, '').replace(/ - (Associate|Professional|Specialty)$/, '');
+// 0 = sin empezar, 1 = ya empezaste, 2 = la mitad de los temas, 3 = todos
+const estrellasDe = (n, total) => (!n || !total ? 0 : n >= total ? 3 : n * 2 >= total ? 2 : 1);
+const botonExamen = e => {
+  if (!EA.EX[e.id]) return '<button class="exb" disabled title="Próximamente"><span class="est">🔒</span><b>' + esc(nombreCorto(e)) + '</b><small>' + esc(e.codigo) + '</small></button>';
+  const lg = EA.conExamen(e.id, EA.logros), listo = EA.conExamen(e.id, EA.Sim.listo), total = EA.EX[e.id].D.modulos.filter(m => m.tiene_leccion).length, n = estrellasDe(lg.temas, total);
+  const det = lg.temas + ' de ' + total + ' temas conquistados · ' + lg.resp + ' preguntas respondidas' + (listo ? ' · Listo para agendar' : '');
+  return '<button class="exb" id="ex-' + e.id + '" data-ex="' + e.id + '" title="' + esc(det) + '" aria-label="' + esc(e.nombre + ' (' + e.codigo + '): ' + det) + '"><span class="est" aria-hidden="true">' + '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i></span><b>' + esc(nombreCorto(e)) + '</b><small>' + esc(e.codigo) + ' · ' + lg.temas + '/' + total + (listo ? ' 🎓' : '') + '</small></button>';
+};
+const examenesPorNivel = ex => '<div class="card"><h3>Exámenes</h3><div class="hint">Toca uno para entrar a su recorrido. ★ empezaste · ★★ la mitad de los temas · ★★★ todos.</div>' +
+  NIVELES.map(n => {
+    const es = ex.filter(e => nivelDe(e) === n[0]);
+    return es.length ? '<section class="niv niv-' + n[0] + '"><h4>' + n[1] + ' <span>' + es.length + '</span></h4><div class="exs">' + es.map(botonExamen).join('') + '</div></section>' : '';
+  }).join('') + '</div>';
+
 // ---------- 2. Inicio (dashboard principal) ----------
 P0.inicio = () => {
   const P = EA.P; if (!P) return EA.ir('perfiles');
@@ -294,16 +312,7 @@ P0.inicio = () => {
   const varios = EA.ids.length > 1;
   h += '<div class="card"><div class="row sp" style="margin-top:0"><div><h3 style="margin:0">🔁 Repaso de hoy (' + vencTotal + ')</h3><div class="hint">' + (vencTotal ? 'Preguntas que toca repasar hoy' + (varios ? ': ' + EA.ids.map(id => esc(EA.EX[id].D.examen.codigo) + ' ' + venc[id]).join(' · ') : '') + '.' : 'Nada pendiente hoy. Lo que respondas hoy volvera mas adelante.') + '</div></div><div class="row" style="margin-top:0">' +
     EA.ids.map(id => '<button class="btn" id="rep-' + id + '" data-rep="' + id + '"' + (venc[id] ? '' : ' disabled') + '>Repasar' + (varios ? ' ' + esc(EA.EX[id].D.examen.codigo) + ' (' + venc[id] + ')' : '') + '</button>').join('') + '</div></div></div>';
-  h += '<div class="card"><h3>Examenes</h3>';
-  ex.forEach(e => {
-    if (EA.EX[e.id]) { // examen activo y con datos
-      const lg = EA.conExamen(e.id, EA.logros), listo = EA.conExamen(e.id, EA.Sim.listo);
-      h += '<div class="card" style="margin:8px 0"><div class="row sp" style="margin-top:0"><div><b>' + esc(e.nombre) + '</b> <span class="chip">' + esc(e.codigo) + '</span><div class="hint">' + lg.temas + ' temas conquistados · ' + lg.resp + ' preguntas respondidas' + (listo ? ' · 🎓 Listo para agendar' : '') + '</div></div><div class="big" title="temas conquistados">⭐ ' + lg.temas + '</div></div><div class="row"><button class="btn" id="ex-' + e.id + '" data-ex="' + e.id + '">Entrar al recorrido</button></div></div>';
-    } else {
-      h += '<div class="card" style="margin:8px 0;opacity:.55"><div class="row sp" style="margin-top:0"><div><b>🔒 ' + esc(e.nombre) + '</b> <span class="chip">' + esc(e.codigo) + '</span><div class="hint">Proximamente</div></div></div></div>';
-    }
-  });
-  h += '</div>';
+  h += examenesPorNivel(ex);
   h += '<div class="card"><h3>🎯 Meta del dia</h3><div class="hint">Elige cuanto quieres estudiar cada dia: <b>' + metaTxt(P.meta) + '</b>. Llevas ' + EA.metaProgreso().txt + '.</div>' + pillsMeta() + '</div>';
   h += '<div class="card"><h3>🏅 Insignias</h3>' + EA.INSIGNIAS.map(i => '<span class="badge' + (P.insignias[i.id] ? '' : ' off') + '" title="' + esc(i.d) + '">' + i.ico + ' ' + esc(i.n) + '</span>').join('') + '</div>';
   h += '<div class="row"><button class="btn ghost" id="datos">🙂 Perfil y datos</button><button class="btn ghost" id="cambiar">Cambiar de perfil</button></div>';
