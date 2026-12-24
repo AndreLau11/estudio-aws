@@ -63,9 +63,9 @@ function filas() {
 function tablaHtml() {
   const fs = filas(), P = EA.P, mio = P && idDoc(P.nombre);
   if (G.cargando) return '<p class="hint">Cargando avance del grupo...</p>';
-  if (!fs.length) return '<p class="hint">Todavia nadie comparte su avance.</p>';
-  return '<table class="t"><tr><th>#</th><th>Perfil</th><th>XP</th><th>Nivel</th>' + EA.ids.map(id => '<th>' + esc(id) + '</th>').join('') + '<th>Racha</th><th>Ultimo simulacro</th><th>Actividad</th></tr>' +
-    fs.map((f, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(f.emoji) + ' ' + esc(f.nombre) + (f.id === mio ? ' (tu)' : '') + '</td><td>' + f.xp + '</td><td>' + f.nivel + ' ' + esc(f.rango) + '</td>' +
+  if (!fs.length) return '<p class="hint">Todavía nadie comparte su avance.</p>';
+  return '<table class="t"><tr><th>#</th><th>Perfil</th><th>XP</th><th>Nivel</th>' + EA.ids.map(id => '<th>' + esc(id) + '</th>').join('') + '<th>Racha</th><th>Último simulacro</th><th>Actividad</th></tr>' +
+    fs.map((f, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(f.emoji) + ' ' + esc(f.nombre) + (f.id === mio ? ' (tú)' : '') + '</td><td>' + f.xp + '</td><td>' + f.nivel + ' ' + esc(f.rango) + '</td>' +
       EA.ids.map(id => { const e = f.ex[id]; return '<td>' + (e && typeof e === 'object' ? num(e.pct) + ' %' + (e.listo ? ' 🎓' : '') : '—') + '</td>'; }).join('') +
       '<td>' + f.racha + '</td><td>' + (f.sim ? esc(String(f.sim.examen || '').slice(0, 8)) + ' ' + num(f.sim.pct) + ' %' + (f.sim.aprobado ? ' ✅' : '') : '—') + '</td><td>' + esc(f.act || '—') + '</td></tr>').join('') + '</table>';
 }
@@ -74,7 +74,7 @@ function botones() {
   const P = EA.P; if (!P) return '';
   return compartiendo(P.nombre) ? '<button class="btn ghost sm" id="gOff">Dejar de compartir mi perfil</button>' : '<button class="btn ghost sm" id="gOn">Volver a compartir mi perfil</button>';
 }
-const NOTA = 'Solo se comparte un resumen (nombre, emoji, nivel, XP, racha, % por examen, ultimo simulacro y ultima actividad) con quienes abren este artifact. No se comparten respuestas ni preguntas.';
+const NOTA = 'Solo se comparte un resumen (nombre, emoji, nivel, XP, racha, % por examen, último simulacro y última actividad) con quienes abren este artifact. No se comparten respuestas ni preguntas.';
 
 function iniciar() {
   EA.pantallas.grupo = () => {
@@ -93,7 +93,7 @@ function iniciar() {
     try {
       if (nombre === 'inicio' && EA.P) {
         const c = document.createElement('div'); c.className = 'card';
-        c.innerHTML = '<div class="row sp" style="margin-top:0"><div><h3 style="margin:0">👥 Avance del grupo</h3><div class="hint">Ranking en vivo de quienes estudian aqui.</div></div><button class="btn" id="bGrupo">Ver ranking</button></div>';
+        c.innerHTML = '<div class="row sp" style="margin-top:0"><div><h3 style="margin:0">👥 Avance del grupo</h3><div class="hint">Ranking en vivo de quienes estudian aquí.</div></div><button class="btn" id="bGrupo">Ver ranking</button></div>';
         const fila = EA.main().querySelector('#datos'), donde = fila && fila.parentNode;
         if (donde) donde.parentNode.insertBefore(c, donde); else EA.main().appendChild(c);
         c.querySelector('#bGrupo').onclick = () => EA.ir('grupo');

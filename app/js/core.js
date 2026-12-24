@@ -165,14 +165,72 @@ function indexar(D) {
   c.disponibles = D.modulos.filter(m => m.tiene_leccion);
   return c;
 }
+// Carga por examen: al abrir solo esta data/indice.js (window.DATA_INDICE, lo genera tools/build.mjs). EA.EX[id] siempre existe;
+// mientras no se cargue data/<id>.js es la version ligera (ligero: true): los mismos ids, modulos, dominios, marcas fuera/medicion
+// y cuantas reglas, tarjetas y practicas tiene cada leccion, pero SIN textos. Sirve para contar y para sanear el avance; ninguna
+// pantalla pinta contenido de un examen ligero (ver EA.conDatos en js/main.js).
+// Con el indice se arma un DATA_<id> sin textos que pasa por el MISMO indexar() que el completo.
+function datosLigeros(examen, I) {
+  const D = { examen, modulos: I.modulos, lecciones: {}, banco: [], medicion: [], fallosTH: I.th };
+  Object.keys(I.lec).forEach(m => {
+    const [dominios, nReglas, nTarjetas, practica] = I.lec[m];
+    D.lecciones[m] = { modulo: m, dominios, reglas: Array(nReglas).fill('…'), tarjetas: Array.from({ length: nTarjetas }, (_, i) => ({ id: 't' + i })),
+      practica: practica.map(([i, id]) => ({ id, despues_de: 't' + i })), pares: [], mini_examen: [] };
+  });
+  I.q.forEach(([g, dominio, modulos, fuera, ids]) => {
+    const destino = g === '' ? D.banco : g === '*' ? D.medicion : D.lecciones[g].mini_examen;
+    ids.forEach(id => destino.push({ id, dominio, modulos: modulos || undefined, fuera_alcance: !!fuera }));
+  });
+  return D;
+}
 EA.cargarDatos = () => {
-  const DE = window.DATA_EXAMENES;
+  const DE = window.DATA_EXAMENES, IDX = (window.DATA_INDICE && window.DATA_INDICE.ex) || {};
   const ids = DE && DE.activos && DE.activos.length ? DE.activos : ['CLF'];
   EA.EX = {}; EA.ids = [];
-  ids.forEach(id => { const D = window['DATA_' + id]; if (D && D.modulos && D.examen) { EA.EX[id] = indexar(D); EA.ids.push(id); } });
+  ids.forEach(id => {
+    const D = window['DATA_' + id], I = IDX[id], examen = I && DE.examenes.find(e => e.id === id);
+    if (D && D.modulos && D.examen) EA.EX[id] = indexar(D);
+    else if (examen) EA.EX[id] = Object.assign(indexar(datosLigeros(examen, I)), { ligero: true, extra: I.extra || [] });
+    else return;
+    EA.ids.push(id);
+  });
   if (!EA.ids.length) throw new Error('Faltan los datos: corre "node tools/build.mjs" para generar app/data/');
   EA.setExamen(EA.ids[0]);
 };
+// <script src="data/..."> una sola vez por archivo (funciona con file:// y en el artifact: sin fetch ni eval). Si falla, se puede repetir.
+const scripts = {};
+EA.CARGA_MS = 60000;
+function cargarScript(archivo) {
+  return scripts[archivo] || (scripts[archivo] = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    const fin = ok => {
+      clearTimeout(reloj); s.onload = s.onerror = null;
+      if (ok) return res();
+      delete scripts[archivo]; s.remove(); rej(new Error('No se pudo cargar data/' + archivo));
+    };
+    const reloj = setTimeout(() => fin(false), EA.CARGA_MS);
+    s.onload = () => fin(true); s.onerror = () => fin(false);
+    s.src = 'data/' + archivo;
+    document.head.appendChild(s);
+  }));
+}
+// Promesa del examen completo: carga data/<id>.js (y sus extras), reemplaza la version ligera y, si es el actual, vuelve a enlazarlo.
+const cargas = {};
+EA.cargarExamen = id => {
+  const c = EA.EX && EA.EX[id];
+  if (!c) return Promise.reject(new Error('No existe el examen ' + id));
+  if (!c.ligero) return Promise.resolve(c);
+  if (cargas[id]) return cargas[id];
+  const archivos = [id.toLowerCase() + '.js'].concat(c.extra);
+  return (cargas[id] = Promise.all(archivos.map(cargarScript)).then(() => {
+    const D = window['DATA_' + id];
+    if (!D || !D.modulos || !D.examen) { archivos.forEach(a => delete scripts[a]); throw new Error('Datos incompletos de ' + id); }
+    EA.EX[id] = indexar(D);
+    if (EA.exId === id) EA.setExamen(id);
+    return EA.EX[id];
+  }).catch(e => { delete cargas[id]; throw e; }));
+};
+EA.cargarTodo = () => Promise.all(EA.ids.map(EA.cargarExamen));
 EA.setExamen = id => {
   const c = EA.EX && EA.EX[id]; if (!c) return false;
   EA.exId = id; EA.D = c.D; EA.modById = c.modById; EA.dom = c.dom; EA.Q = c.Q; EA.PR = c.PR; EA.todasQ = c.todasQ; EA.medQ = c.medQ; EA.disponibles = c.disponibles;
@@ -283,7 +341,7 @@ function saneaEx(B, h, id) {
     // 'colas' = fecha en que el perfil paso al formato de colas. Si no esta (perfil viejo o archivo exportado antes del cambio),
     // las reglas de los temas ya conquistados que no tenian marca entran al semanal (sem = hoy), y esto no se repite.
     r.colas = fechaOk(B.colas, null);
-    if (!r.colas) {
+    if (!r.colas && EA.EX && EA.EX[id]) { // sin datos del examen no se marca como migrado: se hara cuando esten
       const lecs = (EA.EX && EA.EX[id] && EA.EX[id].D.lecciones) || {};
       Object.keys(r.mods).forEach(m => {
         if (r.mods[m].estado !== 'dominado' || !lecs[m]) return;
@@ -417,7 +475,7 @@ EA.tocar = () => {
     else if (d === 2 && r.congelador > 0) { r.congelador--; r.n++; EA.toast('❄️ Usaste tu congelador: la racha sigue'); }
     else r.n = 1;
     r.ultimo = h;
-    EA.toast('🔥 Racha: ' + r.n + ' dia(s)');
+    EA.toast('🔥 Racha: ' + r.n + ' día(s)');
     if (r.n > 0 && r.n % 7 === 0 && r.congelador < 1) { r.congelador = 1; setTimeout(() => EA.toast('❄️ Ganaste un congelador de racha'), 900); }
     if (r.n >= 7) EA.dar('racha-7');
   }
@@ -437,7 +495,7 @@ EA.revisarMeta = () => {
   const mp = EA.metaProgreso();
   if (!P.dia.metaOk && mp.frac >= 1) {
     P.dia.metaOk = true;
-    setTimeout(() => { SND.lvl(); EA.confetti(200); EA.toast('🎯 ¡Meta del dia cumplida!'); }, 500);
+    setTimeout(() => { SND.lvl(); EA.confetti(200); EA.toast('🎯 ¡Meta del día cumplida!'); }, 500);
   }
   EA.hud();
 };
@@ -466,11 +524,11 @@ EA.multCombo = () => (EA.combo >= 5 ? 2 : EA.combo >= 3 ? 1.5 : 1);
 
 // ---------- insignias ----------
 EA.INSIGNIAS = [
-  { id: 'primer-modulo', ico: '🏠', n: 'Primer modulo', d: 'Domina tu primer modulo' },
-  { id: 'racha-7', ico: '🔥', n: '7 dias seguidos', d: 'Estudia 7 dias seguidos' },
-  { id: 'mapa-50', ico: '🗺️', n: 'Mapa al 50 %', d: 'Domina la mitad de los modulos disponibles' },
-  { id: 'primer-simulacro', ico: '📝', n: 'Primer simulacro aprobado', d: 'Aprueba un escalon de simulacro' },
-  { id: 'listo', ico: '🎓', n: 'Listo para agendar', d: '80 % o mas en la medicion en frio' }
+  { id: 'primer-modulo', ico: '🏠', n: 'Primer módulo', d: 'Domina tu primer módulo' },
+  { id: 'racha-7', ico: '🔥', n: '7 días seguidos', d: 'Estudia 7 días seguidos' },
+  { id: 'mapa-50', ico: '🗺️', n: 'Mapa al 50 %', d: 'Domina la mitad de los módulos disponibles' },
+  { id: 'primer-simulacro', ico: '📝', n: 'Primer simulacro aprobado', d: 'Aprueba un escalón de simulacro' },
+  { id: 'listo', ico: '🎓', n: 'Listo para agendar', d: '80 % o más en la medición en frío' }
 ];
 EA.dar = id => {
   const P = EA.P; if (!P || P.insignias[id]) return;
@@ -497,6 +555,8 @@ EA.hud = () => {
   const g = document.getElementById('goal'); if (g) g.setAttribute('stroke-dasharray', (mp.frac * 94.2) + ' 95');
   set('goaltxt', mp.txt);
   set('mute', EA.aj.mute ? '🔇' : '🔊');
+  const mu = document.getElementById('mute'); if (mu) mu.setAttribute('aria-label', EA.aj.mute ? 'Sonido apagado: activar' : 'Sonido activado: silenciar');
+  bar.classList.toggle('con-combo', EA.combo >= 2); // el combo solo ocupa sitio cuando hay racha de aciertos
   set('bPerfil', P.emoji || '🙂');
 };
 

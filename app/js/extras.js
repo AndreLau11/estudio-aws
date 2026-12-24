@@ -133,7 +133,7 @@ X.reportar = (id, tipo, nota) => {
 X.htmlReportes = () => {
   const rs = (EA.P && EA.P.reportes) || [];
   return '<div class="card" id="reportes"><h3>🚩 Preguntas que reportaste (' + rs.length + ')</h3>' + (rs.length
-    ? '<ul class="rep">' + rs.map((r, i) => { const C = EA.EX[r.ex], q = C && (C.Q[r.id] || C.PR[r.id]); return '<li><div><b>' + esc(r.ex) + ' · ' + TIPOS[r.tipo] + '</b> <span class="hint small">' + esc(r.id) + ' · ' + esc(r.fecha) + '</span><div class="hint">' + esc(corta(q ? q.enun || q.preg : 'Pregunta ya no disponible', 110)) + '</div>' + (r.nota ? '<div>«' + esc(r.nota) + '»</div>' : '') + '</div><button class="btn ghost sm" data-qr="' + i + '">Quitar</button></li>'; }).join('') + '</ul><div class="row"><button class="btn ghost" id="repc">📋 Copiar la lista</button></div>'
+    ? '<ul class="rep">' + rs.map((r, i) => { const C = EA.EX[r.ex], q = C && (C.Q[r.id] || C.PR[r.id]); return '<li><div><b>' + esc(r.ex) + ' · ' + TIPOS[r.tipo] + '</b> <span class="hint small">' + esc(r.id) + ' · ' + esc(r.fecha) + '</span><div class="hint' + (C && C.ligero ? ' rep-carga">Cargando el texto…' : '">' + esc(corta(q ? q.enun || q.preg : 'Pregunta ya no disponible', 110))) + '</div>' + (r.nota ? '<div>«' + esc(r.nota) + '»</div>' : '') + '</div><button class="btn ghost sm" data-qr="' + i + '">Quitar</button></li>'; }).join('') + '</ul><div class="row"><button class="btn ghost" id="repc">📋 Copiar la lista</button></div>'
     : '<div class="hint">Cuando una pregunta esté mal o no se entienda, toca 🚩 Reportar en su explicación y quedará aquí.</div>') + '</div>';
 };
 X.wireReportes = volver => {

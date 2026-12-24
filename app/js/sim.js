@@ -11,20 +11,20 @@ const CFGS = {
     dom: { n: 15, min: 20, meta: 70, nombre: 'Por dominio' },
     medio: { n: 33, min: 45, meta: 75, nombre: 'Simulacro medio' },
     completo: { n: 65, min: 90, meta: 80, nombre: 'Simulacro completo' },
-    frio: { n: 65, min: 90, meta: 80, nombre: 'Medicion en frio' }
+    frio: { n: 65, min: 90, meta: 80, nombre: 'Medición en frío' }
   },
   SAA: {
     dom: { n: 15, min: 30, meta: 70, nombre: 'Por dominio' },
     medio: { n: 33, min: 65, meta: 75, nombre: 'Simulacro medio' },
     completo: { n: 65, min: 130, meta: 80, nombre: 'Simulacro completo' },
-    frio: { n: 65, min: 130, meta: 80, nombre: 'Medicion en frio' }
+    frio: { n: 65, min: 130, meta: 80, nombre: 'Medición en frío' }
   }
 };
 // examen sin tabla propia: se deduce de los minutos y preguntas del examen
 const cfgDe = () => {
   if (CFGS[EA.exId]) return CFGS[EA.exId];
   const e = EA.D.examen, n = e.preguntas || 65, m = e.minutos || 90;
-  return { dom: { n: 15, min: Math.round(m * 15 / n), meta: 70, nombre: 'Por dominio' }, medio: { n: Math.round(n / 2), min: Math.round(m / 2), meta: 75, nombre: 'Simulacro medio' }, completo: { n, min: m, meta: 80, nombre: 'Simulacro completo' }, frio: { n, min: m, meta: 80, nombre: 'Medicion en frio' } };
+  return { dom: { n: 15, min: Math.round(m * 15 / n), meta: 70, nombre: 'Por dominio' }, medio: { n: Math.round(n / 2), min: Math.round(m / 2), meta: 75, nombre: 'Simulacro medio' }, completo: { n, min: m, meta: 80, nombre: 'Simulacro completo' }, frio: { n, min: m, meta: 80, nombre: 'Medición en frío' } };
 };
 const MIN_DOM = 5; // menos de 5 preguntas en un dominio: no se arma su simulacro
 const Sim = EA.Sim = {};
@@ -102,10 +102,10 @@ function fin(id, dom, c, nombre, res, volver) {
     if (etapaOk && !P.sim._premio[id]) {
       P.sim._premio[id] = true;
       setTimeout(() => { EA.confetti(200); EA.xp(100); }, 500);
-      extra += '<div class="key">🏆 Escalon aprobado: +100 XP</div>';
+      extra += '<div class="key">🏆 Escalón aprobado: +100 XP</div>';
     } else if (id === 'dom' && !etapaOk) {
       const faltan = Sim.dominiosActivos().filter(d => !Sim.reg('dom:' + d).aprobado).map(d => EA.dom[d].nombre);
-      extra += '<div class="key">Dominio aprobado. Para cerrar este escalon te faltan: ' + esc(faltan.join(', ')) + '.</div>';
+      extra += '<div class="key">Dominio aprobado. Para cerrar este escalón te faltan: ' + esc(faltan.join(', ')) + '.</div>';
     }
     if (id === 'frio' && res.pct >= 80) { EA.dar('listo'); extra += '<div class="key">🎓 <b>Listo para agendar</b> el examen real.</div>'; }
   }
@@ -119,9 +119,9 @@ Sim.html = () => {
   if (!P.sim._premio) P.sim._premio = {};
   const dom = EA.dominados(), umbral = EA.umbralSim(), disp = EA.disponibles.length;
   if (!EA.simDesbloqueado()) {
-    return '<div class="card"><h2>Parte 2 — Simulacros 🔒</h2><p>Se desbloquea al conquistar suficientes temas del recorrido. Ya llevas <b>' + dom + '</b> temas conquistados: sigue avanzando y los simulacros se abriran solos.</p>' +
-      '<p class="hint">Se abren al conquistar el 70 % de los temas. Mientras, tu rutina es el repaso de hoy y una leccion al dia.</p>' +
-      '<p class="hint">Domina un modulo con su mini examen (80 %). Tambien puedes saltar con «examen directo» si ya lo sabes.</p></div>';
+    return '<div class="card"><h2>Parte 2 — Simulacros 🔒</h2><p>Se desbloquea al conquistar suficientes temas del recorrido. Ya llevas <b>' + dom + '</b> temas conquistados: sigue avanzando y los simulacros se abrirán solos.</p>' +
+      '<p class="hint">Se abren al conquistar el 70 % de los temas. Mientras, tu rutina es el repaso de hoy y una lección al día.</p>' +
+      '<p class="hint">Domina un módulo con su mini examen (80 %). También puedes saltar con «examen directo» si ya lo sabes.</p></div>';
   }
   const E = Sim.etapas();
   const c = cfgDe();
@@ -129,23 +129,23 @@ Sim.html = () => {
     const e = E[k], r = Sim.reg(k);
     return '<div class="card stage' + (e.abierto ? '' : ' lock') + '"><div><h3>' + (e.ok ? '✅ ' : e.abierto ? '' : '🔒 ') + titulo + '</h3><div class="hint">' + desc + '</div>' +
       (k !== 'dom' && r.intentos ? '<div class="hint">Mejor: <b>' + r.mejor + ' %</b> · intentos: ' + r.intentos + '</div>' : '') +
-      (e.abierto ? '' : '<div class="hint">Se abre al aprobar el escalon anterior.</div>') + '</div><div>' + cuerpo + '</div></div>';
+      (e.abierto ? '' : '<div class="hint">Se abre al aprobar el escalón anterior.</div>') + '</div><div>' + cuerpo + '</div></div>';
   };
   const poolN = Sim.pool().length;
   const desc = k => c[k].n + ' preguntas · ' + c[k].min + ' min · meta ' + c[k].meta + ' %';
   const doms = Sim.dominiosActivos();
-  let html = '<h2>Parte 2 — Simulacros</h2><p class="hint">Cuatro escalones: dominio → medio → completo → medicion en frio. Cada uno se abre al aprobar el anterior. Con cronometro y sin explicaciones hasta el final; si sales a mitad, ese intento no se guarda.</p>';
+  let html = '<h2>Parte 2 — Simulacros</h2><p class="hint">Cuatro escalones: dominio → medio → completo → medición en frío. Cada uno se abre al aprobar el anterior. Con cronómetro y sin explicaciones hasta el final; si sales a mitad, ese intento no se guarda.</p>';
   html += est('dom', '1. Por dominio', c.dom.n + ' preguntas · ' + c.dom.min + ' min · meta ' + c.dom.meta + ' % en cada dominio',
     '<div class="pills">' + doms.map(d => { const r = Sim.reg('dom:' + d); return '<button class="pill" data-sim="dom" data-dom="' + d + '">' + (r.aprobado ? '✅ ' : '') + esc(EA.dom[d].nombre) + (r.intentos ? ' · ' + r.mejor + ' %' : '') + '</button>'; }).join('') + '</div>');
   html += est('medio', '2. Simulacro medio', desc('medio'), E.medio.abierto ? '<button class="btn" data-sim="medio">' + (Sim.reg('medio').intentos ? 'Otro intento' : 'Empezar') + '</button>' : '');
   html += est('completo', '3. Simulacro completo', desc('completo') + (poolN < c.completo.n ? ' (hoy hay ' + poolN + ' preguntas: se arma con ' + poolN + ')' : ''), E.completo.abierto ? '<button class="btn" data-sim="completo">' + (Sim.reg('completo').intentos ? 'Otro intento' : 'Empezar') + '</button>' : '');
   const nuevas = Sim.nuevas().length;
   const falta = Math.max(0, c.frio.n - nuevas);
-  html += est('frio', '4. Medicion en frio', c.frio.n + ' preguntas nunca vistas (hazla al final: mide lo que de verdad sabes) · ' + c.frio.min + ' min · meta ' + c.frio.meta + ' % = «Listo para agendar»' + (falta ? '<br><b>Faltan ' + falta + ' preguntas nuevas</b> (hay ' + nuevas + ' sin ver de ' + Sim.reservadas().length + ' reservadas). Se agregan al sumar bancos medicion-*.json en contenido/preguntas/' + EA.exId + '/.' : '<br>Banco reservado: ' + nuevas + ' preguntas sin ver (solo se usan aqui).'),
+  html += est('frio', '4. Medición en frío', c.frio.n + ' preguntas nunca vistas (hazla al final: mide lo que de verdad sabes) · ' + c.frio.min + ' min · meta ' + c.frio.meta + ' % = «Listo para agendar»' + (falta ? '<br><b>Faltan ' + falta + ' preguntas nuevas</b> (hay ' + nuevas + ' sin ver de ' + Sim.reservadas().length + ' reservadas). Se agregan al sumar bancos medicion-*.json en contenido/preguntas/' + EA.exId + '/.' : '<br>Banco reservado: ' + nuevas + ' preguntas sin ver (solo se usan aquí).'),
     E.frio.abierto ? '<button class="btn" data-sim="frio"' + (falta ? ' disabled' : '') + '>' + (Sim.reg('frio').intentos ? 'Otro intento' : 'Empezar') + '</button>' : '');
-  if (Sim.listo()) html = '<div class="card" style="border-color:var(--ok)"><div class="verdict ok">🎓 Listo para agendar el examen real</div><div class="hint">Medicion en frio con ' + Sim.reg('frio').mejor + ' %.</div></div>' + html;
+  if (Sim.listo()) html = '<div class="card" style="border-color:var(--ok)"><div class="verdict ok">🎓 Listo para agendar el examen real</div><div class="hint">Medición en frío con ' + Sim.reg('frio').mejor + ' %.</div></div>' + html;
   const fuera = EA.todasQ.filter(q => q.fuera);
-  if (fuera.length) html += '<div class="card"><h3>Practica opcional</h3><div class="hint">' + fuera.length + ' pregunta(s) fuera de alcance de ' + esc(EA.D.examen.codigo) + ' (no cuentan para nada).</div><div class="row"><button class="btn ghost sm" data-sim="opcional">Practicar</button></div></div>';
+  if (fuera.length) html += '<div class="card"><h3>Práctica opcional</h3><div class="hint">' + fuera.length + ' pregunta(s) fuera de alcance de ' + esc(EA.D.examen.codigo) + ' (no cuentan para nada).</div><div class="row"><button class="btn ghost sm" data-sim="opcional">Practicar</button></div></div>';
   if (P.simHist.length) {
     html += '<div class="card"><h3>Historial</h3><table class="t"><tr><th>Fecha</th><th>Simulacro</th><th>Nota</th></tr>' +
       P.simHist.slice(0, 8).map(h => '<tr><td>' + esc(h.fecha) + '</td><td>' + esc(h.nombre) + '</td><td>' + (h.aprobado ? '✅ ' : '') + h.pct + ' % (' + h.ok + '/' + h.total + ')</td></tr>').join('') + '</table></div>';
@@ -157,7 +157,7 @@ Sim.wire = root => {
     const k = b.dataset.sim;
     if (k === 'opcional') {
       const items = EA.SRS.intercalar(EA.todasQ.filter(q => q.fuera));
-      return EA.Quiz.iniciar({ titulo: 'Practica opcional', items, modo: 'practica', nota: false, tipo: 'opcional', salir: () => { EA.ui.tab = 'sim'; EA.ir('examen'); } });
+      return EA.Quiz.iniciar({ titulo: 'Práctica opcional', items, modo: 'practica', nota: false, tipo: 'opcional', salir: () => { EA.ui.tab = 'sim'; EA.ir('examen'); } });
     }
     Sim.iniciar(k, b.dataset.dom);
   });
@@ -189,7 +189,7 @@ Repaso.relampago = () => {
   const items = EA.SRS.fallados().slice(0, 3);
   if (!items.length) return;
   EA.P.relampago = EA.hoy(); EA.guardar();
-  EA.Quiz.iniciar({ titulo: 'Regreso relampago', items, modo: 'practica', tipo: 'relampago', salir: Repaso.salir });
+  EA.Quiz.iniciar({ titulo: 'Regreso relámpago', items, modo: 'practica', tipo: 'relampago', salir: Repaso.salir });
 };
 
 })();

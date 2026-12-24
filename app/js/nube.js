@@ -55,7 +55,7 @@ const meta = n => { const m = EA.Store.get(kMeta(n)); return m && typeof m === '
 const guardaMeta = (n, m) => EA.Store.set(kMeta(n), m);
 
 // ---------- estado e indicador ----------
-const TXT = { ok: ['☁️', 'Guardado', 'Guardado en la nube'], trab: ['⏳', 'Guardando…', 'Guardando en la nube'], off: ['📴', 'Sin conexion: guardado local', 'No se pudo hablar con la nube: tu avance queda guardado en este navegador y se sube solo cuando vuelva'] };
+const TXT = { ok: ['☁️', 'Guardado', 'Guardado en la nube'], trab: ['⏳', 'Guardando…', 'Guardando en la nube'], off: ['📴', 'Sin conexión: guardado local', 'No se pudo hablar con la nube: tu avance queda guardado en este navegador y se sube solo cuando vuelva'] };
 function estado() {
   if (G.muerto || G.off || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 'off';
   if (G.ocupado > 0 || G.timer || G.pend) return 'trab';
@@ -81,8 +81,8 @@ function pintaEstado() {
 }
 function pistaPerfiles(e) {
   if (G.inicial && e !== 'off') return '⏳ Buscando tu avance en la nube…';
-  if (e === 'off') return '📴 Sin conexion: se usan los perfiles de este navegador.';
-  return '☁️ Tu avance tambien se guarda en la nube: lo recuperas en cualquier navegador o equipo.';
+  if (e === 'off') return '📴 Sin conexión: se usan los perfiles de este navegador.';
+  return '☁️ Tu avance también se guarda en la nube: lo recuperas en cualquier navegador o equipo.';
 }
 
 // ---------- cola (una operacion a la vez) y reintentos ----------
@@ -339,7 +339,7 @@ function iniciar() {
     const r = e0.apply(this, arguments);
     try {
       EA.Store.remove(kMeta(nombre)); G.sucios.delete(nombre); G.borrando.add(nombre);
-      EA.confirmar('¿Borrar tambien la copia de «' + nombre + '» en la nube? Si dices Si, se borra de todos tus equipos y no se puede deshacer. Si cancelas, queda en la nube y volvera a aparecer aqui al sincronizar.').then(si => {
+      EA.confirmar('¿Borrar también la copia de «' + nombre + '» en la nube? Si dices Sí, se borra de todos tus equipos y no se puede deshacer. Si cancelas, queda en la nube y volverá a aparecer aquí al sincronizar.').then(si => {
         if (si) { G.borrarPend.add(nombre); encolar(pendientesBorrar); } // si falla, se reintenta junto con la sincronizacion
         else { G.borrando.delete(nombre); encolar(sincronizarTodo); }
       }, () => { G.borrando.delete(nombre); });
