@@ -2,6 +2,7 @@
 // EstudioAWS - build.mjs
 // Lee contenido/**.json, valida y genera app/data/*.js (para abrir app/index.html con file://).
 // Un archivo de datos por examen activo: contenido/lecciones/<EXAMEN>/ + contenido/preguntas/<EXAMEN>/ -> app/data/<examen>.js
+// Ademas genera app/data/indice.js (window.DATA_INDICE): lo minimo de cada examen para abrir la app sin cargar su contenido.
 // Uso:  node tools/build.mjs [--estricto] [--solo-validar]
 //   --estricto      las advertencias (cantidades, fuentes, orden) tambien cuentan como error
 //   --solo-validar  no escribe app/data/
@@ -536,6 +537,37 @@ const siglasNuevas = new Map();
 const generado = new Date().toISOString();
 const resultados =ACTIVOS.map(id => examenes.find(e => e.id === id)).filter(Boolean).map(ex => procesarExamen(ex, generado));
 
+// ---------- indice liviano ----------
+// data/indice.js es, con examenes.js y glosario.js, lo unico que la app carga al abrir. Por examen lleva lo justo para que
+// inicio, contadores, repaso vencido, plan, semana, saneamiento y sincronizacion den los mismos numeros SIN el contenido.
+// Lo lee datosLigeros() de app/js/core.js: si cambia el formato aqui, cambiarlo alla.
+//   modulos  [{ id, nombre, imagen, orden, tiene_leccion, titulo }]
+//   lec      { <modulo>: [dominios, nº de reglas, nº de tarjetas, [[tarjeta (posicion), id de practica]]] }
+//   q        [[grupo, dominio, modulos | null, fuera (0/1), [ids]]]   grupo: '' banco, '*' medicion, <modulo> mini examen
+//   th       ids de fallosTH   ·   extra: otros archivos data/<examen>-*.js que se cargan junto con el examen
+function indiceDe(S) {
+  const grupos = new Map(), lec = {};
+  const anota = (g, q) => {
+    const clave = [g, q.dominio, q.modulos || null, q.fuera_alcance ? 1 : 0], k = JSON.stringify(clave);
+    if (!grupos.has(k)) grupos.set(k, [...clave, []]);
+    grupos.get(k)[4].push(q.id);
+  };
+  S.banco.forEach(q => anota('', q));
+  S.medicion.forEach(q => anota('*', q));
+  for (const [id, L] of Object.entries(S.lecciones)) {
+    L.mini_examen.forEach(q => anota(id, q));
+    const tj = L.tarjetas.map(t => t.id);
+    lec[id] = [L.dominios, (L.reglas || []).length, tj.length, L.practica.map(p => [tj.indexOf(p.despues_de), p.id])];
+  }
+  const pre = S.examen.id.toLowerCase() + '-';
+  const extra = fs.readdirSync(path.join(ROOT, 'app', 'data')).filter(f => f.startsWith(pre) && f.endsWith('.js')).sort();
+  return {
+    modulos: S.modulos.map(({ id, nombre, imagen, orden, tiene_leccion, titulo }) => ({ id, nombre, imagen, orden, tiene_leccion, titulo })),
+    lec, q: [...grupos.values()], ...(S.fallosTH ? { th: S.fallosTH } : {}), ...(extra.length ? { extra } : {})
+  };
+}
+const indice = { generado, ex: Object.fromEntries(resultados.map(r => [r.ex.id, indiceDe(r.salida)])) };
+
 if (!SOLO_VALIDAR) {
   fs.mkdirSync(OUT, { recursive: true });
   const cab = '// Generado por tools/build.mjs - NO editar a mano. Regenerar con: node tools/build.mjs\n';
@@ -551,6 +583,7 @@ if (!SOLO_VALIDAR) {
     }))
   });
   for (const r of resultados) escribe(r.ex.id.toLowerCase() + '.js', 'DATA_' + r.ex.id, r.salida);
+  escribe('indice.js', 'DATA_INDICE', indice);
   escribe('glosario.js', 'DATA_GLOSARIO', glosario); // una sola vez, compartido por todos los examenes
 }
 
@@ -558,8 +591,9 @@ if (!SOLO_VALIDAR) {
 const linea = (t = '') => console.log(t);
 linea('== EstudioAWS build ==');
 linea(`Contenido:  ${rel(CONT)}`);
-linea(`Salida:     ${SOLO_VALIDAR ? '(solo validar, no se escribio)' : rel(OUT) + '/ (examenes.js, glosario.js, ' + resultados.map(r => r.ex.id.toLowerCase() + '.js').join(', ') + ')'}`);
+linea(`Salida:     ${SOLO_VALIDAR ? '(solo validar, no se escribio)' : rel(OUT) + '/ (examenes.js, indice.js, glosario.js, ' + resultados.map(r => r.ex.id.toLowerCase() + '.js').join(', ') + ')'}`);
 linea(`Examenes:   ${examenes.map(e => e.id + (ACTIVOS.includes(e.id) ? '*' : '')).join(', ')}  (* = activo)`);
+linea(`Indice:     ${Math.round(Buffer.byteLength(JSON.stringify(indice)) / 1024)} KB (lo que la app carga al abrir en lugar de los examenes)`);
 linea(`Glosario:   ${Object.keys(glosario).length} siglas (${glosarioPorConfirmar} por confirmar), ${glosarioIgnorar.size} ignoradas, ${siglasNuevas.size} sin glosario`);
 for (const r of resultados) {
   const { ex } = r, EX = ex.id;
