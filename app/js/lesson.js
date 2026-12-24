@@ -125,7 +125,7 @@ function tarj(S) {
     '<h2>' + esc(tj.titulo) + '</h2>' +
     '<div class="analog"><h4>🏙️ Primero, la ciudad: ' + esc(L.imagen) + '</h4>' + t(tj.analogia) + '</div>' +
     '<div id="conc"' + (leida ? '' : ' hidden') + '>' + tecnico(tj) +
-    (tj.clave_examen ? '<div class="key">' + (tj.tecnico ? '🎯 Señal de examen: ' : 'Senal de examen: ') + esc(tj.clave_examen) + '</div>' : '') +
+    (tj.clave_examen ? '<div class="key senal">' + (tj.tecnico ? '🎯 Señal de examen: ' : 'Senal de examen: ') + esc(tj.clave_examen) + '</div>' : '') +
     (tj.fuente && /^https?:/.test(tj.fuente) ? '<div class="hint small">Fuente: <a href="' + esc(tj.fuente) + '" target="_blank" rel="noopener">' + esc(tj.fuente) + '</a></div>' : '') + '</div>' +
     '<div class="row"><button class="btn ghost" id="ant"' + (ms.pos === 0 ? ' disabled' : '') + '>← Anterior</button>' +
     '<button class="btn ghost" id="ver"' + (leida ? ' hidden' : '') + '>Ver el concepto tecnico</button>' +
@@ -136,7 +136,7 @@ function tarj(S) {
     SND.tap();
     EA.$('#conc').hidden = false; EA.$('#ver').hidden = true; EA.$('#sig').hidden = false;
     if (!ms.leidas[tj.id]) { ms.leidas[tj.id] = 1; EA.tocar(); EA.xp(2, e.target); EA.guardar(); }
-    EA.$('#sig').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    EA.enfocar(EA.$('#conc'));
   };
   EA.$('#sig').onclick = () => { SND.tap(); ms.pos++; EA.guardar(); ir(S, 'tarj'); };
 }

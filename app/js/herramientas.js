@@ -59,7 +59,7 @@ D.jugar = (titulo, items, gid) => {
       EA.tocar(); if (bien) { ok++; SND.ok(); EA.xp(3, b); } else SND.bad();
       EA.contarPregunta(1); EA.guardar();
       card.insertAdjacentHTML('beforeend', '<div class="verdict ' + (bien ? 'ok' : 'bad') + '" style="margin-top:12px">' + (bien ? '✅ Correcto' : '❌ Era ' + esc(g.op[q[1]][0])) + '</div><p>' + esc(q[2]) + '</p>' + (bien ? '' : '<div class="hint"><b>' + esc(g.op[k][0]) + '</b> → ' + esc(g.op[k][1]) + '</div>') + '<div class="key">' + esc(g.clave) + '</div><div class="row"><button class="btn" id="dSig">' + (i + 1 >= items.length ? 'Ver resultado' : 'Siguiente →') + '</button></div>');
-      EA.$('#dSig').onclick = () => { SND.tap(); i++; paso(); }; EA.$('#dSig').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      EA.$('#dSig').onclick = () => { SND.tap(); i++; paso(); }; EA.enfocar(EA.$('.verdict', card));
     });
   };
   if (items.length) paso(); else volverTab();
