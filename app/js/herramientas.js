@@ -85,7 +85,7 @@ B.datos = () => {
     add('lec', m.id, m.nombre, L.titulo, m.imagen);
     (L.reglas || []).forEach(x => add('regla', m.id, '', x));
     (L.pares || []).forEach(p => add('par', m.id, p.a + ' o ' + p.b, p.como_distinguir, p.a_es + ' ' + p.b_es));
-    (L.tarjetas || []).forEach(t => add('tarj', m.id, t.titulo, t.concepto, t.clave_examen));
+    (L.tarjetas || []).forEach(t => add('tarj', m.id, t.titulo, t.concepto, t.clave_examen + ' ' + Object.values(t.tecnico || {}).flat().join(' ')));
   });
   D.grupos().forEach(g => add('par', '', g.t + ': ' + g.op.map(o => o[0]).join(', '), g.clave, g.op.map(o => o[1]).join(' ')));
   EA.todasQ.forEach(q => { if (!q.fuera && !q.med) add('preg', q.id, '', q.enun, q.enes + ' ' + Object.values(q.op).join(' ')); });

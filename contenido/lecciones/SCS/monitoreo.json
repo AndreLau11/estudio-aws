@@ -73,6 +73,17 @@
       "titulo": "Que registrar, donde guardarlo y quien puede borrarlo",
       "analogia": "Una sala de control sirve si las grabaciones y las actas estan completas, llegan a un lugar seguro y no las puede alterar quien se beneficiaria de borrarlas. Registrar sin proteger el libro es como tener camaras cuyo disco puede vaciar el sospechoso.",
       "concepto": "En seguridad el registro se razona en tres preguntas: que fuentes se activan (actividad de API, red, DNS, aplicaciones y servicios), donde se almacenan (idealmente en una cuenta de logs dedicada, separada de las cargas de trabajo) y quien puede modificarlos o borrarlos (permisos minimos sobre el destino y verificacion de integridad). La guia de SCS-C03 cubre CloudTrail de organizacion, cuenta dedicada de CloudWatch, agente de CloudWatch Logs, flow logs de red, logs de servicios y su troubleshooting.",
+      "tecnico": {
+        "orden": [
+          "Qué registrar → actividad de API, red, DNS, aplicaciones y servicios.",
+          "Dónde guardarlo → lo ideal es una cuenta de logs separada de las cargas de trabajo.",
+          "Quién puede cambiarlo o borrarlo → permisos mínimos sobre el destino.",
+          "Cómo pruebas que nadie lo tocó → verificación de integridad."
+        ],
+        "detalle": [
+          "Lo que cubre la guía SCS-C03 → trail de organización, cuenta dedicada de CloudWatch, agente de CloudWatch, flow logs, logs de servicios y cómo resolver fallas."
+        ]
+      },
       "clave_examen": "'Prevent compromised workload accounts from deleting audit logs' -> logs en una cuenta de registro separada, con permisos acotados e integridad verificable.",
       "fuente": "https://docs.aws.amazon.com/aws-certification/latest/security-specialty-03/security-specialty-03-domain1.html"
     },
@@ -81,6 +92,23 @@
       "titulo": "CloudTrail: eventos de gestion y de datos, e historial de 90 dias",
       "analogia": "El historial de actas de los ultimos 90 dias esta siempre a la mano, pero solo anota los movimientos de gestion (quien abrio o cerro un salon). El acta del movimiento de cada caja dentro de la bodega no se anota a menos que lo pidas, y cuesta aparte.",
       "concepto": "El historial de eventos de CloudTrail es un registro visible, buscable, descargable e inmutable de los ultimos 90 dias de eventos de gestion en una Region; no muestra eventos de datos. Por defecto, los trails y los event data stores no registran eventos de datos (operaciones sobre un recurso, de alto volumen), que se activan por separado y tienen cargos adicionales. Para conservar mas de 90 dias hay que crear un trail. Vigencia: desde el 21 de diciembre de 2026 CloudTrail entregara dos nuevos tipos de eventos de datos de S3 (de ciclo de vida y de fallos de autenticacion) a los trails que ya registran eventos de datos de S3, con tarifa de eventos de datos; se pueden excluir.",
+      "tecnico": {
+        "orden": [
+          "Historial de eventos → ya viene encendido. Guarda 90 días de eventos de gestión (quién creó, cambió o borró recursos) por Región.",
+          "Crear un trail → necesario para guardar más de 90 días.",
+          "Elegir un bucket de S3 → el trail entrega ahí los logs.",
+          "Eventos de gestión → el trail los registra por defecto."
+        ],
+        "opcional": [
+          "Eventos de datos → quién leyó, subió o borró un objeto de S3. Son muchos y se cobran aparte.",
+          "Eventos de actividad de red → llamadas a AWS que pasan por tus VPC endpoints. Se cobran aparte.",
+          "Eventos de Insights → avisan de una actividad de API fuera de lo normal. Se cobran aparte."
+        ],
+        "detalle": [
+          "El historial no se puede modificar y nunca muestra eventos de datos.",
+          "Desde el 21 de diciembre de 2026 → los trails que ya registran eventos de datos de S3 reciben dos tipos más: ciclo de vida y fallos de autenticación. Se cobran y se pueden excluir."
+        ]
+      },
       "clave_examen": "'Who deleted objects from the bucket?' y el historial no muestra nada -> hay que habilitar eventos de datos de S3 en un trail; el historial solo tiene eventos de gestion.",
       "fuente": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html"
     },
@@ -89,6 +117,20 @@
       "titulo": "Trail de organizacion: el libro de actas del holding",
       "analogia": "El holding lleva un solo libro de actas que registra lo que hacen todas las empresas del grupo. Cada empresa recibe una copia del libro con el mismo nombre, y solo la matriz o su delegado pueden crearlo.",
       "concepto": "Un trail de organizacion registra todos los eventos de todas las cuentas de la organizacion, incluida la de administracion. Lo crea la cuenta de administracion o un administrador delegado de CloudTrail. Al crearlo, se genera en cada cuenta miembro una copia del trail con el mismo nombre. Los trails de organizacion creados desde la consola son multi-Region y registran los eventos de las Regiones habilitadas de cada cuenta miembro; para cubrir varias particiones hay que crear uno por particion.",
+      "tecnico": {
+        "orden": [
+          "Quién lo crea → la cuenta de administración o un administrador delegado de CloudTrail.",
+          "Al crearlo → aparece una copia del trail, con el mismo nombre, en cada cuenta miembro.",
+          "Qué registra → los eventos de todas las cuentas, incluida la de administración."
+        ],
+        "opcional": [
+          "Administrador delegado → una cuenta miembro que administra los trails, para no usar la de administración."
+        ],
+        "detalle": [
+          "Si lo creas desde la consola → es multi-Region y cubre las Regiones habilitadas de cada cuenta.",
+          "Si usas varias particiones (por ejemplo, AWS normal y GovCloud) → un trail por partición."
+        ]
+      },
       "clave_examen": "'Log API activity of all current and future accounts into one place' -> trail de organizacion multi-Region creado por la cuenta de administracion o el administrador delegado.",
       "fuente": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html"
     },
@@ -97,6 +139,19 @@
       "titulo": "Integridad de los registros: validacion de archivos de log",
       "analogia": "Cada hora, la sala de control firma un resumen de las hojas del libro de actas con un sello que solo ella tiene. Si alguien cambia o quita una hoja, el sello ya no coincide.",
       "concepto": "La validacion de integridad de archivos de log de CloudTrail usa SHA-256 para el hash y SHA-256 con RSA para la firma digital, lo que hace computacionalmente inviable modificar, eliminar o falsificar archivos de log sin ser detectado. Cada hora CloudTrail genera un archivo de resumen (digest) que referencia los archivos de log de la ultima hora con su hash, lo firma con la clave privada de un par de claves (distinto por Region) y lo entrega al mismo bucket de S3 en una carpeta separada de los logs. Cada resumen incluye la firma del anterior. La validacion se hace con la AWS CLI.",
+      "tecnico": {
+        "orden": [
+          "Activas la validación en el trail → en la consola ya viene activada para trails nuevos.",
+          "Cada hora → CloudTrail crea un resumen (digest) con la huella de cada log de esa hora.",
+          "Lo firma → con su clave privada. Cada resumen incluye la firma del anterior, como una cadena.",
+          "Lo guarda → en el mismo bucket de S3, en otra carpeta.",
+          "Tú compruebas → con la AWS CLI ves si algo cambió o se borró."
+        ],
+        "detalle": [
+          "La huella usa SHA-256 y la firma usa SHA-256 con RSA.",
+          "Cada Región firma con un par de claves distinto."
+        ]
+      },
       "clave_examen": "'Prove that log files were not modified or deleted' -> validacion de integridad de archivos de log (digest firmados), no solo cifrar el bucket.",
       "fuente": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html"
     },
@@ -105,6 +160,23 @@
       "titulo": "CloudTrail Lake: consultar las actas con SQL",
       "analogia": "En vez de revisar hoja por hoja, la sala de control archiva las actas en un almacen inmutable y las consulta con preguntas escritas. Es util, pero el almacen ya no abre a clientes nuevos.",
       "concepto": "CloudTrail Lake permite ejecutar consultas basadas en SQL sobre eventos: convierte los eventos de JSON a formato ORC y los agrupa en event data stores, colecciones inmutables definidas con selectores de eventos avanzados. Pueden incluir eventos de CloudTrail (gestion, datos, actividad de red), eventos de Insights y otros orígenes como elementos de configuracion de Config. La retencion puede llegar a 3653 dias con la opcion de un año extensible o 2557 con la de siete años. Vigencia: la documentacion indica que CloudTrail Lake deja de estar abierto a nuevos clientes desde el 31 de mayo de 2026; los clientes existentes siguen usandolo. Alternativa documentada: Athena sobre los logs de CloudTrail en S3. Sigue en la lista de servicios de la guia de SCS-C03: en el examen es una respuesta valida.",
+      "tecnico": {
+        "orden": [
+          "Creas un event data store → el almacén donde quedan los eventos. No se pueden modificar.",
+          "Eliges qué eventos entran → con selectores de eventos avanzados.",
+          "Eliges la retención → hasta 3653 días con la opción extensible de un año, o 2557 con la de siete años.",
+          "Consultas → con SQL."
+        ],
+        "opcional": [
+          "Otros tipos de eventos de CloudTrail → de datos, de actividad de red y de Insights.",
+          "Datos de otros servicios → por ejemplo, elementos de configuración de AWS Config."
+        ],
+        "detalle": [
+          "Convierte los eventos de JSON a ORC, un formato más rápido para consultar.",
+          "Desde el 31 de mayo de 2026 → ya no acepta clientes nuevos; los que ya lo usaban siguen. La alternativa es Athena sobre los logs en S3.",
+          "Sigue en la guía de SCS-C03 → en el examen es una respuesta válida."
+        ]
+      },
       "clave_examen": "Consulta SQL sobre eventos con retencion larga -> CloudTrail Lake (clientes existentes); alternativa: Athena sobre los logs del trail en S3 (modulo analitica).",
       "fuente": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-lake.html"
     },
@@ -113,6 +185,23 @@
       "titulo": "CloudWatch Logs: centralizar, filtrar y consultar",
       "analogia": "La sala de control puede traer las grabaciones de todas las empresas a una cuenta de registro dedicada, convertir frases clave en lecturas numericas con sirena y hacer preguntas sobre las grabaciones.",
       "concepto": "La centralizacion de CloudWatch Logs trabaja con Organizations: reglas de centralizacion entre cuentas y Regiones replican automaticamente los datos de log de varias cuentas miembro en una cuenta centralizada de la organizacion. Los metric filters convierten patrones de los logs en metricas de CloudWatch sobre las que se puede graficar o crear alarmas; con logs centralizados se pueden usar las dimensiones @aws.account y @aws.region. CloudWatch Logs Insights permite buscar y analizar logs de forma interactiva, con un limite de consultas concurrentes por cuenta.",
+      "tecnico": {
+        "orden": [
+          "Tener AWS Organizations → la centralización trabaja con tu organización.",
+          "Crear una regla de centralización → dice qué cuentas y Regiones copian sus logs.",
+          "Elegir la cuenta central → ahí llegan los logs copiados de forma automática."
+        ],
+        "opcional": [
+          "Región de respaldo → una segunda copia de los logs en otra Región.",
+          "Metric filter + alarma → convierte un patrón del log en una métrica y te avisa.",
+          "CloudWatch Logs Insights → para buscar y analizar los logs cuando lo necesites."
+        ],
+        "detalle": [
+          "Solo se copian los logs que llegan después de crear la regla, no los viejos.",
+          "Con logs centralizados puedes separar las métricas por cuenta (@aws.account) y Región (@aws.region).",
+          "Logs Insights tiene un límite de consultas al mismo tiempo por cuenta."
+        ]
+      },
       "clave_examen": "'Collect logs from all member accounts into a dedicated account automatically' -> reglas de centralizacion de CloudWatch Logs con Organizations; 'alert on a pattern in logs' -> metric filter + alarma.",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatchLogs_Centralization.html"
     },
@@ -121,6 +210,23 @@
       "titulo": "Agente de CloudWatch: el medidor dentro del carro",
       "analogia": "El agente es el medidor extra instalado dentro del carro (memoria, disco, logs de la aplicacion). Si deja de enviar lecturas, se revisa si esta encendido, si su configuracion es la correcta, si tiene credencial y si puede llegar a la sala de control.",
       "concepto": "El agente de CloudWatch recopila metricas, logs y trazas de instancias y servidores, y esta basado en el OpenTelemetry Collector. Admite configuracion Classic (metricas en el espacio de nombres CWAgent, facturadas como metricas personalizadas) y OpenTelemetry. Si faltan metricas o logs, la documentacion de troubleshooting indica revisar: que el agente se haya reiniciado tras cambiar la configuracion, que use las credenciales correctas, errores de limite de saltos (hop limit) en contenedores, y la conectividad con VPC endpoint o subredes privadas.",
+      "tecnico": {
+        "orden": [
+          "Instalar el agente → en la instancia o en el servidor.",
+          "Darle permisos → con el rol (instance profile) o las credenciales correctas.",
+          "Configurarlo → dices qué métricas y logs recoge.",
+          "Darle camino a CloudWatch → internet o VPC endpoint.",
+          "Reiniciarlo → cada vez que cambias la configuración."
+        ],
+        "opcional": [
+          "Formato de configuración → Classic u OpenTelemetry.",
+          "Trazas → además de métricas y logs."
+        ],
+        "detalle": [
+          "En Classic las métricas quedan en el grupo CWAgent y se cobran como métricas personalizadas.",
+          "Si falla dentro de un contenedor → revisa el límite de saltos (hop limit)."
+        ]
+      },
       "clave_examen": "'Agent is running but no logs appear in CloudWatch' -> permisos del rol o instance profile, credenciales usadas, configuracion aplicada y conectividad (endpoint de VPC o internet).",
       "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/troubleshooting-CloudWatch-Agent.html"
     },
@@ -129,6 +235,23 @@
       "titulo": "Logs de red: flow logs, transit gateway y consultas de DNS",
       "analogia": "La sala de control tiene tres registros de red: el de la garita de cada condominio, que anota quien paso por cada calle (flow logs, modulo vpc); el de la rotonda central, que anota el paso entre condominios (transit gateway); y el de la guia telefonica, que anota que nombres buscaron los carros (consultas DNS).",
       "concepto": "VPC Flow Logs captura informacion del trafico IP desde y hacia interfaces de red de una VPC y publica en CloudWatch Logs, S3 o Amazon Data Firehose; los datos se recopilan fuera de la ruta del trafico, asi que no afectan el rendimiento. Ayudan, por ejemplo, a diagnosticar reglas de security group demasiado restrictivas y a ver la direccion del trafico. Los flow logs de transit gateway capturan el trafico hacia y desde un transit gateway con los mismos destinos. El registro de consultas del resolvedor de Route 53 registra consultas DNS desde VPC, desde on-premises por endpoints de entrada y las de reglas de DNS Firewall, pero solo registra consultas unicas, no las respondidas desde la cache.",
+      "tecnico": {
+        "base": [
+          "VPC Flow Logs → qué IP y puertos hablaron en tu VPC, y si se aceptó o rechazó.",
+          "Flow logs de transit gateway → el tráfico que pasa por el transit gateway.",
+          "Logs de consultas del resolvedor de Route 53 → qué dominio preguntó cada recurso."
+        ],
+        "opcional": [
+          "Ninguno viene encendido → tú activas el que necesitas.",
+          "Destino → eliges CloudWatch Logs, S3 o Amazon Data Firehose."
+        ],
+        "detalle": [
+          "Los flow logs se toman fuera del camino del tráfico → no lo hacen más lento.",
+          "Ayudan a encontrar un security group demasiado cerrado.",
+          "Los de DNS solo registran consultas únicas → no aparecen las que se responden desde la caché.",
+          "También registran las consultas que llegan desde tu oficina por endpoints de entrada y las de DNS Firewall."
+        ]
+      },
       "clave_examen": "'Which instance contacted a malicious domain?' -> logs de consultas del resolvedor de Route 53; 'which IPs and ports talked' -> flow logs; entre VPC por transit gateway -> flow logs de transit gateway.",
       "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html"
     },
@@ -137,6 +260,17 @@
       "titulo": "Por que faltan logs de Lambda y API Gateway",
       "analogia": "Una oficina solo manda sus grabaciones a la sala de control si tiene permiso para entrar y dejar la cinta. Si no, trabaja normal pero no deja rastro.",
       "concepto": "Lambda envia los logs a CloudWatch Logs si el rol de ejecucion de la funcion tiene permisos: logs:CreateLogGroup, logs:CreateLogStream y logs:PutLogEvents (los otorga la politica AWSLambdaBasicExecutionRole). Para activar CloudWatch Logs en API Gateway hay que crear un rol IAM con apigateway.amazonaws.com como entidad de confianza, con la politica de permisos de logs, y establecer su ARN en la propiedad cloudWatchRoleArn de la cuenta, por separado en cada Region donde se quiera habilitar; API Gateway llama a STS para asumir el rol, asi que STS debe estar habilitado en esa Region.",
+      "tecnico": {
+        "base": [
+          "Lambda → el rol de ejecución necesita permiso para escribir logs. La política AWSLambdaBasicExecutionRole ya lo trae.",
+          "API Gateway, paso 1 → crear un rol de IAM que confíe en apigateway.amazonaws.com, con permisos de logs.",
+          "API Gateway, paso 2 → poner el ARN de ese rol en la cuenta (cloudWatchRoleArn), una vez por cada Región.",
+          "API Gateway, paso 3 → tener STS habilitado en esa Región, porque lo usa para asumir el rol."
+        ],
+        "detalle": [
+          "Los tres permisos de Lambda → logs:CreateLogGroup, logs:CreateLogStream y logs:PutLogEvents."
+        ]
+      },
       "clave_examen": "'Function works but no logs' -> falta de permisos de logs en el rol de ejecucion; 'API Gateway stage logging cannot be enabled' -> rol de CloudWatch Logs de la cuenta en esa Region y STS habilitado.",
       "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/set-up-logging.html"
     },
@@ -145,6 +279,21 @@
       "titulo": "Managed Grafana, User Notifications y State Manager",
       "analogia": "La pared de pantallas se puede armar con varias fuentes (Managed Grafana), los avisos se reciben en un solo buzon (User Notifications) y un mantenedor deja todos los carros en el estado que definiste (State Manager).",
       "concepto": "Amazon Managed Grafana es un servicio de visualizacion de datos administrado para consultar, correlacionar y visualizar metricas, logs y trazas de varias fuentes en espacios de trabajo (workspaces) aislados. AWS User Notifications administra notificaciones: las generadas por defecto por servicios como AWS Health, y las configuradas por el usuario. AWS Systems Manager State Manager es un servicio de gestion de configuracion que mantiene los nodos administrados y otros recursos en un estado que defines, con documentos de Systems Manager y programacion (no es lo mismo que Maintenance Windows).",
+      "tecnico": {
+        "base": [
+          "Managed Grafana → tableros para ver juntos métricas, logs y trazas de varias fuentes.",
+          "User Notifications → reúne y administra los avisos de AWS.",
+          "State Manager → mantiene tus servidores en el estado que definiste y lo vuelve a aplicar según un horario."
+        ],
+        "opcional": [
+          "Avisos propios en User Notifications → además de los que ya vienen por defecto, como los de AWS Health."
+        ],
+        "detalle": [
+          "Grafana trabaja en espacios (workspaces) aislados entre sí.",
+          "State Manager usa documentos de Systems Manager.",
+          "State Manager no es Maintenance Windows → uno mantiene un estado; el otro fija un horario para hacer tareas."
+        ]
+      },
       "clave_examen": "'Visualize and correlate logs and metrics from several sources' -> Managed Grafana; 'keep instances in a desired configuration and re-apply it periodically' -> State Manager.",
       "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-state.html"
     }
