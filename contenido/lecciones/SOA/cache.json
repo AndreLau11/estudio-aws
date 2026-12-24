@@ -1,0 +1,351 @@
+{
+  "modulo": "cache",
+  "examen": "SOA",
+  "orden": 13,
+  "titulo": "ElastiCache para operar: métricas, memoria y escalado",
+  "imagen": "Post-its en el escritorio",
+  "dominios": ["SOA-1", "SOA-2"],
+  "objetivo": "Saber leer las métricas de la caché, decidir si le falta memoria, CPU o copias, y escalarla para aguantar picos sin ahogar la base de datos.",
+  "tareas_guia": [
+    "Task 1.2 Analizar métricas de ElastiCache y remediar",
+    "Task 2.1 Usar caché para mejorar la escalabilidad"
+  ],
+  "calentamiento": [
+    {
+      "id": "cache-c1",
+      "pregunta": "El escritorio está lleno de post-its y al pegar uno nuevo se tiran otros. ¿Qué significa?",
+      "opciones": {"A": "Falta espacio para lo que necesitas", "B": "La pared está rota", "C": "Todo va perfecto"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: tiras post-its para que entren otros.\n✅ Respuesta: en la caché esto se llama evictions."
+    },
+    {
+      "id": "cache-c2",
+      "pregunta": "Casi nunca encuentras el post-it que buscas. ¿Qué número está bajo?",
+      "opciones": {"A": "La tasa de aciertos", "B": "El número de escritorios", "C": "El tamaño de la letra"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: buscas y no está.\n✅ Respuesta: es el porcentaje de aciertos (cache hit rate)."
+    },
+    {
+      "id": "cache-c3",
+      "pregunta": "Muchos solo quieren leer los post-its y la titular no da abasto. ¿Qué pones?",
+      "opciones": {"A": "Menos post-its", "B": "Asistentes con copias que respondan lecturas", "C": "Un candado"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: las copias responden las preguntas.\n✅ Respuesta: son réplicas de lectura."
+    },
+    {
+      "id": "cache-c4",
+      "pregunta": "Los post-its ya no caben en una sola mesa. ¿Qué haces?",
+      "opciones": {"A": "Repartirlos entre varias mesas", "B": "Escribirlos más grandes", "C": "Copiar la misma mesa otra vez"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: cada mesa guarda una parte.\n✅ Respuesta: es repartir en shards."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cache-t1",
+      "titulo": "Qué métricas mirar",
+      "analogia": "🏠 Imagínalo: miras cuánto tarda la secretaria de los post-its, cuántos se tiran, cuántas veces aciertas y cuánto espacio queda.",
+      "concepto": "⚙️ Paso a paso:\n1. Si sube EngineCPUUtilization → el motor está ocupado (mide el núcleo que atiende pedidos).\n2. Si sube Evictions → la caché tira datos para hacer sitio.\n3. Si baja CacheHitRate → se pide lo que no está y la base recibe más carga.\n4. Si sube DatabaseMemoryUsagePercentage → queda poca memoria.\n✅ En corto: CPU del motor, evicciones, aciertos y memoria.",
+      "clave_examen": "Si el enunciado dice \"la caché dejó de ayudar\" → revisar CacheHitRate y Evictions.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheMetrics.Redis.html"
+    },
+    {
+      "id": "cache-t2",
+      "titulo": "Evictions y memoria",
+      "analogia": "🏠 Imagínalo: la mesa se llena y para pegar un post-it nuevo tiras los que tienen fecha de caducidad y menos se usan.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la política es volatile-lru (la predeterminada) → se tiran claves con TTL que hace más que no se usan.\n2. Si ElastiCache reserva memoria (reserved-memory-percent, 25% por defecto) → no toda la del nodo es para tus datos.\n3. Si tiras datos que sí necesitas → agrandas el nodo o repartes en más shards.\n✅ En corto: evictions de datos útiles significa falta de memoria.",
+      "clave_examen": "Si el enunciado dice \"Evictions en aumento\" con datos necesarios → más memoria: nodo mayor o más shards.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/redis-memory-management.html"
+    },
+    {
+      "id": "cache-t3",
+      "titulo": "Pocos aciertos",
+      "analogia": "🏠 Imagínalo: pegas post-its que se despegan enseguida, así que vuelves al archivero una y otra vez.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los datos expiran muy pronto → subes el TTL si la frescura lo permite.\n2. Si la caché es nueva o se reinició → está fría y mejorará al llenarse.\n3. Si piden claves distintas cada vez → la caché ayuda poco; revisa cómo se forman las claves.\n✅ En corto: el TTL y las claves deciden cuántas veces aciertas.",
+      "clave_examen": "Si el enunciado dice \"muchos cache misses\" → revisar TTL, claves y estrategia de llenado.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheMetrics.WhichShouldIMonitor.html"
+    },
+    {
+      "id": "cache-t4",
+      "titulo": "CPU alta: mira el motor",
+      "analogia": "🏠 Imagínalo: el escritorio tiene varios cajones, pero solo una persona atiende los pedidos. Importa lo ocupada que esté ella.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas Valkey o Redis OSS → el motor atiende con un hilo principal; miras EngineCPUUtilization.\n2. Si el nodo tiene varios núcleos → la CPU total puede verse baja aunque el motor esté al límite.\n3. Si la carga es de lecturas → agregas réplicas; si es de escrituras → repartes en shards.\n4. Si usas Memcached → es multihilo: un nodo mayor o más nodos.\n✅ En corto: en Valkey vigila el motor, no solo la CPU del equipo.",
+      "clave_examen": "Si el enunciado dice \"CPU del nodo baja pero la latencia alta\" → EngineCPUUtilization.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheMetrics.WhichShouldIMonitor.html"
+    },
+    {
+      "id": "cache-t5",
+      "titulo": "Réplicas, shards o nodo más grande",
+      "analogia": "🏠 Imagínalo: más asistentes que copian, más mesas donde repartir, o una mesa más grande.",
+      "concepto": "⚙️ Paso a paso:\n1. Si faltan lecturas → más réplicas, hasta 5 por shard.\n2. Si faltan escrituras o memoria → más shards con online resharding (sin parar el servicio).\n3. Si no usas cluster mode → solo un shard: creces con un nodo más grande.\n✅ En corto: leer más, réplicas; escribir o guardar más, shards.",
+      "clave_examen": "Si el enunciado dice \"más escrituras y memoria sin cortar\" → cluster mode enabled con online resharding.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/scaling-redis-cluster-mode-enabled.html"
+    },
+    {
+      "id": "cache-t6",
+      "titulo": "Endpoints: a qué dirección llamar",
+      "analogia": "🏠 Imagínalo: llamas a la ventanilla de la titular, a la de las copias o al índice de las mesas, no a un escritorio concreto.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el cluster no usa cluster mode → escribes al endpoint primario y lees del endpoint de lectura.\n2. Si usa cluster mode → tu cliente usa el configuration endpoint y sabe en qué shard está cada clave.\n3. Si apuntas a la IP de un nodo → se rompe tras un failover.\n✅ En corto: usa los endpoints del cluster, no direcciones de nodos.",
+      "clave_examen": "Si el enunciado dice \"repartir lecturas entre réplicas\" → reader endpoint.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Endpoints.html"
+    },
+    {
+      "id": "cache-t7",
+      "titulo": "Multi-AZ: que la mesa no se quede sola",
+      "analogia": "🏠 Imagínalo: el asistente de otro barrio toma la mesa si la titular se cae.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el grupo tiene réplicas y activas Multi-AZ → una réplica pasa a titular ante un fallo.\n2. Si la réplica tiene retraso (ReplicationLag) → las últimas escrituras pueden faltar.\n3. Si solo hay un nodo → un fallo vacía la caché y la base recibe todo el golpe.\n✅ En corto: réplicas y Multi-AZ para no perder la caché.",
+      "clave_examen": "Si el enunciado dice \"la caché debe seguir ante la caída de una AZ\" → Multi-AZ con failover automático.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoFailover.html"
+    },
+    {
+      "id": "cache-t8",
+      "titulo": "Que crezca sola",
+      "analogia": "🏠 Imagínalo: un encargado agrega mesas o asistentes según la fila, o un escritorio que se estira solo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas cluster mode enabled → ElastiCache Auto Scaling puede sumar shards o réplicas con target tracking.\n2. Si no quieres dimensionar nodos → ElastiCache Serverless ajusta capacidad solo.\n3. Si el pico es predecible → también puedes escalar antes de que llegue.\n✅ En corto: auto scaling en clusters o serverless sin elegir nodos.",
+      "clave_examen": "Si el enunciado dice \"sin planear capacidad\" → ElastiCache Serverless.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoScaling.html"
+    },
+    {
+      "id": "cache-t9",
+      "titulo": "Memcached: descubrir nodos nuevos",
+      "analogia": "🏠 Imagínalo: pones más escritorios simples y cada visitante necesita una lista actualizada de dónde están.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas el configuration endpoint con un cliente con Auto Discovery → detecta nodos agregados o quitados.\n2. Si repartes claves con hashing consistente → al sumar un nodo se pierden menos aciertos.\n3. Si escribes las direcciones a mano → la app no verá los nodos nuevos.\n✅ En corto: descubrimiento automático y hashing consistente.",
+      "clave_examen": "Si el enunciado dice \"Memcached y agregar nodos sin tocar código\" → Auto Discovery.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoDiscovery.html"
+    },
+    {
+      "id": "cache-t10",
+      "titulo": "Aguantar un pico: caché en dos puntos",
+      "analogia": "🏠 Imagínalo: folletos en cada sucursal para lo que todos piden y post-its junto al archivero para lo que cambia más.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el contenido es público y estático → Amazon CloudFront lo sirve cerca del usuario.\n2. Si son consultas repetidas a la base → ElastiCache las responde sin tocarla.\n3. Si quieres ver si funcionó → comparas la tasa de aciertos y la carga de la base.\n✅ En corto: CloudFront para lo público, ElastiCache para los datos de la app.",
+      "clave_examen": "Si el enunciado dice \"proteger la base de lecturas repetidas\" → ElastiCache.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cache-p1",
+      "despues_de": "cache-t2",
+      "pregunta_libre": "Las evictions suben y la tasa de aciertos cae. ¿Qué dos caminos tienes?",
+      "respuesta": "Falta espacio en el escritorio: pones un nodo más grande o repartes en más mesas (shards). Más réplicas no agregan espacio.",
+      "nucleo": "Más memoria: nodo mayor o más shards"
+    },
+    {
+      "id": "cache-p2",
+      "despues_de": "cache-t4",
+      "pregunta_libre": "La CPU del nodo se ve en 30% y la app va lenta. ¿Qué métrica miras en Valkey?",
+      "respuesta": "La persona que atiende, no todo el escritorio: EngineCPUUtilization, porque el motor usa un hilo principal.",
+      "nucleo": "EngineCPUUtilization"
+    },
+    {
+      "id": "cache-p3",
+      "despues_de": "cache-t5",
+      "pregunta_libre": "Las lecturas se duplicaron, la memoria sobra. ¿Qué agregas?",
+      "respuesta": "Asistentes que copian: réplicas, y mandas las lecturas al endpoint de lectura.",
+      "nucleo": "Réplicas y reader endpoint"
+    },
+    {
+      "id": "cache-p4",
+      "despues_de": "cache-t9",
+      "pregunta_libre": "Sumaste dos nodos Memcached y la app no los usa. ¿Qué pasa?",
+      "respuesta": "La app tiene una lista vieja de escritorios. Debe usar el configuration endpoint con un cliente que soporte Auto Discovery.",
+      "nucleo": "Configuration endpoint y Auto Discovery"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Réplicas",
+      "b": "Shards",
+      "a_es": "Asistentes con la misma copia",
+      "b_es": "Mesas con distintos post-its",
+      "como_distinguir": "Si faltan lecturas → réplicas; si faltan escrituras o memoria → shards."
+    },
+    {
+      "a": "CPUUtilization",
+      "b": "EngineCPUUtilization",
+      "a_es": "Qué tan ocupado está todo el escritorio",
+      "b_es": "Qué tan ocupada está la persona que atiende",
+      "como_distinguir": "Si el nodo de Valkey tiene varios núcleos → mira el motor; la CPU total puede engañar."
+    },
+    {
+      "a": "Reader endpoint",
+      "b": "Configuration endpoint",
+      "a_es": "Ventanilla que reparte lecturas entre copias",
+      "b_es": "Índice de las mesas y sus claves",
+      "como_distinguir": "Si el cluster no usa cluster mode → reader endpoint; si lo usa o es Memcached con Auto Discovery → configuration endpoint."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cache-m1",
+      "dominio": "SOA-1",
+      "seleccion": 1,
+      "enunciado": "An Amazon ElastiCache for Valkey replication group with cluster mode disabled holds keys that all have a TTL and are all needed. Evictions keep rising, DatabaseMemoryUsagePercentage is near 100 percent, and the hit rate is falling. What should a CloudOps engineer do?",
+      "enunciado_es": "Un replication group de ElastiCache for Valkey sin cluster mode guarda claves que tienen TTL y todas hacen falta. Las evictions suben, DatabaseMemoryUsagePercentage está cerca de 100 y la tasa de aciertos baja. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Scale up to a node type that has more memory available",
+        "B": "Add two more read replicas to the replication group",
+        "C": "Raise the reserved-memory-percent parameter to 50 percent",
+        "D": "Turn on in-transit encryption for the replication group"
+      },
+      "opciones_es": {
+        "A": "Cambiar a un tipo de nodo que tenga más memoria disponible",
+        "B": "Añadir dos réplicas de lectura más al replication group",
+        "C": "Subir el parámetro reserved-memory-percent al 50 por ciento",
+        "D": "Activar el cifrado en tránsito del replication group"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "all needed",
+      "explicacion": "🏠 Imagínalo: la mesa está llena y todos los post-its sirven, así que necesitas una mesa más grande.\n⚙️ Paso a paso:\n1. Si la memoria está casi llena y hacen falta todas las claves → no sobra nada que tirar.\n2. Si no usas cluster mode → no puedes repartir en más shards.\n3. Si subes a un nodo con más memoria → caben los datos y bajan las evictions.\n4. Resultado → la tasa de aciertos se recupera.\n✅ Por eso gana: es la única opción que agrega espacio para los datos.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → habría más copias → no cumple porque cada réplica guarda lo mismo y no suma memoria.",
+        "C": "Si eliges esto → reservarías más para el sistema → no cumple porque dejaría menos memoria para tus datos.",
+        "D": "Si eliges esto → cifrarías el tráfico → no cumple porque el cifrado no libera memoria."
+      },
+      "regla": "Evictions de datos necesarios sin cluster mode → nodo con más memoria.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/redis-memory-management.html"
+    },
+    {
+      "id": "cache-m2",
+      "dominio": "SOA-1",
+      "seleccion": 1,
+      "enunciado": "An alarm on the CPUUtilization of a Valkey cache node with four vCPUs is set at 90 percent and never fired. Yet at peak hours the application saw slow responses and the single engine thread was saturated. What should the engineer do to get warned?",
+      "enunciado_es": "Una alarma sobre CPUUtilization de un nodo Valkey de cuatro vCPU está en 90 por ciento y nunca se disparó. Sin embargo, en horas pico la aplicación respondía lento y el hilo único del motor estaba saturado. ¿Qué debe hacer el ingeniero para recibir el aviso?",
+      "opciones": {
+        "A": "Lower the CPUUtilization alarm to 80 percent and add a second period",
+        "B": "Create an alarm on SwapUsage, which shows when the engine runs out of CPU",
+        "C": "Create the alarm on the EngineCPUUtilization metric of the node",
+        "D": "Turn on detailed monitoring for the cache nodes to refresh data faster"
+      },
+      "opciones_es": {
+        "A": "Bajar la alarma de CPUUtilization a 80 por ciento y sumar un segundo periodo",
+        "B": "Crear una alarma sobre SwapUsage, que muestra cuándo falta CPU al motor",
+        "C": "Crear la alarma sobre la métrica EngineCPUUtilization del nodo",
+        "D": "Activar el monitoreo detallado de los nodos para tener datos más seguidos"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "four vCPUs",
+      "explicacion": "🏠 Imagínalo: el escritorio tiene cuatro cajones, pero solo una persona atiende y ella ya no da abasto.\n⚙️ Paso a paso:\n1. Si el motor usa un solo hilo → puede ocupar un núcleo entero.\n2. Si el nodo tiene cuatro → la CPU total ronda el 25% y la alarma de 90% no suena.\n3. Si vigilas EngineCPUUtilization → ves la carga del núcleo que atiende.\n4. Resultado → la alarma suena cuando el motor se satura.\n✅ Por eso gana: mide exactamente lo que se saturó.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → bajarías el umbral → no cumple porque la CPU total seguiría lejos aun con el motor al límite.",
+        "B": "Si eliges esto → vigilarías el intercambio a disco → no cumple porque SwapUsage habla de memoria, no de CPU.",
+        "D": "Si eliges esto → pedirías datos más seguidos → no cumple porque seguirías mirando la métrica equivocada."
+      },
+      "regla": "Valkey con varios vCPU → alarma sobre EngineCPUUtilization.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheMetrics.WhichShouldIMonitor.html"
+    },
+    {
+      "id": "cache-m3",
+      "dominio": "SOA-2",
+      "seleccion": 2,
+      "enunciado": "Read traffic doubles on a Valkey replication group with cluster mode disabled and one replica. The primary node has high CPU from GET requests, and memory is fine. Which TWO actions should the engineer take? (Select TWO.)",
+      "enunciado_es": "El tráfico de lectura se duplica en un replication group Valkey sin cluster mode y con una réplica. El nodo primario tiene CPU alta por peticiones GET y la memoria está bien. ¿Qué DOS acciones debe tomar el ingeniero? (Elige DOS.)",
+      "opciones": {
+        "A": "Send more application servers to the primary endpoint",
+        "B": "Add more read replicas to the replication group",
+        "C": "Enable Multi-AZ and keep only the single current replica",
+        "D": "Send the read requests to the reader endpoint",
+        "E": "Change the eviction policy to noeviction for the group"
+      },
+      "opciones_es": {
+        "A": "Enviar más servidores de aplicación al endpoint primario",
+        "B": "Añadir más réplicas de lectura al replication group",
+        "C": "Activar Multi-AZ y conservar solo la réplica actual",
+        "D": "Enviar las peticiones de lectura al reader endpoint",
+        "E": "Cambiar la política de evicción a noeviction en el grupo"
+      },
+      "correctas": ["B", "D"],
+      "palabra_decisiva": "Read traffic doubles",
+      "explicacion": "🏠 Imagínalo: pones más asistentes con copias y mandas a la gente a su ventanilla.\n⚙️ Paso a paso:\n1. Si agregas réplicas → hay más nodos capaces de responder lecturas.\n2. Si la app lee por el reader endpoint → las conexiones se reparten entre las réplicas.\n3. Resultado → la titular deja de cargar con los GET y su CPU baja.\n✅ Por eso gana: B y D agregan capacidad de lectura y además la usan.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → más servidores leerían de la titular → no cumple porque la cargarías todavía más.",
+        "C": "Si eliges esto → mejorarías la disponibilidad → no cumple porque no suma capacidad de lectura.",
+        "E": "Si eliges esto → cambiarías qué se tira → no cumple porque el problema es CPU y no memoria."
+      },
+      "regla": "Muchas lecturas sin cluster mode → más réplicas y leer por el reader endpoint.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Endpoints.html"
+    },
+    {
+      "id": "cache-m4",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "A Valkey cluster with cluster mode enabled and two shards is running low on memory and its write throughput is at its limit. The application must keep serving requests during the change. What should the engineer do?",
+      "enunciado_es": "Un cluster Valkey con cluster mode activado y dos shards se está quedando sin memoria y sus escrituras están al límite. La aplicación debe seguir atendiendo durante el cambio. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Add two read replicas to each of the two shards",
+        "B": "Add shards to the cluster by using online resharding",
+        "C": "Point the writes to the reader endpoint of each shard",
+        "D": "Raise the TTL of the keys so that fewer are written"
+      },
+      "opciones_es": {
+        "A": "Añadir dos réplicas de lectura a cada uno de los dos shards",
+        "B": "Añadir shards al cluster usando resharding en línea",
+        "C": "Apuntar las escrituras al reader endpoint de cada shard",
+        "D": "Subir el TTL de las claves para que se escriban menos"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "memory and its write throughput",
+      "explicacion": "🏠 Imagínalo: repartes los post-its en más mesas sin dejar de atender.\n⚙️ Paso a paso:\n1. Si faltan memoria y escrituras → solo más shards suman ambas cosas.\n2. Si usas online resharding → las claves se reparten mientras el cluster sigue atendiendo.\n3. Resultado → más espacio y más capacidad de escritura sin parada.\n✅ Por eso gana: es la única que agrega escritura y memoria a la vez y en caliente.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → habría más copias → no cumple porque las réplicas suman lecturas, no escritura ni memoria.",
+        "C": "Si eliges esto → intentarías escribir en copias → no cumple porque las réplicas no aceptan escrituras.",
+        "D": "Si eliges esto → guardarías más tiempo cada clave → no cumple porque usaría más memoria."
+      },
+      "regla": "Faltan memoria y escrituras sin cortar → más shards con online resharding.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/scaling-redis-cluster-mode-enabled.html"
+    },
+    {
+      "id": "cache-m5",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "An application uses an ElastiCache for Memcached cluster with a list of node addresses in its configuration file. After the engineer added two nodes to absorb a peak, the application keeps using only the old nodes. What is the best fix?",
+      "enunciado_es": "Una aplicación usa un cluster ElastiCache for Memcached con una lista de direcciones de nodos en su archivo de configuración. Después de que el ingeniero añadió dos nodos para un pico, la aplicación sigue usando solo los antiguos. ¿Cuál es la mejor solución?",
+      "opciones": {
+        "A": "Add the two new node addresses by hand to the reader endpoint of the cluster",
+        "B": "Enable Multi-AZ with automatic failover on the Memcached cluster",
+        "C": "Turn on online resharding so the cluster moves keys to new nodes",
+        "D": "Use the configuration endpoint with a client that has Auto Discovery"
+      },
+      "opciones_es": {
+        "A": "Añadir a mano las dos direcciones nuevas al reader endpoint del cluster",
+        "B": "Activar Multi-AZ con failover automático en el cluster Memcached",
+        "C": "Activar el resharding en línea para que el cluster mueva las claves",
+        "D": "Usar el configuration endpoint con un cliente que tenga Auto Discovery"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "keeps using only the old nodes",
+      "explicacion": "🏠 Imagínalo: la app tiene una lista vieja de escritorios escrita a mano.\n⚙️ Paso a paso:\n1. Si la app usa el configuration endpoint con Auto Discovery → recibe la lista actual de nodos.\n2. Si agregas o quitas nodos → el cliente se actualiza solo.\n3. Resultado → los nodos nuevos entran sin editar el archivo.\n✅ Por eso gana: resuelve el problema de la lista fija para siempre.",
+      "distractores": {
+        "A": "Si eliges esto → buscarías una ventanilla de lectura → no cumple porque Memcached no tiene reader endpoint.",
+        "B": "⚠️ Trampa: Si eliges esto → esperarías relevo automático → no cumple porque Memcached no replica ni hace failover así.",
+        "C": "Si eliges esto → moverías claves entre shards → no cumple porque el resharding es de Valkey y Redis OSS."
+      },
+      "regla": "Memcached que no ve nodos nuevos → configuration endpoint con Auto Discovery.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoDiscovery.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "recuperacion-desastres",
+    "pregunta": "Los post-its aguantan el pico. ¿Y si se incendia toda la casa: qué fotos, en qué otra ciudad y cuánto tardas en volver?"
+  },
+  "reglas": [
+    "Evictions de datos útiles → más memoria (nodo mayor o más shards).",
+    "Valkey con varios vCPU → mirar EngineCPUUtilization.",
+    "Muchas lecturas → réplicas y reader endpoint.",
+    "Escrituras o memoria al límite → shards con online resharding.",
+    "Memcached y nodos nuevos → Auto Discovery.",
+    "Pico de lecturas repetidas → ElastiCache y CloudFront delante."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheMetrics.Redis.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/redis-memory-management.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheMetrics.WhichShouldIMonitor.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/scaling-redis-cluster-mode-enabled.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Endpoints.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoFailover.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoScaling.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoDiscovery.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html"
+  ]
+}

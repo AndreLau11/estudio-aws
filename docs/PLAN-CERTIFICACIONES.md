@@ -39,7 +39,7 @@ Lista POR VERIFICAR en la etapa X0 de cada una contra https://aws.amazon.com/cer
 | 2 | Associate | Solutions Architect (SAA-C03) | HECHA |
 | 3 | Associate | Developer (DVA-C03) | EN CURSO (D1 y diagnostico hechos; ver PROGRESO) |
 | 4 | Specialty | Security | siguiente (pedido de Hector); reutiliza iam, organizations, vpc, cifrado, servicios-seguridad, monitoreo |
-| 5 | Associate | CloudOps / SysOps | pendiente |
+| 5 | Associate | CloudOps (SOA-C03) | LECCIONES HECHAS y activa en la app 2026-12-23; sin banco ni medicion |
 | 6 | Professional | Solutions Architect Professional | pendiente (reutiliza SAA) |
 | 7 | Professional | DevOps Engineer Professional | pendiente (reutiliza DVA + CloudOps) |
 | 8 | Specialty | Advanced Networking | pendiente |

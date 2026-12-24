@@ -1,0 +1,352 @@
+{
+  "modulo": "ec2",
+  "examen": "SOA",
+  "orden": 5,
+  "titulo": "EC2 en operación: estado, discos, red y recuperación",
+  "imagen": "Agencia de alquiler de carros",
+  "dominios": ["SOA-1", "SOA-2"],
+  "objetivo": "Leer las señales de una instancia lenta o caída, elegir el arreglo correcto para CPU, disco y red, y recuperarla sola.",
+  "tareas_guia": [
+    "Task 1.3 Optimizar cómputo, volúmenes EBS y red de EC2 usando métricas y etiquetas",
+    "Task 2.3 Automatizar la recuperación y los respaldos de instancias y discos"
+  ],
+  "calentamiento": [
+    {
+      "id": "ec2-c1",
+      "pregunta": "El carro alquilado no responde. Puede fallar el garaje de la agencia o el carro por dentro. ¿Qué te ayudaría?",
+      "opciones": {"A": "Cambiar el color del carro", "B": "Una revisión que diga cuál de los dos falló", "C": "Esperar un mes"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la agencia revisa el garaje y el carro por separado.\n✅ Respuesta: en EC2 son los status checks de sistema y de instancia."
+    },
+    {
+      "id": "ec2-c2",
+      "pregunta": "Un carro económico junta puntos para acelerar fuerte. Si se le acaban, ¿qué pasa?",
+      "opciones": {"A": "Vuela", "B": "Se apaga para siempre", "C": "Vuelve a una velocidad baja"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: sin puntos, el carro vuelve a su velocidad básica.\n✅ Respuesta: son los créditos de CPU de las instancias T."
+    },
+    {
+      "id": "ec2-c3",
+      "pregunta": "Quieres saber si tu carro es demasiado grande para lo que haces. ¿Qué pides?",
+      "opciones": {"A": "Un asesor que revise el uso y recomiende modelo", "B": "Un carro más grande", "C": "Pintarlo de nuevo"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: un asesor mira cómo manejas y sugiere el modelo.\n✅ Respuesta: es AWS Compute Optimizer."
+    },
+    {
+      "id": "ec2-c4",
+      "pregunta": "Quieres que varios carros se hablen muy rápido entre sí. ¿Cómo los estacionas?",
+      "opciones": {"A": "Lo más juntos posible", "B": "En ciudades distintas", "C": "Uno en cada barrio"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: estacionados juntos se comunican más rápido.\n✅ Respuesta: es un placement group de tipo cluster."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "ec2-t1",
+      "titulo": "Status checks: quién falló",
+      "analogia": "🏠 Imagínalo: la agencia revisa cada minuto tres cosas del carro alquilado: el garaje, el carro por dentro y el maletero.",
+      "concepto": "⚙️ Paso a paso:\n1. Si falla el status check de sistema → es el equipo de AWS (red, energía, host); puede moverse a otro host.\n2. Si falla el de instancia → es tu sistema operativo, red o memoria; lo arreglas tú, a menudo reiniciando.\n3. Si falla el de EBS adjunto → algún disco no completa operaciones de lectura o escritura.\n4. Si quieres avisos o acciones → creas una alarma sobre StatusCheckFailed y sus variantes.\n✅ En corto: primero mira cuál check falló; eso decide el arreglo.",
+      "clave_examen": "Si el enunciado dice \"falla el check de sistema\" → recuperar; si dice \"falla el check de instancia\" → reiniciar o revisar el SO.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-system-instance-status-check.html"
+    },
+    {
+      "id": "ec2-t2",
+      "titulo": "Recuperación automática",
+      "analogia": "🏠 Imagínalo: si el garaje se daña, la agencia pasa tu carro a otro garaje con la misma placa y el mismo maletero.",
+      "concepto": "⚙️ Paso a paso:\n1. Si falla el check de sistema → la recuperación mueve la instancia a otro host.\n2. Si usas la recuperación simplificada → viene activada por defecto en instancias compatibles.\n3. Si quieres avisos y respuesta al minuto → una alarma sobre StatusCheckFailed_System con la acción recover.\n4. Si se recupera → conserva ID, direcciones IP, volúmenes y zona; pierde la memoria (RAM).\n✅ En corto: recover sirve para fallas de hardware, no para fallas de tu sistema operativo.",
+      "clave_examen": "Si el enunciado dice \"falla de hardware, mismo ID y misma IP\" → recuperación con alarma de check de sistema.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-recover.html"
+    },
+    {
+      "id": "ec2-t3",
+      "titulo": "Créditos de CPU en instancias T",
+      "analogia": "🏠 Imagínalo: el carro económico junta puntos para acelerar. Sin puntos vuelve a la velocidad básica.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la instancia T gasta más CPU que su base → usa créditos (CPUCreditBalance los muestra).\n2. Si está en modo standard y llega a cero → baja a la base y se siente lenta.\n3. Si está en modo unlimited → sigue acelerando y paga los créditos extra (T3 y T4g arrancan así).\n4. Si necesita CPU alta todo el tiempo → conviene un tipo sin créditos, como el de la serie M o C.\n✅ En corto: CPU pegada a la base con saldo cero = sin créditos.",
+      "clave_examen": "Si el enunciado dice \"lenta después de un rato\" y es T → CPUCreditBalance.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-performance-instances-how-to.html"
+    },
+    {
+      "id": "ec2-t4",
+      "titulo": "Métricas de EBS para diagnosticar",
+      "analogia": "🏠 Imagínalo: el maletero tiene su propio tablero: cuántas cargas esperan y cuánto le queda de impulso.",
+      "concepto": "⚙️ Paso a paso:\n1. Si las operaciones se acumulan → sube VolumeQueueLength (cola de lecturas y escrituras).\n2. Si un volumen gp2, st1 o sc1 agota su impulso → BurstBalance llega a cero y se frena.\n3. Si pide más de lo provisionado → VolumeIOPSExceededCheck o VolumeThroughputExceededCheck muestran 1.\n4. Si el volumen no responde → VolumeStalledIOCheck lo marca.\n✅ En corto: cola, impulso y excesos dicen dónde está el cuello.",
+      "clave_examen": "Si el enunciado dice \"rendimiento cae después de un rato en gp2\" → BurstBalance.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/using_cloudwatch_ebs.html"
+    },
+    {
+      "id": "ec2-t5",
+      "titulo": "Cambiar el maletero sin parar",
+      "analogia": "🏠 Imagínalo: puedes agrandar o mejorar el maletero mientras el carro sigue andando.",
+      "concepto": "⚙️ Paso a paso:\n1. Si necesitas más capacidad, IOPS o throughput → modificas el volumen (Elastic Volumes) sin desmontarlo.\n2. Si usas gp3 → tienes 3,000 IOPS y 125 MiB/s de base sin impulso, y puedes pagar más.\n3. Si agrandas el volumen → después extiendes el sistema de archivos dentro del sistema operativo.\n4. Si quieres hacer otra modificación → esperas a que la anterior termine.\n✅ En corto: pasar de gp2 a gp3 suele quitar el problema del impulso sin apagar.",
+      "clave_examen": "Si el enunciado dice \"más IOPS sin interrumpir\" → modificar el volumen.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html"
+    },
+    {
+      "id": "ec2-t6",
+      "titulo": "Compute Optimizer y etiquetas",
+      "analogia": "🏠 Imagínalo: un asesor revisa cómo manejas cada carro, por etiqueta, y sugiere un modelo que te convenga.",
+      "concepto": "⚙️ Paso a paso:\n1. Si activas Compute Optimizer (opt-in) → analiza tus métricas y recomienda tamaños.\n2. Si quieres que considere la memoria → publicas memoria con el agente de CloudWatch.\n3. Si la instancia tiene menos de 30 horas de datos en 14 días → todavía no hay recomendación.\n4. Si usas etiquetas (tags) → agrupas por equipo o ambiente para operar y filtrar.\n✅ En corto: recomienda con datos; sin memoria, no puede saber si falta memoria.",
+      "clave_examen": "Si el enunciado dice \"recomendaciones de tamaño según uso\" → Compute Optimizer.",
+      "fuente": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/ec2-metrics-analyzed.html"
+    },
+    {
+      "id": "ec2-t7",
+      "titulo": "Placement groups: cuál y qué hacer si falla",
+      "analogia": "🏠 Imagínalo: puedes estacionar los carros juntos, en bloques separados o cada uno en un rack distinto.",
+      "concepto": "⚙️ Paso a paso:\n1. Si buscas latencia mínima entre instancias → cluster (juntas, en una sola zona).\n2. Si buscas separar grupos de una app distribuida → partition (hasta 7 particiones por zona).\n3. Si tienes pocas instancias críticas → spread (hasta 7 en ejecución por zona).\n4. Si al agregar a un cluster sale error de capacidad → detén y arranca todas las del grupo y reintenta.\n✅ En corto: juntas para velocidad, separadas para sobrevivir.",
+      "clave_examen": "Si el enunciado dice \"InsufficientInstanceCapacity en placement group\" → parar y arrancar todo el grupo.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-strategies.html"
+    },
+    {
+      "id": "ec2-t8",
+      "titulo": "Red de la instancia",
+      "analogia": "🏠 Imagínalo: cada modelo de carro tiene un límite de carriles. Si te pasas, algunos paquetes esperan o se pierden.",
+      "concepto": "⚙️ Paso a paso:\n1. Si sospechas de la red → revisa bw_in_allowance_exceeded, bw_out y pps_allowance_exceeded (contadores del driver ENA).\n2. Si fallan conexiones nuevas → mira conntrack_allowance_exceeded (demasiadas conexiones seguidas).\n3. Si quieres verlos en CloudWatch → publícalos con el agente de CloudWatch.\n4. Si están creciendo → usa un tipo de instancia con más red o reparte la carga.\n✅ En corto: la CPU puede estar bien y aun así saturarse la red del tipo de instancia.",
+      "clave_examen": "Si el enunciado dice \"paquetes perdidos con CPU normal\" → métricas de límites de red.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-network-performance-ena.html"
+    },
+    {
+      "id": "ec2-t9",
+      "titulo": "Respaldos automáticos de discos",
+      "analogia": "🏠 Imagínalo: un calendario toma fotos del maletero, guarda las últimas y tira las viejas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres snapshots de EBS programados por etiqueta → usas Amazon Data Lifecycle Manager.\n2. Si necesitas respaldar varios servicios con un mismo plan → usas AWS Backup.\n3. Si defines retención → las copias viejas se borran solas.\n4. Si temes perder la Región → la política copia los snapshots a otra.\n✅ En corto: para EBS y AMIs, DLM; para muchos servicios a la vez, AWS Backup.",
+      "clave_examen": "Si el enunciado dice \"automatizar snapshots sin scripts\" → Data Lifecycle Manager o AWS Backup.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "ec2-p1",
+      "despues_de": "ec2-t2",
+      "pregunta_libre": "Una instancia falla el check de sistema y otra el de instancia. ¿Qué haces con cada una?",
+      "respuesta": "Si falla el garaje (sistema), se recupera en otro host, con alarma y recover. Si falla el carro por dentro (instancia), reinicias y revisas el sistema operativo, la red y la memoria.",
+      "nucleo": "Sistema: recover; instancia: reiniciar y revisar el SO"
+    },
+    {
+      "id": "ec2-p2",
+      "despues_de": "ec2-t4",
+      "pregunta_libre": "Un volumen gp2 va bien al inicio y luego se frena. ¿Qué métrica miras y qué haces?",
+      "respuesta": "El impulso del maletero: BurstBalance. Si llega a cero, modificas el volumen a gp3 con las IOPS que necesitas.",
+      "nucleo": "BurstBalance y cambiar a gp3"
+    },
+    {
+      "id": "ec2-p3",
+      "despues_de": "ec2-t6",
+      "pregunta_libre": "Compute Optimizer no opina sobre la memoria de tus instancias. ¿Qué falta?",
+      "respuesta": "El asesor no ve dentro del carro: instala el agente de CloudWatch para publicar la memoria y espera a juntar datos.",
+      "nucleo": "Agente de CloudWatch publicando memoria"
+    },
+    {
+      "id": "ec2-p4",
+      "despues_de": "ec2-t7",
+      "pregunta_libre": "¿Qué placement group usas para un grupo pequeño de instancias críticas y cuál para velocidad entre ellas?",
+      "respuesta": "Para sobrevivir, spread: cada carro en hardware distinto. Para velocidad, cluster: todos juntos en una zona.",
+      "nucleo": "Spread para críticas; cluster para baja latencia"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Status check de sistema",
+      "b": "Status check de instancia",
+      "a_es": "Falla el garaje de la agencia",
+      "b_es": "Falla el carro por dentro",
+      "como_distinguir": "Si es red, energía o host de AWS → sistema y se recupera; si es tu sistema operativo o memoria → instancia y se reinicia."
+    },
+    {
+      "a": "Cluster",
+      "b": "Spread",
+      "a_es": "Carros estacionados pegados para hablarse rápido",
+      "b_es": "Cada carro en un rack distinto",
+      "como_distinguir": "Si pide baja latencia → cluster; si pide aislar fallas de pocas instancias → spread."
+    },
+    {
+      "a": "Data Lifecycle Manager",
+      "b": "AWS Backup",
+      "a_es": "Calendario de fotos del maletero",
+      "b_es": "Plan central de respaldos para muchos servicios",
+      "como_distinguir": "Si solo son snapshots de EBS y AMIs → DLM; si pide un plan central para varios servicios → AWS Backup."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "ec2-m1",
+      "dominio": "SOA-1",
+      "seleccion": 1,
+      "enunciado": "A web server runs on a t3.medium instance configured in standard credit mode. After about an hour of heavy traffic it becomes slow. CloudWatch shows CPUCreditBalance at zero and CPUUtilization flat at the baseline. The team wants more CPU during peaks without changing the instance type or stopping it. What should the team do?",
+      "enunciado_es": "Un servidor web corre en una instancia t3.medium en modo de créditos standard. Tras una hora de mucho tráfico se vuelve lento. CloudWatch muestra CPUCreditBalance en cero y CPUUtilization estable en la base. El equipo quiere más CPU en los picos sin cambiar el tipo de instancia ni detenerla. ¿Qué debe hacer el equipo?",
+      "opciones": {
+        "A": "Associate an Elastic IP address with the instance",
+        "B": "Create an AMI of the instance and launch it in a second Availability Zone",
+        "C": "Change the instance credit specification to unlimited mode",
+        "D": "Enable detailed monitoring so that CPU is sampled every minute"
+      },
+      "opciones_es": {
+        "A": "Asociar una dirección Elastic IP a la instancia",
+        "B": "Crear una AMI de la instancia y lanzarla en otra zona de disponibilidad",
+        "C": "Cambiar la especificación de créditos de la instancia a modo unlimited",
+        "D": "Activar el monitoreo detallado para muestrear la CPU cada minuto"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "CPUCreditBalance at zero, without stopping",
+      "explicacion": "🏠 Imagínalo: el carro económico se quedó sin puntos, pero puede pedir prestados y seguir acelerando.\n⚙️ Paso a paso:\n1. Si no quedan créditos en modo standard → la CPU se queda en la base.\n2. Si cambias a unlimited (se puede con la instancia encendida) → gasta créditos extra para seguir rápida.\n3. Resultado → aguanta los picos, con un posible cargo por los créditos extra.\n✅ Por eso gana: C quita el límite sin cambiar el tipo ni detenerla.",
+      "distractores": {
+        "A": "Si eliges esto → fijarías una dirección pública → no cumple porque una IP no da más CPU.",
+        "B": "Si eliges esto → tendrías otra instancia igual → no cumple porque no resuelve el saldo y no reparte tráfico sin balanceador.",
+        "D": "⚠️ Trampa: Si eliges esto → verías la CPU cada minuto → no cumple porque medir más seguido no agrega CPU."
+      },
+      "regla": "Instancia T lenta con créditos en cero → modo unlimited o un tipo sin créditos.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-performance-instances-unlimited-mode-concepts.html"
+    },
+    {
+      "id": "ec2-m2",
+      "dominio": "SOA-1",
+      "seleccion": 1,
+      "enunciado": "A database on an EC2 instance uses a 100 GiB gp2 volume. During daily batch jobs, performance drops sharply and the BurstBalance metric reaches zero. The team needs steady higher IOPS with no downtime. What should the team do?",
+      "enunciado_es": "Una base de datos en una instancia EC2 usa un volumen gp2 de 100 GiB. Durante los trabajos diarios por lotes, el rendimiento cae mucho y la métrica BurstBalance llega a cero. El equipo necesita más IOPS de forma estable y sin interrupción. ¿Qué debe hacer el equipo?",
+      "opciones": {
+        "A": "Modify the volume to gp3 with the required IOPS while it stays attached",
+        "B": "Take a snapshot, delete the volume, and restore it as a new gp2 volume",
+        "C": "Move the data to the instance store volume for higher random performance",
+        "D": "Turn on Amazon EBS fast snapshot restore for the volume's last snapshot"
+      },
+      "opciones_es": {
+        "A": "Modificar el volumen a gp3 con las IOPS necesarias mientras sigue conectado",
+        "B": "Tomar un snapshot, borrar el volumen y restaurarlo como un gp2 nuevo",
+        "C": "Mover los datos al instance store para tener más rendimiento aleatorio",
+        "D": "Activar fast snapshot restore de EBS para el último snapshot del volumen"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "BurstBalance reaches zero, no downtime",
+      "explicacion": "🏠 Imagínalo: el maletero se quedó sin impulso, así que lo cambias por uno con velocidad fija sin parar el carro.\n⚙️ Paso a paso:\n1. Si el volumen gp2 agota su impulso → baja a su rendimiento base.\n2. Si lo modificas a gp3 → tienes 3,000 IOPS de base y puedes pagar más, sin depender de impulso.\n3. Si usas Elastic Volumes → no desmontas ni reinicias.\n4. Resultado → rendimiento estable durante los lotes.\n✅ Por eso gana: A sube el rendimiento en caliente y quita la causa.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → tendrías el mismo tipo de volumen → no cumple porque hay interrupción y gp2 volverá a agotar el impulso.",
+        "C": "Si eliges esto → ganarías velocidad en disco local → no cumple porque el instance store pierde los datos al detener la instancia.",
+        "D": "Si eliges esto → los discos restaurados arrancarían rápidos → no cumple porque no sube las IOPS del volumen actual."
+      },
+      "regla": "gp2 con BurstBalance en cero y sin parar → pasar a gp3 con las IOPS necesarias.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modify-volume.html"
+    },
+    {
+      "id": "ec2-m3",
+      "dominio": "SOA-1",
+      "seleccion": 2,
+      "enunciado": "An operations team wants instance-type recommendations for its EC2 fleet that take memory use into account, not only CPU. Which TWO actions should the team take? (Select TWO.)",
+      "enunciado_es": "Un equipo de operaciones quiere recomendaciones de tipo de instancia para su flota EC2 que consideren el uso de memoria, no solo la CPU. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Turn on detailed monitoring on every instance",
+        "B": "Create an AWS Config rule that reports every instance type in use across accounts",
+        "C": "Review AWS Trusted Advisor service limit checks every week",
+        "D": "Opt in to AWS Compute Optimizer for the account and its instances",
+        "E": "Publish memory metrics from the instances with the CloudWatch agent"
+      },
+      "opciones_es": {
+        "A": "Activar el monitoreo detallado en cada instancia",
+        "B": "Crear una regla de AWS Config que reporte cada tipo de instancia usado en las cuentas",
+        "C": "Revisar cada semana las comprobaciones de límites de AWS Trusted Advisor",
+        "D": "Activar AWS Compute Optimizer para la cuenta y sus instancias",
+        "E": "Publicar métricas de memoria de las instancias con el agente de CloudWatch"
+      },
+      "correctas": ["D", "E"],
+      "palabra_decisiva": "recommendations that include memory use",
+      "explicacion": "🏠 Imagínalo: el asesor de la agencia revisa cómo manejas, y el medidor dentro del carro le cuenta cuánto va lleno.\n⚙️ Paso a paso:\n1. Si activas Compute Optimizer → analiza las métricas y recomienda tipos.\n2. Si el agente publica memoria → el asesor la incluye en su análisis.\n3. Si hay al menos 30 horas de datos en 14 días → aparecen recomendaciones.\n4. Resultado → consejos de tamaño que miran CPU y memoria.\n✅ Por eso gana: D y E unen el motor de recomendaciones con el dato de memoria.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → verías CPU cada minuto → no cumple porque no agrega la memoria.",
+        "B": "Si eliges esto → tendrías una lista de tipos en uso → no cumple porque no recomienda tamaños.",
+        "C": "Si eliges esto → verías cupos de servicio → no cumple porque no habla del tamaño que te conviene."
+      },
+      "regla": "Recomendaciones de tamaño con memoria → Compute Optimizer más el agente de CloudWatch.",
+      "fuente": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/ec2-metrics-analyzed.html"
+    },
+    {
+      "id": "ec2-m4",
+      "dominio": "SOA-1",
+      "seleccion": 1,
+      "enunciado": "An HPC workload runs in a cluster placement group. When the team launches two more instances of the same type into the group, it receives InsufficientInstanceCapacity. The instances are stateless enough to tolerate a short stop. What should the team do first?",
+      "enunciado_es": "Una carga de cómputo de alto rendimiento corre en un placement group de tipo cluster. Al lanzar dos instancias más del mismo tipo en el grupo, sale InsufficientInstanceCapacity. Las instancias toleran una parada corta. ¿Qué debe hacer primero el equipo?",
+      "opciones": {
+        "A": "Request a higher vCPU quota for the instance family",
+        "B": "Add the new instances to a spread placement group instead",
+        "C": "Launch the two new instances in another Availability Zone of the same group",
+        "D": "Stop and start all instances in the group, then retry the launch"
+      },
+      "opciones_es": {
+        "A": "Pedir una cuota de vCPU más alta para la familia de instancias",
+        "B": "Agregar las instancias nuevas a un placement group de tipo spread",
+        "C": "Lanzar las dos instancias nuevas en otra zona de disponibilidad del mismo grupo",
+        "D": "Detener y arrancar todas las instancias del grupo y reintentar el lanzamiento"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "InsufficientInstanceCapacity in a cluster group",
+      "explicacion": "🏠 Imagínalo: no queda lugar junto a los carros estacionados, así que mueves todos a otro patio donde quepan.\n⚙️ Paso a paso:\n1. Si el hardware cercano no tiene lugar → la agencia rechaza el lanzamiento.\n2. Si detienes y arrancas todas → pueden pasar a hardware con capacidad para el grupo completo.\n3. Si reintentas después → caben también las dos nuevas.\n4. Resultado → el grupo crece sin perder la cercanía.\n✅ Por eso gana: D es el paso recomendado cuando el grupo ya tiene instancias.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → subirías un límite de tu cuenta → no cumple porque el error es de capacidad física, no de cuota.",
+        "B": "Si eliges esto → las nuevas quedarían separadas → no cumple porque pierdes la cercanía que necesita la carga.",
+        "C": "Si eliges esto → intentarías cruzar zonas → no cumple porque un grupo cluster vive en una sola zona."
+      },
+      "regla": "Error de capacidad en un cluster placement group → detener, arrancar todas y reintentar.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-strategies.html"
+    },
+    {
+      "id": "ec2-m5",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "A single EC2 instance with an EBS root volume runs a licensing application. If the underlying hardware fails, the instance must be recovered automatically with the same instance ID and private IP address, and the team must be notified. What should the engineer configure?",
+      "enunciado_es": "Una sola instancia EC2 con volumen raíz EBS ejecuta una aplicación de licencias. Si falla el hardware de abajo, la instancia debe recuperarse sola con el mismo ID y la misma IP privada, y el equipo debe recibir un aviso. ¿Qué debe configurar el ingeniero?",
+      "opciones": {
+        "A": "A scheduled AWS Lambda function that pings the instance every hour",
+        "B": "A CloudWatch alarm on StatusCheckFailed_System with recover and SNS actions",
+        "C": "A CloudWatch alarm on StatusCheckFailed_Instance with recover and SNS actions",
+        "D": "An Auto Scaling group with a minimum size of one for the instance"
+      },
+      "opciones_es": {
+        "A": "Una función de AWS Lambda programada que haga ping a la instancia cada hora",
+        "B": "Una alarma de CloudWatch sobre StatusCheckFailed_System con acciones recover y SNS",
+        "C": "Una alarma de CloudWatch sobre StatusCheckFailed_Instance con acciones recover y SNS",
+        "D": "Un Auto Scaling group con un tamaño mínimo de uno para la instancia"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "underlying hardware fails, same instance ID",
+      "explicacion": "🏠 Imagínalo: si se daña el garaje, la agencia mueve el mismo carro a otro garaje y avisa al dueño.\n⚙️ Paso a paso:\n1. Si el hardware falla → el status check de sistema falla.\n2. Si la alarma sobre StatusCheckFailed_System tiene la acción recover → la instancia pasa a otro host.\n3. Si la alarma también tiene una acción de SNS → el equipo recibe el aviso.\n4. Resultado → vuelve con el mismo ID y la misma IP privada.\n✅ Por eso gana: B ataca la falla de hardware y conserva la identidad.",
+      "distractores": {
+        "A": "Si eliges esto → detectarías la caída con hasta una hora de retraso → no cumple porque además no recupera la instancia.",
+        "C": "⚠️ Trampa: Si eliges esto → usarías el check de tu sistema operativo → no cumple porque la acción recover no se admite en ese check.",
+        "D": "Si eliges esto → lanzaría una instancia nueva → no cumple porque cambian el ID y la IP privada."
+      },
+      "regla": "Falla de hardware con el mismo ID e IP → alarma de StatusCheckFailed_System con recover.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/UsingAlarmActions.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "endurecimiento-computo",
+    "pregunta": "Antes de sacar un carro a la calle, ¿quién lo deja limpio y revisado en el laboratorio de sala limpia?"
+  },
+  "reglas": [
+    "Check de sistema falla → recover; check de instancia falla → reiniciar y revisar el sistema operativo.",
+    "Instancia T lenta con créditos en cero → unlimited u otro tipo.",
+    "Disco lento en gp2 → mirar BurstBalance y considerar gp3 sin parar.",
+    "Recomendar tamaño con memoria → Compute Optimizer y agente de CloudWatch.",
+    "Latencia mínima → cluster; error de capacidad → detener y arrancar todo el grupo.",
+    "Falla de hardware con mismo ID e IP → recuperación de instancia."
+  ],
+  "elementos_nuevos": {
+    "Status checks": "Revisión de cada minuto del garaje, el carro y el maletero",
+    "Recuperación automática": "La agencia pasa el mismo carro, con su placa y maletero, a otro garaje",
+    "Créditos de CPU (instancias T)": "Puntos que el carro económico junta para acelerar",
+    "AWS Compute Optimizer": "Asesor de la agencia que mira cómo manejas y sugiere modelo"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-system-instance-status-check.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-recover.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-performance-instances-how-to.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-performance-instances-unlimited-mode-concepts.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-strategies.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitoring-network-performance-ena.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/using_cloudwatch_ebs.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modify-volume.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html",
+    "https://docs.aws.amazon.com/compute-optimizer/latest/ug/ec2-metrics-analyzed.html",
+    "https://docs.aws.amazon.com/compute-optimizer/latest/ug/requirements.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/UsingAlarmActions.html"
+  ]
+}

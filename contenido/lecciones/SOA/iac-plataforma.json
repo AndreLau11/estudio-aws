@@ -1,0 +1,368 @@
+{
+  "modulo": "iac-plataforma",
+  "examen": "SOA",
+  "orden": 7,
+  "titulo": "Cuando la obra falla: CloudFormation y compañía",
+  "imagen": "Constructora con planos",
+  "dominios": ["SOA-3"],
+  "objetivo": "Levantar y mantener infraestructura con planos: leer por qué falló, destrabarla, repartirla a muchas cuentas y saber qué herramienta usar.",
+  "tareas_guia": [
+    "Task 3.1 Crear y administrar pilas de CloudFormation y AWS CDK",
+    "Task 3.1 Identificar y corregir problemas de despliegue (subred, permisos, plantillas)",
+    "Task 3.1 Aprovisionar y compartir recursos entre Regiones y cuentas (AWS RAM, StackSets)",
+    "Task 3.1 Usar herramientas de terceros (Terraform)"
+  ],
+  "calentamiento": [
+    {
+      "id": "iac-plataforma-c1",
+      "pregunta": "La obra se detuvo y hay veinte avisos de error. ¿Cuál miras primero?",
+      "opciones": {"A": "El primero que falló", "B": "El último de la lista", "C": "Uno cualquiera"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: los avisos de después suelen ser consecuencia del primero.\n✅ Respuesta: en CloudFormation busca el primer recurso que falló en los eventos."
+    },
+    {
+      "id": "iac-plataforma-c2",
+      "pregunta": "Antes de remodelar la casa quieres ver qué se va a tocar. ¿Qué pides?",
+      "opciones": {"A": "Demoler y ver qué pasa", "B": "Una foto de la casa de al lado", "C": "Una lista previa de cambios"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: la lista previa muestra qué se toca antes de tocar.\n✅ Respuesta: en CloudFormation es un change set."
+    },
+    {
+      "id": "iac-plataforma-c3",
+      "pregunta": "Quieres el mismo plano en 40 sucursales. ¿Qué haces?",
+      "opciones": {"A": "Dibujarlo 40 veces", "B": "Enviar el plano a todas desde un solo lugar", "C": "Construir solo en una"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: una oficina central manda el plano a todas las sucursales.\n✅ Respuesta: en AWS son los StackSets."
+    },
+    {
+      "id": "iac-plataforma-c4",
+      "pregunta": "Un terreno pequeño solo tiene 11 lugares y quieres construir 20 casas. ¿Qué pasa?",
+      "opciones": {"A": "Entran todas apretadas", "B": "No caben y la obra falla", "C": "Se hacen solas más grandes"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: sin lugares libres no hay dónde poner la casa.\n✅ Respuesta: una subred sin direcciones IP libres hace fallar el despliegue."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "iac-plataforma-t1",
+      "titulo": "Leer los eventos del stack",
+      "analogia": "🏠 Imagínalo: la obra lleva un diario; el primer problema anotado explica casi todo lo que vino después.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un stack falla → abres la pestaña Events y buscas el primer CREATE_FAILED o UPDATE_FAILED.\n2. Si la razón no está clara → usas Detect root cause, que marca la causa probable.\n3. Si aún falta detalle → miras CloudTrail para ver la llamada que se rechazó.\n✅ En corto: primer fallo, razón del estado y, si hace falta, CloudTrail.",
+      "clave_examen": "Si el enunciado dice \"por qué falló el stack\" → eventos del stack, empezando por el primer fallo.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/determine-root-cause-for-stack-failures.html"
+    },
+    {
+      "id": "iac-plataforma-t2",
+      "titulo": "Fallo al crear: rollback o conservar",
+      "analogia": "🏠 Imagínalo: si la casa nueva sale mal, por defecto la constructora la desarma. Puedes pedir que deje en pie lo que sí quedó bien.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la creación falla y no dices nada → CloudFormation deshace todo (rollback).\n2. Si queda en ROLLBACK_COMPLETE → ese stack no se actualiza; lo borras y lo creas de nuevo.\n3. Si eliges conservar lo creado con éxito → puedes revisar lo que falló y reintentar desde ahí.\n✅ En corto: preservar lo bueno ahorra empezar de cero mientras investigas.",
+      "clave_examen": "Si el enunciado dice \"no perder los recursos creados para investigar\" → preservar recursos aprovisionados.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stack-failure-options.html"
+    },
+    {
+      "id": "iac-plataforma-t3",
+      "titulo": "UPDATE_ROLLBACK_FAILED",
+      "analogia": "🏠 Imagínalo: la remodelación salió mal y tampoco se puede volver, porque alguien tiró a mano una pared que el plano creía en pie.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el rollback falla → el stack queda en UPDATE_ROLLBACK_FAILED y no admite otra actualización.\n2. Si arreglas la causa → eliges Continue update rollback.\n3. Si un recurso no se puede recuperar → lo saltas (resources to skip).\n4. Si saltaste algo → luego debes poner de acuerdo plantilla y realidad.\n✅ En corto: arreglar, continuar el rollback y, solo si hace falta, saltar.",
+      "clave_examen": "Si el enunciado dice \"UPDATE_ROLLBACK_FAILED\" → Continue update rollback.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html"
+    },
+    {
+      "id": "iac-plataforma-t4",
+      "titulo": "Permisos: quién hace la obra",
+      "analogia": "🏠 Imagínalo: quien pide la casa no necesita las herramientas; la constructora entra con su propio gafete.",
+      "concepto": "⚙️ Paso a paso:\n1. Si no indicas rol → CloudFormation usa los permisos de quien ejecuta la operación.\n2. Si asignas un rol de servicio → crea los recursos con ese rol.\n3. Si alguien va a pasar ese rol → necesita iam:PassRole.\n4. Si aparece AccessDenied en los eventos → falta ese permiso en quien ejecuta o en el rol.\n✅ En corto: el rol de servicio separa quién pide de quién construye.",
+      "clave_examen": "Si el enunciado dice \"desplegar sin dar permisos amplios a las personas\" → rol de servicio de CloudFormation.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html"
+    },
+    {
+      "id": "iac-plataforma-t5",
+      "titulo": "Causas comunes de fallo: red y límites",
+      "analogia": "🏠 Imagínalo: el plano está bien, pero el terreno no tiene lugares libres o la ciudad ya no permite más casas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la subred es pequeña → AWS reserva 5 direcciones; una /28 solo deja 11 libres.\n2. Si faltan direcciones → usas subredes más grandes o agregas más subredes.\n3. Si se llegó a una cuota del servicio → pides aumento o liberas recursos.\n4. Si el nombre fijo ya existe → cambias el nombre o dejas que CloudFormation lo genere.\n✅ En corto: antes de culpar al plano, mira direcciones, cuotas y nombres.",
+      "clave_examen": "Si el enunciado dice \"insufficient free addresses\" → tamaño de la subred.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html"
+    },
+    {
+      "id": "iac-plataforma-t6",
+      "titulo": "Fallo al borrar: DELETE_FAILED",
+      "analogia": "🏠 Imagínalo: no se puede demoler un cuarto con muebles dentro o que otra casa todavía usa.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el bucket tiene objetos → vacías el bucket y vuelves a borrar.\n2. Si el security group sigue en uso → quitas lo que lo usa.\n3. Si quieres conservar lo que falla → Retry delete reteniendo esos recursos.\n4. Si necesitas cerrar el stack de todos modos → force delete, que también conserva lo fallido.\n✅ En corto: quita la dependencia o conserva el recurso y borra el stack.",
+      "clave_examen": "Si el enunciado dice \"borrar el stack pero conservar el recurso que falla\" → retener recursos.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cfn-console-delete-stack.html"
+    },
+    {
+      "id": "iac-plataforma-t7",
+      "titulo": "Antes y después: change set y drift",
+      "analogia": "🏠 Imagínalo: el change set mira hacia adelante, lo que se va a tocar; el drift mira hacia atrás, lo que alguien cambió a mano.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas un change set → ves qué se agrega, cambia, reemplaza o borra antes de ejecutar.\n2. Si el change set se ve bien → todavía puede fallar; no garantiza el éxito.\n3. Si ejecutas detección de drift → comparas los recursos reales con la plantilla.\n4. Si una propiedad no está escrita en la plantilla → el drift no la vigila.\n✅ En corto: change set antes, drift después.",
+      "clave_examen": "Si el enunciado dice \"alguien cambió un recurso a mano\" → detección de drift.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html"
+    },
+    {
+      "id": "iac-plataforma-t8",
+      "titulo": "StackSets: operar muchas obras a la vez",
+      "analogia": "🏠 Imagínalo: la oficina central construye en muchas sucursales y decide cuántas a la vez y cuántas fallas tolera.",
+      "concepto": "⚙️ Paso a paso:\n1. Si subes maximum concurrent accounts → trabajas en más cuentas al mismo tiempo.\n2. Si la tolerancia a fallos es 0 → el primer fallo detiene la operación en esa Región.\n3. Si la subes → sigue con las demás cuentas y corriges después.\n4. Si una instancia queda OUTDATED → lees los eventos de su stack y reintentas.\n✅ En corto: concurrencia es el ritmo; tolerancia es cuándo se frena.",
+      "clave_examen": "Si el enunciado dice \"la operación se detiene al primer fallo\" → tolerancia a fallos.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-concepts.html"
+    },
+    {
+      "id": "iac-plataforma-t9",
+      "titulo": "Compartir o copiar: AWS RAM y StackSets",
+      "analogia": "🏠 Imagínalo: puedes prestar tu terreno a otras empresas, o construir una casa igual en cada una.",
+      "concepto": "⚙️ Paso a paso:\n1. Si muchas cuentas deben usar el mismo recurso (por ejemplo, una subred) → lo compartes con AWS RAM.\n2. Si cada cuenta necesita su propia copia → la despliegas con StackSets.\n3. Si compartes una subred → las otras cuentas lanzan recursos en ella, pero no administran la subred.\n✅ En corto: RAM presta uno solo; StackSets repite el plano.",
+      "clave_examen": "Si el enunciado dice \"usar el mismo recurso sin duplicarlo\" → AWS RAM.",
+      "fuente": "https://docs.aws.amazon.com/ram/latest/userguide/shareable.html"
+    },
+    {
+      "id": "iac-plataforma-t10",
+      "titulo": "CDK y Service Catalog en el día a día",
+      "analogia": "🏠 Imagínalo: con CDK escribes el plano con programación; con Service Catalog ofreces planos aprobados en un menú.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres ver los cambios de una app de CDK antes de desplegar → cdk diff.\n2. Si CDK despliega → por debajo crea un stack de CloudFormation, con sus mismos eventos y rollbacks.\n3. Si publicas una versión nueva de un producto de Service Catalog → los usuarios la ven.\n4. Si ya tienen uno lanzado → lo actualizan a la versión nueva.\n✅ En corto: ambos terminan en CloudFormation; se diagnostican igual.",
+      "clave_examen": "Si el enunciado dice \"revisar cambios de CDK antes de desplegar\" → cdk diff.",
+      "fuente": "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/what-is_concepts.html"
+    },
+    {
+      "id": "iac-plataforma-t11",
+      "titulo": "Terraform: la otra constructora",
+      "analogia": "🏠 Imagínalo: otra constructora, de fuera, también usa planos y lleva su propio cuaderno de lo que ya construyó.",
+      "concepto": "⚙️ Paso a paso:\n1. Si Terraform crea recursos → anota su estado en un archivo (state).\n2. Si el equipo es de varias personas → guardas el state en S3 con bloqueo para que no se pisen.\n3. Si quieres ver cambios antes → terraform plan.\n4. Si alguien cambia algo a mano → el siguiente plan muestra la diferencia.\n✅ En corto: mismo concepto de plano; la memoria es el archivo de estado.",
+      "clave_examen": "Si el enunciado dice \"varios ingenieros comparten el estado de Terraform\" → backend remoto en S3 con bloqueo.",
+      "fuente": "https://docs.aws.amazon.com/prescriptive-guidance/latest/terraform-aws-provider-best-practices/backend.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "iac-plataforma-p1",
+      "despues_de": "iac-plataforma-t2",
+      "pregunta_libre": "La casa nueva falló y la constructora la desarmó. ¿Qué pides la próxima vez para poder investigar?",
+      "respuesta": "Que conserve lo que sí se creó (preservar recursos aprovisionados) y solo quede fallido lo que dio error.",
+      "nucleo": "Preservar lo creado al fallar"
+    },
+    {
+      "id": "iac-plataforma-p2",
+      "despues_de": "iac-plataforma-t3",
+      "pregunta_libre": "La remodelación ni avanza ni vuelve atrás. ¿Qué haces y en qué orden?",
+      "respuesta": "Arreglas la causa, continúas el rollback y, si un recurso no se puede recuperar, lo saltas y luego ajustas la plantilla.",
+      "nucleo": "Continue update rollback y saltar si hace falta"
+    },
+    {
+      "id": "iac-plataforma-p3",
+      "despues_de": "iac-plataforma-t5",
+      "pregunta_libre": "La obra pide 20 lugares y el terreno solo tiene 11. ¿Qué cambias?",
+      "respuesta": "Usas subredes con bloques más grandes o agregas más subredes, porque en cada una AWS reserva cinco direcciones.",
+      "nucleo": "Más direcciones: subredes más grandes o más subredes"
+    },
+    {
+      "id": "iac-plataforma-p4",
+      "despues_de": "iac-plataforma-t9",
+      "pregunta_libre": "¿Cuándo prestas un terreno y cuándo construyes una casa igual en cada empresa?",
+      "respuesta": "Prestas con AWS RAM cuando todos usan el mismo recurso; usas StackSets cuando cada cuenta necesita el suyo.",
+      "nucleo": "RAM comparte, StackSets replica"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Change set",
+      "b": "Drift",
+      "a_es": "La lista de lo que se va a tocar",
+      "b_es": "Lo que alguien remodeló sin cambiar el plano",
+      "como_distinguir": "Si pide prever el efecto de una actualización → change set; si pide hallar cambios manuales → drift."
+    },
+    {
+      "a": "AWS RAM",
+      "b": "StackSets",
+      "a_es": "Prestar un mismo terreno a varias empresas",
+      "b_es": "Construir la misma casa en cada empresa",
+      "como_distinguir": "Si pide compartir un recurso existente → AWS RAM; si pide crear copias en muchas cuentas → StackSets."
+    },
+    {
+      "a": "Continue update rollback",
+      "b": "Borrar el stack",
+      "a_es": "Terminar de volver al plano anterior",
+      "b_es": "Demoler la casa entera",
+      "como_distinguir": "Si pide salvar un entorno en UPDATE_ROLLBACK_FAILED → continuar rollback; si el stack nunca llegó a crearse → borrar."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "iac-plataforma-m1",
+      "dominio": "SOA-3",
+      "seleccion": 1,
+      "enunciado": "A new CloudFormation stack with 40 resources keeps failing near the end, and the rollback deletes everything that was already built. The engineer wants to keep the successful resources, fix the failing one, and continue. What should the engineer do on the next attempt?",
+      "enunciado_es": "Un stack nuevo de CloudFormation con 40 recursos falla casi al final y el rollback borra todo lo ya construido. El ingeniero quiere conservar los recursos exitosos, arreglar el que falla y continuar. ¿Qué debe hacer en el próximo intento?",
+      "opciones": {
+        "A": "Set DeletionPolicy to Retain on every resource and then update the rolled-back stack",
+        "B": "Run drift detection on the failed stack to rebuild what is missing",
+        "C": "Use the failure option that preserves successfully provisioned resources",
+        "D": "Raise the creation timeout so that CloudFormation retries the failed resource longer"
+      },
+      "opciones_es": {
+        "A": "Poner DeletionPolicy Retain en cada recurso y luego actualizar el stack revertido",
+        "B": "Ejecutar detección de drift en el stack fallido para reconstruir lo faltante",
+        "C": "Usar la opción de fallo que conserva los recursos aprovisionados con éxito",
+        "D": "Subir el tiempo límite de creación para que CloudFormation reintente más el recurso fallido"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "keep the successful resources, fix and continue",
+      "explicacion": "🏠 Imagínalo: en vez de desarmar la casa, la constructora deja en pie los cuartos que salieron bien.\n⚙️ Paso a paso:\n1. Si eliges preservar lo aprovisionado → no hay borrado de lo que salió bien (CloudFormation).\n2. Si corriges la plantilla → actualizas el stack desde el punto del fallo.\n3. Si el recurso ya queda bien → la creación termina.\n4. Resultado → no se repite todo el trabajo.\n✅ Por eso gana: C conserva lo construido y permite continuar.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → intentarías actualizar un stack revertido → no cumple porque en ROLLBACK_COMPLETE solo se puede borrar.",
+        "B": "Si eliges esto → compararías recursos con la plantilla → no cumple porque el drift informa diferencias, no construye nada.",
+        "D": "Si eliges esto → esperarías más tiempo → no cumple porque el recurso falla por un error y el rollback seguirá borrando."
+      },
+      "regla": "Conservar lo creado mientras investigas → preservar recursos aprovisionados.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stack-failure-options.html"
+    },
+    {
+      "id": "iac-plataforma-m2",
+      "dominio": "SOA-3",
+      "seleccion": 1,
+      "enunciado": "A production stack update failed and the stack is now in UPDATE_ROLLBACK_FAILED. The cause is a resource that someone deleted by hand and that cannot be recreated. The application must keep running. What should the engineer do?",
+      "enunciado_es": "La actualización de un stack de producción falló y ahora está en UPDATE_ROLLBACK_FAILED. La causa es un recurso que alguien borró a mano y que no se puede volver a crear. La aplicación debe seguir funcionando. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Continue the update rollback and skip the resource that cannot be rolled back",
+        "B": "Delete the stack and create it again from the old template",
+        "C": "Submit a new stack update with a corrected template to move past the failed state",
+        "D": "Run drift detection so that CloudFormation recreates the missing resource for you"
+      },
+      "opciones_es": {
+        "A": "Continuar el rollback de la actualización y saltar el recurso que no se puede revertir",
+        "B": "Borrar el stack y crearlo de nuevo con la plantilla vieja",
+        "C": "Enviar una actualización nueva con la plantilla corregida para salir del estado fallido",
+        "D": "Ejecutar detección de drift para que CloudFormation vuelva a crear el recurso faltante"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "UPDATE_ROLLBACK_FAILED, application must keep running",
+      "explicacion": "🏠 Imagínalo: la constructora no puede volver al plano viejo por una pared tirada; le dices que la omita.\n⚙️ Paso a paso:\n1. Si el stack está en ese estado → no admite actualizaciones nuevas.\n2. Si continúas el rollback saltando el recurso → vuelve a UPDATE_ROLLBACK_COMPLETE (CloudFormation).\n3. Si luego ajustas la plantilla → queda de acuerdo con la realidad.\n4. Resultado → el stack se puede volver a actualizar sin borrar producción.\n✅ Por eso gana: A destraba el stack sin destruir lo que funciona.",
+      "distractores": {
+        "B": "Si eliges esto → eliminarías los recursos de producción → no cumple porque la aplicación debe seguir funcionando.",
+        "C": "⚠️ Trampa: Si eliges esto → lanzarías otra actualización → no cumple porque en ese estado primero debe completarse el rollback.",
+        "D": "Si eliges esto → verías qué cambió → no cumple porque la detección de drift informa y no crea recursos."
+      },
+      "regla": "UPDATE_ROLLBACK_FAILED → continuar el rollback y saltar lo irrecuperable.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html"
+    },
+    {
+      "id": "iac-plataforma-m3",
+      "dominio": "SOA-3",
+      "seleccion": 1,
+      "enunciado": "A stack creates an Auto Scaling group with a desired capacity of 20 instances in one /28 subnet. Creation fails because the subnet does not have enough free IP addresses. What should the engineer change?",
+      "enunciado_es": "Un stack crea un Auto Scaling group con capacidad deseada de 20 instancias en una sola subred /28. La creación falla porque la subred no tiene suficientes direcciones IP libres. ¿Qué debe cambiar el ingeniero?",
+      "opciones": {
+        "A": "Request a higher On-Demand vCPU quota for the account in that Region",
+        "B": "Choose a smaller instance type so that more of the instances can fit inside the subnet",
+        "C": "Give CloudFormation a service role with administrator access to the account",
+        "D": "Place the group in new, larger subnets and reference them in the template"
+      },
+      "opciones_es": {
+        "A": "Pedir una cuota mayor de vCPU On-Demand para la cuenta en esa Región",
+        "B": "Elegir un tipo de instancia más pequeño para que puedan caber más instancias en la subred",
+        "C": "Dar a CloudFormation un rol de servicio con acceso de administrador en la cuenta",
+        "D": "Poner el grupo en subredes nuevas y más grandes y referenciarlas en la plantilla"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "not enough free IP addresses",
+      "explicacion": "🏠 Imagínalo: el terreno tiene 11 lugares y quieres 20 casas; hace falta más terreno.\n⚙️ Paso a paso:\n1. Si la subred es /28 → tiene 16 direcciones y AWS reserva 5.\n2. Si quedan 11 → 20 instancias no caben.\n3. Si usas subredes más grandes → hay direcciones para todas (Amazon VPC).\n4. Resultado → el grupo llega a la capacidad deseada.\n✅ Por eso gana: D agrega las direcciones que faltan.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → podrías lanzar más vCPU → no cumple porque el error es de direcciones IP, no de cuota.",
+        "B": "Si eliges esto → usarías instancias menores → no cumple porque cada instancia sigue ocupando una dirección.",
+        "C": "Si eliges esto → darías muchos permisos → no cumple porque el fallo no es de acceso y además es riesgoso."
+      },
+      "regla": "Sin direcciones libres → subredes más grandes o más subredes.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html"
+    },
+    {
+      "id": "iac-plataforma-m4",
+      "dominio": "SOA-3",
+      "seleccion": 1,
+      "enunciado": "A StackSet update targets 60 accounts in one Region. The operation stops as soon as one account fails, so most accounts are never updated. The team wants the others to be updated and will fix failures later. What should the team change?",
+      "enunciado_es": "Una actualización de StackSet apunta a 60 cuentas en una Región. La operación se detiene apenas falla una cuenta, así que la mayoría no se actualiza. El equipo quiere que las demás se actualicen y corregirá los fallos después. ¿Qué debe cambiar?",
+      "opciones": {
+        "A": "Raise only the maximum concurrent accounts, so that all of the accounts start at the same time",
+        "B": "Raise the failure tolerance value in the operation preferences of the StackSet",
+        "C": "Delete the StackSet and create one separate stack by hand in every account",
+        "D": "Run drift detection on the StackSet before the next update operation starts"
+      },
+      "opciones_es": {
+        "A": "Subir solo el máximo de cuentas simultáneas para que todas empiecen al mismo tiempo",
+        "B": "Subir el valor de tolerancia a fallos en las preferencias de operación del StackSet",
+        "C": "Borrar el StackSet y crear a mano un stack separado en cada cuenta",
+        "D": "Ejecutar detección de drift en el StackSet antes de iniciar la siguiente operación de actualización"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "stops as soon as one account fails",
+      "explicacion": "🏠 Imagínalo: la central frena toda la campaña con la primera falla; le dices cuántas puede tolerar.\n⚙️ Paso a paso:\n1. Si la tolerancia es 0 → un solo fallo detiene la operación en esa Región.\n2. Si la subes → sigue con las demás cuentas (CloudFormation StackSets).\n3. Si alguna queda OUTDATED → la revisas y reintentas.\n4. Resultado → las cuentas sanas reciben el cambio.\n✅ Por eso gana: B cambia justo el ajuste que detiene la operación.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → pedirías más cuentas a la vez → no cumple porque con tolerancia 0 el primer fallo igual detiene.",
+        "C": "Si eliges esto → perderías la administración central → no cumple porque multiplica el trabajo manual en 60 cuentas.",
+        "D": "Si eliges esto → sabrías qué cambió a mano → no cumple porque no altera cuándo se detiene una operación."
+      },
+      "regla": "StackSet que se detiene al primer fallo → subir la tolerancia a fallos.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-concepts.html"
+    },
+    {
+      "id": "iac-plataforma-m5",
+      "dominio": "SOA-3",
+      "seleccion": 2,
+      "enunciado": "Operators must deploy CloudFormation stacks that create EC2 instances, RDS databases and IAM roles. The operators must not receive permission to create those resources directly. Which TWO actions meet the requirement? (Select TWO.)",
+      "enunciado_es": "Los operadores deben desplegar stacks de CloudFormation que crean instancias EC2, bases de datos RDS y roles de IAM. No deben recibir permiso para crear esos recursos directamente. ¿Qué DOS acciones cumplen el requisito? (Elige DOS.)",
+      "opciones": {
+        "A": "Give the operators AdministratorAccess on deployment days",
+        "B": "Create a service role with those permissions that only CloudFormation can assume",
+        "C": "Add a stack policy to each stack that grants the operators permission to create the resources",
+        "D": "Apply a service control policy that grants the operators access to the services",
+        "E": "Let operators run CloudFormation and pass only that role with iam:PassRole"
+      },
+      "opciones_es": {
+        "A": "Dar AdministratorAccess a los operadores en los días de despliegue",
+        "B": "Crear un rol de servicio con esos permisos que solo CloudFormation pueda asumir",
+        "C": "Agregar a cada stack una stack policy que dé a los operadores permiso para crear los recursos",
+        "D": "Aplicar una service control policy que dé a los operadores acceso a los servicios",
+        "E": "Permitir a los operadores usar CloudFormation y pasar solo ese rol con iam:PassRole"
+      },
+      "correctas": ["B", "E"],
+      "palabra_decisiva": "must not receive permission to create those resources directly",
+      "explicacion": "🏠 Imagínalo: el operador entrega el plano y la constructora entra con su propio gafete.\n⚙️ Paso a paso:\n1. Si creas un rol de servicio → CloudFormation crea los recursos con él.\n2. Si el operador solo usa CloudFormation → no toca EC2, RDS ni IAM directamente.\n3. Si iam:PassRole se limita a ese rol → no puede pasar otro más poderoso.\n4. Resultado → despliegan sin tener esos permisos.\n✅ Por eso gana: B y E separan quién pide de quién construye.",
+      "distractores": {
+        "A": "Si eliges esto → tendrían todo el control → no cumple porque podrían crear los recursos directamente.",
+        "C": "⚠️ Trampa: Si eliges esto → parecería un permiso → no cumple porque una stack policy solo protege recursos en actualizaciones.",
+        "D": "Si eliges esto → pondrías un techo de permisos → no cumple porque una SCP limita y nunca concede."
+      },
+      "regla": "Desplegar sin permisos directos → rol de servicio y PassRole limitado.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cicd",
+    "pregunta": "La obra ya se levanta sola. ¿Cómo cambias los muebles sin dejar a los clientes sin silla, y cómo vuelves atrás si salen mal?"
+  },
+  "reglas": [
+    "Stack fallido → primer error en los eventos, luego CloudTrail.",
+    "Investigar sin perder lo creado → preservar recursos aprovisionados.",
+    "UPDATE_ROLLBACK_FAILED → continuar el rollback; saltar solo si no hay otra.",
+    "Faltan direcciones o permisos → revisa subred y rol antes que la plantilla.",
+    "Compartir un recurso → AWS RAM; repetir el plano en muchas cuentas → StackSets.",
+    "StackSet frenado → tolerancia a fallos; ritmo → cuentas simultáneas."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/determine-root-cause-for-stack-failures.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stack-failure-options.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/view-stack-events.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/troubleshooting.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cfn-console-delete-stack.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-concepts.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-troubleshooting.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html",
+    "https://docs.aws.amazon.com/ram/latest/userguide/shareable.html",
+    "https://docs.aws.amazon.com/cdk/v2/guide/ref-cli-cmd-diff.html",
+    "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/what-is_concepts.html",
+    "https://docs.aws.amazon.com/prescriptive-guidance/latest/terraform-aws-provider-best-practices/backend.html"
+  ]
+}

@@ -1,0 +1,395 @@
+{
+ "modulo": "cifrado",
+ "examen": "SOA",
+ "orden": 22,
+ "titulo": "Cifrado y secretos: qué revisar cuando el candado falla",
+ "imagen": "Cerrajeria",
+ "dominios": [
+  "SOA-4"
+ ],
+ "objetivo": "Cifrar datos guardados y en viaje, mantener los certificados vigentes, guardar secretos y diagnosticar por qué una llave o una rotación falla.",
+ "tareas_guia": [
+  "Task 4.2 Implementar, configurar y diagnosticar el cifrado en reposo con AWS KMS",
+  "Task 4.2 Implementar, configurar y diagnosticar el cifrado en tránsito con AWS Certificate Manager (ACM)",
+  "Task 4.2 Guardar secretos de forma segura"
+ ],
+ "calentamiento": [
+  {
+   "id": "cifrado-c1",
+   "pregunta": "El cerrajero retiene una llave maestra sin prestarla, lista para destruirla en unos días. ¿Qué pasa con las cajas que dependen de ella?",
+   "opciones": {
+    "A": "Se abren igual, como siempre",
+    "B": "No se pueden abrir mientras siga retenida",
+    "C": "Se cambian solas de candado"
+   },
+   "correctas": [
+    "B"
+   ],
+   "explicacion": "🏠 Imagínalo: sin préstamo de la llave maestra, nadie abre.\n✅ Respuesta: una llave KMS en borrado pendiente no sirve hasta cancelar el borrado."
+  },
+  {
+   "id": "cifrado-c2",
+   "pregunta": "El notario renueva tu sello solo si puede comprobar que el lugar sigue siendo tuyo. ¿Qué no deberías quitar?",
+   "opciones": {
+    "A": "La placa de prueba que dejaste para él",
+    "B": "El sello viejo del cajón",
+    "C": "La puerta principal"
+   },
+   "correctas": [
+    "A"
+   ],
+   "explicacion": "🏠 Imagínalo: la placa demuestra que el lugar es tuyo.\n✅ Respuesta: en ACM es el registro CNAME de validación por DNS."
+  },
+  {
+   "id": "cifrado-c3",
+   "pregunta": "La caja fuerte cambia la combinación sola, pero la puerta de la sala donde está el cambiador está cerrada. ¿Qué ocurre?",
+   "opciones": {
+    "A": "La combinación cambia más rápido",
+    "B": "La caja se abre sola",
+    "C": "El cambio falla hasta abrirle el camino"
+   },
+   "correctas": [
+    "C"
+   ],
+   "explicacion": "🏠 Imagínalo: el ayudante no puede llegar a la puerta que debe cambiar.\n✅ Respuesta: la rotación de Secrets Manager necesita camino de red."
+  },
+  {
+   "id": "cifrado-c4",
+   "pregunta": "Una caja viaja por la calle. ¿Qué le pones para que nadie mire dentro en el camino?",
+   "opciones": {
+    "A": "Un candado solo cuando llega",
+    "B": "Un precinto durante el viaje",
+    "C": "Una etiqueta más grande"
+   },
+   "correctas": [
+    "B"
+   ],
+   "explicacion": "🏠 Imagínalo: el precinto protege mientras viaja.\n✅ Respuesta: eso es cifrado en tránsito con TLS."
+  }
+ ],
+ "tarjetas": [
+  {
+   "id": "cifrado-t1",
+   "titulo": "La key policy manda",
+   "analogia": "🏠 Imagínalo: el cerrajero tiene su propia lista. Si no apareces en ella, tu credencial de la oficina no basta.",
+   "concepto": "⚙️ Paso a paso:\n1. Si la key policy no permite nada, ni por IAM → la política IAM no sirve sola.\n2. Si la key policy deja que la cuenta use IAM → entonces las políticas IAM ya cuentan.\n3. Si el error es AccessDenied al descifrar → revisas key policy, política IAM, grants y Región.\n4. Si usas la llave desde otra cuenta → debe permitirlo la key policy y también su IAM.\n✅ En corto: la key policy es la puerta de entrada a la llave.",
+   "clave_examen": "Si el enunciado dice «tiene permiso IAM pero KMS niega» → revisar la key policy.",
+   "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html"
+  },
+  {
+   "id": "cifrado-t2",
+   "titulo": "Llave deshabilitada o en borrado",
+   "analogia": "🏠 Imagínalo: el cerrajero guarda la llave en un cajón cerrado. Las cajas abiertas siguen abiertas, pero nadie abre una nueva.",
+   "concepto": "⚙️ Paso a paso:\n1. Si deshabilitas o programas el borrado → fallan las operaciones nuevas con la llave.\n2. Si un volumen ya está conectado → sigue funcionando; al desconectarlo y reconectarlo falla.\n3. Si programaste el borrado → hay una espera de 7 a 30 días (30 por defecto).\n4. Si aún no venció → cancelas el borrado y vuelves a habilitar la llave.\n✅ En corto: antes de borrar, mira quién usa la llave en CloudTrail.",
+   "clave_examen": "Si el enunciado dice «la instancia ya no arranca tras limpiar llaves» → llave KMS deshabilitada o en borrado pendiente.",
+   "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/unusable-kms-keys.html"
+  },
+  {
+   "id": "cifrado-t3",
+   "titulo": "Rotar la llave KMS",
+   "analogia": "🏠 Imagínalo: el cerrajero cambia el interior de la cerradura maestra, pero sigue abriendo las cajas antiguas.",
+   "concepto": "⚙️ Paso a paso:\n1. Si activas la rotación automática → ocurre cada 365 días, o entre 90 y 2560 que tú elijas.\n2. Si la llave es asimétrica o con material importado → la rotación automática no está disponible.\n3. Si quieres cambiar ahora → usas la rotación bajo demanda.\n4. Si hay datos ya cifrados → no se vuelven a cifrar y se siguen leyendo.\n✅ En corto: rotar no cambia la llave que usas ni tus datos.",
+   "clave_examen": "Si el enunciado dice «rotar cada año sin tocar la aplicación» → rotación automática de la llave KMS.",
+   "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/rotating-keys-enable.html"
+  },
+  {
+   "id": "cifrado-t4",
+   "titulo": "Cifrar discos EBS",
+   "analogia": "🏠 Imagínalo: la bodega pone candado de fábrica a cada caja nueva. Las cajas que ya estaban sin candado siguen así.",
+   "concepto": "⚙️ Paso a paso:\n1. Si activas el cifrado por defecto en una Región → todo volumen nuevo allí nace cifrado.\n2. Si el volumen ya existía sin cifrar → haces un snapshot, creas uno cifrado y reemplazas el volumen.\n3. Si usas varias Regiones → activas el ajuste en cada una.\n4. Si vas a compartir un snapshot cifrado → usa una llave administrada por ti y da acceso a ella.\n✅ En corto: el ajuste por Región protege lo nuevo, no lo viejo.",
+   "clave_examen": "Si el enunciado dice «todo volumen nuevo debe nacer cifrado» → activar EBS encryption by default en la Región.",
+   "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/encryption-by-default.html"
+  },
+  {
+   "id": "cifrado-t5",
+   "titulo": "Cifrar una base de datos que ya existe",
+   "analogia": "🏠 Imagínalo: no puedes ponerle candado a un archivero ya construido; armas uno nuevo con candado y pasas los papeles.",
+   "concepto": "⚙️ Paso a paso:\n1. Si la instancia de RDS está sin cifrar → no puedes activarlo modificándola.\n2. Si quieres poco corte → usas un despliegue blue/green con la llave nueva.\n3. Si prefieres otra vía → réplica de lectura cifrada que luego promueves, o restaurar cifrando.\n4. Si ya está cifrada → no puedes quitar el cifrado.\n✅ En corto: el cifrado se consigue creando una instancia nueva.",
+   "clave_examen": "Si el enunciado dice «cifrar una instancia de RDS existente» → crear otra cifrada (blue/green, réplica o restauración).",
+   "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html"
+  },
+  {
+   "id": "cifrado-t6",
+   "titulo": "Cifrado en S3: nuevo contra ya guardado",
+   "analogia": "🏠 Imagínalo: desde hoy cada caja que entra lleva el candado elegido. Las que ya estaban conservan el que tenían.",
+   "concepto": "⚙️ Paso a paso:\n1. Si no eliges nada → cada objeto nuevo se cifra con SSE-S3.\n2. Si pones SSE-KMS como cifrado por defecto → solo afecta a los objetos nuevos.\n3. Si quieres recifrar lo existente → S3 Batch Operations copia cada objeto.\n4. Si hay muchas peticiones a KMS → activas S3 Bucket Key para bajar costo y llamadas.\n✅ En corto: el ajuste del bucket mira hacia adelante.",
+   "clave_examen": "Si el enunciado dice «cifrar con KMS millones de objetos ya guardados» → S3 Batch Operations con copia.",
+   "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-encryption.html"
+  },
+  {
+   "id": "cifrado-t7",
+   "titulo": "ACM: certificados que se renuevan solos",
+   "analogia": "🏠 Imagínalo: el notario renueva tus sellos solo, si ve la placa de prueba y si el sello se está usando.",
+   "concepto": "⚙️ Paso a paso:\n1. Si validaste por DNS y el certificado está en uso → ACM lo renueva solo.\n2. Si borras el registro CNAME de validación → la renovación queda pendiente.\n3. Si el certificado dura 198 días → ACM renueva 45 días antes de vencer.\n4. Si lo importaste → ACM no lo renueva; debes reimportarlo.\n✅ En corto: DNS y en uso se renueva; importado, no.",
+   "clave_examen": "Si el enunciado dice «certificado de ACM que no se renueva» → revisar CNAME de validación, uso y origen.",
+   "fuente": "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html"
+  },
+  {
+   "id": "cifrado-t8",
+   "titulo": "Exigir TLS en el camino",
+   "analogia": "🏠 Imagínalo: la puerta solo recibe cajas con precinto. Si llega una sin él, la devuelve por la ventanilla segura o la rechaza.",
+   "concepto": "⚙️ Paso a paso:\n1. Si el ALB recibe HTTP → una regla redirige al listener HTTPS.\n2. Si usas CloudFront → la viewer protocol policy exige o redirige a HTTPS.\n3. Si es un bucket de S3 → niegas las peticiones con aws:SecureTransport en false.\n4. Si exiges versiones de TLS → eliges la security policy del listener.\n✅ En corto: redirigir en la web y negar en la política.",
+   "clave_examen": "Si el enunciado dice «rechazar peticiones sin cifrar a S3» → Deny con aws:SecureTransport false.",
+   "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/create-https-listener.html"
+  },
+  {
+   "id": "cifrado-t9",
+   "titulo": "Rotación en Secrets Manager que falla",
+   "analogia": "🏠 Imagínalo: la caja fuerte llama a un ayudante para cambiar la combinación. Necesita llegar a la puerta y a la caja.",
+   "concepto": "⚙️ Paso a paso:\n1. Si la contraseña maestra es de RDS → la rotación administrada no usa Lambda.\n2. Si usas una función Lambda de rotación → debe llegar a la base y a Secrets Manager.\n3. Si la función está en subred privada sin salida → creas un VPC endpoint de Secrets Manager.\n4. Si falla → miras los logs de la función, sus permisos y el tiempo límite.\n✅ En corto: rotación que falla suele ser red o permisos.",
+   "clave_examen": "Si el enunciado dice «la rotación agota el tiempo en una subred privada» → VPC endpoint de Secrets Manager.",
+   "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotation-function-network-access.html"
+  },
+  {
+   "id": "cifrado-t10",
+   "titulo": "Parameter Store y SecureString",
+   "analogia": "🏠 Imagínalo: el cajón con llave guarda la configuración. Para leerla hacen falta dos permisos: abrir el cajón y usar la llave.",
+   "concepto": "⚙️ Paso a paso:\n1. Si el valor es sensible → lo guardas como SecureString, cifrado con KMS.\n2. Si lo lees descifrado con tu llave → necesitas ssm:GetParameter y kms:Decrypt.\n3. Si quieres aviso de vencimiento → usas parámetros advanced con políticas.\n4. Si necesitas rotación automática → usas Secrets Manager.\n✅ En corto: el cajón guarda, pero no rota solo.",
+   "clave_examen": "Si el enunciado dice «leer SecureString falla con la llave propia» → agregar kms:Decrypt.",
+   "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/secure-string-parameter-kms-encryption.html"
+  }
+ ],
+ "practica": [
+  {
+   "id": "cifrado-p1",
+   "despues_de": "cifrado-t2",
+   "pregunta_libre": "Tras limpiar llaves antiguas, un servidor detenido no vuelve a arrancar. ¿Qué sospechas?",
+   "respuesta": "El cerrajero tiene la llave retenida. Revisas el estado de la llave del volumen: si está en borrado pendiente, cancelas y la habilitas.",
+   "nucleo": "Cancelar el borrado y habilitar"
+  },
+  {
+   "id": "cifrado-p2",
+   "despues_de": "cifrado-t4",
+   "pregunta_libre": "Activaste el cifrado por defecto de EBS. ¿Qué pasa con los volúmenes que ya estaban?",
+   "respuesta": "Las cajas viejas siguen sin candado. Haces snapshot, creas un volumen cifrado desde él y lo cambias por el antiguo.",
+   "nucleo": "Snapshot y volumen cifrado nuevo"
+  },
+  {
+   "id": "cifrado-p3",
+   "despues_de": "cifrado-t7",
+   "pregunta_libre": "Un certificado importado vence pronto y nadie se enteró la vez pasada. ¿Qué haces?",
+   "respuesta": "El notario no renueva sellos hechos fuera. Reimportas el nuevo sobre el mismo certificado y avisas con el evento de vencimiento cercano en EventBridge.",
+   "nucleo": "Reimportar y avisar"
+  },
+  {
+   "id": "cifrado-p4",
+   "despues_de": "cifrado-t9",
+   "pregunta_libre": "La rotación quedó agotando el tiempo desde que moviste la función a una subred privada. ¿Qué falta?",
+   "respuesta": "El ayudante perdió el camino a la caja fuerte. Crea un VPC endpoint de Secrets Manager o da salida por NAT, y permite el paso a la base.",
+   "nucleo": "Endpoint o NAT, y security group"
+  }
+ ],
+ "pares": [
+  {
+   "a": "Secrets Manager",
+   "b": "Parameter Store",
+   "a_es": "La caja fuerte que cambia sola la combinación",
+   "b_es": "El cajón con llave de la configuración",
+   "como_distinguir": "Si pide rotación automática → Secrets Manager; si pide guardar configuración o un secreto sin rotar → Parameter Store SecureString."
+  },
+  {
+   "a": "Cifrado en reposo",
+   "b": "Cifrado en tránsito",
+   "a_es": "El candado de la caja guardada en la bodega",
+   "b_es": "El precinto de la caja que viaja",
+   "como_distinguir": "Si pide datos guardados en disco, base o bucket → KMS; si pide datos que viajan por la red → TLS con ACM."
+  },
+  {
+   "a": "Certificado emitido por ACM",
+   "b": "Certificado importado",
+   "a_es": "El sello que el notario emite y renueva",
+   "b_es": "El sello hecho fuera que solo guardas en su archivo",
+   "como_distinguir": "Si ACM lo emitió y valida por DNS → se renueva solo; si lo importaste → reimportas tú antes de vencer."
+  },
+  {
+   "a": "Llave deshabilitada",
+   "b": "Llave en borrado pendiente",
+   "a_es": "Guardada en el cajón, se saca cuando quieras",
+   "b_es": "En la sala de espera antes de destruirse",
+   "como_distinguir": "Si quieres pausar su uso → deshabilitar; si la borraste por error → cancelar el borrado antes de que venza la espera."
+  }
+ ],
+ "mini_examen": [
+  {
+   "id": "cifrado-m1",
+   "dominio": "SOA-4",
+   "seleccion": 1,
+   "enunciado": "After a weekend cleanup, several stopped EC2 instances fail to start. Their encrypted EBS volumes use a customer managed KMS key, and the key's state is now Pending deletion. What should the CloudOps engineer do to restore access?",
+   "enunciado_es": "Tras una limpieza de fin de semana, varias instancias EC2 detenidas no arrancan. Sus volúmenes EBS cifrados usan una llave KMS administrada por el cliente, que ahora está en estado Pending deletion. ¿Qué debe hacer el ingeniero para recuperar el acceso?",
+   "opciones": {
+    "A": "Cancel the key deletion and then enable the KMS key",
+    "B": "Create a new KMS key that reuses the alias of the old key",
+    "C": "Turn on EBS encryption by default in the Region",
+    "D": "Restore the volumes from snapshots encrypted with the same key"
+   },
+   "opciones_es": {
+    "A": "Cancelar el borrado de la llave y después habilitarla",
+    "B": "Crear una llave KMS nueva que reutilice el alias de la anterior",
+    "C": "Activar el cifrado por defecto de EBS en la Región",
+    "D": "Restaurar los volúmenes desde snapshots cifrados con la misma llave"
+   },
+   "correctas": [
+    "A"
+   ],
+   "palabra_decisiva": "Pending deletion",
+   "explicacion": "🏠 Imagínalo: el cerrajero retiene la llave antes de destruirla, y aún la puedes recuperar.\n⚙️ Paso a paso:\n1. Si cancelas el borrado → la llave sale de Pending deletion y queda deshabilitada.\n2. Si la habilitas → EC2 puede descifrar la llave de datos de cada volumen.\n3. Resultado → las instancias vuelven a arrancar.\n✅ Por eso gana: es la única opción que devuelve el uso de la llave que cifró esos datos.",
+   "distractores": {
+    "B": "⚠️ Trampa: Si eliges esto → tendrías otra llave con el mismo apodo → no cumple porque no descifra nada cifrado con la anterior.",
+    "C": "Si eliges esto → cifrarías los volúmenes nuevos → no cumple porque no cambia la llave de los volúmenes que ya existen.",
+    "D": "Si eliges esto → intentarías otra copia con la misma llave → no cumple porque sigue sin poder usarse."
+   },
+   "regla": "Llave en borrado pendiente → cancelar el borrado y habilitar.",
+   "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys.html"
+  },
+  {
+   "id": "cifrado-m2",
+   "dominio": "SOA-4",
+   "seleccion": 1,
+   "enunciado": "An ACM public certificate that was validated by DNS is used on an Application Load Balancer. A team recently removed several unused-looking records from the Route 53 hosted zone. ACM now shows the renewal as pending. What should the engineer do?",
+   "enunciado_es": "Un certificado público de ACM validado por DNS se usa en un Application Load Balancer. Un equipo quitó hace poco varios registros que parecían sin uso en la zona de Route 53. ACM muestra la renovación como pendiente. ¿Qué debe hacer el ingeniero?",
+   "opciones": {
+    "A": "Reimport the certificate over the same ARN before it expires",
+    "B": "Create the ACM validation CNAME record again in the hosted zone",
+    "C": "Replace the load balancer listener with a new listener on port 443",
+    "D": "Attach the certificate to a second load balancer"
+   },
+   "opciones_es": {
+    "A": "Reimportar el certificado sobre el mismo ARN antes de que venza",
+    "B": "Volver a crear en la zona el registro CNAME de validación de ACM",
+    "C": "Reemplazar el listener del balanceador por uno nuevo en el puerto 443",
+    "D": "Asociar el certificado a un segundo balanceador"
+   },
+   "correctas": [
+    "B"
+   ],
+   "palabra_decisiva": "removed several unused-looking records",
+   "explicacion": "🏠 Imagínalo: alguien quitó la placa de prueba y el notario ya no ve que el lugar es tuyo.\n⚙️ Paso a paso:\n1. Si ACM renueva un certificado por DNS → busca su registro CNAME.\n2. Si vuelves a crearlo → ACM puede validar el dominio de nuevo.\n3. Resultado → la renovación avanza sin cambiar nada en el balanceador.\n✅ Por eso gana: el único cambio previo fue borrar registros, y la validación depende de uno.",
+   "distractores": {
+    "A": "⚠️ Trampa: Si eliges esto → aplicarías lo de un certificado importado → no cumple porque este lo emitió ACM.",
+    "C": "Si eliges esto → cambiarías el listener → no cumple porque el certificado seguiría sin validarse.",
+    "D": "Si eliges esto → lo usarías en otro lado → no cumple porque ya está en uso y falta la validación."
+   },
+   "regla": "Renovación DNS pendiente → revisar el registro CNAME de validación.",
+   "fuente": "https://docs.aws.amazon.com/acm/latest/userguide/dns-renewal-validation.html"
+  },
+  {
+   "id": "cifrado-m3",
+   "dominio": "SOA-4",
+   "seleccion": 1,
+   "enunciado": "A Lambda function rotates a database password that is stored in AWS Secrets Manager. The function was moved into private subnets with no NAT gateway so that it can reach the database. Rotation now times out. What should fix it?",
+   "enunciado_es": "Una función Lambda rota una contraseña de base de datos guardada en AWS Secrets Manager. La función se movió a subredes privadas sin NAT gateway para alcanzar la base. Ahora la rotación agota el tiempo. ¿Qué lo soluciona?",
+   "opciones": {
+    "A": "Enable automatic rotation of the KMS key that encrypts the secret",
+    "B": "Move the secret to Parameter Store as a SecureString parameter",
+    "C": "Create an interface VPC endpoint for Secrets Manager in the VPC",
+    "D": "Raise the rotation schedule from 30 days to 90 days"
+   },
+   "opciones_es": {
+    "A": "Activar la rotación automática de la llave KMS que cifra el secreto",
+    "B": "Pasar el secreto a Parameter Store como parámetro SecureString",
+    "C": "Crear un VPC endpoint de interfaz para Secrets Manager en la VPC",
+    "D": "Subir el calendario de rotación de 30 a 90 días"
+   },
+   "correctas": [
+    "C"
+   ],
+   "palabra_decisiva": "private subnets with no NAT gateway",
+   "explicacion": "🏠 Imagínalo: el ayudante llega a la puerta, pero ya no tiene calle hacia la caja fuerte.\n⚙️ Paso a paso:\n1. Si la función está en subred privada sin NAT → no alcanza el endpoint público de Secrets Manager.\n2. Si creas un endpoint de interfaz → llega por la red privada de AWS.\n3. Resultado → la rotación lee y actualiza el secreto.\n✅ Por eso gana: restaura el camino que se perdió al mover la función.",
+   "distractores": {
+    "A": "Si eliges esto → cambiaría el candado del secreto → no cumple porque el problema es llegar al servicio.",
+    "B": "Si eliges esto → perderías la rotación incluida → no cumple porque Parameter Store no rota y tampoco arregla la red.",
+    "D": "⚠️ Trampa: Si eliges esto → fallaría con menos frecuencia → no cumple porque cada intento seguiría sin camino."
+   },
+   "regla": "Rotación que expira en subred privada → VPC endpoint de Secrets Manager.",
+   "fuente": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotation-function-network-access.html"
+  },
+  {
+   "id": "cifrado-m4",
+   "dominio": "SOA-4",
+   "seleccion": 1,
+   "enunciado": "A security policy requires that every new EBS volume in one Region is encrypted, even when the user who creates it forgets to ask for encryption. Which solution needs the LEAST operational effort?",
+   "enunciado_es": "Una política de seguridad exige que todo volumen EBS nuevo de una Región quede cifrado, aunque quien lo cree olvide pedirlo. ¿Qué solución requiere el MENOR esfuerzo operativo?",
+   "opciones": {
+    "A": "Write a Lambda function that snapshots new unencrypted volumes and replaces them",
+    "B": "Add an AWS Config rule that reports unencrypted volumes",
+    "C": "Train users to select the encryption box in the console",
+    "D": "Turn on EBS encryption by default in that Region"
+   },
+   "opciones_es": {
+    "A": "Escribir una función Lambda que copie los volúmenes nuevos sin cifrar y los reemplace",
+    "B": "Agregar una regla de AWS Config que informe los volúmenes sin cifrar",
+    "C": "Capacitar a los usuarios para marcar la casilla de cifrado en la consola",
+    "D": "Activar el cifrado por defecto de EBS en esa Región"
+   },
+   "correctas": [
+    "D"
+   ],
+   "palabra_decisiva": "even when the user who creates it forgets",
+   "explicacion": "🏠 Imagínalo: la bodega pone candado de fábrica a cada caja que entra.\n⚙️ Paso a paso:\n1. Si activas el cifrado por defecto → todo volumen nuevo de la Región nace cifrado.\n2. Si alguien olvida pedirlo → igual queda cifrado.\n3. Resultado → se cumple la política con un solo ajuste.\n✅ Por eso gana: previene el problema sin código ni depender de las personas.",
+   "distractores": {
+    "A": "Si eliges esto → arreglarías después con código propio → no cumple porque es mucho trabajo para algo que ya viene como ajuste.",
+    "B": "⚠️ Trampa: Si eliges esto → sabrías cuáles quedaron sin cifrar → no cumple porque informa, no evita.",
+    "C": "Si eliges esto → dependerías de la memoria de cada quien → no cumple porque el enunciado dice que olvidan."
+   },
+   "regla": "Todo volumen nuevo cifrado → EBS encryption by default por Región.",
+   "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/encryption-by-default.html"
+  },
+  {
+   "id": "cifrado-m5",
+   "dominio": "SOA-4",
+   "seleccion": 2,
+   "enunciado": "A company must encrypt data in transit for a public web application behind an Application Load Balancer and for an S3 bucket that partners upload to. Which TWO changes enforce this? (Select TWO.)",
+   "enunciado_es": "Una empresa debe cifrar en tránsito los datos de una aplicación web pública detrás de un Application Load Balancer y de un bucket de S3 al que suben socios. ¿Qué DOS cambios lo imponen? (Elige DOS.)",
+   "opciones": {
+    "A": "Set the bucket default encryption to SSE-KMS",
+    "B": "Add an HTTP listener rule on the ALB that redirects to HTTPS",
+    "C": "Encrypt the EBS volumes of the web servers",
+    "D": "Deny requests in the bucket policy when aws:SecureTransport is false",
+    "E": "Turn on access logging for the load balancer"
+   },
+   "opciones_es": {
+    "A": "Poner SSE-KMS como cifrado por defecto del bucket",
+    "B": "Agregar en el ALB una regla del listener HTTP que redirija a HTTPS",
+    "C": "Cifrar los volúmenes EBS de los servidores web",
+    "D": "Negar en la bucket policy las peticiones con aws:SecureTransport en false",
+    "E": "Activar el registro de accesos del balanceador"
+   },
+   "correctas": [
+    "B",
+    "D"
+   ],
+   "palabra_decisiva": "encrypt data in transit",
+   "explicacion": "🏠 Imagínalo: la puerta de la web pide precinto y la bodega rechaza las cajas que llegan sin él.\n⚙️ Paso a paso:\n1. Si el listener HTTP redirige → los navegadores pasan a HTTPS.\n2. Si la bucket policy niega aws:SecureTransport false → S3 rechaza subidas sin TLS.\n3. Resultado → ambos caminos viajan cifrados.\n✅ Por eso gana: B y D obligan a usar TLS en cada entrada.",
+   "distractores": {
+    "A": "⚠️ Trampa: Si eliges esto → cifrarías los objetos guardados → no cumple porque es cifrado en reposo, no en tránsito.",
+    "C": "Si eliges esto → protegerías los discos → no cumple porque no cambia cómo viajan los datos por la red.",
+    "E": "Si eliges esto → tendrías registros de peticiones → no cumple porque registrar no cifra nada."
+   },
+   "regla": "Obligar TLS → redirigir HTTP en el ALB y negar SecureTransport false en S3.",
+   "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html"
+  }
+ ],
+ "avance_siguiente": {
+  "modulo": "servicios-seguridad",
+  "pregunta": "Las cajas ya tienen candado y precinto. ¿Quién vigila la ciudad, y qué haces cuando suena una alarma de seguridad?"
+ },
+ "reglas": [
+  "IAM permite y KMS niega → revisar la key policy.",
+  "Llave retenida o deshabilitada → cancelar el borrado y habilitar.",
+  "Lo nuevo cifrado solo → ajuste por defecto; lo viejo se copia o se recrea.",
+  "Certificado importado → reimportar tú; ACM por DNS → conservar el CNAME.",
+  "Rotar solo → Secrets Manager; solo guardar → Parameter Store SecureString.",
+  "Rotación que falla en subred privada → camino de red y permisos."
+ ],
+ "elementos_nuevos": {},
+ "fuentes": [
+  "https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html",
+  "https://docs.aws.amazon.com/kms/latest/developerguide/unusable-kms-keys.html",
+  "https://docs.aws.amazon.com/kms/latest/developerguide/rotating-keys-enable.html",
+  "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-encryption.html",
+  "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html",
+  "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html",
+  "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotation-function-network-access.html",
+  "https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-policies.html"
+ ]
+}

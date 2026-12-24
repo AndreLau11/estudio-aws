@@ -1,0 +1,372 @@
+{
+  "modulo": "endurecimiento-computo",
+  "examen": "SOA",
+  "orden": 6,
+  "titulo": "Imágenes limpias y parches al día",
+  "imagen": "Laboratorio de sala limpia",
+  "dominios": ["SOA-1", "SOA-3"],
+  "objetivo": "Operar la fábrica de imágenes y el calendario de parches: producir AMIs, repartirlas, ver quién está atrasado y corregirlo.",
+  "tareas_guia": [
+    "Task 1.2 Analizar estados de cumplimiento y remediar de forma automática",
+    "Task 3.1 Crear y administrar AMIs e imágenes (EC2 Image Builder)",
+    "Task 3.2 Automatizar la aplicación de parches con Systems Manager"
+  ],
+  "calentamiento": [
+    {
+      "id": "endurecimiento-computo-c1",
+      "pregunta": "Cada semana alguien limpia a mano una sala nueva y se le olvidan pasos. ¿Qué es mejor?",
+      "opciones": {"A": "Una línea automática que fabrica salas iguales", "B": "Pedirle que se apure más", "C": "Usar la sala sin limpiarla"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la línea repite los mismos pasos cada vez y no olvida ninguno.\n✅ Respuesta: en AWS es EC2 Image Builder."
+    },
+    {
+      "id": "endurecimiento-computo-c2",
+      "pregunta": "Sale una sala de la línea y no pasa la prueba de limpieza. ¿Qué debe ocurrir?",
+      "opciones": {"A": "Se entrega igual y se avisa después", "B": "No se entrega a nadie", "C": "Se entrega solo a la mitad de los equipos"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: lo que no pasa la revisión no sale del laboratorio.\n✅ Respuesta: si la prueba falla, la imagen no se distribuye."
+    },
+    {
+      "id": "endurecimiento-computo-c3",
+      "pregunta": "¿Qué dice un calendario de limpieza?",
+      "opciones": {"A": "Cuántas salas tiene el edificio", "B": "El color de las paredes", "C": "Qué se limpia, cuándo y en cuáles salas"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: el calendario fija qué, cuándo y dónde.\n✅ Respuesta: Patch Manager define qué parches, cuándo y en cuáles instancias."
+    },
+    {
+      "id": "endurecimiento-computo-c4",
+      "pregunta": "Quieres saber qué salas están sucias sin tocar ninguna. ¿Qué haces?",
+      "opciones": {"A": "Limpiarlas todas de una vez", "B": "Pasar solo a revisar y anotar", "C": "Cerrar el edificio entero"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: revisar no cambia nada, solo anota.\n✅ Respuesta: en Patch Manager es la operación Scan."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "endurecimiento-computo-t1",
+      "titulo": "Las piezas de una línea de imágenes",
+      "analogia": "🏠 Imagínalo: la línea de producción necesita la receta, el taller donde trabaja y la lista de destinos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si defines una receta → eliges la imagen base y los componentes (pasos que instalan y prueban).\n2. Si defines la configuración de infraestructura → eliges tipo de instancia, rol, subred, security group y dónde guardar logs.\n3. Si defines la distribución → eliges Regiones y cuentas que reciben la imagen.\n4. Si unes todo en un pipeline de EC2 Image Builder → se puede ejecutar a mano o con horario.\n✅ En corto: receta = qué; infraestructura = dónde se cocina; distribución = a quién llega.",
+      "clave_examen": "Si el enunciado dice \"crear y mantener AMIs de forma automática y repetible\" → EC2 Image Builder.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/how-image-builder-works.html"
+    },
+    {
+      "id": "endurecimiento-computo-t2",
+      "titulo": "Construir, validar y probar",
+      "analogia": "🏠 Imagínalo: la sala se revisa dos veces: antes de cerrarla y después, al abrirla de nuevo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el componente tiene fase build → instala y configura en una instancia temporal.\n2. Si tiene fase validate → comprueba esa instancia antes de tomar la foto de su disco (snapshot).\n3. Si tiene pruebas → arranca una instancia desde la imagen nueva y comprueba que funciona.\n4. Si una prueba falla → la imagen no se distribuye.\n✅ En corto: solo sale de la línea la imagen que pasó todas las revisiones.",
+      "clave_examen": "Si el enunciado dice \"comprobar la imagen antes de entregarla\" → componentes de prueba en la receta.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/how-image-builder-works.html"
+    },
+    {
+      "id": "endurecimiento-computo-t3",
+      "titulo": "Cuándo vuelve a fabricar",
+      "analogia": "🏠 Imagínalo: el reloj despierta a la línea, pero ella puede mirar primero si llegó material nuevo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si pones un horario (cron o rate) → el pipeline se evalúa en esos momentos.\n2. Si la receta usa versiones con comodín (como x.x.x) y pides solo con novedades → construye cuando hay base o componentes nuevos.\n3. Si pides construir en cada horario → fabrica aunque nada haya cambiado.\n4. Si falla muchas veces seguidas → puedes hacer que el pipeline se desactive solo.\n✅ En corto: horario decide cuándo mirar; la condición decide si construye.",
+      "clave_examen": "Si el enunciado dice \"solo si hay actualizaciones\" → condición de inicio con dependency updates.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/APIReference/API_Schedule.html"
+    },
+    {
+      "id": "endurecimiento-computo-t4",
+      "titulo": "La línea se detuvo: cómo diagnosticar",
+      "analogia": "🏠 Imagínalo: si una sala sale mal, no la demueles enseguida; la dejas abierta y lees la bitácora.",
+      "concepto": "⚙️ Paso a paso:\n1. Si falla la construcción → lees los logs del paso en el bucket de S3 configurado.\n2. Si no hay logs en S3 → revisas que el instance profile tenga permiso para escribirlos.\n3. Si necesitas entrar a la instancia → pones terminateInstanceOnFailure en false y te conectas con Session Manager.\n4. Si solo falló la distribución → corriges el permiso y reintentas, sin reconstruir la imagen.\n✅ En corto: primero logs; si no alcanzan, conserva la instancia.",
+      "clave_examen": "Si el enunciado dice \"investigar un build fallido dentro de la instancia\" → terminateInstanceOnFailure en false.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/troubleshooting.html"
+    },
+    {
+      "id": "endurecimiento-computo-t5",
+      "titulo": "Repartir la imagen a cuentas y Regiones",
+      "analogia": "🏠 Imagínalo: la sala terminada se copia a otras sucursales; si va cerrada con llave, cada sucursal necesita poder abrirla.",
+      "concepto": "⚙️ Paso a paso:\n1. Si agregas Regiones y cuentas a la distribución → Image Builder copia o comparte la AMI al terminar.\n2. Si la AMI va cifrada a otra cuenta → usas una llave de KMS propia (customer managed) que esa cuenta pueda usar.\n3. Si indicas una launch template → crea una versión nueva con la AMI recién hecha.\n4. Si indicas un parámetro de Parameter Store → queda guardado allí el ID de la AMI.\n✅ En corto: la distribución entrega la imagen y avisa a quien la va a usar.",
+      "clave_examen": "Si el enunciado dice \"AMI cifrada para otras cuentas\" → llave de KMS propia y permisos en el destino.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/cross-account-dist.html"
+    },
+    {
+      "id": "endurecimiento-computo-t6",
+      "titulo": "Retirar imágenes viejas",
+      "analogia": "🏠 Imagínalo: las salas antiguas se marcan, se cierran y al final se desmontan para no pagar espacio.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas una política de ciclo de vida de Image Builder → actúa sola sobre las imágenes antiguas.\n2. Si la regla dice deprecar o desactivar → avisas o impides que se usen en lanzamientos nuevos.\n3. Si la regla dice borrar → quitas la AMI y sus snapshots, y dejas de pagarlos.\n✅ En corto: menos imágenes viejas es menos riesgo y menos costo.",
+      "clave_examen": "Si el enunciado dice \"eliminar automáticamente AMIs antiguas del pipeline\" → política de ciclo de vida.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/manage-image-lifecycles.html"
+    },
+    {
+      "id": "endurecimiento-computo-t7",
+      "titulo": "Línea base de parches",
+      "analogia": "🏠 Imagínalo: el calendario de limpieza dice qué productos se aprueban, cuántos días esperar y cuáles quedan prohibidos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas la línea base predefinida de AWS → sirve tal cual, pero no la puedes modificar.\n2. Si creas una propia → pones reglas de aprobación automática, por ejemplo 7 días después de publicado el parche.\n3. Si un paquete nunca debe instalarse → lo pones en la lista de rechazados con la acción Block.\n4. Si solo lo rechazas sin Block (Linux) → aún puede entrar como dependencia de otro.\n✅ En corto: la línea base de Patch Manager decide qué parche está aprobado.",
+      "clave_examen": "Si el enunciado dice \"esperar X días antes de aprobar\" o \"nunca instalar\" → línea base propia.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-predefined-and-custom-patch-baselines.html"
+    },
+    {
+      "id": "endurecimiento-computo-t8",
+      "titulo": "Grupos de parches",
+      "analogia": "🏠 Imagínalo: cada sala lleva un letrero con su grupo y cada grupo sigue su propio calendario.",
+      "concepto": "⚙️ Paso a paso:\n1. Si pones a las instancias la etiqueta PatchGroup (o Patch Group) → quedan en ese grupo.\n2. Si registras el grupo en una línea base → esas instancias usan sus reglas.\n3. Si Desarrollo y Producción van separados → pruebas primero en Desarrollo y luego pasas a Producción.\n4. Si usas una patch policy de Quick Setup → los grupos de parches no se usan.\n✅ En corto: la etiqueta elige la línea base que le toca a cada instancia.",
+      "clave_examen": "Si el enunciado dice \"reglas distintas para desarrollo y producción\" → grupos de parches.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-patch-groups.html"
+    },
+    {
+      "id": "endurecimiento-computo-t9",
+      "titulo": "Scan, Install y el reinicio",
+      "analogia": "🏠 Imagínalo: puedes pasar solo a revisar, o limpiar de verdad; algunas limpiezas piden apagar y encender la sala.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ejecutas AWS-RunPatchBaseline con Scan → solo informa qué falta; no instala ni reinicia.\n2. Si usas Install → instala lo aprobado y reinicia cuando hace falta (RebootIfNeeded, por defecto).\n3. Si usas NoReboot → no reinicia y el parche queda como pendiente de reinicio.\n4. Si debe ocurrir de noche → lo pones en una maintenance window.\n✅ En corto: Scan mira, Install cambia, RebootOption controla el reinicio.",
+      "clave_examen": "Si el enunciado dice \"ver cumplimiento sin cambiar nada\" → Scan.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-aws-runpatchbaseline.html"
+    },
+    {
+      "id": "endurecimiento-computo-t10",
+      "titulo": "Leer el cumplimiento",
+      "analogia": "🏠 Imagínalo: el tablero marca cada sala: limpia, sucia, limpieza fallida o esperando reinicio.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el estado es MISSING → el parche está aprobado y no está instalado.\n2. Si es FAILED → se intentó y no se pudo; lees la salida del comando.\n3. Si es INSTALLED_PENDING_REBOOT → se instaló pero la instancia no se ha reiniciado; cuenta como no conforme.\n4. Si una instancia no aparece → no es nodo administrado; revisas agente, rol y red.\n✅ En corto: el estado te dice si instalar, investigar o reiniciar.",
+      "clave_examen": "Si el enunciado dice \"no conforme después de parchar\" → revisa reinicio pendiente o parches fallidos.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-compliance-states.html"
+    },
+    {
+      "id": "endurecimiento-computo-t11",
+      "titulo": "Un mismo calendario para toda la organización",
+      "analogia": "🏠 Imagínalo: la oficina central publica un solo calendario de limpieza para todas las sucursales.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas una patch policy en Quick Setup → defines horario y línea base una sola vez.\n2. Si la apuntas a la organización o a ciertas cuentas y Regiones → todas siguen lo mismo.\n3. Si la instancia no es nodo administrado → la política no puede parcharla.\n✅ En corto: patch policy = parches centralizados en muchas cuentas.",
+      "clave_examen": "Si el enunciado dice \"mismo parchado en todas las cuentas y Regiones\" → patch policy de Quick Setup.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/quick-setup-patch-manager.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "endurecimiento-computo-p1",
+      "despues_de": "endurecimiento-computo-t2",
+      "pregunta_libre": "¿Qué revisa la línea antes de dar por buena una sala y qué pasa si no la supera?",
+      "respuesta": "Valida antes de tomar la foto y prueba una instancia arrancada desde la imagen nueva. Si falla, la imagen no se distribuye.",
+      "nucleo": "Validar, probar y no distribuir lo que falla"
+    },
+    {
+      "id": "endurecimiento-computo-p2",
+      "despues_de": "endurecimiento-computo-t4",
+      "pregunta_libre": "La línea se detiene y los logs no bastan. ¿Cómo logras entrar al taller donde falló?",
+      "respuesta": "En la configuración de infraestructura pones terminateInstanceOnFailure en false, así la instancia queda viva y entras con Session Manager.",
+      "nucleo": "No terminar la instancia al fallar"
+    },
+    {
+      "id": "endurecimiento-computo-p3",
+      "despues_de": "endurecimiento-computo-t8",
+      "pregunta_libre": "¿Cómo haces que las salas de desarrollo sigan un calendario distinto al de producción?",
+      "respuesta": "Etiquetas cada instancia con PatchGroup y registras cada grupo en su propia línea base.",
+      "nucleo": "Etiqueta PatchGroup y una línea base por grupo"
+    },
+    {
+      "id": "endurecimiento-computo-p4",
+      "despues_de": "endurecimiento-computo-t10",
+      "pregunta_libre": "Instalaste parches sin reiniciar y el tablero sigue en rojo. ¿Por qué y qué haces?",
+      "respuesta": "Quedan como instalados pendientes de reinicio. Reinicias en un horario permitido y vuelves a revisar con Scan.",
+      "nucleo": "Pendiente de reinicio: reiniciar y revisar"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Scan",
+      "b": "Install",
+      "a_es": "Pasar a revisar y anotar qué falta",
+      "b_es": "Limpiar de verdad y reiniciar si hace falta",
+      "como_distinguir": "Si pide saber el estado sin cambios → Scan; si pide aplicar parches → Install."
+    },
+    {
+      "a": "Línea base de parches",
+      "b": "Grupo de parches",
+      "a_es": "Las reglas de qué se aprueba",
+      "b_es": "El letrero que dice qué salas siguen esas reglas",
+      "como_distinguir": "Si pide definir qué parches entran → línea base; si pide asignar instancias a unas reglas → grupo de parches."
+    },
+    {
+      "a": "Image Builder",
+      "b": "Patch Manager",
+      "a_es": "Fabricar salas nuevas ya limpias",
+      "b_es": "Limpiar las salas que ya están en uso",
+      "como_distinguir": "Si pide crear la imagen de las próximas instancias → Image Builder; si pide parchar las que ya corren → Patch Manager."
+    },
+    {
+      "a": "Deprecar una AMI",
+      "b": "Borrar una AMI",
+      "a_es": "Poner el letrero de sala antigua",
+      "b_es": "Desmontar la sala y dejar de pagar su espacio",
+      "como_distinguir": "Si pide desalentar su uso sin perderla → deprecar; si pide eliminar costo de snapshots → borrar."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "endurecimiento-computo-m1",
+      "dominio": "SOA-1",
+      "seleccion": 1,
+      "enunciado": "Last night a team patched production EC2 instances with AWS-RunPatchBaseline, using Install and the NoReboot option. This morning the compliance report shows the instances as non-compliant with patches in the INSTALLED_PENDING_REBOOT state. What should the engineer do?",
+      "enunciado_es": "Anoche un equipo parchó instancias EC2 de producción con AWS-RunPatchBaseline, usando Install y la opción NoReboot. Esta mañana el reporte de cumplimiento muestra las instancias como no conformes, con parches en estado INSTALLED_PENDING_REBOOT. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Run a Scan operation now to mark the patches compliant",
+        "B": "Reboot the instances during a maintenance window, and then run a Scan operation",
+        "C": "Add the pending patches to the rejected list of the patch baseline with the Block action",
+        "D": "Raise the auto-approval delay of the patch baseline from seven days to thirty days"
+      },
+      "opciones_es": {
+        "A": "Ejecutar ya un Scan para marcar los parches como conformes",
+        "B": "Reiniciar las instancias en una maintenance window y luego ejecutar una operación Scan",
+        "C": "Agregar los parches pendientes a la lista de rechazados de la línea base con la acción Block",
+        "D": "Subir la espera de aprobación automática de la línea base de siete a treinta días"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "INSTALLED_PENDING_REBOOT",
+      "explicacion": "🏠 Imagínalo: la limpieza se hizo, pero la sala sigue encendida y el cambio aún no cuenta.\n⚙️ Paso a paso:\n1. Si se usó NoReboot → los parches quedan instalados sin reinicio (Patch Manager).\n2. Si reinicias en una maintenance window → no interrumpes en horario de trabajo.\n3. Si luego haces Scan → Patch Manager actualiza el estado.\n4. Resultado → las instancias vuelven a figurar conformes.\n✅ Por eso gana: B hace el reinicio que falta y lo comprueba.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → se volvería a revisar → no cumple porque sin reiniciar el parche sigue pendiente y el estado no cambia.",
+        "C": "Si eliges esto → prohibirías parches ya instalados → no cumple porque pasarían a otro estado no conforme y perderías protección.",
+        "D": "Si eliges esto → aprobarías más tarde los parches futuros → no cumple porque no toca los que ya esperan reinicio."
+      },
+      "regla": "Pendiente de reinicio → reiniciar en horario permitido y volver a revisar.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-compliance-states.html"
+    },
+    {
+      "id": "endurecimiento-computo-m2",
+      "dominio": "SOA-3",
+      "seleccion": 1,
+      "enunciado": "An EC2 Image Builder pipeline fails while a custom component installs an agent. The build instance is gone before anyone can inspect it, and the engineer needs to check files on that instance after the next failure. What should the engineer change?",
+      "enunciado_es": "Un pipeline de EC2 Image Builder falla mientras un componente propio instala un agente. La instancia de construcción desaparece antes de que alguien la revise, y el ingeniero necesita ver archivos en esa instancia tras el próximo fallo. ¿Qué debe cambiar el ingeniero?",
+      "opciones": {
+        "A": "Turn on detailed monitoring to keep the build instance",
+        "B": "Switch the pipeline schedule to manual so that each failed build instance is kept for a full day",
+        "C": "Add a test component so that the instance is preserved until the tests pass",
+        "D": "Turn off the terminate on failure setting in the pipeline infrastructure configuration"
+      },
+      "opciones_es": {
+        "A": "Activar el monitoreo detallado para conservar la instancia",
+        "B": "Cambiar el horario del pipeline a manual para que cada instancia fallida se conserve durante un día completo",
+        "C": "Agregar un componente de prueba para que la instancia se conserve hasta pasar las pruebas",
+        "D": "Desactivar el ajuste de terminar al fallar en la configuración de infraestructura del pipeline"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "gone before anyone can inspect it",
+      "explicacion": "🏠 Imagínalo: la línea desarma la sala apenas falla; le pides que la deje abierta.\n⚙️ Paso a paso:\n1. Si el ajuste terminateInstanceOnFailure está en true → la instancia se elimina al fallar.\n2. Si lo pones en false → la instancia queda encendida (EC2 Image Builder).\n3. Si el rol lo permite → entras con Session Manager y miras los archivos.\n4. Resultado → puedes encontrar la causa dentro de la instancia.\n✅ Por eso gana: D es el ajuste que conserva la instancia fallida.",
+      "distractores": {
+        "A": "Si eliges esto → tendrías métricas cada minuto → no cumple porque el monitoreo no evita que la instancia se termine.",
+        "B": "Si eliges esto → lanzarías el pipeline a mano → no cumple porque el horario no cambia qué pasa con la instancia fallida.",
+        "C": "⚠️ Trampa: Si eliges esto → añadirías pruebas → no cumple porque el fallo ocurre al construir y las pruebas no conservan nada."
+      },
+      "regla": "Revisar la instancia de un build fallido → desactivar terminate on failure.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/troubleshooting.html"
+    },
+    {
+      "id": "endurecimiento-computo-m3",
+      "dominio": "SOA-3",
+      "seleccion": 2,
+      "enunciado": "An image pipeline builds encrypted AMIs in a central account. The same AMIs must be launchable in two other AWS accounts in a second Region, without manual copies. Which TWO actions should the engineer take? (Select TWO.)",
+      "enunciado_es": "Un pipeline de imágenes crea AMIs cifradas en una cuenta central. Las mismas AMIs deben poder lanzarse en otras dos cuentas de AWS en una segunda Región, sin copias manuales. ¿Qué DOS acciones debe tomar el ingeniero? (Elige DOS.)",
+      "opciones": {
+        "A": "Encrypt with customer managed KMS keys whose policies allow the destination accounts",
+        "B": "Encrypt the AMIs with the default aws/ebs key and share their snapshots with the accounts",
+        "C": "Run a shell script after every build that copies the AMI to each account with the AWS CLI",
+        "D": "Add the second Region and both account IDs to the distribution settings of the pipeline",
+        "E": "Make the AMIs public so that any account can launch them in the second Region"
+      },
+      "opciones_es": {
+        "A": "Cifrar con llaves de KMS propias cuyas políticas permitan a las cuentas destino",
+        "B": "Cifrar las AMIs con la llave por defecto aws/ebs y compartir sus snapshots con las cuentas",
+        "C": "Ejecutar un script tras cada construcción que copie la AMI a cada cuenta con AWS CLI",
+        "D": "Agregar la segunda Región y los dos ID de cuenta a la distribución del pipeline",
+        "E": "Hacer públicas las AMIs para que cualquier cuenta las lance en la segunda Región"
+      },
+      "correctas": ["A", "D"],
+      "palabra_decisiva": "encrypted AMIs, two other accounts",
+      "explicacion": "🏠 Imagínalo: las salas van cerradas con llave; hay que decir a qué sucursales van y dejarles abrir.\n⚙️ Paso a paso:\n1. Si usas llaves de KMS propias en ambas Regiones → las cuentas destino pueden usarlas.\n2. Si la distribución incluye la Región y las cuentas → Image Builder entrega la AMI solo (con un rol en cada destino).\n3. Si cada build termina bien → la entrega se repite sin pasos manuales.\n4. Resultado → las dos cuentas lanzan la AMI cifrada en la otra Región.\n✅ Por eso gana: A y D resuelven el permiso de la llave y la entrega automática.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usarías la llave administrada por AWS → no cumple porque esa llave no se puede compartir con otras cuentas.",
+        "C": "Si eliges esto → copiarías con un script propio → no cumple porque añade mantenimiento y el pipeline ya sabe distribuir.",
+        "E": "Si eliges esto → expondrías la imagen a todo el mundo → no cumple porque las AMIs cifradas no pueden ser públicas."
+      },
+      "regla": "AMI cifrada para otras cuentas → llave de KMS propia y distribución del pipeline.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/userguide/cross-account-dist.html"
+    },
+    {
+      "id": "endurecimiento-computo-m4",
+      "dominio": "SOA-3",
+      "seleccion": 1,
+      "enunciado": "A company wants security patches on its Linux instances to be approved seven days after release. One database package must never be installed, not even as a dependency of another package. What should the engineer configure in Patch Manager?",
+      "enunciado_es": "Una empresa quiere que los parches de seguridad de sus instancias Linux se aprueben siete días después de publicarse. Un paquete de base de datos nunca debe instalarse, ni siquiera como dependencia de otro paquete. ¿Qué debe configurar el ingeniero en Patch Manager?",
+      "opciones": {
+        "A": "The AWS predefined patch baseline, edited to add the package to its rejected patches list",
+        "B": "A custom baseline that rejects the package with the Allow as dependency action",
+        "C": "A custom baseline with a 7-day approval rule that rejects the package with Block",
+        "D": "A patch group that leaves out of patching every instance that has the database package"
+      },
+      "opciones_es": {
+        "A": "La línea base predefinida de AWS, editada para agregar el paquete a sus rechazados",
+        "B": "Una línea base propia que rechace el paquete con la acción permitir como dependencia",
+        "C": "Una línea base propia con regla de 7 días que rechace el paquete con Block",
+        "D": "Un grupo de parches que deje sin parchar a toda instancia que tenga ese paquete"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "not even as a dependency",
+      "explicacion": "🏠 Imagínalo: el calendario espera una semana y tiene un producto prohibido del todo.\n⚙️ Paso a paso:\n1. Si creas una línea base propia → puedes poner tus reglas (Patch Manager).\n2. Si la regla aprueba a los 7 días → das tiempo para detectar parches con problemas.\n3. Si rechazas el paquete con Block → no entra ni como dependencia.\n4. Resultado → llegan los parches de seguridad y ese paquete nunca.\n✅ Por eso gana: C cumple la espera y la prohibición total.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → intentarías editar la de AWS → no cumple porque las líneas base predefinidas no se pueden modificar.",
+        "B": "Si eliges esto → el paquete se rechazaría a medias → no cumple porque todavía puede instalarse como dependencia.",
+        "D": "Si eliges esto → esas instancias quedarían sin parches → no cumple porque deben recibir los parches de seguridad."
+      },
+      "regla": "Paquete prohibido incluso como dependencia → rechazados con acción Block.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_CreatePatchBaseline.html"
+    },
+    {
+      "id": "endurecimiento-computo-m5",
+      "dominio": "SOA-3",
+      "seleccion": 1,
+      "enunciado": "A team wants its image pipeline to check every week for a newer base image or newer component versions. It must build a new AMI only when something has changed. What should the engineer configure?",
+      "enunciado_es": "Un equipo quiere que su pipeline de imágenes revise cada semana si hay una imagen base o versiones de componentes más nuevas. Solo debe crear una AMI nueva cuando algo haya cambiado. ¿Qué debe configurar el ingeniero?",
+      "opciones": {
+        "A": "A weekly schedule that builds only on dependency updates, with x.x.x versions in the recipe",
+        "B": "A weekly schedule that builds on every cron match, with exact version numbers in the recipe",
+        "C": "A manual pipeline and a new recipe written by hand after each release",
+        "D": "An EventBridge rule that starts the image pipeline every time that any EC2 instance is launched in the account"
+      },
+      "opciones_es": {
+        "A": "Un horario semanal que construya solo con actualizaciones, con versiones x.x.x en la receta",
+        "B": "Un horario semanal que construya en cada coincidencia, con versiones exactas en la receta",
+        "C": "Un pipeline manual y una receta nueva a mano tras cada publicación",
+        "D": "Una regla de EventBridge que inicie el pipeline de imágenes cada vez que se lance cualquier instancia EC2 en la cuenta"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "only when something has changed",
+      "explicacion": "🏠 Imagínalo: el reloj despierta a la línea cada semana y ella mira si llegó material nuevo.\n⚙️ Paso a paso:\n1. Si el horario es semanal → el pipeline se evalúa cada semana.\n2. Si la condición es construir solo con actualizaciones → no fabrica sin cambios.\n3. Si la receta usa x.x.x → las versiones nuevas cuentan como actualización.\n4. Resultado → hay AMI nueva solo cuando cambió la base o un componente.\n✅ Por eso gana: A une revisión semanal y construcción solo ante cambios.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → construiría cada semana → no cumple porque fabrica aunque nada cambie y las versiones fijas no avanzan.",
+        "C": "Si eliges esto → alguien vigilaría las publicaciones → no cumple porque el equipo pide revisión automática semanal.",
+        "D": "Si eliges esto → construirías con cada lanzamiento → no cumple porque un lanzamiento no indica que exista una imagen base nueva."
+      },
+      "regla": "Reconstruir solo ante cambios → horario con dependency updates y versiones x.x.x.",
+      "fuente": "https://docs.aws.amazon.com/imagebuilder/latest/APIReference/API_Schedule.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "iac-plataforma",
+    "pregunta": "Ya fabricas salas limpias. ¿Con qué plano levantas el edificio entero igual cada vez, y qué haces si la obra falla?"
+  },
+  "reglas": [
+    "AMIs repetibles y probadas → EC2 Image Builder con receta, infraestructura y distribución.",
+    "Build fallido → logs en S3; para entrar, no terminar la instancia al fallar.",
+    "AMI cifrada para otras cuentas → llave de KMS propia y distribución del pipeline.",
+    "Qué se aprueba → línea base; quién la sigue → grupo de parches.",
+    "Solo informar → Scan; instalar → Install; reinicio controlado → RebootOption y maintenance window.",
+    "Parches iguales en toda la organización → patch policy en Quick Setup."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/imagebuilder/latest/userguide/how-image-builder-works.html",
+    "https://docs.aws.amazon.com/imagebuilder/latest/userguide/troubleshooting.html",
+    "https://docs.aws.amazon.com/imagebuilder/latest/userguide/cross-account-dist.html",
+    "https://docs.aws.amazon.com/imagebuilder/latest/userguide/manage-distribution-settings.html",
+    "https://docs.aws.amazon.com/imagebuilder/latest/userguide/dist-using-launch-template.html",
+    "https://docs.aws.amazon.com/imagebuilder/latest/userguide/manage-image-lifecycles.html",
+    "https://docs.aws.amazon.com/imagebuilder/latest/APIReference/API_Schedule.html",
+    "https://docs.aws.amazon.com/imagebuilder/latest/APIReference/API_Distribution.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-predefined-and-custom-patch-baselines.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_CreatePatchBaseline.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-patch-groups.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-aws-runpatchbaseline.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager-compliance-states.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/quick-setup-patch-manager.html"
+  ]
+}

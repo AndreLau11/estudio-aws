@@ -1,0 +1,368 @@
+{
+  "modulo": "contenedores",
+  "examen": "SOA",
+  "orden": 9,
+  "titulo": "Contenedores que no arrancan y cómo arreglarlos",
+  "imagen": "Puerto de carga",
+  "dominios": ["SOA-2", "SOA-3", "SOA-5"],
+  "objetivo": "Operar contenedores en ECS y EKS: saber por qué no arrancan, verlos con métricas y logs, escalarlos y manejar sus imágenes.",
+  "tareas_guia": [
+    "Task 1.1 Instalar y configurar el agente de CloudWatch en ECS y EKS",
+    "Task 2.1 Configurar escalado en cómputo",
+    "Task 3.1 Crear y administrar imágenes de contenedor",
+    "Task 5.3 Interpretar logs de red de contenedores"
+  ],
+  "calentamiento": [
+    {
+      "id": "contenedores-c1",
+      "pregunta": "Un viaje de carga se detuvo solo. ¿Qué miras primero?",
+      "opciones": {"A": "El color del contenedor", "B": "El motivo anotado al detenerse", "C": "El nombre del barco"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el puerto anota por qué se paró cada viaje.\n✅ Respuesta: en ECS es el stopped reason de la tarea."
+    },
+    {
+      "id": "contenedores-c2",
+      "pregunta": "El barco no puede sacar el contenedor del patio. ¿Cuál es una causa probable?",
+      "opciones": {"A": "Sin camino o sin permiso para llegar al patio", "B": "El contenedor es azul", "C": "Hay demasiados clientes"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: sin camino ni gafete, el patio no entrega nada.\n✅ Respuesta: revisa red, rol de ejecución y etiqueta."
+    },
+    {
+      "id": "contenedores-c3",
+      "pregunta": "La fila de clientes crece. ¿Qué hace el jefe de muelle?",
+      "opciones": {"A": "Cierra el puerto", "B": "Cambia el color del muelle", "C": "Agrega más viajes de carga"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: más fila, más viajes; menos fila, menos viajes.\n✅ Respuesta: es Service Auto Scaling."
+    },
+    {
+      "id": "contenedores-c4",
+      "pregunta": "Hay cargas listas, pero todos los barcos están llenos. ¿Qué falta?",
+      "opciones": {"A": "Más barcos", "B": "Más manifiestos", "C": "Más etiquetas"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: pedir más carga no sirve si no hay dónde ponerla.\n✅ Respuesta: en EKS se agregan nodos."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "contenedores-t1",
+      "titulo": "Por qué se detuvo una tarea",
+      "analogia": "🏠 Imagínalo: cada viaje detenido lleva una nota del puerto con el motivo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una tarea se detiene → abres la tarea en estado Stopped y lees stoppedReason y stopCode.\n2. Si un servicio no llega a la cantidad pedida → lees sus eventos (service events).\n3. Si el contenedor llegó a arrancar → lees sus logs en CloudWatch Logs.\n✅ En corto: motivo de la tarea, eventos del servicio y logs.",
+      "clave_examen": "Si el enunciado dice \"las tareas se detienen y no sé por qué\" → stopped reason de la tarea.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/stopped-task-errors.html"
+    },
+    {
+      "id": "contenedores-t2",
+      "titulo": "No se puede bajar la imagen",
+      "analogia": "🏠 Imagínalo: para sacar un contenedor del patio hace falta un camino, un gafete y el rótulo correcto.",
+      "concepto": "⚙️ Paso a paso:\n1. Si hay timeout de conexión → falta salida: IP pública, NAT o endpoints de VPC.\n2. Si dice que no hay permiso → revisas el rol de ejecución (o el de la instancia en EC2).\n3. Si la imagen no se encuentra → revisas el nombre del repositorio y la etiqueta.\n✅ En corto: camino, permiso y nombre; en Fargate el permiso es el execution role.",
+      "clave_examen": "Si el enunciado dice \"CannotPullContainerError\" → red, execution role o etiqueta.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_cannot_pull_image.html"
+    },
+    {
+      "id": "contenedores-t3",
+      "titulo": "Falla antes de arrancar: secretos y logs",
+      "analogia": "🏠 Imagínalo: el viaje no sale porque el personal del puerto no pudo abrir el sobre sellado o no encontró el diario.",
+      "concepto": "⚙️ Paso a paso:\n1. Si aparece ResourceInitializationError → ECS no pudo preparar algo que la tarea necesita.\n2. Si es un secreto → revisas permiso del rol de ejecución, red y que exista en la Región.\n3. Si es el grupo de logs → creas el log group o das permiso para crearlo.\n✅ En corto: estos errores son del arranque, no de tu código.",
+      "clave_examen": "Si el enunciado dice \"ResourceInitializationError\" → permisos, red o recurso que falta.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/resource-initialization-error.html"
+    },
+    {
+      "id": "contenedores-t4",
+      "titulo": "Sin memoria: OutOfMemoryError",
+      "analogia": "🏠 Imagínalo: la carga pesa más de lo anotado en el manifiesto y el puerto la retira.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un proceso usa más memoria que la definida → el contenedor se detiene con OutOfMemoryError (suele verse el código 137).\n2. Si quieres confirmarlo → miras la métrica de memoria en CloudWatch.\n3. Si de verdad necesita más → registras una revisión nueva de la task definition con más memoria.\n4. Si hay fuga de memoria → corriges el código; dar más memoria solo retrasa.\n✅ En corto: memoria definida en el manifiesto es el límite.",
+      "clave_examen": "Si el enunciado dice \"container killed due to memory usage\" → más memoria en una revisión nueva.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/out-of-memory.html"
+    },
+    {
+      "id": "contenedores-t5",
+      "titulo": "El balanceador los da por enfermos",
+      "analogia": "🏠 Imagínalo: el portero de la entrada prueba cada muelle; si no le abren o tardan, los descarta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la tarea dice Task failed ELB health checks → miras puerto, ruta y respuesta del health check.\n2. Si usas awsvpc o Fargate → el security group de la tarea debe permitir el puerto desde el balanceador.\n3. Si la aplicación tarda en arrancar → subes healthCheckGracePeriodSeconds.\n✅ En corto: camino abierto, ruta correcta y tiempo para arrancar.",
+      "clave_examen": "Si el enunciado dice \"la app tarda en arrancar y la matan\" → health check grace period.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/troubleshoot-service-load-balancers.html"
+    },
+    {
+      "id": "contenedores-t6",
+      "titulo": "Escalar un servicio de ECS",
+      "analogia": "🏠 Imagínalo: el jefe de muelle mantiene la fila en un nivel cómodo agregando o quitando viajes.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas target tracking → pides un valor (por ejemplo, CPU promedio 60 %) y ECS ajusta las tareas.\n2. Si pones mínimo y máximo → el número de tareas no sale de ese rango.\n3. Si hay un despliegue en curso → se pausa la reducción (scale-in); la ampliación sigue.\n4. Si los picos son previsibles → agregas escalado programado.\n✅ En corto: métrica objetivo entre un mínimo y un máximo.",
+      "clave_examen": "Si el enunciado dice \"mantener la CPU del servicio en un valor\" → target tracking.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html"
+    },
+    {
+      "id": "contenedores-t7",
+      "titulo": "Ver ECS: logs y métricas",
+      "analogia": "🏠 Imagínalo: cada contenedor escribe su diario y las cámaras del puerto miden cuánto se esfuerza.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas el log driver awslogs → la salida del contenedor llega a CloudWatch Logs.\n2. Si activas Container Insights → ves métricas por clúster, servicio y tarea.\n3. Si eliges la versión con enhanced observability → ves más detalle, hasta cada contenedor.\n✅ En corto: awslogs para lo que escribe; Container Insights para cómo rinde.",
+      "clave_examen": "Si el enunciado dice \"métricas por tarea y contenedor en ECS\" → Container Insights.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/deploy-container-insights-ECS-cluster.html"
+    },
+    {
+      "id": "contenedores-t8",
+      "titulo": "Ver EKS: el add-on de CloudWatch",
+      "analogia": "🏠 Imagínalo: para el puerto internacional instalas un equipo de cámaras y le das su gafete.",
+      "concepto": "⚙️ Paso a paso:\n1. Si instalas el add-on Amazon CloudWatch Observability → agrega el agente de CloudWatch y Fluent Bit.\n2. Si le das permiso (CloudWatchAgentServerPolicy) → por EKS Pod Identity o en el rol de los nodos.\n3. Si quieres los logs del plano de control → se activan aparte y están apagados al inicio.\n✅ En corto: add-on más permiso = métricas y logs de pods y nodos.",
+      "clave_examen": "Si el enunciado dice \"métricas y logs de contenedores en EKS\" → add-on CloudWatch Observability.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/install-CloudWatch-Observability-EKS-addon.html"
+    },
+    {
+      "id": "contenedores-t9",
+      "titulo": "Pods que no arrancan en EKS",
+      "analogia": "🏠 Imagínalo: la carga espera en el muelle, no encuentra su contenedor o se cae una y otra vez.",
+      "concepto": "⚙️ Paso a paso:\n1. Si está Pending → no hay nodo donde quepa; miras los eventos con kubectl describe pod.\n2. Si dice ImagePullBackOff → no puede bajar la imagen: nombre, etiqueta, permiso o red.\n3. Si dice CrashLoopBackOff → arranca y se cae; lees kubectl logs (con --previous el intento anterior).\n✅ En corto: Pending = sitio; ImagePull = imagen; CrashLoop = la aplicación o su configuración.",
+      "clave_examen": "Si el enunciado dice \"CrashLoopBackOff\" → revisar los logs del pod.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/container-insights-eks-troubleshooting.html"
+    },
+    {
+      "id": "contenedores-t10",
+      "titulo": "Escalar EKS: pods y nodos",
+      "analogia": "🏠 Imagínalo: primero pides más cargas; si no caben en los barcos, alguien tiene que traer más barcos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si sube la carga → Horizontal Pod Autoscaler (HPA) agrega réplicas de pods.\n2. Si las réplicas quedan Pending → faltan nodos.\n3. Si usas Karpenter, Cluster Autoscaler o EKS Auto Mode → aparecen nodos nuevos.\n4. Si el HPA no tiene métricas → revisa que esté instalado Metrics Server.\n✅ En corto: HPA escala pods; el autoscaler de nodos escala barcos.",
+      "clave_examen": "Si el enunciado dice \"los pods nuevos quedan Pending\" → escalado de nodos.",
+      "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/autoscaling.html"
+    },
+    {
+      "id": "contenedores-t11",
+      "titulo": "Imágenes en ECR: compartir y ordenar",
+      "analogia": "🏠 Imagínalo: el patio puede dejar entrar a otra empresa, no permitir rótulos repetidos y retirar lo viejo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si otra cuenta debe bajar imágenes → política de repositorio que la permita.\n2. Si quieres que una etiqueta nunca cambie de imagen → etiquetas inmutables.\n3. Si se acumulan imágenes → lifecycle policy.\n4. Si descargas de registros públicos → pull through cache guarda una copia en tu ECR.\n✅ En corto: permisos, etiquetas, limpieza y copia local.",
+      "clave_examen": "Si el enunciado dice \"otra cuenta necesita bajar la imagen\" → política del repositorio.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-policy-examples.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "contenedores-p1",
+      "despues_de": "contenedores-t2",
+      "pregunta_libre": "El barco no logra sacar el contenedor del patio. ¿Qué tres cosas revisas?",
+      "respuesta": "El camino (IP pública, NAT o endpoints), el gafete (rol de ejecución) y el rótulo (repositorio y etiqueta).",
+      "nucleo": "Red, permiso y nombre de la imagen"
+    },
+    {
+      "id": "contenedores-p2",
+      "despues_de": "contenedores-t5",
+      "pregunta_libre": "El portero descarta los muelles antes de que terminen de abrir. ¿Qué ajustas?",
+      "respuesta": "El tiempo de gracia del health check, para que la aplicación alcance a arrancar antes de que la prueben.",
+      "nucleo": "healthCheckGracePeriodSeconds"
+    },
+    {
+      "id": "contenedores-p3",
+      "despues_de": "contenedores-t9",
+      "pregunta_libre": "Un pod se cae apenas arranca, una y otra vez. ¿Qué lees?",
+      "respuesta": "Los logs del pod, también los del intento anterior, y sus eventos para ver la causa.",
+      "nucleo": "kubectl logs y describe pod"
+    },
+    {
+      "id": "contenedores-p4",
+      "despues_de": "contenedores-t10",
+      "pregunta_libre": "¿Cuándo basta con más cargas y cuándo necesitas más barcos?",
+      "respuesta": "Si hay sitio, HPA agrega pods. Si quedan esperando por falta de sitio, Karpenter o Cluster Autoscaler agrega nodos.",
+      "nucleo": "HPA para pods, autoscaler para nodos"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Rol de ejecución",
+      "b": "Rol de la tarea",
+      "a_es": "El gafete del personal del puerto para sacar el contenedor y anotar el diario",
+      "b_es": "El gafete que lleva la carga para llamar a otros servicios",
+      "como_distinguir": "Si falla al bajar la imagen o leer un secreto al arrancar → rol de ejecución; si la aplicación recibe AccessDenied al llamar un servicio → rol de la tarea."
+    },
+    {
+      "a": "ImagePullBackOff",
+      "b": "CrashLoopBackOff",
+      "a_es": "No llega el contenedor desde el patio",
+      "b_es": "Llega, arranca y se cae una y otra vez",
+      "como_distinguir": "Si no se puede bajar la imagen → ImagePullBackOff; si la imagen corre y muere → CrashLoopBackOff."
+    },
+    {
+      "a": "HPA",
+      "b": "Karpenter o Cluster Autoscaler",
+      "a_es": "Pedir más cargas iguales",
+      "b_es": "Traer más barcos",
+      "como_distinguir": "Si pide más réplicas de la aplicación → HPA; si los pods no caben → escalar nodos."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "contenedores-m1",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "An application on Amazon EKS uses the Horizontal Pod Autoscaler. During a traffic peak the autoscaler adds replicas, but the new pods stay in the Pending state with events that report insufficient CPU. What should the engineer do?",
+      "enunciado_es": "Una aplicación en Amazon EKS usa Horizontal Pod Autoscaler. En un pico de tráfico el autoscaler agrega réplicas, pero los pods nuevos quedan en estado Pending con eventos que indican CPU insuficiente. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Raise the maximum number of replicas in the Horizontal Pod Autoscaler",
+        "B": "Add automatic scaling of nodes, such as Karpenter or the Cluster Autoscaler",
+        "C": "Lower the target CPU value so that the autoscaler reacts to load sooner",
+        "D": "Change the image tag to latest and restart the deployment"
+      },
+      "opciones_es": {
+        "A": "Subir el número máximo de réplicas en Horizontal Pod Autoscaler",
+        "B": "Agregar escalado automático de nodos, como Karpenter o Cluster Autoscaler",
+        "C": "Bajar el valor objetivo de CPU para que el autoscaler reaccione antes a la carga",
+        "D": "Cambiar la etiqueta de la imagen a latest y reiniciar el despliegue"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "Pending, insufficient CPU",
+      "explicacion": "🏠 Imagínalo: el puerto pide más cargas, pero los barcos ya están llenos.\n⚙️ Paso a paso:\n1. Si el HPA agrega réplicas → necesitan CPU libre en algún nodo.\n2. Si no la hay → quedan en Pending (Kubernetes).\n3. Si hay escalado de nodos → se crean nodos donde caben (Karpenter o Cluster Autoscaler).\n4. Resultado → los pods nuevos arrancan y atienden el pico.\n✅ Por eso gana: B agrega la capacidad que falta.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → pedirías más pods → no cumple porque los que ya pidió no caben todavía.",
+        "C": "Si eliges esto → escalaría antes → no cumple porque crearía aún más pods sin sitio donde ponerlos.",
+        "D": "Si eliges esto → cambiarías la imagen → no cumple porque el problema es falta de CPU en los nodos."
+      },
+      "regla": "Pods Pending por recursos → escalar nodos, no solo pods.",
+      "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/autoscaling.html"
+    },
+    {
+      "id": "contenedores-m2",
+      "dominio": "SOA-3",
+      "seleccion": 1,
+      "enunciado": "Tasks of an ECS service on Fargate stop several times a day. The stopped reason is OutOfMemoryError: container killed due to memory usage, and memory metrics show that the application legitimately needs more. What should the engineer do?",
+      "enunciado_es": "Las tareas de un servicio de ECS en Fargate se detienen varias veces al día. El motivo es OutOfMemoryError: container killed due to memory usage, y las métricas de memoria muestran que la aplicación de verdad necesita más. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Raise the desired count of the service so that each task handles less traffic",
+        "B": "Increase the health check grace period of the service to give the tasks time to settle down",
+        "C": "Register a new task definition revision with more memory, and update the service",
+        "D": "Add a lifecycle policy to the ECR repository so that only small images remain"
+      },
+      "opciones_es": {
+        "A": "Subir la cantidad deseada del servicio para que cada tarea reciba menos tráfico",
+        "B": "Aumentar el health check grace period del servicio para dar a las tareas tiempo de asentarse",
+        "C": "Registrar una revisión de la task definition con más memoria y actualizar el servicio",
+        "D": "Agregar una lifecycle policy al repositorio de ECR para que queden imágenes pequeñas"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "application legitimately needs more memory",
+      "explicacion": "🏠 Imagínalo: la carga pesa más de lo anotado; se corrige el manifiesto.\n⚙️ Paso a paso:\n1. Si la memoria definida es el límite → al pasarlo el contenedor muere.\n2. Si registras una revisión con más memoria → las tareas nuevas tienen más espacio (ECS).\n3. Si actualizas el servicio → reemplaza las tareas poco a poco.\n4. Resultado → dejan de morir por memoria.\n✅ Por eso gana: C cambia el límite que está matando las tareas.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → repartirías el tráfico → no cumple porque cada tarea conserva el mismo límite de memoria.",
+        "B": "Si eliges esto → el balanceador esperaría más → no cumple porque no da memoria al contenedor.",
+        "D": "Si eliges esto → borrarías imágenes viejas → no cumple porque no cambia la memoria de las tareas."
+      },
+      "regla": "OutOfMemoryError legítimo → revisión de task definition con más memoria.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/out-of-memory.html"
+    },
+    {
+      "id": "contenedores-m3",
+      "dominio": "SOA-3",
+      "seleccion": 1,
+      "enunciado": "A Fargate task in account B must pull an image from a private ECR repository in account A. The pull fails with an access denied error, although the task execution role in account B has the standard ECS execution policy. What should the engineer do?",
+      "enunciado_es": "Una tarea de Fargate en la cuenta B debe bajar una imagen de un repositorio privado de ECR en la cuenta A. La descarga falla con un error de acceso denegado, aunque el rol de ejecución de la cuenta B tiene la política estándar de ejecución de ECS. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Add a repository policy in account A that allows account B to pull images",
+        "B": "Add ECR read permissions to the task role that the application in account B uses",
+        "C": "Change the repository in account A so that its image tags are mutable",
+        "D": "Turn on scan on push in the repository of account A so that account B can read the scanned image"
+      },
+      "opciones_es": {
+        "A": "Agregar en la cuenta A una política de repositorio que permita a la cuenta B bajar imágenes",
+        "B": "Agregar permisos de lectura de ECR al rol de la tarea que usa la aplicación en la cuenta B",
+        "C": "Cambiar el repositorio de la cuenta A para que sus etiquetas de imagen sean mutables",
+        "D": "Activar el escaneo al subir en el repositorio de la cuenta A para que la cuenta B pueda leer la imagen escaneada"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "repository in another account, access denied",
+      "explicacion": "🏠 Imagínalo: el gafete del visitante no basta; el dueño del patio también debe dejarlo entrar.\n⚙️ Paso a paso:\n1. Si el repositorio está en otra cuenta → hacen falta permisos en los dos lados.\n2. Si B ya los tiene en su rol de ejecución → falta el lado de A.\n3. Si A agrega la política de repositorio → permite bajar a B (Amazon ECR).\n4. Resultado → la tarea descarga la imagen.\n✅ Por eso gana: A abre la puerta que está cerrada.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → darías permisos a la aplicación → no cumple porque la imagen la baja el rol de ejecución.",
+        "C": "Si eliges esto → las etiquetas podrían cambiar → no cumple porque la mutabilidad no concede acceso.",
+        "D": "Si eliges esto → escanearías la imagen → no cumple porque el escaneo no da permisos a otra cuenta."
+      },
+      "regla": "ECR de otra cuenta → política del repositorio más rol de ejecución.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-policy-examples.html"
+    },
+    {
+      "id": "contenedores-m4",
+      "dominio": "SOA-3",
+      "seleccion": 2,
+      "enunciado": "An operations team needs CPU, memory and application logs from the containers of an Amazon EKS cluster in CloudWatch, with little setup effort. Which TWO actions should the team take? (Select TWO.)",
+      "enunciado_es": "Un equipo de operaciones necesita la CPU, la memoria y los logs de aplicación de los contenedores de un clúster de Amazon EKS en CloudWatch, con poco esfuerzo de configuración. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Turn on all control plane log types for the cluster in the EKS console",
+        "B": "Install the Amazon CloudWatch Observability EKS add-on on the cluster",
+        "C": "Turn on detailed monitoring on every EC2 node of the cluster",
+        "D": "Grant the agent the CloudWatchAgentServerPolicy through EKS Pod Identity",
+        "E": "Install the Kubernetes Metrics Server to push metrics to CloudWatch"
+      },
+      "opciones_es": {
+        "A": "Activar todos los tipos de log del plano de control del clúster en la consola de EKS",
+        "B": "Instalar en el clúster el add-on Amazon CloudWatch Observability",
+        "C": "Activar el monitoreo detallado en cada nodo EC2 del clúster",
+        "D": "Dar al agente la política de servidor de CloudWatch mediante EKS Pod Identity",
+        "E": "Instalar Kubernetes Metrics Server para que las métricas lleguen a CloudWatch"
+      },
+      "correctas": ["B", "D"],
+      "palabra_decisiva": "container metrics and application logs",
+      "explicacion": "🏠 Imagínalo: instalas las cámaras del puerto y les das su gafete para enviar lo que ven.\n⚙️ Paso a paso:\n1. Si instalas el add-on → llegan el agente de CloudWatch y Fluent Bit.\n2. Si el agente tiene CloudWatchAgentServerPolicy → puede enviar datos (EKS Pod Identity).\n3. Si todo está activo → Container Insights muestra contenedores y logs.\n4. Resultado → métricas y logs en CloudWatch con poco trabajo.\n✅ Por eso gana: B y D instalan el recolector y le dan permiso.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → verías logs de Kubernetes → no cumple porque el plano de control no incluye los logs de tus contenedores.",
+        "C": "Si eliges esto → tendrías métricas de la instancia cada minuto → no cumple porque no separa contenedores ni recoge logs.",
+        "E": "Si eliges esto → el HPA tendría datos → no cumple porque Metrics Server no envía nada a CloudWatch."
+      },
+      "regla": "Métricas y logs de EKS → add-on CloudWatch Observability con permiso.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/install-CloudWatch-Observability-EKS-addon.html"
+    },
+    {
+      "id": "contenedores-m5",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "Fargate tasks behind an Application Load Balancer keep failing ELB health checks. VPC Flow Logs show REJECT records for traffic from the load balancer to the task network interfaces on port 8080, where the application listens. What should the engineer do?",
+      "enunciado_es": "Las tareas de Fargate detrás de un Application Load Balancer fallan una y otra vez los health checks. VPC Flow Logs muestra registros REJECT del tráfico del balanceador hacia las interfaces de las tareas en el puerto 8080, donde escucha la aplicación. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Allow inbound port 8080 in the security group of the load balancer",
+        "B": "Add a NAT gateway to the private subnets so that the tasks can reply to the load balancer",
+        "C": "Increase the health check grace period of the ECS service to 10 minutes",
+        "D": "Allow inbound 8080 in the task security group from the ALB security group"
+      },
+      "opciones_es": {
+        "A": "Permitir la entrada del puerto 8080 en el security group del balanceador",
+        "B": "Agregar un NAT gateway en las subredes privadas para que las tareas puedan responder al balanceador",
+        "C": "Aumentar a 10 minutos el health check grace period del servicio de ECS",
+        "D": "Permitir el 8080 en el security group de las tareas desde el security group del ALB"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "REJECT records to the task interfaces",
+      "explicacion": "🏠 Imagínalo: el portero de cada muelle rechaza al visitante; hay que dejarlo pasar en ese muelle.\n⚙️ Paso a paso:\n1. Si el flujo marca REJECT → un filtro de red está bloqueando.\n2. Si las tareas usan awsvpc → cada una tiene su propio security group.\n3. Si permites 8080 desde el grupo del ALB → pasan los chequeos (Amazon VPC).\n4. Resultado → las tareas quedan sanas.\n✅ Por eso gana: D abre justo el camino que los logs muestran cerrado.",
+      "distractores": {
+        "A": "Si eliges esto → cambiarías la entrada del balanceador → no cumple porque el rechazo ocurre en las interfaces de las tareas.",
+        "B": "Si eliges esto → añadirías salida a internet → no cumple porque el balanceador y las tareas se hablan dentro de la VPC.",
+        "C": "⚠️ Trampa: Si eliges esto → esperarías más antes de juzgar → no cumple porque el tráfico seguiría rechazado."
+      },
+      "regla": "REJECT hacia tareas Fargate → permitir el puerto desde el security group del balanceador.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/troubleshoot-service-load-balancers.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "escalado-balanceo",
+    "pregunta": "El portero descartó un muelle por enfermo. ¿Cómo hace el restaurante para saber qué mesero está mal y reemplazarlo en hora pico?"
+  },
+  "reglas": [
+    "Tarea detenida → stopped reason, eventos del servicio y logs.",
+    "Imagen que no baja → camino, rol de ejecución y etiqueta.",
+    "Health check fallido → puerto, security group y tiempo de gracia.",
+    "Pods Pending → más nodos; CrashLoopBackOff → logs del pod.",
+    "Métricas y logs → Container Insights en ECS; add-on CloudWatch Observability en EKS.",
+    "Otra cuenta baja imágenes → política de repositorio en ECR."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/stopped-task-errors.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_cannot_pull_image.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/resource-initialization-error.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/out-of-memory.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/troubleshoot-service-load-balancers.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/using_awslogs.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/deploy-container-insights-ECS-cluster.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/install-CloudWatch-Observability-EKS-addon.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/container-insights-eks-troubleshooting.html",
+    "https://docs.aws.amazon.com/eks/latest/userguide/autoscaling.html",
+    "https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html",
+    "https://docs.aws.amazon.com/eks/latest/userguide/horizontal-pod-autoscaler.html",
+    "https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-policy-examples.html",
+    "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html",
+    "https://docs.aws.amazon.com/AmazonECR/latest/userguide/pull-through-cache.html"
+  ]
+}

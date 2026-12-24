@@ -1,0 +1,353 @@
+{
+  "modulo": "lambda",
+  "examen": "SOA",
+  "orden": 4,
+  "titulo": "Lambda en operación: métricas, control y remediación",
+  "imagen": "Taxi",
+  "dominios": ["SOA-1", "SOA-3", "SOA-5"],
+  "objetivo": "Vigilar funciones Lambda, detener o proteger las que fallan, usarlas para arreglar problemas solas y diagnosticar su red.",
+  "tareas_guia": [
+    "Task 1.1 Vigilar funciones con métricas y registros de CloudWatch",
+    "Task 1.2 Usar Lambda para remediar de forma automática",
+    "Task 3.2 Automatizar por eventos con Lambda y notificaciones de S3",
+    "Task 5.3 Diagnosticar la conectividad privada e híbrida de funciones en una VPC"
+  ],
+  "calentamiento": [
+    {
+      "id": "lambda-c1",
+      "pregunta": "Varios viajes en taxi quedan en fila y se están atrasando. ¿Qué te avisaría mejor?",
+      "opciones": {"A": "Cuánto lleva esperando el pedido más viejo", "B": "El color de los taxis", "C": "Cuántos taxis hay en el garaje"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: en la central, un pedido esperando mucho es señal de atasco.\n✅ Respuesta: en Lambda es la métrica AsyncEventAge."
+    },
+    {
+      "id": "lambda-c2",
+      "pregunta": "Un taxi está dando viajes mal y quieres detenerlo ya, sin venderlo. ¿Qué haces?",
+      "opciones": {"A": "Le das más motor", "B": "Permites cero viajes a la vez", "C": "Le cambias el nombre"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la central deja de despachar ese taxi.\n✅ Respuesta: concurrencia reservada en 0 frena la función sin borrarla."
+    },
+    {
+      "id": "lambda-c3",
+      "pregunta": "El taxi recoge una caja, la modifica y la deja donde otro pedido la vuelve a recoger. ¿Qué pasa?",
+      "opciones": {"A": "El viaje termina solo una vez", "B": "Se forma un círculo sin fin", "C": "Se apaga el taxímetro"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el taxi gira en círculos con la misma caja.\n✅ Respuesta: es un bucle recursivo y gasta dinero."
+    },
+    {
+      "id": "lambda-c4",
+      "pregunta": "Un taxi entra al condominio cerrado. ¿Sale a la calle pública solo por tener el pase?",
+      "opciones": {"A": "Sí, siempre", "B": "No, necesita una salida", "C": "Solo de noche"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el pase solo deja entrar.\n✅ Respuesta: para salir a internet hace falta un NAT Gateway."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "lambda-t1",
+      "titulo": "Métricas que se miran primero",
+      "analogia": "🏠 Imagínalo: la central de taxis cuenta los viajes, los que fallaron, cuánto duran, los rechazados por falta de taxis y cuántos andan a la vez.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres la tasa de error → divides Errors entre Invocations.\n2. Si la función se acerca a su límite de tiempo → miras Duration contra el timeout.\n3. Si hay rechazos por falta de capacidad → sube Throttles (rechazo por cupo).\n4. Si quieres saber cuántos viajes hay a la vez → miras ConcurrentExecutions.\n✅ En corto: errores, duración, rechazos y concurrencia son las cuatro primeras lecturas.",
+      "clave_examen": "Si el enunciado dice \"se rechazan invocaciones\" → Throttles; si dice \"la función lanza excepciones\" → Errors.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-types.html"
+    },
+    {
+      "id": "lambda-t2",
+      "titulo": "Invocación asíncrona: cola, reintentos y pérdidas",
+      "analogia": "🏠 Imagínalo: mandas un paquete a la central y te vas. Si el viaje falla, la central lo intenta otra vez.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tu función lanza un error → Lambda reintenta 2 veces más (configurable de 0 a 2).\n2. Si no hay taxis libres (throttling) o falla el sistema → reintenta hasta 6 horas.\n3. Si el evento espera mucho → sube AsyncEventAge (edad del pedido).\n4. Si se agotan los intentos → se descarta y sube AsyncEventsDropped, salvo que tengas un destino o DLQ.\n✅ En corto: la edad avisa el atasco y los descartados avisan la pérdida.",
+      "clave_examen": "Si el enunciado dice \"eventos que esperan demasiado\" → AsyncEventAge.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html"
+    },
+    {
+      "id": "lambda-t3",
+      "titulo": "Leer el informe REPORT",
+      "analogia": "🏠 Imagínalo: al final de cada viaje el taxi entrega un recibo con duración, motor usado y si tardó en arrancar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si abres los logs del grupo /aws/lambda/<nombre> → cada invocación deja una línea REPORT.\n2. Si Max Memory Used está casi igual a Memory Size → falta memoria; súbela (también sube el CPU).\n3. Si ves Init Duration → ese viaje arrancó desde frío.\n4. Si necesitas CPU, red o disco por función → activas Lambda Insights (una extensión de monitoreo).\n✅ En corto: el recibo te dice si falta memoria o hubo arranque en frío.",
+      "clave_examen": "Si el enunciado dice \"ver la memoria usada por invocación\" → línea REPORT o Lambda Insights.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs-view.html"
+    },
+    {
+      "id": "lambda-t4",
+      "titulo": "Concurrencia como freno y protección",
+      "analogia": "🏠 Imagínalo: apartas taxis solo para una ruta. Ese cupo le garantiza taxis y también le pone un techo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si reservas concurrencia → la función tiene cupo garantizado y no puede pasarse.\n2. Si la pones en 0 → deja de procesar; los eventos asíncronos nuevos van sin reintentos a la DLQ o al destino on-failure, si existe.\n3. Si el problema es el arranque en frío → usas provisioned concurrency (taxis con motor encendido), no reserved.\n✅ En corto: reserved garantiza y limita; provisioned quita arranques lentos.",
+      "clave_examen": "Si el enunciado dice \"detener la función sin borrarla\" → reserved concurrency 0.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html"
+    },
+    {
+      "id": "lambda-t5",
+      "titulo": "Taxi que repara problemas",
+      "analogia": "🏠 Imagínalo: la sirena o el clasificador piden un taxi que va al lugar del problema con una credencial que abre solo esa puerta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un cambio o hallazgo ocurre → EventBridge llama a la función.\n2. Si una alarma cambia de estado → la propia alarma puede invocar la función.\n3. Si la función debe corregir algo → su rol de ejecución (credencial) permite solo esa acción.\n4. Si la entrega puede repetirse → la función debe ser idempotente (repetir no daña).\n✅ En corto: disparador, permiso mínimo y repetición segura.",
+      "clave_examen": "Si el enunciado dice \"corregir automáticamente\" → evento o alarma que invoca Lambda, o un runbook.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-actions-Lambda.html"
+    },
+    {
+      "id": "lambda-t6",
+      "titulo": "Dos permisos distintos",
+      "analogia": "🏠 Imagínalo: una lista en la central dice quién puede pedir el taxi. La credencial del taxista dice a dónde puede entrar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si S3, EventBridge o una alarma llaman a la función → su política de recurso debe autorizarlos.\n2. Si la función lee o cambia algo → su rol de ejecución debe permitirlo.\n3. Si la llama una alarma de CloudWatch → el principal es lambda.alarms.cloudwatch.amazonaws.com.\n✅ En corto: política de recurso para entrar, rol de ejecución para actuar.",
+      "clave_examen": "Si el enunciado dice \"la alarma no invoca la función\" → permiso en la política de recurso.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-actions-Lambda.html"
+    },
+    {
+      "id": "lambda-t7",
+      "titulo": "Notificaciones de S3 y bucles",
+      "analogia": "🏠 Imagínalo: cada caja nueva en la bodega llama al taxi. Si el taxi deja otra caja en la misma estantería, vuelve a llamarse.",
+      "concepto": "⚙️ Paso a paso:\n1. Si S3 debe llamar a la función → configuras la notificación y S3 necesita permiso en la función.\n2. Si la función escribe en el mismo bucket que la dispara → puede entrar en bucle.\n3. Si Lambda detecta el bucle (unas 16 vueltas en SQS, S3, SNS o buses personalizados) → detiene la invocación y avisa.\n4. Si quieres evitarlo → escribes en otro bucket o en un prefijo que no dispare.\n✅ En corto: la salida nunca debe volver a disparar la misma función.",
+      "clave_examen": "Si el enunciado dice \"la función se invoca sola sin parar\" → separar bucket o prefijo de salida.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-recursion.html"
+    },
+    {
+      "id": "lambda-t8",
+      "titulo": "Lambda dentro de una VPC",
+      "analogia": "🏠 Imagínalo: el taxi recibe un pase para entrar al condominio. Para salir a la calle o hablar con la ciudad necesita una salida.",
+      "concepto": "⚙️ Paso a paso:\n1. Si conectas la función a una VPC → todo su tráfico sale por la VPC y no tiene IP pública.\n2. Si necesita internet → subredes privadas con ruta a un NAT Gateway.\n3. Si necesita un servicio de AWS sin internet → endpoint de VPC (gateway para S3 y DynamoDB; interfaz para los demás).\n4. Si el servidor está en tus oficinas → las rutas van por VPN o Direct Connect y el security group lo permite.\n✅ En corto: el pase da acceso al condominio, no salida a internet.",
+      "clave_examen": "Si el enunciado dice \"función en VPC que hace timeout al llamar un servicio\" → NAT o endpoint.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-internet.html"
+    },
+    {
+      "id": "lambda-t9",
+      "titulo": "Tiempo, memoria y timeouts",
+      "analogia": "🏠 Imagínalo: cada viaje tiene un tiempo máximo. Si el destino responde lento, el taxi se queda esperando.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la función llama a algo lento → su timeout debe ser mayor que la espera de esa llamada.\n2. Si un viaje dura más del límite → Lambda lo corta y cuenta como error.\n3. Si el límite no alcanza → el máximo por viaje es 30 minutos (material viejo dice 15).\n4. Si va lenta por CPU → subes memoria, porque el CPU crece con ella.\n✅ En corto: timeout para esperar, memoria para velocidad.",
+      "clave_examen": "Si el enunciado dice \"Task timed out\" → revisar timeout, red o la llamada lenta.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "lambda-p1",
+      "despues_de": "lambda-t2",
+      "pregunta_libre": "Una función recibe eventos de forma asíncrona y algunos se pierden. ¿Qué dos métricas vigilas y qué configuras?",
+      "respuesta": "La edad del pedido más viejo (AsyncEventAge) y los descartados (AsyncEventsDropped). Además, un destino de fallo o DLQ para guardar los eventos.",
+      "nucleo": "AsyncEventAge, AsyncEventsDropped y destino o DLQ"
+    },
+    {
+      "id": "lambda-p2",
+      "despues_de": "lambda-t4",
+      "pregunta_libre": "Tienes que detener una función defectuosa sin borrarla. ¿Cómo lo haces?",
+      "respuesta": "La central no despacha ese taxi: pones la concurrencia reservada en 0. Cuando lo arregles, quitas el límite.",
+      "nucleo": "Reserved concurrency 0"
+    },
+    {
+      "id": "lambda-p3",
+      "despues_de": "lambda-t6",
+      "pregunta_libre": "Una alarma debe llamar a una función y no lo logra. ¿Qué permiso revisas?",
+      "respuesta": "La lista de la central: la política de recurso de la función debe autorizar a lambda.alarms.cloudwatch.amazonaws.com.",
+      "nucleo": "Política de recurso con el principal de alarmas"
+    },
+    {
+      "id": "lambda-p4",
+      "despues_de": "lambda-t8",
+      "pregunta_libre": "Tu función en subred privada necesita DynamoDB y Secrets Manager sin internet. ¿Qué endpoints creas?",
+      "respuesta": "Dos túneles privados: un gateway endpoint para DynamoDB y un endpoint de interfaz para Secrets Manager.",
+      "nucleo": "Gateway para DynamoDB; interfaz para Secrets Manager"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Reserved concurrency",
+      "b": "Provisioned concurrency",
+      "a_es": "Taxis apartados para una ruta, que también le ponen techo",
+      "b_es": "Taxis esperando con el motor encendido",
+      "como_distinguir": "Si pide garantizar o limitar cupo → reserved; si pide quitar arranques en frío → provisioned."
+    },
+    {
+      "a": "Política de recurso",
+      "b": "Rol de ejecución",
+      "a_es": "La lista de quién puede pedir el taxi",
+      "b_es": "La credencial de a dónde puede entrar el taxi",
+      "como_distinguir": "Si pide quién invoca la función → política de recurso; si pide qué hace la función → rol de ejecución."
+    },
+    {
+      "a": "AsyncEventAge",
+      "b": "Duration",
+      "a_es": "Cuánto esperó el pedido antes de salir",
+      "b_es": "Cuánto duró el viaje en sí",
+      "como_distinguir": "Si pide atraso en la fila antes de ejecutar → AsyncEventAge; si pide lentitud del código → Duration."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "lambda-m1",
+      "dominio": "SOA-1",
+      "seleccion": 1,
+      "enunciado": "Amazon S3 invokes an AWS Lambda function asynchronously for each uploaded file. During traffic peaks, some files are processed hours late. The operations team wants an alarm that warns when queued events wait too long before the function runs. Which metric should the alarm use?",
+      "enunciado_es": "Amazon S3 invoca de forma asíncrona una función de AWS Lambda por cada archivo subido. En horas pico, algunos archivos se procesan con horas de retraso. El equipo de operaciones quiere una alarma que avise cuando los eventos en cola esperen demasiado antes de ejecutarse. ¿Qué métrica debe usar la alarma?",
+      "opciones": {
+        "A": "Duration, using the maximum statistic over five minutes",
+        "B": "AsyncEventAge, with a threshold that matches the allowed delay",
+        "C": "Invocations, with an alarm when the count drops to zero for one period",
+        "D": "ConcurrentExecutions, with a threshold near the account limit"
+      },
+      "opciones_es": {
+        "A": "Duration, con el estadístico máximo en cinco minutos",
+        "B": "AsyncEventAge, con un umbral igual al retraso permitido",
+        "C": "Invocations, con alarma cuando la cuenta baje a cero en un periodo",
+        "D": "ConcurrentExecutions, con un umbral cerca del límite de la cuenta"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "queued events wait too long before running",
+      "explicacion": "🏠 Imagínalo: la central mide cuánto lleva esperando el paquete antes de que un taxi lo recoja.\n⚙️ Paso a paso:\n1. Si S3 invoca de forma asíncrona → Lambda guarda el evento en una cola interna.\n2. Si no puede ejecutarlo a tiempo → AsyncEventAge (edad del evento) sube.\n3. Si pones una alarma sobre ella → te avisa antes de que se descarten.\n4. Resultado → el equipo se entera del retraso cuando empieza.\n✅ Por eso gana: B mide justo el tiempo de espera, no la duración del código.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → sabrías cuánto tarda el código → no cumple porque no mide la espera antes de ejecutar.",
+        "C": "Si eliges esto → avisaría cuando no hay viajes → no cumple porque los atrasos ocurren justo cuando hay muchos.",
+        "D": "Si eliges esto → verías cuántos viajes hay a la vez → no cumple porque no dice cuánto esperan los eventos."
+      },
+      "regla": "Eventos asíncronos que esperan demasiado → alarma sobre AsyncEventAge.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-types.html"
+    },
+    {
+      "id": "lambda-m2",
+      "dominio": "SOA-3",
+      "seleccion": 2,
+      "enunciado": "A company wants any new inbound security group rule that opens port 22 to 0.0.0.0/0 to be removed automatically within minutes. The account already has a CloudTrail trail, and the engineer will use an AWS Lambda function. Which TWO actions are required? (Select TWO.)",
+      "enunciado_es": "Una empresa quiere que cualquier regla de entrada nueva que abra el puerto 22 a 0.0.0.0/0 en un security group se elimine sola en pocos minutos. La cuenta ya tiene un trail de CloudTrail y el ingeniero usará una función de AWS Lambda. ¿Qué DOS acciones son necesarias? (Elige DOS.)",
+      "opciones": {
+        "A": "Create an EventBridge rule for the AuthorizeSecurityGroupIngress API call with the function as target",
+        "B": "Attach an IAM role to the security group that allows it to invoke the function on every change",
+        "C": "Allow ec2:RevokeSecurityGroupIngress in the function's execution role",
+        "D": "Turn on VPC Flow Logs for the VPC and configure the rejected traffic records to invoke the function on each change",
+        "E": "Add a network ACL rule that denies SSH and keep the group rule"
+      },
+      "opciones_es": {
+        "A": "Crear una regla de EventBridge para la llamada AuthorizeSecurityGroupIngress con la función como destino",
+        "B": "Adjuntar al security group un rol de IAM que le permita invocar la función en cada cambio",
+        "C": "Permitir ec2:RevokeSecurityGroupIngress en el rol de ejecución de la función",
+        "D": "Activar VPC Flow Logs y configurar los registros de tráfico rechazado para invocar la función en cada cambio",
+        "E": "Agregar una regla de NACL que niegue SSH y dejar la regla del grupo como está"
+      },
+      "correctas": ["A", "C"],
+      "palabra_decisiva": "removed automatically within minutes",
+      "explicacion": "🏠 Imagínalo: el clasificador avisa al taxi cuando alguien abre una puerta, y la credencial del taxi le permite cerrarla.\n⚙️ Paso a paso:\n1. Si alguien agrega la regla → CloudTrail registra la llamada y EventBridge la recibe.\n2. Si la regla coincide → invoca la función.\n3. Si el rol permite RevokeSecurityGroupIngress → la función quita la regla abierta.\n4. Resultado → la puerta queda cerrada sin que nadie intervenga.\n✅ Por eso gana: A y C son el disparador y el permiso para arreglar.",
+      "distractores": {
+        "B": "Si eliges esto → querrías darle un rol a una puerta → no cumple porque un security group no asume roles ni invoca funciones.",
+        "D": "⚠️ Trampa: Si eliges esto → verías el tráfico que se rechazó → no cumple porque no registra cambios de reglas y una regla abierta permite, no rechaza.",
+        "E": "Si eliges esto → bloquearías SSH en la calle → no cumple porque la regla abierta sigue en el security group, y pedían quitarla."
+      },
+      "regla": "Deshacer un cambio solo → regla de EventBridge sobre la API y rol de ejecución con el permiso de revertir.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-service-event-cloudtrail.html"
+    },
+    {
+      "id": "lambda-m3",
+      "dominio": "SOA-3",
+      "seleccion": 1,
+      "enunciado": "An AWS Lambda function runs on s3:ObjectCreated events from a bucket. It resizes each image and writes the result to the same bucket. Invocations grow very quickly, and AWS sends a recursive loop notification. What should the engineer do?",
+      "enunciado_es": "Una función de AWS Lambda se ejecuta con eventos s3:ObjectCreated de un bucket. Reduce cada imagen y escribe el resultado en el mismo bucket. Las invocaciones crecen muy rápido y AWS envía un aviso de bucle recursivo. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Increase the reserved concurrency so that the function can keep up with the events",
+        "B": "Add a dead-letter queue to the function for the events that fail to process",
+        "C": "Turn off recursive loop detection so that the function is no longer stopped",
+        "D": "Write resized images to a different bucket that does not invoke the function"
+      },
+      "opciones_es": {
+        "A": "Subir la concurrencia reservada para que la función alcance a procesar los eventos",
+        "B": "Agregar una DLQ a la función para los eventos que no se puedan procesar",
+        "C": "Apagar la detección de bucles recursivos para que la función no se detenga",
+        "D": "Escribir las imágenes reducidas en otro bucket que no invoque la función"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "writes the result to the same bucket",
+      "explicacion": "🏠 Imagínalo: el taxi deja la caja nueva en la misma estantería y la bodega vuelve a llamarlo.\n⚙️ Paso a paso:\n1. Si la función guarda en el bucket que la dispara → cada resultado genera otro evento.\n2. Si escribes en un bucket distinto sin notificación → el resultado ya no la vuelve a llamar.\n3. Resultado → una imagen produce una sola ejecución.\n✅ Por eso gana: D rompe el círculo en su origen.",
+      "distractores": {
+        "A": "Si eliges esto → permitirías más viajes a la vez → no cumple porque el bucle crecería y costaría más.",
+        "B": "Si eliges esto → guardarías eventos fallidos → no cumple porque los viajes del bucle no fallan; se repiten.",
+        "C": "⚠️ Trampa: Si eliges esto → quitarías el freno que avisó → no cumple porque el bucle seguiría y aumentaría el gasto."
+      },
+      "regla": "Función que escribe donde se dispara → separar bucket o prefijo de salida.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-recursion.html"
+    },
+    {
+      "id": "lambda-m4",
+      "dominio": "SOA-3",
+      "seleccion": 1,
+      "enunciado": "A faulty deployment makes an AWS Lambda function write wrong records each time an event arrives. The team must stop all executions now, keep the function, triggers, and configuration, and restore processing quickly later. What should the engineer do?",
+      "enunciado_es": "Un despliegue defectuoso hace que una función de AWS Lambda escriba registros erróneos con cada evento. El equipo debe detener ya todas las ejecuciones, conservar la función, los disparadores y la configuración, y poder reactivarla rápido después. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Set the reserved concurrency of the function to zero until the fix ships",
+        "B": "Set the function's provisioned concurrency to zero on the current alias",
+        "C": "Reduce the function timeout to one second until the code is fixed",
+        "D": "Delete the event source and the function's resource-based policy statements"
+      },
+      "opciones_es": {
+        "A": "Poner en cero la concurrencia reservada de la función hasta que salga el arreglo",
+        "B": "Poner en cero la concurrencia aprovisionada en el alias actual de la función",
+        "C": "Reducir el timeout de la función a un segundo hasta corregir el código",
+        "D": "Eliminar el origen de eventos y las sentencias de la política de recurso"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "stop all executions but keep function and triggers",
+      "explicacion": "🏠 Imagínalo: la central deja de despachar ese taxi, sin venderlo ni borrar su lista de clientes.\n⚙️ Paso a paso:\n1. Si pones reserved concurrency en 0 → ningún evento nuevo se ejecuta.\n2. Si la función, los disparadores y la configuración siguen igual → solo quitas el límite para volver.\n3. Si llegan eventos asíncronos mientras tanto → van sin reintentos a la DLQ o destino on-failure; sin ellos, se pierden.\n4. Resultado → se detiene el daño mientras preparas el arreglo.\n✅ Por eso gana: A detiene todo sin borrar nada.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → quitarías los taxis encendidos por adelantado → no cumple porque la función seguiría ejecutándose bajo demanda.",
+        "C": "Si eliges esto → cada viaje duraría un segundo → no cumple porque la función seguiría arrancando y podría escribir datos.",
+        "D": "Si eliges esto → cortarías las llamadas → no cumple porque borra disparadores y permisos, y luego habría que recrearlos."
+      },
+      "regla": "Frenar una función sin borrarla → reserved concurrency 0.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html"
+    },
+    {
+      "id": "lambda-m5",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "An AWS Lambda function attached to private subnets with no NAT gateway times out when it calls AWS Secrets Manager. Security policy forbids internet access from these subnets. What should the engineer do?",
+      "enunciado_es": "Una función de AWS Lambda conectada a subredes privadas sin NAT Gateway da timeout al llamar a AWS Secrets Manager. La política de seguridad prohíbe el acceso a internet desde esas subredes. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Create a gateway VPC endpoint for Secrets Manager and add it to the route tables",
+        "B": "Move the function into the public subnets and give it a public IP address",
+        "C": "Create an interface VPC endpoint for Secrets Manager that allows HTTPS traffic",
+        "D": "Add an outbound rule on the function's security group that allows port 443"
+      },
+      "opciones_es": {
+        "A": "Crear un gateway endpoint de VPC para Secrets Manager y agregarlo a las rutas",
+        "B": "Mover la función a las subredes públicas y asignarle una dirección IP pública",
+        "C": "Crear un endpoint de interfaz para Secrets Manager que permita tráfico HTTPS",
+        "D": "Agregar una regla de salida al security group de la función que permita el 443"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "no internet access allowed",
+      "explicacion": "🏠 Imagínalo: el taxi está en el condominio sin salida a la calle, y necesita un túnel privado hacia la caja fuerte.\n⚙️ Paso a paso:\n1. Si la función está en una VPC sin NAT → no puede llegar al servicio por internet.\n2. Si creas un endpoint de interfaz (túnel privado) de Secrets Manager → la llamada viaja por la red interna.\n3. Si el security group del endpoint permite el 443 desde la función → responde.\n4. Resultado → lee el secreto sin salir a internet.\n✅ Por eso gana: C es el tipo de endpoint que sirve para Secrets Manager.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → buscarías un tipo de túnel que no existe aquí → no cumple porque gateway solo sirve para S3 y DynamoDB.",
+        "B": "Si eliges esto → pondrías el taxi junto a la calle → no cumple porque una función en VPC no recibe IP pública.",
+        "D": "Si eliges esto → abrirías la puerta del portero → no cumple porque sin ruta de salida ni endpoint sigue sin camino."
+      },
+      "regla": "Función en VPC sin internet llamando a un servicio → endpoint de interfaz (gateway solo S3 y DynamoDB).",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-endpoints.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "ec2",
+    "pregunta": "El carro alquilado va lento o no arranca. ¿Cómo sabes si el problema es el carro, el maletero o la carretera?"
+  },
+  "reglas": [
+    "Eventos asíncronos atrasados → AsyncEventAge; perdidos → AsyncEventsDropped y destino o DLQ.",
+    "Falta memoria o CPU → mirar Max Memory Used en REPORT y subir la memoria.",
+    "Frenar ya una función → reserved concurrency 0.",
+    "Quién invoca → política de recurso; qué puede hacer → rol de ejecución.",
+    "Salida que vuelve a disparar la función → separar bucket o prefijo.",
+    "Función en VPC sin internet → endpoint (gateway para S3 y DynamoDB, interfaz para lo demás)."
+  ],
+  "elementos_nuevos": {
+    "AsyncEventAge": "Cuánto lleva esperando el paquete en la central antes de que un taxi lo recoja",
+    "Recursive loop detection": "La central detiene al taxi que da vueltas con la misma caja",
+    "Lambda Insights": "Recibo detallado de cada viaje: motor, red y disco"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-types.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-configuring.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs-view.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-insights.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/alarms-and-actions-Lambda.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/invocation-recursion.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/with-s3.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-internet.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-endpoints.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-service-event-cloudtrail.html"
+  ]
+}

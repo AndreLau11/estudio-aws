@@ -1,0 +1,371 @@
+{
+  "modulo": "rds",
+  "examen": "SOA",
+  "orden": 11,
+  "titulo": "RDS y Aurora para operar: medir, escalar, conectar y recuperar",
+  "imagen": "Archivero con secretaria",
+  "dominios": ["SOA-1", "SOA-2", "SOA-5"],
+  "objetivo": "Saber qué mirar cuando la base va lenta o no acepta conexiones, cómo escalarla y cómo restaurarla según cuánto puedes perder y cuánto puedes esperar.",
+  "tareas_guia": [
+    "Task 1.3 Optimizar el rendimiento de RDS con métricas, Database Insights (la guía lo llama Performance Insights) y RDS Proxy",
+    "Task 2.1 Escalar bases de datos administradas",
+    "Task 2.2 Diseñar y operar bases tolerantes a fallos con Multi-AZ",
+    "Task 2.3 Respaldar y restaurar bases según RTO, RPO y costo",
+    "Task 5.3 Diagnosticar fallos de conexión en la VPC"
+  ],
+  "calentamiento": [
+    {
+      "id": "rds-c1",
+      "pregunta": "La secretaria del archivero va lenta. ¿Qué pedirías primero?",
+      "opciones": {"A": "Un informe de en qué espera y qué la ocupa", "B": "Un archivero de otro color", "C": "Despedir a la suplente"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: primero sabes qué la detiene.\n✅ Respuesta: ese informe es CloudWatch Database Insights."
+    },
+    {
+      "id": "rds-c2",
+      "pregunta": "El archivero se está quedando sin gavetas y no quieres vigilarlo. ¿Qué activas?",
+      "opciones": {"A": "Un candado nuevo", "B": "Que agregue gavetas solo hasta un tope", "C": "Una fotocopia extra"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el mueble crece cuando hace falta.\n✅ Respuesta: es el storage autoscaling con un máximo."
+    },
+    {
+      "id": "rds-c3",
+      "pregunta": "Alguien borró fichas por error hace diez minutos. ¿Qué te salva?",
+      "opciones": {"A": "La suplente, que ya copió el borrado", "B": "Volver a un minuto antes con las fotos y el registro", "C": "Una fotocopia de consulta"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la suplente repite el error, las fotos no.\n✅ Respuesta: es la restauración a un punto en el tiempo (PITR)."
+    },
+    {
+      "id": "rds-c4",
+      "pregunta": "Doscientos taxis llegan a la vez y la secretaria solo tiene pocas sillas de visita. ¿Qué pones?",
+      "opciones": {"A": "Una recepcionista que ordene la fila", "B": "Doscientas secretarias", "C": "Un archivero más pequeño"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la recepcionista presta las mismas sillas por turnos.\n✅ Respuesta: es Amazon RDS Proxy."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "rds-t1",
+      "titulo": "Qué mirar en una base lenta",
+      "analogia": "🏠 Imagínalo: miras el contador de visitas, el espacio en gavetas y, si hace falta, lo que hace la secretaria por dentro.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres CPU, conexiones, latencia o espacio libre → métricas de CloudWatch de la base.\n2. Si quieres ver procesos del sistema operativo con detalle → Enhanced Monitoring, que envía datos a CloudWatch Logs.\n3. Si quieres saber qué consultas y esperas cargan la base → CloudWatch Database Insights.\n✅ En corto: métricas dicen que algo pasa; Database Insights dice qué consulta.",
+      "clave_examen": "Si el enunciado dice \"qué consultas SQL causan la carga\" → Database Insights; si dice \"métricas del sistema operativo\" → Enhanced Monitoring.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Monitoring.OS.html"
+    },
+    {
+      "id": "rds-t2",
+      "titulo": "Database Insights (antes Performance Insights)",
+      "analogia": "🏠 Imagínalo: el informe de la secretaria muestra en qué espera y qué pedidos la tienen ocupada.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas el modo Standard → ves la carga de la base por esperas y consultas, con 7 días gratis de detalle.\n2. Si necesitas bloqueos, planes de ejecución o análisis de un periodo → activas el modo Advanced.\n3. Si el examen dice Performance Insights → hoy es Database Insights: Performance Insights llegó a su fin el 31 de julio de 2026.\n✅ En corto: mismo informe, nombre nuevo y dos modos.",
+      "clave_examen": "Si el enunciado dice \"analizar bloqueos o planes de ejecución\" → Database Insights en modo Advanced.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Database-Insights.html"
+    },
+    {
+      "id": "rds-t3",
+      "titulo": "Se llena el disco: storage autoscaling",
+      "analogia": "🏠 Imagínalo: cuando quedan muy pocas gavetas, el archivero agrega más solo, hasta el tope que tú fijaste.",
+      "concepto": "⚙️ Paso a paso:\n1. Si activas el autoscaling de almacenamiento → pones un máximo que nunca se supera.\n2. Si queda 10% libre o menos durante 5 minutos → RDS puede ampliar, respetando su pausa entre cambios.\n3. Si la base ya quedó en storage-full → aumentas el almacenamiento asignado; no se puede reducir después.\n✅ En corto: crece solo y con límite para que no se dispare el costo.",
+      "clave_examen": "Si el enunciado dice \"crecimiento impredecible sin intervención manual\" → storage autoscaling con máximo.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html"
+    },
+    {
+      "id": "rds-t4",
+      "titulo": "RDS Proxy: demasiadas conexiones",
+      "analogia": "🏠 Imagínalo: una recepcionista comparte unas pocas sillas de visita entre muchos taxis y los acomoda cuando cambia la secretaria.",
+      "concepto": "⚙️ Paso a paso:\n1. Si muchas funciones o instancias abren conexiones → RDS Proxy las agrupa y reutiliza.\n2. Si la base hace failover → el proxy redirige las conexiones y la app sufre menos el corte.\n3. Si la aplicación deja la sesión atada (pinning) → se reutilizan menos conexiones.\n✅ En corto: menos conexiones directas y cambios de titular más suaves.",
+      "clave_examen": "Si el enunciado dice \"demasiadas conexiones\" con Lambda → RDS Proxy.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.howitworks.html"
+    },
+    {
+      "id": "rds-t5",
+      "titulo": "Más lecturas: réplicas",
+      "analogia": "🏠 Imagínalo: sacas fotocopias del archivero para que las consultas no hagan fila con quien escribe.",
+      "concepto": "⚙️ Paso a paso:\n1. Si las lecturas saturan la base → creas read replicas y la app les manda las consultas.\n2. Si usas Aurora → Aurora Auto Scaling agrega o quita réplicas según una métrica.\n3. Si la réplica se atrasa → vigilas ReplicaLag y revisas su tamaño y sus consultas largas.\n✅ En corto: réplicas para leer más, sin prometer el dato del último segundo.",
+      "clave_examen": "Si el enunciado dice \"número de réplicas según la carga en Aurora\" → Aurora Auto Scaling.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html"
+    },
+    {
+      "id": "rds-t6",
+      "titulo": "Más cómputo: clase o Aurora Serverless v2",
+      "analogia": "🏠 Imagínalo: cambias a una secretaria más fuerte, o usas un archivero que se agranda y encoge según lo pidan.",
+      "concepto": "⚙️ Paso a paso:\n1. Si cambias la clase de la instancia → hay un corte; Multi-AZ lo acorta.\n2. Si la carga sube y baja mucho → Aurora Serverless v2 ajusta la capacidad entre un mínimo y un máximo (en ACU).\n3. Si quieres saber si el máximo se queda corto → miras ACUUtilization y ServerlessDatabaseCapacity.\n✅ En corto: clase fija para carga estable; Serverless v2 para carga cambiante.",
+      "clave_examen": "Si el enunciado dice \"carga impredecible sin administrar capacidad\" → Aurora Serverless v2.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html"
+    },
+    {
+      "id": "rds-t7",
+      "titulo": "Multi-AZ y el failover",
+      "analogia": "🏠 Imagínalo: la suplente toma el puesto y la recepción actualiza a qué escritorio mandar las visitas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si cae la titular → RDS cambia el DNS del endpoint hacia la suplente, normalmente en 60 a 120 segundos.\n2. Si la app guarda la IP vieja → no encuentra a la nueva; pon el TTL de DNS de Java en 60 segundos o menos.\n3. Si quieres ensayarlo → reinicias con failover y observas cómo se recupera la aplicación.\n✅ En corto: conéctate por el nombre del endpoint y no guardes la IP.",
+      "clave_examen": "Si el enunciado dice \"tras el failover la app sigue en la IP anterior\" → reducir la caché DNS y usar el endpoint.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html"
+    },
+    {
+      "id": "rds-t8",
+      "titulo": "No me puedo conectar",
+      "analogia": "🏠 Imagínalo: antes de culpar a la secretaria, revisas la dirección, la puerta y quién tiene permiso de pasar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si sale tiempo agotado → revisas el security group de la base: el puerto desde el origen correcto.\n2. Si vienes de internet → la instancia debe ser pública y su subred tener salida; no lo actives sin necesidad.\n3. Si la red está bien → confirmas endpoint y puerto, y pruebas con nc o telnet.\n4. Si sale demasiadas conexiones → es otro problema: conexiones, no red.\n✅ En corto: tiempo agotado suele ser red; rechazo por cupo es conexiones.",
+      "clave_examen": "Si el enunciado dice \"connection timed out\" dentro de la VPC → revisar el security group de la base.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Troubleshooting.html"
+    },
+    {
+      "id": "rds-t9",
+      "titulo": "Restaurar siempre crea otro archivero",
+      "analogia": "🏠 Imagínalo: para volver atrás, armas un archivero nuevo con las fotos y el registro; el viejo queda como está.",
+      "concepto": "⚙️ Paso a paso:\n1. Si restauras un snapshot o haces PITR → nace una instancia nueva con otro endpoint.\n2. Si necesitas el último cambio → puedes restaurar hasta el LatestRestorableTime, pocos minutos atrás.\n3. Si la copia sale con grupos por defecto → vuelves a poner security group y parameter group.\n4. Si la retención es 0 → no hay respaldos automáticos; el máximo es 35 días.\n✅ En corto: restaurar, ajustar la nueva instancia y apuntar la app.",
+      "clave_examen": "Si el enunciado dice \"recuperar a un momento exacto\" → PITR hacia una instancia nueva.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html"
+    },
+    {
+      "id": "rds-t10",
+      "titulo": "Elegir cómo recuperar según RTO y RPO",
+      "analogia": "🏠 Imagínalo: las fotos sirven para reconstruir; una suplente en otra ciudad sirve para seguir casi sin parar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si aguantas horas y quieres gastar poco → snapshots o respaldos copiados a otra Región.\n2. Si quieres recuperar cerca de un momento en otra Región → replicar los respaldos automáticos entre Regiones.\n3. Si necesitas volver en minutos → una réplica en otra Región que puedas promover.\n4. Si exiges segundos de pérdida en Aurora → Aurora Global Database.\n✅ En corto: cuanto menor el RTO y el RPO, más cuesta.",
+      "clave_examen": "Si el enunciado dice \"costo mínimo y varias horas de espera\" → respaldos copiados, no una réplica encendida.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReplicateBackups.html"
+    },
+    {
+      "id": "rds-t11",
+      "titulo": "Avisos de eventos de la base",
+      "analogia": "🏠 Imagínalo: la secretaria te manda una nota cuando algo cambia en su oficina, sin que estés preguntando.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres saber de failovers, reinicios o poco espacio → creas una suscripción de eventos de RDS.\n2. Si eliges un tema de SNS → llega correo o mensaje cuando ocurre el evento.\n3. Si quieres reaccionar solo → usas EventBridge para llamar a una automatización.\n✅ En corto: eventos de RDS para enterarte; EventBridge para actuar.",
+      "clave_examen": "Si el enunciado dice \"avisar cuando haya un failover de la base\" → suscripción de eventos de RDS con SNS.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Events.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "rds-p1",
+      "despues_de": "rds-t2",
+      "pregunta_libre": "La CPU de la base está alta. ¿Cómo sabes qué consultas la causan?",
+      "respuesta": "Pides el informe de la secretaria: Database Insights muestra la carga por esperas y por consulta SQL. Las métricas de CPU solo dicen que está ocupada.",
+      "nucleo": "Database Insights, carga por SQL y esperas"
+    },
+    {
+      "id": "rds-p2",
+      "despues_de": "rds-t4",
+      "pregunta_libre": "Cientos de funciones Lambda abren conexiones y la base las rechaza. ¿Qué pones en medio?",
+      "respuesta": "La recepcionista: RDS Proxy agrupa las conexiones y las reparte. La función se conecta al proxy, no directo a la base.",
+      "nucleo": "RDS Proxy"
+    },
+    {
+      "id": "rds-p3",
+      "despues_de": "rds-t9",
+      "pregunta_libre": "Restauraste a un punto en el tiempo y la aplicación sigue viendo los datos dañados. ¿Por qué?",
+      "respuesta": "Restaurar no toca el archivero original: crea otro con un nombre nuevo. Hay que apuntar la app al endpoint nuevo o copiar los datos de vuelta, y revisar sus grupos.",
+      "nucleo": "La restauración crea otra instancia"
+    },
+    {
+      "id": "rds-p4",
+      "despues_de": "rds-t10",
+      "pregunta_libre": "La empresa puede perder pocos segundos y volver en minutos si cae una Región. Usan Aurora. ¿Qué propones?",
+      "respuesta": "Una suplente en otra ciudad: Aurora Global Database, con réplica de la información casi al instante y promoción del clúster secundario.",
+      "nucleo": "Aurora Global Database"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Enhanced Monitoring",
+      "b": "Database Insights",
+      "a_es": "Cámaras dentro de la oficina de la secretaria",
+      "b_es": "Informe de qué pedidos la tienen ocupada",
+      "como_distinguir": "Si pide procesos y memoria del sistema operativo → Enhanced Monitoring; si pide consultas SQL y esperas → Database Insights."
+    },
+    {
+      "a": "Multi-AZ",
+      "b": "Read replica",
+      "a_es": "Suplente que toma el puesto",
+      "b_es": "Fotocopia para consultar",
+      "como_distinguir": "Si pide seguir funcionando tras un fallo → Multi-AZ; si pide atender más lecturas → read replica."
+    },
+    {
+      "a": "RDS Proxy",
+      "b": "Read replica",
+      "a_es": "Recepcionista que ordena las visitas",
+      "b_es": "Copias para repartir consultas",
+      "como_distinguir": "Si el error es de conexiones → proxy; si el error es de carga de lectura → réplica."
+    },
+    {
+      "a": "Snapshot",
+      "b": "PITR",
+      "a_es": "Una foto de un momento fijo",
+      "b_es": "Volver a cualquier minuto del periodo",
+      "como_distinguir": "Si pide el estado de cuando se sacó la foto → snapshot; si pide justo antes del error → PITR."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "rds-m1",
+      "dominio": "SOA-1",
+      "seleccion": 1,
+      "enunciado": "Since yesterday an Amazon RDS for PostgreSQL database has had high CPU and slow pages. A CloudOps engineer must identify which SQL statements and which wait events contribute most to the load, with the least setup. What should the engineer use?",
+      "enunciado_es": "Desde ayer una base Amazon RDS for PostgreSQL tiene CPU alta y páginas lentas. Un ingeniero debe identificar qué sentencias SQL y qué esperas contribuyen más a la carga, con la menor preparación. ¿Qué debe usar?",
+      "opciones": {
+        "A": "AWS CloudTrail data events that record every single API call made to the database",
+        "B": "Enhanced Monitoring and its list of operating system processes on the host",
+        "C": "CloudWatch Database Insights, grouping the database load by SQL and waits",
+        "D": "VPC Flow Logs for the subnet that hosts the database network interface"
+      },
+      "opciones_es": {
+        "A": "Eventos de datos de CloudTrail que registren cada llamada de API hecha a la base",
+        "B": "Enhanced Monitoring y su lista de procesos del sistema operativo del equipo",
+        "C": "CloudWatch Database Insights, agrupando la carga de la base por SQL y esperas",
+        "D": "VPC Flow Logs de la subred que aloja la interfaz de red de la base"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "which SQL statements and which wait events",
+      "explicacion": "🏠 Imagínalo: el informe de la secretaria ya dice en qué espera y qué pedidos la ocupan.\n⚙️ Paso a paso:\n1. Si abres Database Insights → ves la carga de la base a lo largo del tiempo.\n2. Si la agrupas por SQL y por esperas → aparecen las consultas y los motivos que más pesan.\n3. Resultado → encuentras el origen de la lentitud sin instalar nada en la app.\n✅ Por eso gana: es la herramienta que muestra carga por consulta y por espera.",
+      "distractores": {
+        "A": "Si eliges esto → verías llamadas a la API de AWS → no cumple porque las consultas SQL de tu aplicación no son llamadas de API.",
+        "B": "⚠️ Trampa: Si eliges esto → verías procesos y memoria → no cumple porque no muestra qué sentencia SQL genera la carga.",
+        "D": "Si eliges esto → verías conexiones de red → no cumple porque Flow Logs no lee el contenido ni las consultas."
+      },
+      "regla": "Qué SQL y esperas cargan la base → CloudWatch Database Insights.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Database-Insights.html"
+    },
+    {
+      "id": "rds-m2",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "An Amazon RDS for MySQL instance reached the storage-full state once after an unexpected data import. Growth is irregular. The team wants the storage to grow without manual action, but the cost must have an upper limit. What should the team configure?",
+      "enunciado_es": "Una instancia Amazon RDS for MySQL llegó una vez a estado storage-full tras una importación inesperada. El crecimiento es irregular. El equipo quiere que el almacenamiento crezca sin acciones manuales, pero con un tope de costo. ¿Qué debe configurar?",
+      "opciones": {
+        "A": "Storage autoscaling with a maximum storage threshold on the instance",
+        "B": "A CloudWatch alarm on free space that emails the team to add storage",
+        "C": "A read replica that takes over writes when the source disk is full",
+        "D": "A change of storage type to Provisioned IOPS with a larger IOPS value"
+      },
+      "opciones_es": {
+        "A": "Storage autoscaling con un umbral máximo de almacenamiento en la instancia",
+        "B": "Una alarma de CloudWatch por espacio libre que avise al equipo para ampliar",
+        "C": "Una read replica que tome las escrituras cuando el disco de origen se llene",
+        "D": "Cambiar a almacenamiento Provisioned IOPS con un valor de IOPS mayor"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "without manual action",
+      "explicacion": "🏠 Imagínalo: el archivero agrega gavetas solo y se detiene en el tope que fijaste.\n⚙️ Paso a paso:\n1. Si activas el autoscaling de almacenamiento → RDS amplía cuando queda poco espacio.\n2. Si pones un máximo → el costo no puede crecer más allá.\n3. Resultado → la base sigue escribiendo sin que nadie intervenga.\n✅ Por eso gana: cubre a la vez el crecimiento automático y el límite de gasto.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → alguien recibiría un aviso → no cumple porque sigue exigiendo una acción manual.",
+        "C": "Si eliges esto → tendrías una copia de lectura → no cumple porque una réplica no recibe las escrituras sola.",
+        "D": "Si eliges esto → tendrías más operaciones por segundo → no cumple porque las IOPS no agregan espacio."
+      },
+      "regla": "Disco que crece sin manos y con tope → storage autoscaling con máximo.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html"
+    },
+    {
+      "id": "rds-m3",
+      "dominio": "SOA-2",
+      "seleccion": 2,
+      "enunciado": "At 10:15 a developer ran a statement that deleted customer rows in a production Amazon RDS database. Automated backups are on. The application must keep running, and as little data as possible can be lost. Which TWO steps should a CloudOps engineer take? (Select TWO.)",
+      "enunciado_es": "A las 10:15 un desarrollador ejecutó una sentencia que borró filas de clientes en una base Amazon RDS de producción. Los respaldos automáticos están activos. La aplicación debe seguir funcionando y se debe perder lo menos posible. ¿Qué DOS pasos debe seguir? (Elige DOS.)",
+      "opciones": {
+        "A": "Restore to a point in time just before 10:15, which creates a new instance",
+        "B": "Reboot the production instance with failover so the standby takes over",
+        "C": "Promote a read replica of the production instance to a standalone database",
+        "D": "Restore last night's automated snapshot directly over the existing production instance",
+        "E": "Copy the deleted rows from the restored instance back into production"
+      },
+      "opciones_es": {
+        "A": "Restaurar a un punto en el tiempo justo antes de las 10:15, en una instancia nueva",
+        "B": "Reiniciar la instancia de producción con failover para que asuma la suplente",
+        "C": "Promover una read replica de la base de producción a base independiente",
+        "D": "Restaurar el snapshot automático de anoche directamente sobre la instancia de producción",
+        "E": "Copiar las filas borradas desde la instancia restaurada de vuelta a producción"
+      },
+      "correctas": ["A", "E"],
+      "palabra_decisiva": "as little data as possible",
+      "explicacion": "🏠 Imagínalo: armas un archivero gemelo de antes del error y solo traes las fichas perdidas.\n⚙️ Paso a paso:\n1. Si restauras a un minuto antes de las 10:15 → nace una instancia nueva con las filas intactas.\n2. Si la producción sigue encendida → no se pierde lo escrito después.\n3. Si copias de vuelta solo las filas borradas → recuperas los datos sin cortar la app.\n4. Resultado → vuelven los clientes borrados y se conserva el resto.\n✅ Por eso gana: A y E recuperan lo borrado con pérdida mínima y sin detener el servicio.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → la suplente tomaría el puesto → no cumple porque ella ya copió el borrado.",
+        "C": "Si eliges esto → tendrías otra base → no cumple porque la réplica también aplicó el borrado.",
+        "D": "Si eliges esto → volverías a anoche → no cumple porque se perdería todo el día y la restauración no sobrescribe."
+      },
+      "regla": "Borrado por error → PITR a una instancia nueva y copiar solo lo perdido.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html"
+    },
+    {
+      "id": "rds-m4",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "A Java application connects to an Amazon RDS Multi-AZ DB instance. During a failover, the database recovered in about two minutes, but the application kept trying to reach the old IP address for much longer and had to be restarted. What should the engineer change?",
+      "enunciado_es": "Una aplicación Java se conecta a una instancia Amazon RDS Multi-AZ. Durante un failover la base se recuperó en unos dos minutos, pero la aplicación siguió intentando llegar a la IP vieja mucho más tiempo y hubo que reiniciarla. ¿Qué debe cambiar el ingeniero?",
+      "opciones": {
+        "A": "Store the IP address of the standby instance in the application settings",
+        "B": "Create a read replica and point the application to the replica endpoint",
+        "C": "Change the deployment to Single-AZ on a larger DB instance class",
+        "D": "Set the JVM DNS cache TTL to 60 seconds or less and use the endpoint"
+      },
+      "opciones_es": {
+        "A": "Guardar la IP de la instancia en espera en la configuración de la aplicación",
+        "B": "Crear una read replica y apuntar la aplicación al endpoint de la réplica",
+        "C": "Cambiar el despliegue a Single-AZ con una clase de instancia mayor",
+        "D": "Poner la caché DNS de la JVM en 60 segundos o menos y usar el endpoint"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "old IP address",
+      "explicacion": "🏠 Imagínalo: la app anotó el número de escritorio viejo y nunca volvió a preguntar en recepción.\n⚙️ Paso a paso:\n1. Si hay failover → el DNS del endpoint pasa a apuntar a la nueva titular.\n2. Si la JVM guarda la dirección mucho tiempo → la app no se entera del cambio.\n3. Si limitas esa caché a 60 segundos → vuelve a preguntar y encuentra la nueva.\n4. Resultado → la app se reconecta sola después del failover.\n✅ Por eso gana: ataca la causa, que es la dirección guardada de más.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → fijarías una dirección → no cumple porque las IP cambian y la suplente no acepta conexiones directas.",
+        "B": "Si eliges esto → leerías de una copia → no cumple porque la réplica no escribe y no resuelve la caché DNS.",
+        "C": "Si eliges esto → quitarías la suplente → no cumple porque habría más corte y la caché seguiría igual."
+      },
+      "regla": "App pegada a la IP vieja tras un failover → usar el endpoint y bajar la caché DNS.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html"
+    },
+    {
+      "id": "rds-m5",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "New application servers in a private subnet get connection timeout errors when they reach an Amazon RDS for PostgreSQL database in the same VPC. Older servers connect without problems, and the database name resolves correctly from the new servers. What should the engineer do?",
+      "enunciado_es": "Unos servidores de aplicación nuevos en una subred privada reciben errores de tiempo agotado al llegar a una base Amazon RDS for PostgreSQL de la misma VPC. Los servidores antiguos conectan sin problemas y el nombre de la base resuelve bien desde los nuevos. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Make the database publicly accessible so that all servers can reach it",
+        "B": "Allow port 5432 in the database security group from the new servers' group",
+        "C": "Raise the max_connections value in the DB parameter group and reboot",
+        "D": "Add a default route to an internet gateway in the route table used by the DB subnets"
+      },
+      "opciones_es": {
+        "A": "Hacer la base accesible públicamente para que todos los servidores lleguen",
+        "B": "Permitir el puerto 5432 en el security group de la base desde el grupo nuevo",
+        "C": "Subir el valor max_connections en el parameter group de la base y reiniciar",
+        "D": "Añadir una ruta a un internet gateway en la tabla de las subredes de la base"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "connection timeout",
+      "explicacion": "🏠 Imagínalo: la puerta del archivero solo deja pasar a los taxis de la lista y los nuevos no están.\n⚙️ Paso a paso:\n1. Si hay tiempo agotado y el nombre resuelve → el paquete no llega o se descarta.\n2. Si los antiguos conectan → la diferencia está en quién puede entrar.\n3. Si permites 5432 desde el security group de los nuevos → la base los acepta.\n4. Resultado → los servidores nuevos conectan sin abrir la base a internet.\n✅ Por eso gana: corrige justo lo que distingue a los servidores nuevos de los antiguos.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → expondrías la base a internet → no cumple porque los servidores están dentro y sigue faltando el permiso.",
+        "C": "Si eliges esto → admitirías más conexiones → no cumple porque un cupo lleno da otro error, no tiempo agotado.",
+        "D": "Si eliges esto → abrirías una salida a internet → no cumple porque el tráfico es interno de la VPC."
+      },
+      "regla": "Tiempo agotado desde servidores nuevos → falta la regla en el security group de la base.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Troubleshooting.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "dynamodb",
+    "pregunta": "La secretaria ya tiene sillas y suplente. ¿Qué pasa en la pared de casilleros cuando todos hacen fila en el mismo pasillo?"
+  },
+  "reglas": [
+    "Qué consulta carga la base → Database Insights (antes Performance Insights).",
+    "Demasiadas conexiones → RDS Proxy.",
+    "Más lecturas → réplicas; sobrevivir a un fallo → Multi-AZ.",
+    "Restaurar → siempre crea una instancia nueva.",
+    "Conexión con tiempo agotado → security group y ruta antes que la base.",
+    "Menor RTO y RPO → más costo (snapshots, réplica, Aurora Global)."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Monitoring.OS.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Database-Insights.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.howitworks.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Integrating.AutoScaling.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2.how-it-works.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Troubleshooting.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReplicateBackups.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Events.html"
+  ]
+}

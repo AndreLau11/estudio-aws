@@ -1,0 +1,354 @@
+{
+  "modulo": "dynamodb",
+  "examen": "SOA",
+  "orden": 12,
+  "titulo": "DynamoDB para operar: capacidad, throttling y respaldos",
+  "imagen": "Pared de casilleros numerados",
+  "dominios": ["SOA-1", "SOA-2"],
+  "objetivo": "Saber por qué una tabla rechaza pedidos, cómo dar capacidad sin pagar de más y cómo recuperar datos sin olvidar lo que la restauración no copia.",
+  "tareas_guia": [
+    "Task 1.2 Analizar métricas de una tabla y remediar el throttling",
+    "Task 2.1 Escalar bases de datos administradas (capacidad, auto scaling y caché)",
+    "Task 2.3 Automatizar respaldos y restaurar según RTO, RPO y costo"
+  ],
+  "calentamiento": [
+    {
+      "id": "dynamodb-c1",
+      "pregunta": "Todos hacen fila en el mismo pasillo aunque el resto de la pared está vacío. ¿Qué falla?",
+      "opciones": {"A": "La clave reparte mal a la gente", "B": "La pared es demasiado alta", "C": "Faltan fotos de la pared"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el pasillo tiene un límite propio.\n✅ Respuesta: eso se llama partición caliente."
+    },
+    {
+      "id": "dynamodb-c2",
+      "pregunta": "No sabes cuánta gente vendrá a la pared. ¿Qué modo de ventanillas conviene?",
+      "opciones": {"A": "Abrir siempre una sola", "B": "Ventanillas que se abren solas según la fila", "C": "Cerrar la pared de noche"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: pagas por pedido atendido.\n✅ Respuesta: es el modo on-demand."
+    },
+    {
+      "id": "dynamodb-c3",
+      "pregunta": "Alguien vació casilleros por error esta mañana. ¿Qué te ayuda?",
+      "opciones": {"A": "Las fotos continuas de la pared", "B": "Un mostrador de respuestas rápidas", "C": "Más ventanillas de escritura"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: vuelves a como estaba hace un rato.\n✅ Respuesta: es la recuperación a un punto en el tiempo (PITR)."
+    },
+    {
+      "id": "dynamodb-c4",
+      "pregunta": "Las fotos dejan ver cómo estaba la pared. Al reconstruirla en otra, ¿se copian también los reglamentos?",
+      "opciones": {"A": "Todos, siempre", "B": "No todos: hay que volver a ponerlos", "C": "Ninguna foto sirve para nada"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: las fotos guardan contenido, no todas las reglas.\n✅ Respuesta: hay ajustes que reconfiguras después."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "dynamodb-t1",
+      "titulo": "On-demand o provisioned",
+      "analogia": "🏠 Imagínalo: ventanillas que se abren solas según la fila, o un número fijo que tú decides y pagas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el tráfico es imprevisible → on-demand, sin fijar capacidad.\n2. Si es estable y conocido → provisioned, que suele salir más barato.\n3. Si cambias de provisioned a on-demand → puedes hacerlo hasta cuatro veces en 24 horas.\n✅ En corto: imprevisible, on-demand; constante, provisioned.",
+      "clave_examen": "Si el enunciado dice \"picos impredecibles\" → modo on-demand.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-switching-capacity-modes.html"
+    },
+    {
+      "id": "dynamodb-t2",
+      "titulo": "Auto scaling en modo provisioned",
+      "analogia": "🏠 Imagínalo: un encargado abre o cierra ventanillas para que la ocupación quede donde tú dijiste.",
+      "concepto": "⚙️ Paso a paso:\n1. Si activas auto scaling → defines mínimo, máximo y un objetivo de uso entre 20% y 90%.\n2. Si el consumo supera el objetivo dos minutos seguidos → sube la capacidad.\n3. Si el pico llega de golpe → el ajuste llega tarde y puede haber throttling.\n4. Si la tabla tiene índices globales (GSI) → cada uno necesita su propia política.\n✅ En corto: sigue la carga, no adivina picos repentinos.",
+      "clave_examen": "Si el enunciado dice \"ajustar capacidad provisionada a la carga\" → DynamoDB auto scaling con target tracking.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html"
+    },
+    {
+      "id": "dynamodb-t3",
+      "titulo": "Throttling: cómo leer la causa",
+      "analogia": "🏠 Imagínalo: cuando rechazan a un visitante, la pared dice por qué: su pasillo, la tabla o el índice.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ves ThrottledRequests o ReadThrottleEvents → hay rechazos y conviene ver el motivo.\n2. Si el motivo dice KeyRange → un pasillo (partición) superó su límite.\n3. Si dice ProvisionedThroughput → falta capacidad en la tabla o en un índice.\n4. Si dice MaxOnDemand o AccountLimit → llegaste a un tope que tú o la cuenta fijaron.\n✅ En corto: el motivo dice si es la clave, la capacidad o un límite.",
+      "clave_examen": "Si el enunciado dice \"throttling aunque sobra capacidad\" → mirar si es una partición o un índice.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/troubleshooting-throttling-diagnostics.html"
+    },
+    {
+      "id": "dynamodb-t4",
+      "titulo": "Partición caliente",
+      "analogia": "🏠 Imagínalo: un pasillo tiene fila larga y los demás están vacíos, así que abrir más ventanillas no ayuda.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas una clave con pocos valores (como la fecha de hoy) → todo cae en el mismo sitio.\n2. Si añades un sufijo que varíe (reparto de escrituras) → la carga se esparce entre varias particiones.\n3. Si no sabes cuál es la clave → CloudWatch Contributor Insights muestra las más usadas y rechazadas.\n✅ En corto: arregla la clave, no solo la capacidad.",
+      "clave_examen": "Si el enunciado dice \"una clave recibe casi todo\" → repartir escrituras y usar Contributor Insights.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/contributorinsights_HowItWorks.html"
+    },
+    {
+      "id": "dynamodb-t5",
+      "titulo": "El índice que frena la tabla",
+      "analogia": "🏠 Imagínalo: cada casillero nuevo también hay que anotarlo en el segundo índice. Si ese índice va lento, la entrada se detiene.",
+      "concepto": "⚙️ Paso a paso:\n1. Si escribes en la tabla → los índices globales se actualizan detrás.\n2. Si un índice no tiene capacidad de escritura suficiente → se rechazan escrituras en la tabla.\n3. Si subes la capacidad de escritura del índice o lo haces on-demand junto con la tabla → se libera.\n✅ En corto: el índice débil puede frenar a la tabla fuerte.",
+      "clave_examen": "Si el enunciado dice \"la tabla tiene capacidad libre pero hay rechazos de escritura\" → revisar la capacidad del GSI.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/gsi-throttling.html"
+    },
+    {
+      "id": "dynamodb-t6",
+      "titulo": "Lanzamientos en on-demand: calentar la tabla",
+      "analogia": "🏠 Imagínalo: antes de una gran venta, la pared ya prepara sus ventanillas para no ahogarse al abrir.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el tráfico supera el doble del pico anterior en menos de 30 minutos → puede haber throttling.\n2. Si conoces el pico que viene → subes el warm throughput (precalentamiento) de la tabla y sus índices.\n3. Si temes un gasto sin control → pones un máximo de throughput on-demand.\n✅ En corto: precalienta para picos y limita para el costo.",
+      "clave_examen": "Si el enunciado dice \"lanzamiento programado con tráfico muy superior\" → warm throughput.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html"
+    },
+    {
+      "id": "dynamodb-t7",
+      "titulo": "DAX: mostrador de respuestas",
+      "analogia": "🏠 Imagínalo: un mostrador delante de la pared entrega al instante lo que se pide mucho.",
+      "concepto": "⚙️ Paso a paso:\n1. Si se leen muchas veces los mismos ítems y quieres microsegundos → pones DAX delante.\n2. Si pides lectura fuertemente consistente → DAX la deja pasar y no la guarda.\n3. Si el problema es de escrituras → DAX no lo resuelve.\n✅ En corto: caché de lecturas, sin ayudar a las escrituras.",
+      "clave_examen": "Si el enunciado dice \"microsegundos\" y lecturas repetidas → DAX.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.concepts.html"
+    },
+    {
+      "id": "dynamodb-t8",
+      "titulo": "PITR: volver a un segundo concreto",
+      "analogia": "🏠 Imagínalo: fotos continuas de la pared para armar otra igual como estaba hace un rato.",
+      "concepto": "⚙️ Paso a paso:\n1. Si activas PITR → puedes elegir un periodo de 1 a 35 días.\n2. Si restauras → siempre se crea una tabla nueva; la original no cambia.\n3. Si la nueva sale lista → vuelves a poner auto scaling, TTL, streams, alarmas, etiquetas, políticas y PITR.\n✅ En corto: la restauración trae los datos y no todas las reglas.",
+      "clave_examen": "Si el enunciado dice \"recuperar la tabla de hace una hora\" → PITR a una tabla nueva.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery.Tutorial.html"
+    },
+    {
+      "id": "dynamodb-t9",
+      "titulo": "Respaldos de largo plazo con AWS Backup",
+      "analogia": "🏠 Imagínalo: el servicio de fotocopiado guarda fotos durante años y manda copias a otra casa.",
+      "concepto": "⚙️ Paso a paso:\n1. Si necesitas guardar más de 35 días → usas respaldos bajo demanda o AWS Backup con retención larga.\n2. Si exigen copia en otra cuenta o Región → AWS Backup con la función avanzada de DynamoDB activada.\n3. Si hay muchas tablas → un plan por etiquetas las cubre sin repetir trabajo.\n✅ En corto: PITR para el último mes; AWS Backup para años y copias.",
+      "clave_examen": "Si el enunciado dice \"retener años\" o \"copiar a otra cuenta\" → AWS Backup.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/advanced-ddb-backup.html"
+    },
+    {
+      "id": "dynamodb-t10",
+      "titulo": "Alarmas para no enterarte tarde",
+      "analogia": "🏠 Imagínalo: la sala suena cuando en la pared empiezan a rechazar visitantes.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas una alarma sobre los eventos de throttling → SNS avisa al equipo.\n2. Si quieres ver cuánto se usa frente a lo provisionado → miras ConsumedReadCapacityUnits y ProvisionedReadCapacityUnits.\n3. Si la remediación es repetitiva → la alarma llama a una automatización.\n✅ En corto: alarma de rechazos, gráfica de consumo y respuesta automática.",
+      "clave_examen": "Si el enunciado dice \"avisar cuando haya rechazos\" → alarma de CloudWatch sobre throttle events.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TroubleshootingThrottling-cloudwatch.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "dynamodb-p1",
+      "despues_de": "dynamodb-t3",
+      "pregunta_libre": "La tabla rechaza escrituras con capacidad libre. ¿Qué dos sospechosos revisas?",
+      "respuesta": "Un pasillo lleno (partición caliente) o el segundo índice lento (GSI). El motivo del rechazo y las métricas dicen cuál es.",
+      "nucleo": "Partición caliente o GSI sin capacidad"
+    },
+    {
+      "id": "dynamodb-p2",
+      "despues_de": "dynamodb-t6",
+      "pregunta_libre": "Mañana hay una venta con tráfico diez veces mayor y la tabla es on-demand. ¿Qué haces hoy?",
+      "respuesta": "Preparas las ventanillas antes: subes el warm throughput de la tabla y sus índices al pico esperado.",
+      "nucleo": "Precalentar con warm throughput"
+    },
+    {
+      "id": "dynamodb-p3",
+      "despues_de": "dynamodb-t8",
+      "pregunta_libre": "Restauraste una tabla con PITR y ya no expiran los ítems viejos. ¿Por qué?",
+      "respuesta": "Las fotos traen los casilleros pero no el reglamento del vaciado automático. Hay que volver a activar TTL y los demás ajustes en la tabla nueva.",
+      "nucleo": "La restauración no copia TTL ni otros ajustes"
+    },
+    {
+      "id": "dynamodb-p4",
+      "despues_de": "dynamodb-t9",
+      "pregunta_libre": "Piden guardar respaldos siete años en otra cuenta. ¿Sirve PITR?",
+      "respuesta": "No: las fotos continuas duran como máximo 35 días. Usas AWS Backup con retención de siete años y copia a una bóveda de otra cuenta.",
+      "nucleo": "AWS Backup, no PITR"
+    }
+  ],
+  "pares": [
+    {
+      "a": "On-demand",
+      "b": "Provisioned con auto scaling",
+      "a_es": "Ventanillas que se abren solas",
+      "b_es": "Ventanillas que un encargado ajusta entre un mínimo y un máximo",
+      "como_distinguir": "Si el tráfico es impredecible → on-demand; si es estable y buscas menor costo → provisioned con auto scaling."
+    },
+    {
+      "a": "Partición caliente",
+      "b": "GSI sin capacidad",
+      "a_es": "Un pasillo con fila",
+      "b_es": "Un segundo índice lento",
+      "como_distinguir": "Si el motivo nombra un rango de claves → partición; si nombra el índice → capacidad del GSI."
+    },
+    {
+      "a": "DAX",
+      "b": "Más capacidad",
+      "a_es": "Mostrador de respuestas rápidas",
+      "b_es": "Más ventanillas",
+      "como_distinguir": "Si pide microsegundos en lecturas repetidas → DAX; si hay rechazos por falta de ventanillas → capacidad."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "dynamodb-m1",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "A CloudOps engineer restored an Amazon DynamoDB table with point-in-time recovery after bad data was written. The restored table must now behave like the original one, which used auto scaling, TTL, CloudWatch alarms, and a stream. What must the engineer do?",
+      "enunciado_es": "Un ingeniero restauró una tabla de Amazon DynamoDB con recuperación a un punto en el tiempo porque se escribieron datos malos. La tabla restaurada debe comportarse como la original, que usaba auto scaling, TTL, alarmas de CloudWatch y un stream. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Nothing else, because a restore brings back every table setting",
+        "B": "Rename the restored table to the original name to inherit the settings",
+        "C": "Turn on Global Tables so settings replicate back into the new table",
+        "D": "Set up auto scaling, TTL, alarms, and the stream on the new table"
+      },
+      "opciones_es": {
+        "A": "Nada más, porque una restauración recupera todos los ajustes de la tabla",
+        "B": "Renombrar la tabla restaurada con el nombre original para heredar los ajustes",
+        "C": "Activar Global Tables para que los ajustes se repliquen en la tabla nueva",
+        "D": "Configurar auto scaling, TTL, alarmas y el stream en la tabla nueva"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "must now behave like the original",
+      "explicacion": "🏠 Imagínalo: las fotos reconstruyen los casilleros, pero el reglamento de la pared no viene con ellas.\n⚙️ Paso a paso:\n1. Si restauras con PITR → se crea una tabla nueva con los datos.\n2. Si la original tenía auto scaling, TTL, alarmas y stream → esos no se copian.\n3. Resultado → los configuras en la nueva antes de usarla.\n✅ Por eso gana: son ajustes que la restauración deja para hacer a mano o con código.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → confiarías en la copia completa → no cumple porque la tabla nueva quedaría sin varios ajustes.",
+        "B": "Si eliges esto → cambiarías solo el nombre → no cumple porque las tablas no se renombran ni heredan ajustes.",
+        "C": "Si eliges esto → replicarías datos a otra Región → no cumple porque no recupera alarmas ni TTL."
+      },
+      "regla": "Tabla restaurada → reponer auto scaling, TTL, streams, alarmas y etiquetas.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery.Tutorial.html"
+    },
+    {
+      "id": "dynamodb-m2",
+      "dominio": "SOA-1",
+      "seleccion": 1,
+      "enunciado": "Writes to a provisioned Amazon DynamoDB table are throttled although the table uses far less than its write capacity. The table has one global secondary index, and the throttling reason is IndexWriteProvisionedThroughputExceeded. What should a CloudOps engineer do?",
+      "enunciado_es": "Las escrituras en una tabla provisioned de Amazon DynamoDB se rechazan aunque la tabla usa mucho menos que su capacidad de escritura. La tabla tiene un índice global y el motivo del rechazo es IndexWriteProvisionedThroughputExceeded. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Increase the read capacity of the base table to absorb the writes",
+        "B": "Increase the write capacity of the global secondary index",
+        "C": "Add a DAX cluster in front of the table to buffer incoming writes",
+        "D": "Turn on point-in-time recovery to protect the table from the errors"
+      },
+      "opciones_es": {
+        "A": "Aumentar la capacidad de lectura de la tabla base para absorber las escrituras",
+        "B": "Aumentar la capacidad de escritura del índice global secundario",
+        "C": "Poner un clúster DAX delante de la tabla para amortiguar las escrituras",
+        "D": "Activar la recuperación a un punto en el tiempo para proteger la tabla"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "IndexWriteProvisionedThroughputExceeded",
+      "explicacion": "🏠 Imagínalo: el segundo índice no alcanza a anotar, así que la pared frena la entrada.\n⚙️ Paso a paso:\n1. Si el motivo empieza por IndexWrite → el problema está en el índice, no en la tabla.\n2. Si el índice no tiene capacidad → las escrituras de la tabla se frenan para no atrasarlo.\n3. Resultado → al subir la capacidad de escritura del índice se libera la tabla.\n✅ Por eso gana: atiende al recurso que el propio motivo señala.",
+      "distractores": {
+        "A": "Si eliges esto → tendrías más lecturas → no cumple porque las lecturas no tienen que ver con escrituras rechazadas.",
+        "C": "⚠️ Trampa: Si eliges esto → añadirías una caché → no cumple porque DAX no da capacidad de escritura a un índice.",
+        "D": "Si eliges esto → tendrías respaldos → no cumple porque PITR no quita ningún rechazo."
+      },
+      "regla": "Rechazo que nombra el índice → subir la capacidad de escritura del GSI.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/gsi-throttling.html"
+    },
+    {
+      "id": "dynamodb-m3",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "A company will launch a sale at midnight. Its on-demand DynamoDB table is expected to receive about ten times its highest earlier traffic within a few minutes. The engineer must avoid throttling right at the start. What should the engineer do beforehand?",
+      "enunciado_es": "Una empresa abrirá una venta a medianoche. Su tabla DynamoDB on-demand recibirá en pocos minutos unas diez veces su mayor tráfico anterior. El ingeniero debe evitar el throttling justo al arrancar. ¿Qué debe hacer antes?",
+      "opciones": {
+        "A": "Set a maximum on-demand throughput equal to the expected peak",
+        "B": "Switch to provisioned mode with auto scaling at a 70 percent target",
+        "C": "Raise the warm throughput of the table and its indexes to the peak",
+        "D": "Add a DAX cluster so that it absorbs the burst of write requests"
+      },
+      "opciones_es": {
+        "A": "Poner un máximo de throughput on-demand igual al pico esperado",
+        "B": "Pasar a modo provisioned con auto scaling y objetivo de 70 por ciento",
+        "C": "Subir el warm throughput de la tabla y de sus índices hasta el pico",
+        "D": "Agregar un clúster DAX para que absorba la ráfaga de escrituras"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "ten times its highest earlier traffic",
+      "explicacion": "🏠 Imagínalo: la pared abre sus ventanillas antes de que llegue la multitud.\n⚙️ Paso a paso:\n1. Si el pico supera mucho lo visto antes → on-demand puede tardar en adaptarse.\n2. Si subes el warm throughput de tabla e índices → ya pueden atender ese volumen desde el primer segundo.\n3. Resultado → la venta empieza sin rechazos por crecimiento brusco.\n✅ Por eso gana: prepara la capacidad antes, que es lo único que cubre el primer minuto.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → fijarías un techo → no cumple porque un máximo solo limita y no prepara capacidad.",
+        "B": "Si eliges esto → ajustaría tras ver la carga → no cumple porque el auto scaling reacciona tarde a un salto repentino.",
+        "D": "Si eliges esto → pondrías una caché → no cumple porque DAX no multiplica la capacidad de escritura de la tabla."
+      },
+      "regla": "Pico conocido muy superior → subir warm throughput antes.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput.html"
+    },
+    {
+      "id": "dynamodb-m4",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "An auditor requires daily backups of several DynamoDB tables, kept for seven years, with a copy in a different AWS account. The team wants one central, scheduled solution with little custom code. What should the engineer set up?",
+      "enunciado_es": "Un auditor exige respaldos diarios de varias tablas DynamoDB, guardados siete años, con una copia en otra cuenta de AWS. El equipo quiere una solución central, programada y con poco código propio. ¿Qué debe montar el ingeniero?",
+      "opciones": {
+        "A": "An AWS Backup plan with seven-year retention and a cross-account copy rule",
+        "B": "Point-in-time recovery with a recovery period that is set to seven years",
+        "C": "A scheduled Lambda function that scans each table every day and writes into another table",
+        "D": "DynamoDB Streams with the stream records kept for seven years"
+      },
+      "opciones_es": {
+        "A": "Un plan de AWS Backup con retención de siete años y regla de copia a otra cuenta",
+        "B": "Recuperación a un punto en el tiempo con un periodo fijado en siete años",
+        "C": "Una función Lambda programada que recorra cada tabla a diario y escriba los ítems en otra tabla",
+        "D": "DynamoDB Streams guardando los registros del stream durante siete años"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "seven years",
+      "explicacion": "🏠 Imagínalo: el servicio de fotocopiado guarda las fotos siete años y manda una copia a otra casa.\n⚙️ Paso a paso:\n1. Si creas un plan diario con retención de siete años → los respaldos se toman y expiran solos.\n2. Si la regla copia a una bóveda de otra cuenta → queda una segunda copia aislada.\n3. Si las tablas llevan una etiqueta → entran en el plan sin código.\n4. Resultado → se cumple el plazo, la copia y el control central.\n✅ Por eso gana: es el único que cubre años y otra cuenta sin programar.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → tendrías fotos continuas → no cumple porque el periodo máximo de PITR es de 35 días.",
+        "C": "Si eliges esto → copiarías ítem por ítem → no cumple porque es código propio, caro de leer y sin retención.",
+        "D": "Si eliges esto → capturarías cambios → no cumple porque un stream solo guarda 24 horas."
+      },
+      "regla": "Años de retención y copia en otra cuenta → AWS Backup.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/advanced-ddb-backup.html"
+    },
+    {
+      "id": "dynamodb-m5",
+      "dominio": "SOA-2",
+      "seleccion": 2,
+      "enunciado": "An application uses today's date as the partition key of a DynamoDB table. Writes are throttled during the day even though the table's total capacity is mostly unused. Which TWO actions help a CloudOps engineer confirm and fix the problem? (Select TWO.)",
+      "enunciado_es": "Una aplicación usa la fecha de hoy como partition key de una tabla DynamoDB. Las escrituras se rechazan durante el día aunque la capacidad total de la tabla está casi sin usar. ¿Qué DOS acciones ayudan a confirmar y arreglar el problema? (Elige DOS.)",
+      "opciones": {
+        "A": "Double the provisioned write capacity that is set for the whole table",
+        "B": "Create a local secondary index on the table that uses the date as its sort key",
+        "C": "Add a suffix to the partition key so writes spread across many values",
+        "D": "Change the table class to Standard-IA to lower the cost of writes",
+        "E": "Turn on Contributor Insights to see which keys are being throttled"
+      },
+      "opciones_es": {
+        "A": "Duplicar la capacidad de escritura provisionada de toda la tabla",
+        "B": "Crear un índice secundario local que use la fecha como sort key",
+        "C": "Añadir un sufijo a la partition key para repartir las escrituras",
+        "D": "Cambiar la clase de la tabla a Standard-IA para bajar el costo de escribir",
+        "E": "Activar Contributor Insights para ver qué claves se están rechazando"
+      },
+      "correctas": ["C", "E"],
+      "palabra_decisiva": "total capacity is mostly unused",
+      "explicacion": "🏠 Imagínalo: todos van al pasillo de hoy, así que miras qué pasillo se llena y repartes a la gente.\n⚙️ Paso a paso:\n1. Si activas Contributor Insights → ves las claves más usadas y rechazadas.\n2. Si todas las escrituras usan la fecha → un solo pasillo absorbe todo.\n3. Si agregas un sufijo variable → las escrituras se reparten entre varias particiones.\n4. Resultado → baja el throttling con la misma capacidad.\n✅ Por eso gana: C y E atacan el reparto y comprueban que la clave es la culpable.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → pagarías más ventanillas → no cumple porque una sola partición tiene su propio tope.",
+        "B": "Si eliges esto → ordenarías dentro del mismo pasillo → no cumple porque no cambia la partition key.",
+        "D": "Si eliges esto → cambiarías el precio de guardar → no cumple porque la clase no afecta el throttling."
+      },
+      "regla": "Rechazos con capacidad libre y una clave única → repartir la clave y usar Contributor Insights.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/contributorinsights_HowItWorks.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cache",
+    "pregunta": "La pared ya no se ahoga. Si siempre piden lo mismo, ¿cómo sabes que los post-its están ayudando y no estorbando?"
+  },
+  "reglas": [
+    "Tráfico impredecible → on-demand; estable → provisioned con auto scaling.",
+    "Rechazos con capacidad libre → partición caliente o índice sin capacidad.",
+    "Pico conocido muy alto → sube warm throughput antes.",
+    "Restaurar con PITR → tabla nueva; repone TTL, streams y auto scaling.",
+    "Más de 35 días o copia a otra cuenta → AWS Backup.",
+    "Lecturas repetidas en microsegundos → DAX."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-switching-capacity-modes.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/AutoScaling.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/troubleshooting-throttling-diagnostics.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/contributorinsights_HowItWorks.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/gsi-throttling.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/on-demand-capacity-mode.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/warm-throughput.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.concepts.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery.Tutorial.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/advanced-ddb-backup.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TroubleshootingThrottling-cloudwatch.html"
+  ]
+}

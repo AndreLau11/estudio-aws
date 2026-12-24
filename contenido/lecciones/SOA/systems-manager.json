@@ -1,0 +1,375 @@
+{
+  "modulo": "systems-manager",
+  "examen": "SOA",
+  "orden": 3,
+  "titulo": "Operar la flota: Systems Manager",
+  "imagen": "Taller de mantenimiento de la flota",
+  "dominios": ["SOA-1", "SOA-3"],
+  "objetivo": "Administrar muchos servidores sin abrir puertas: ver por qué uno no aparece, mandar órdenes, automatizar arreglos y mantener todo al día.",
+  "tareas_guia": [
+    "Task 1.1 Instalar y configurar agentes en muchas instancias (agente de CloudWatch)",
+    "Task 1.2 Remediar de forma automática con runbooks de Systems Manager Automation",
+    "Task 3.2 Automatizar tareas operativas con Systems Manager"
+  ],
+  "calentamiento": [
+    {
+      "id": "systems-manager-c1",
+      "pregunta": "En el taller hay cien carros y debes dar la misma orden a todos. ¿Qué es más práctico?",
+      "opciones": {"A": "Visitar cada carro uno por uno", "B": "Una orden por radio a los que tienen la misma etiqueta", "C": "Esperar a que cada carro pregunte"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el taller manda la orden por radio a toda la flota.\n✅ Respuesta: es Run Command, sin abrir ninguna puerta."
+    },
+    {
+      "id": "systems-manager-c2",
+      "pregunta": "Un carro no contesta la radio. ¿Qué revisarías primero?",
+      "opciones": {"A": "El color del carro", "B": "La marca del motor", "C": "El aparato, el permiso y la señal"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: sin radio, permiso o señal el carro no contesta.\n✅ Respuesta: revisa SSM Agent, rol de la instancia y salida de red."
+    },
+    {
+      "id": "systems-manager-c3",
+      "pregunta": "Una reparación tiene seis pasos y el jefe debe firmar antes del último. ¿Qué usarías?",
+      "opciones": {"A": "Un manual que se ejecuta solo y pide la firma", "B": "Una orden suelta por radio", "C": "Una nota pegada en la pared"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el manual avanza solo y se detiene para la firma del jefe.\n✅ Respuesta: es un runbook de Automation con aprobación."
+    },
+    {
+      "id": "systems-manager-c4",
+      "pregunta": "Quieres que solo se trabaje en los carros el domingo de madrugada. ¿Qué pides?",
+      "opciones": {"A": "Un turno de noche autorizado", "B": "Un tablero de la flota", "C": "Una hoja de inventario"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: solo en ese turno entran los carros al taller.\n✅ Respuesta: en Systems Manager es una maintenance window."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "systems-manager-t1",
+      "titulo": "Qué necesita un nodo administrado",
+      "analogia": "🏠 Imagínalo: para que el taller vea un carro, el carro necesita radio encendida, permiso del taller y señal hacia la central.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la instancia tiene SSM Agent encendido → puede escuchar órdenes (muchas AMIs de AWS ya lo traen).\n2. Si tiene permisos (instance profile con AmazonSSMManagedInstanceCore, o Default Host Management) → puede identificarse.\n3. Si tiene salida HTTPS (puerto 443) hacia Systems Manager o endpoints de VPC → se registra.\n4. Si las tres cosas están → aparece como nodo administrado en la lista.\n✅ En corto: agente, permiso y camino de red; no hace falta abrir puertos de entrada.",
+      "clave_examen": "Si el enunciado dice \"la instancia no aparece en Systems Manager\" → agente, rol y red.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/fleet-manager-troubleshooting-managed-nodes.html"
+    },
+    {
+      "id": "systems-manager-t2",
+      "titulo": "Diagnosticar un nodo que no aparece",
+      "analogia": "🏠 Imagínalo: un carro no contesta la radio. Revisas el aparato, la credencial y la señal, en ese orden.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el agente está detenido o es muy viejo → lo inicias o actualizas.\n2. Si falta el permiso → adjuntas el rol con AmazonSSMManagedInstanceCore.\n3. Si la subred es privada sin NAT → creas endpoints de interfaz para ssm y ssmmessages (y ec2messages).\n4. Si usas Default Host Management (permiso automático para toda la cuenta) → exige IMDSv2 y SSM Agent 3.2.582.0 o posterior.\n✅ En corto: el security group del endpoint debe aceptar el 443 desde la subred.",
+      "clave_examen": "Si el enunciado dice \"subred privada sin NAT ni internet\" → endpoints de VPC de Systems Manager.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/setup-create-vpc.html"
+    },
+    {
+      "id": "systems-manager-t3",
+      "titulo": "Run Command y documentos",
+      "analogia": "🏠 Imagínalo: envías por radio una hoja de instrucciones a todos los carros con la misma etiqueta y queda anotado quién la envió.",
+      "concepto": "⚙️ Paso a paso:\n1. Si eliges un documento SSM (hoja de instrucciones, como AWS-RunShellScript) → defines qué se ejecuta.\n2. Si apuntas por etiqueta → alcanza también a los carros nuevos que la tengan al ejecutar.\n3. Si quieres toda la salida → la envías a S3 o CloudWatch Logs; en la consola solo se ven 24,000 caracteres.\n4. Si compartes tu documento con otras cuentas → usas AWS RAM (Resource Access Manager).\n✅ En corto: una orden, muchos servidores, sin SSH y con registro.",
+      "clave_examen": "Si el enunciado dice \"ejecutar un script en muchas instancias sin SSH\" → Run Command.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/sysman-rc-setting-up-cwlogs.html"
+    },
+    {
+      "id": "systems-manager-t4",
+      "titulo": "Control de velocidad: concurrencia y errores",
+      "analogia": "🏠 Imagínalo: el taller decide cuántos carros entran a la vez y con cuántas fallas detiene la campaña.",
+      "concepto": "⚙️ Paso a paso:\n1. Si pones max-concurrency (cuántos a la vez, número o porcentaje) → limitas el impacto; por defecto son 50.\n2. Si pones max-errors (cuántas fallas se toleran) → al pasarlas deja de enviar; por defecto es 0.\n3. Si quieres probar primero → apuntas a un grupo pequeño con una etiqueta de prueba.\n✅ En corto: concurrencia controla el ritmo y errores controlan el freno.",
+      "clave_examen": "Si el enunciado dice \"sin actualizar más del 10 % a la vez\" → max-concurrency.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/send-commands-multiple.html"
+    },
+    {
+      "id": "systems-manager-t5",
+      "titulo": "Automation: runbooks de varios pasos",
+      "analogia": "🏠 Imagínalo: un manual de reparación que el taller sigue solo, paso a paso. Puede ser del fabricante o uno escrito por ti.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la tarea tiene varios pasos con llamadas a la API → usas un runbook de Automation.\n2. Si ya existe un runbook de AWS (por ejemplo, para reiniciar o crear una AMI) → lo usas tal cual.\n3. Si tiene que actuar con permisos propios → le das un rol de servicio y quien lo inicia necesita iam:PassRole.\n4. Si un paso es delicado → agregas aws:approve para que una persona apruebe antes de seguir.\n✅ En corto: el runbook se ejecuta; el \"protocolo de urgencias\" del hospital es la hoja de qué hacer.",
+      "clave_examen": "Si el enunciado dice \"varios pasos\", \"aprobación manual\" o \"remediar solo\" → Automation.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-approve.html"
+    },
+    {
+      "id": "systems-manager-t6",
+      "titulo": "Quién dispara un runbook",
+      "analogia": "🏠 Imagínalo: el manual lo puede iniciar una persona, una sirena, un clasificador de cartas o el turno de noche.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un evento ocurre (cambio de estado, hallazgo) → una regla de EventBridge inicia el runbook.\n2. Si AWS Config marca un recurso que no cumple → una remediación ejecuta un runbook de Automation.\n3. Si debe correr en un horario autorizado → lo registras como tarea de una maintenance window.\n4. Si debe aplicarse de forma periódica → lo asocias con State Manager.\n✅ En corto: el mismo manual sirve para lo manual, lo automático y lo programado.",
+      "clave_examen": "Si el enunciado dice \"sin intervención humana\" → evento o regla que inicia el runbook.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/scheduling-automations-state-manager-associations.html"
+    },
+    {
+      "id": "systems-manager-t7",
+      "titulo": "Automation en varias cuentas y Regiones",
+      "analogia": "🏠 Imagínalo: la misma campaña de revisión se lanza desde la oficina central en todas las sucursales, cada una con su permiso.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ejecutas desde la cuenta central → allí creas el rol AWS-SystemsManager-AutomationAdministrationRole.\n2. Si cada cuenta destino debe obedecer → allí creas AWS-SystemsManager-AutomationExecutionRole, con CloudFormation StackSets.\n3. Si eliges cuentas u OU y Regiones → el mismo runbook corre en todas.\n✅ En corto: un rol que ordena en el centro y un rol que ejecuta en cada sucursal.",
+      "clave_examen": "Si el enunciado dice \"desde una cuenta central a muchas\" → roles de administración y ejecución de Automation.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-multiple-accounts-regions.html"
+    },
+    {
+      "id": "systems-manager-t8",
+      "titulo": "State Manager y Maintenance Windows",
+      "analogia": "🏠 Imagínalo: un mantenedor revisa que cada carro siga como debe. El turno de noche solo mete los carros en su horario.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres que una configuración se mantenga y se reaplique → State Manager con una asociación por etiquetas.\n2. Si llega una instancia nueva con esa etiqueta → la asociación también se le aplica.\n3. Si las tareas solo pueden correr en cierto horario → Maintenance Window con duración y corte de inicio.\n4. Si la ventana tiene varias tareas → pueden ser Run Command, Automation, Lambda o Step Functions.\n✅ En corto: State Manager mantiene un estado; la ventana limita cuándo se actúa.",
+      "clave_examen": "Si el enunciado dice \"mantener la configuración\" → State Manager; si dice \"solo de 2 a 4 a.m.\" → maintenance window.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/maintenance-windows.html"
+    },
+    {
+      "id": "systems-manager-t9",
+      "titulo": "Inventory y Compliance",
+      "analogia": "🏠 Imagínalo: cada carro tiene su hoja de inventario y un sello que dice si está al día con sus revisiones.",
+      "concepto": "⚙️ Paso a paso:\n1. Si activas Inventory → recoge nombres y versiones de programas y datos de cada nodo (no lee tus archivos).\n2. Si juntas los datos en S3 (resource data sync) → puedes consultarlos con Athena en varias cuentas.\n3. Si abres Compliance → ves qué nodos cumplen parches y asociaciones.\n4. Si hay incumplimiento → lo corriges con Run Command, State Manager o EventBridge.\n✅ En corto: Inventory dice qué tiene cada nodo; Compliance dice quién está atrasado.",
+      "clave_examen": "Si el enunciado dice \"qué instancias tienen cierta versión de un programa\" → Inventory.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-inventory.html"
+    },
+    {
+      "id": "systems-manager-t10",
+      "titulo": "Distributor y Fleet Manager",
+      "analogia": "🏠 Imagínalo: una bodega de repuestos instala el mismo paquete en muchos carros. Un tablero permite revisar cada uno desde el taller.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres instalar el agente de CloudWatch en muchas instancias → Distributor tiene el paquete AmazonCloudWatchAgent.\n2. Si lo instalas una sola vez → usa Run Command con AWS-ConfigureAWSPackage.\n3. Si quieres que siga al día y llegue a los nuevos → usa State Manager con ese paquete.\n4. Si necesitas ver procesos, archivos o usuarios sin conectarte por SSH → usas Fleet Manager.\n✅ En corto: Distributor instala; Fleet Manager permite mirar y operar.",
+      "clave_examen": "Si el enunciado dice \"instalar el agente en toda la flota y en instancias nuevas\" → Distributor con State Manager.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/distributor-working-with-packages-deploy.html"
+    },
+    {
+      "id": "systems-manager-t11",
+      "titulo": "Servidores propios: activación híbrida",
+      "analogia": "🏠 Imagínalo: un carro que no es de la agencia se inscribe en el taller con un código y queda en la misma lista.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas una activación híbrida → eliges un rol de IAM, un límite de servidores y una fecha de vencimiento (máximo 30 días).\n2. Si instalas SSM Agent con el Activation Code y el ID → el servidor se registra.\n3. Si aparece en la lista → su identificador empieza con \"mi-\".\n4. Si necesitas inscribir más después del vencimiento → creas otra activación.\n✅ En corto: código, rol y agente convierten tu servidor en un nodo administrado.",
+      "clave_examen": "Si el enunciado dice \"administrar servidores on-premises con Systems Manager\" → activación híbrida.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/hybrid-activation-managed-nodes.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "systems-manager-p1",
+      "despues_de": "systems-manager-t2",
+      "pregunta_libre": "Una instancia en subred privada sin NAT no aparece en Systems Manager. ¿Qué tres cosas revisas en el carro?",
+      "respuesta": "El aparato, el permiso y la señal: SSM Agent encendido, rol con AmazonSSMManagedInstanceCore y endpoints de VPC de Systems Manager.",
+      "nucleo": "Agente, rol y endpoints de red"
+    },
+    {
+      "id": "systems-manager-p2",
+      "despues_de": "systems-manager-t4",
+      "pregunta_libre": "Vas a enviar un comando a 300 servidores y quieres frenar si algo falla. ¿Qué dos ajustes usas?",
+      "respuesta": "Cuántos carros entran a la vez y con cuántas fallas se detiene la campaña: max-concurrency y max-errors.",
+      "nucleo": "max-concurrency y max-errors"
+    },
+    {
+      "id": "systems-manager-p3",
+      "despues_de": "systems-manager-t5",
+      "pregunta_libre": "¿Cuándo eliges un runbook de Automation en lugar de Run Command?",
+      "respuesta": "Run Command es una orden que se ejecuta dentro del carro. Automation es un manual de varios pasos que también llama a servicios de AWS y puede pedir firma.",
+      "nucleo": "Varios pasos, API de AWS y aprobaciones"
+    },
+    {
+      "id": "systems-manager-p4",
+      "despues_de": "systems-manager-t10",
+      "pregunta_libre": "Quieres que toda instancia nueva de producción tenga el agente de CloudWatch. ¿Cómo lo armas?",
+      "respuesta": "La bodega de repuestos (Distributor) entrega el paquete y el mantenedor (State Manager) lo aplica a las instancias con la etiqueta de producción, incluidas las nuevas.",
+      "nucleo": "Distributor más asociación de State Manager por etiqueta"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Run Command",
+      "b": "Automation",
+      "a_es": "La orden suelta que llega por radio y se cumple dentro del carro",
+      "b_es": "El manual de varios pasos que el taller sigue solo",
+      "como_distinguir": "Si pide ejecutar un script en servidores → Run Command; si pide varios pasos, llamadas a AWS o aprobación → Automation."
+    },
+    {
+      "a": "State Manager",
+      "b": "Maintenance Windows",
+      "a_es": "El mantenedor que deja y vuelve a dejar el carro como definiste",
+      "b_es": "El turno de noche que solo permite trabajar en su horario",
+      "como_distinguir": "Si pide conservar una configuración → State Manager; si pide hacer tareas en una franja horaria → Maintenance Windows."
+    },
+    {
+      "a": "Distributor",
+      "b": "Inventory",
+      "a_es": "La bodega de repuestos que instala paquetes",
+      "b_es": "La hoja que anota qué lleva cada carro",
+      "como_distinguir": "Si pide instalar software → Distributor; si pide saber qué software hay → Inventory."
+    },
+    {
+      "a": "Runbook de Automation",
+      "b": "Protocolo de urgencias",
+      "a_es": "El manual que una máquina ejecuta",
+      "b_es": "La hoja que la gente lee para saber qué hacer",
+      "como_distinguir": "Si pide que se ejecuten pasos solos → runbook de Automation; si pide describir qué hace el equipo ante un caso → protocolo."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "systems-manager-m1",
+      "dominio": "SOA-1",
+      "seleccion": 1,
+      "enunciado": "An EC2 instance runs in a private subnet with no NAT gateway and no internet gateway route. SSM Agent is running and the instance profile includes AmazonSSMManagedInstanceCore, but the instance does not appear as a managed node. What should the engineer do?",
+      "enunciado_es": "Una instancia EC2 corre en una subred privada sin NAT gateway ni ruta a un internet gateway. SSM Agent está encendido y el instance profile incluye AmazonSSMManagedInstanceCore, pero la instancia no aparece como nodo administrado. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Create interface VPC endpoints for Systems Manager and ssmmessages that allow TCP 443",
+        "B": "Open inbound TCP port 22 on the instance security group from the Systems Manager prefix",
+        "C": "Attach the AmazonEC2FullAccess managed policy to the instance role",
+        "D": "Turn on detailed monitoring so that the instance reports its status"
+      },
+      "opciones_es": {
+        "A": "Crear endpoints de interfaz de VPC para Systems Manager y ssmmessages que acepten TCP 443",
+        "B": "Abrir el puerto 22 de entrada en el security group para el prefijo de Systems Manager",
+        "C": "Adjuntar la política AmazonEC2FullAccess al rol de la instancia",
+        "D": "Activar el monitoreo detallado para que la instancia reporte su estado"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "private subnet with no NAT gateway",
+      "explicacion": "🏠 Imagínalo: la radio del carro está encendida y autorizada, pero no hay señal hacia el taller.\n⚙️ Paso a paso:\n1. Si no hay NAT ni internet → el agente no puede llegar a Systems Manager.\n2. Si creas endpoints de interfaz (puertas privadas) de ssm y ssmmessages → el agente llega por la red interna.\n3. Si el security group del endpoint permite 443 desde la subred → la conexión se completa.\n4. Resultado → la instancia aparece como nodo administrado.\n✅ Por eso gana: A da la señal que falta sin abrir la instancia a internet.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → abrirías una puerta de entrada → no cumple porque el agente sale hacia el servicio; no recibe conexiones SSH.",
+        "C": "Si eliges esto → darías muchos permisos sobre EC2 → no cumple porque el problema es la red y esa política no la resuelve.",
+        "D": "Si eliges esto → tendrías medidas cada minuto → no cumple porque el monitoreo no registra la instancia en Systems Manager."
+      },
+      "regla": "Agente y rol correctos pero subred sin salida → endpoints de VPC de Systems Manager.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/setup-create-vpc.html"
+    },
+    {
+      "id": "systems-manager-m2",
+      "dominio": "SOA-1",
+      "seleccion": 1,
+      "enunciado": "Junior operators must run a procedure that creates an AMI of a database instance, waits for a senior engineer to approve, and then stops the instance. The juniors must not get direct Amazon EC2 permissions. The procedure must be repeatable and audited. What should the company use?",
+      "enunciado_es": "Operadores principiantes deben ejecutar un procedimiento que crea una AMI de una instancia de base de datos, espera la aprobación de un ingeniero senior y luego detiene la instancia. No deben recibir permisos directos de Amazon EC2. El procedimiento debe poder repetirse y auditarse. ¿Qué debe usar la empresa?",
+      "opciones": {
+        "A": "A Run Command shell script that calls the EC2 API from inside the instance",
+        "B": "A State Manager association that runs every hour and stops the instance",
+        "C": "An Automation runbook with a service role and an aws:approve step",
+        "D": "A shared EC2 console bookmark and a written checklist for each junior operator"
+      },
+      "opciones_es": {
+        "A": "Un script de Run Command que llama a la API de EC2 desde dentro de la instancia",
+        "B": "Una asociación de State Manager que corre cada hora y detiene la instancia",
+        "C": "Un runbook de Automation con un rol de servicio y un paso aws:approve",
+        "D": "Un enlace compartido a la consola de EC2 y una lista escrita para cada operador"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "approval, no direct EC2 permissions, repeatable",
+      "explicacion": "🏠 Imagínalo: un manual de reparación que el taller sigue solo, se detiene para la firma del jefe y usa la credencial del taller.\n⚙️ Paso a paso:\n1. Si el runbook usa un rol de servicio → actúa sobre EC2 sin dar esos permisos al operador.\n2. Si el operador solo puede iniciarlo (y pasar ese rol) → no toca EC2 directamente.\n3. Si incluye aws:approve → se pausa hasta que el ingeniero senior apruebe.\n4. Resultado → cada ejecución queda registrada y es igual a la anterior.\n✅ Por eso gana: C reúne pasos, aprobación y permisos separados.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → ejecutarías comandos dentro de la instancia → no cumple porque no tiene paso de aprobación y detendría su propio agente.",
+        "B": "Si eliges esto → detendrías la instancia sin que nadie pida nada → no cumple porque no crea la AMI ni espera aprobación.",
+        "D": "Si eliges esto → cada persona haría los pasos a mano → no cumple porque necesitarían permisos de EC2 y no es automático."
+      },
+      "regla": "Procedimiento de varios pasos con aprobación y rol propio → runbook de Automation con aws:approve.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-approve.html"
+    },
+    {
+      "id": "systems-manager-m3",
+      "dominio": "SOA-1",
+      "seleccion": 2,
+      "enunciado": "A company needs the Amazon CloudWatch agent on all instances tagged Environment=prod, including instances launched in the future. The agent must be installed and kept current with little manual work. Which TWO actions should the company take? (Select TWO.)",
+      "enunciado_es": "Una empresa necesita el agente de CloudWatch en todas las instancias con la etiqueta Environment=prod, incluidas las que se lancen en el futuro. El agente debe instalarse y mantenerse al día con poco trabajo manual. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Install it once with Run Command and repeat the command after each new launch",
+        "B": "Use the AmazonCloudWatchAgent package from Distributor to install the agent",
+        "C": "Create a State Manager association that targets the Environment=prod tag",
+        "D": "Turn on detailed monitoring for every instance that carries the tag",
+        "E": "Create an Inventory collection for applications on the tagged instances"
+      },
+      "opciones_es": {
+        "A": "Instalarlo una vez con Run Command y repetir el comando tras cada lanzamiento",
+        "B": "Usar el paquete AmazonCloudWatchAgent de Distributor para instalar el agente",
+        "C": "Crear una asociación de State Manager que apunte a la etiqueta Environment=prod",
+        "D": "Activar el monitoreo detallado en cada instancia que tenga la etiqueta",
+        "E": "Crear una recolección de Inventory de aplicaciones en las instancias etiquetadas"
+      },
+      "correctas": ["B", "C"],
+      "palabra_decisiva": "including instances launched in the future",
+      "explicacion": "🏠 Imagínalo: la bodega de repuestos entrega el paquete y el mantenedor lo pone en cada carro nuevo con esa etiqueta.\n⚙️ Paso a paso:\n1. Si usas el paquete AmazonCloudWatchAgent de Distributor → AWS mantiene disponibles sus versiones.\n2. Si la asociación de State Manager apunta a la etiqueta → se aplica a las actuales y a las nuevas.\n3. Si la asociación corre en un horario → vuelve a instalar o actualizar cuando haga falta.\n4. Resultado → toda la producción tiene el agente sin repetir pasos.\n✅ Por eso gana: B y C entregan el paquete y lo mantienen en los nodos futuros.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → funcionaría el primer día → no cumple porque las instancias nuevas dependen de que alguien lo repita.",
+        "D": "Si eliges esto → tendrías métricas de EC2 cada minuto → no cumple porque el monitoreo detallado no instala ningún agente.",
+        "E": "Si eliges esto → sabrías qué programas hay → no cumple porque Inventory solo anota; no instala."
+      },
+      "regla": "Paquete en toda la flota y en nodos futuros → Distributor con asociación de State Manager por etiqueta.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/distributor-working-with-packages-deploy.html"
+    },
+    {
+      "id": "systems-manager-m4",
+      "dominio": "SOA-3",
+      "seleccion": 1,
+      "enunciado": "An operations team must run the same Automation runbook from a central account against instances in 30 accounts and two Regions of an AWS organization. What IAM setup is required?",
+      "enunciado_es": "Un equipo de operaciones debe ejecutar el mismo runbook de Automation desde una cuenta central sobre instancias de 30 cuentas y dos Regiones de una organización de AWS. ¿Qué configuración de IAM se necesita?",
+      "opciones": {
+        "A": "Give the central account's operators an IAM user with keys in each of the 30 accounts",
+        "B": "An administration role in the central account and an execution role in each target account",
+        "C": "Share the runbook with all accounts so that no IAM roles are needed in them",
+        "D": "A service control policy that grants Automation permissions to all member accounts"
+      },
+      "opciones_es": {
+        "A": "Dar a los operadores de la cuenta central un usuario IAM con claves en cada una de las 30 cuentas",
+        "B": "Un rol de administración en la cuenta central y un rol de ejecución en cada cuenta destino",
+        "C": "Compartir el runbook con todas las cuentas para que no hagan falta roles en ellas",
+        "D": "Una service control policy que otorgue permisos de Automation a las cuentas miembro"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "from a central account against 30 accounts",
+      "explicacion": "🏠 Imagínalo: la oficina central lanza la campaña y cada sucursal presta un permiso para que el taller trabaje allí.\n⚙️ Paso a paso:\n1. Si la cuenta central tiene AWS-SystemsManager-AutomationAdministrationRole → puede ordenar la ejecución.\n2. Si cada cuenta tiene AWS-SystemsManager-AutomationExecutionRole (se crea con StackSets) → permite actuar en ella.\n3. Si eliges cuentas u OU y las dos Regiones → el mismo runbook corre en todas.\n4. Resultado → una sola ejecución cubre las 30 cuentas.\n✅ Por eso gana: B da el permiso del lado que ordena y del lado que ejecuta.",
+      "distractores": {
+        "A": "Si eliges esto → repartirías claves permanentes en 30 cuentas → no cumple porque Automation usa roles, y las claves son un riesgo.",
+        "C": "⚠️ Trampa: Si eliges esto → las cuentas verían el documento → no cumple porque compartirlo no otorga permiso para actuar en sus recursos.",
+        "D": "Si eliges esto → pondrías un techo de permisos → no cumple porque una SCP nunca concede permisos; solo los limita."
+      },
+      "regla": "Runbook desde una cuenta central → rol de administración en el centro y rol de ejecución en cada destino.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-multiple-accounts-regions.html"
+    },
+    {
+      "id": "systems-manager-m5",
+      "dominio": "SOA-3",
+      "seleccion": 1,
+      "enunciado": "Developers sometimes change an agent configuration file by hand on EC2 instances. Operations wants the approved file to be reapplied to all instances with the tag Role=web on a schedule, including new ones, with a compliance view. Which solution fits?",
+      "enunciado_es": "A veces los desarrolladores cambian a mano un archivo de configuración de un agente en instancias EC2. Operaciones quiere que el archivo aprobado se vuelva a aplicar de forma programada a todas las instancias con la etiqueta Role=web, incluidas las nuevas, y ver su cumplimiento. ¿Qué solución encaja?",
+      "opciones": {
+        "A": "Run the command once with Run Command and keep its command history for reference",
+        "B": "Schedule an Automation runbook in a maintenance window that runs only once per year",
+        "C": "Add the file to the launch template user data so that new instances receive it",
+        "D": "Create a State Manager association that applies the file on a recurring schedule"
+      },
+      "opciones_es": {
+        "A": "Ejecutar el comando una vez con Run Command y guardar su historial como referencia",
+        "B": "Programar un runbook en una maintenance window que corre solo una vez al año",
+        "C": "Agregar el archivo al user data de la launch template para que lo reciban las nuevas",
+        "D": "Crear una asociación de State Manager que aplique el archivo en un horario recurrente"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "reapplied on a schedule, including new ones",
+      "explicacion": "🏠 Imagínalo: el mantenedor pasa cada cierto tiempo y deja todos los carros web como los definiste.\n⚙️ Paso a paso:\n1. Si creas una asociación con el documento que coloca el archivo y apuntas a Role=web → cubre actuales y nuevas.\n2. Si la asociación corre en un horario → corrige los cambios hechos a mano.\n3. Si falla en alguna → Compliance lo muestra.\n4. Resultado → la configuración aprobada se mantiene y se puede auditar.\n✅ Por eso gana: D reaplica sola y reporta el cumplimiento.",
+      "distractores": {
+        "A": "Si eliges esto → arreglarías el archivo una sola vez → no cumple porque los cambios posteriores se quedan y las nuevas no lo reciben.",
+        "B": "Si eliges esto → actuarías una vez al año → no cumple porque los cambios durarían meses sin corregirse.",
+        "C": "⚠️ Trampa: Si eliges esto → las nuevas arrancarían con el archivo → no cumple porque el user data no corrige cambios hechos después."
+      },
+      "regla": "Mantener una configuración y corregir desvíos → asociación programada de State Manager.",
+      "fuente": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-state.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "lambda",
+    "pregunta": "A veces el arreglo no está dentro del carro, sino fuera. ¿Qué taxi puede salir solo cuando suena una sirena?"
+  },
+  "reglas": [
+    "Nodo que no aparece → SSM Agent, permiso y red (endpoints si no hay salida).",
+    "Script en muchos servidores sin SSH → Run Command; varios pasos o aprobación → Automation.",
+    "Frenar un despliegue de comandos → max-concurrency y max-errors.",
+    "Mantener una configuración → State Manager; actuar solo en una franja → maintenance window.",
+    "Instalar en toda la flota → Distributor; saber qué hay instalado → Inventory.",
+    "Muchas cuentas → rol de administración en el centro y rol de ejecución en cada destino.",
+    "Servidor propio → activación híbrida con código, rol y agente."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/fleet-manager-troubleshooting-managed-nodes.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/setup-create-vpc.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/fleet-manager-default-host-management-configuration.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/send-commands-multiple.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/sysman-rc-setting-up-cwlogs.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/documents-ssm-sharing.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-action-approve.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/automation-setup-iam.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/running-automations-multiple-accounts-regions.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-state.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/maintenance-windows.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-inventory.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-compliance.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/distributor-working-with-packages-deploy.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/hybrid-activation-managed-nodes.html",
+    "https://docs.aws.amazon.com/systems-manager/latest/userguide/scheduling-automations-state-manager-associations.html"
+  ]
+}
