@@ -1,0 +1,384 @@
+{
+  "modulo": "mensajeria",
+  "examen": "DEA",
+  "orden": 8,
+  "titulo": "Disparar, programar y avisar en un pipeline: EventBridge, SNS y SQS",
+  "imagen": "Oficina de correos",
+  "dominios": [
+    "DEA-1",
+    "DEA-3"
+  ],
+  "objetivo": "Que cada paso del pipeline arranque cuando debe (porque llegó un archivo o porque dio la hora), que avise cuando falla y que no pierda ni repita trabajo sin control.",
+  "tareas_guia": [
+    "Task 1.1 Programar horarios y disparadores por evento (S3 Event Notifications, EventBridge) y manejar fan-out",
+    "Task 1.3 Avisar con Amazon SNS y Amazon SQS",
+    "Task 3.1 Administrar eventos y programadores",
+    "Task 3.3 Usar avisos durante el monitoreo"
+  ],
+  "calentamiento": [
+    {
+      "id": "mensajeria-c1",
+      "pregunta": "Llega una caja a la bodega y alguien debe enterarse enseguida. ¿Qué es lo más eficiente?",
+      "opciones": {
+        "A": "Que la bodega mande un aviso al llegar la caja",
+        "B": "Preguntar cada minuto si llegó algo",
+        "C": "Esperar al informe mensual"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: quien recibe la caja avisa en ese momento y nadie anda preguntando.\n✅ Respuesta: son los eventos de S3 (notificaciones o EventBridge)."
+    },
+    {
+      "id": "mensajeria-c2",
+      "pregunta": "El informe debe salir todos los días a las dos, hora local. ¿Qué usas?",
+      "opciones": {
+        "A": "Una carta que alguien manda cuando se acuerda",
+        "B": "Una carta programada para salir a una hora",
+        "C": "Un cajón de no entregadas"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: la carta programada sale sola a su hora.\n✅ Respuesta: es EventBridge Scheduler."
+    },
+    {
+      "id": "mensajeria-c3",
+      "pregunta": "Tres oficinas necesitan copia del mismo aviso y cada una trabaja a su ritmo. ¿Qué montas?",
+      "opciones": {
+        "A": "Una sola carta que las tres se pelean",
+        "B": "Un teléfono que solo llama a una",
+        "C": "Una circular que deja copia en el apartado de cada oficina"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: cada oficina tiene su copia y la abre cuando puede.\n✅ Respuesta: es fan-out de SNS hacia colas SQS."
+    },
+    {
+      "id": "mensajeria-c4",
+      "pregunta": "Una carta rompe el proceso cada vez que alguien la abre. ¿Dónde la pones tras varios intentos?",
+      "opciones": {
+        "A": "En un cajón de cartas no entregadas",
+        "B": "De vuelta en el apartado para siempre",
+        "C": "En la basura sin mirar"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: el cajón la aparta para revisarla y la fila sigue avanzando.\n✅ Respuesta: es una DLQ (dead-letter queue)."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "mensajeria-t1",
+      "titulo": "Repaso: apartado, circular, clasificador y carta programada",
+      "analogia": "🏠 Imagínalo: en la oficina de correos cada pieza sirve para una cosa distinta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un trabajo debe esperar hasta que alguien pueda hacerlo → SQS (el apartado).\n2. Si el mismo aviso va a muchos → SNS (la circular).\n3. Si hay que decidir a dónde va según su contenido → EventBridge (el clasificador con reglas).\n4. Si algo debe salir a una hora → EventBridge Scheduler (la carta programada).\n✅ En corto: esperar, repartir, decidir o programar.",
+      "clave_examen": "Si el enunciado dice \"desacoplar y amortiguar\" → SQS; si dice \"a una hora\" → Scheduler.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html"
+    },
+    {
+      "id": "mensajeria-t2",
+      "titulo": "El archivo que llega: notificaciones de S3 o EventBridge",
+      "analogia": "🏠 Imagínalo: cuando entra una caja, la bodega puede tocar un timbre directo o mandar una carta al clasificador.",
+      "concepto": "⚙️ Paso a paso:\n1. Si basta con avisar a SNS, una cola SQS estándar o Lambda → S3 Event Notifications.\n2. Si el destino es otro (por ejemplo Step Functions) o quieres reglas más ricas → activas EventBridge en el bucket.\n3. Si necesitas una cola FIFO (en orden) como destino → las notificaciones de S3 no la admiten; pasa por EventBridge.\n4. Si usas un aviso de S3 → llega al menos una vez: a veces puede repetirse.\n✅ En corto: timbre directo para lo simple, clasificador para lo demás.",
+      "clave_examen": "Si el enunciado dice \"iniciar un flujo de Step Functions al subir un archivo\" → EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventBridge.html"
+    },
+    {
+      "id": "mensajeria-t3",
+      "titulo": "Filtrar: solo los archivos que importan",
+      "analogia": "🏠 Imagínalo: el clasificador mira el nombre de la caja y deja pasar solo las que cumplen.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas notificaciones de S3 → filtras por prefijo (carpeta) y sufijo (extensión).\n2. Si dos notificaciones del mismo evento se superponen → S3 no las permite; reparte con SNS o EventBridge.\n3. Si usas EventBridge → el patrón puede mirar prefijo, sufijo, números y varios campos.\n4. Si la regla no coincide → no pasa nada: el destino no se invoca.\n✅ En corto: filtrar en la regla ahorra invocaciones y código.",
+      "clave_examen": "Si el enunciado dice \"solo archivos .csv de la carpeta raw/\" → filtro de prefijo y sufijo en el evento.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-how-to-filtering.html"
+    },
+    {
+      "id": "mensajeria-t4",
+      "titulo": "Horarios: EventBridge Scheduler",
+      "analogia": "🏠 Imagínalo: la carta programada sale a su hora, con zona horaria y sin que tengas un carro siempre encendido.",
+      "concepto": "⚙️ Paso a paso:\n1. Si necesitas una hora fija → horario cron con la zona horaria que elijas.\n2. Si es cada cierto intervalo → horario rate; si es una sola vez → horario único.\n3. Si quieres iniciar un job de Glue o un crawler → usas un destino universal que llama a la API del servicio.\n4. Si hay muchas cartas a la misma hora → una ventana flexible las reparte.\n✅ En corto: Scheduler es el reloj sin servidores; Airflow (MWAA) también programa si ya tienes flujos en Python.",
+      "clave_examen": "Si el enunciado dice \"a una hora local exacta, sin servidores\" → EventBridge Scheduler.",
+      "fuente": "https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html"
+    },
+    {
+      "id": "mensajeria-t5",
+      "titulo": "Avisar cuando un trabajo falla",
+      "analogia": "🏠 Imagínalo: cuando una cuadrilla abandona el turno, el clasificador reconoce el aviso y manda la circular.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un job de Glue termina SUCCEEDED, FAILED, TIMEOUT o STOPPED → Glue envía \"Glue Job State Change\".\n2. Si un crawler empieza, termina o falla → envía \"Glue Crawler State Change\".\n3. Si creas una regla en EventBridge para esos estados → su destino puede ser un tema de SNS.\n4. Si la regla no filtra por nombre de job → cubre también los jobs que crees mañana.\n✅ En corto: evento del servicio, regla y circular: sin tocar el código del job.",
+      "clave_examen": "Si el enunciado dice \"avisar cuando falle un job sin cambiar el script\" → EventBridge más SNS.",
+      "fuente": "https://docs.aws.amazon.com/glue/latest/dg/automating-awsglue-with-cloudwatch-events.html"
+    },
+    {
+      "id": "mensajeria-t6",
+      "titulo": "Fan-out: un archivo, varios equipos",
+      "analogia": "🏠 Imagínalo: la circular deja una copia en el apartado de cada equipo; cada uno la abre cuando puede.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tres procesos necesitan el mismo evento → publicas en un tema de SNS o usas varias metas en EventBridge.\n2. Si cada equipo debe poder caerse sin perder nada → una cola SQS por equipo suscrita al tema.\n3. Si todos leyeran una sola cola → cada mensaje lo tomaría solo uno.\n4. Si a un equipo solo le importan ciertos avisos → filter policy en su suscripción.\n✅ En corto: una copia por equipo, cada uno a su ritmo.",
+      "clave_examen": "Si el enunciado dice \"varias aplicaciones procesan el mismo archivo\" → SNS con varias colas SQS.",
+      "fuente": "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html"
+    },
+    {
+      "id": "mensajeria-t7",
+      "titulo": "La cola como amortiguador hacia la base de datos",
+      "analogia": "🏠 Imagínalo: cuando llegan muchas cartas a la vez, el apartado las guarda y los empleados las toman a un ritmo seguro.",
+      "concepto": "⚙️ Paso a paso:\n1. Si llega una avalancha de archivos → S3 envía a SQS y Lambda lee de la cola.\n2. Si la base de destino aguanta poco → limitas la concurrencia máxima del event source mapping.\n3. Si el mensaje puede reaparecer mientras se procesa → sube el visibility timeout a seis veces el timeout de Lambda.\n4. Si la función necesita más tiempo que el visibility timeout → Lambda da error al configurar el mapeo.\n✅ En corto: la cola absorbe el pico y protege lo que viene detrás.",
+      "clave_examen": "Si el enunciado dice \"picos que saturan la base de datos\" → SQS y concurrencia máxima.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html"
+    },
+    {
+      "id": "mensajeria-t8",
+      "titulo": "Reintentos, DLQ y lo que se pierde",
+      "analogia": "🏠 Imagínalo: una carta mala no debe taponar la fila: tras varios intentos va al cajón de no entregadas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un mensaje falla N veces → la redrive policy (maxReceiveCount) lo mueve a la DLQ.\n2. Si EventBridge no logra entregar → reintenta hasta 24 horas y 185 veces.\n3. Si no quieres perder lo que sigue fallando → configuras una DLQ en el destino de la regla.\n4. Si ya arreglaste el problema → devuelves los mensajes de la DLQ con redrive.\n✅ En corto: reintentar con límite y apartar lo que no sirve.",
+      "clave_examen": "Si el enunciado dice \"mensajes que se reintentan sin fin\" → DLQ con maxReceiveCount.",
+      "fuente": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html"
+    },
+    {
+      "id": "mensajeria-t9",
+      "titulo": "Saber si la fila se atasca",
+      "analogia": "🏠 Imagínalo: un empleado mira cuántas cartas hay en el apartado y hace cuánto espera la más antigua.",
+      "concepto": "⚙️ Paso a paso:\n1. Si sube ApproximateAgeOfOldestMessage → los consumidores no alcanzan el ritmo de llegada.\n2. Si sube ApproximateNumberOfMessagesVisible → se acumulan mensajes esperando.\n3. Si quieres que alguien se entere → una alarma de CloudWatch publica en SNS.\n4. Si la DLQ recibe mensajes → alarma sobre su cantidad para revisarlos.\n✅ En corto: edad del mensaje más viejo es la señal de atraso.",
+      "clave_examen": "Si el enunciado dice \"la cola se atrasa y hay que avisar\" → alarma sobre la antigüedad del mensaje más antiguo.",
+      "fuente": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-available-cloudwatch-metrics.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "mensajeria-p1",
+      "despues_de": "mensajeria-t2",
+      "pregunta_libre": "Un archivo debe iniciar un flujo de Step Functions. ¿Por qué no basta con una notificación de S3?",
+      "respuesta": "El timbre directo solo sabe llamar a SNS, SQS o Lambda. Para otros destinos la bodega manda la carta al clasificador: EventBridge, con una regla.",
+      "nucleo": "S3 → EventBridge → Step Functions"
+    },
+    {
+      "id": "mensajeria-p2",
+      "despues_de": "mensajeria-t4",
+      "pregunta_libre": "El job debe correr a las 2:00 hora local todo el año. ¿Qué carta programada escribes?",
+      "respuesta": "Una de Scheduler con cron y la zona horaria elegida, que ajusta el horario de verano; un reloj en UTC habría que corregirlo a mano.",
+      "nucleo": "Scheduler con cron y zona horaria"
+    },
+    {
+      "id": "mensajeria-p3",
+      "despues_de": "mensajeria-t6",
+      "pregunta_libre": "Tres equipos leen la misma cola y cada uno se queja de que le faltan avisos. ¿Qué cambió mal?",
+      "respuesta": "Una cola reparte cartas: cada carta la toma un solo empleado. La circular SNS con una cola por equipo da copia a todos.",
+      "nucleo": "Una cola por equipo, suscritas a SNS"
+    },
+    {
+      "id": "mensajeria-p4",
+      "despues_de": "mensajeria-t8",
+      "pregunta_libre": "Un archivo corrupto hace fallar el lote una y otra vez. ¿Qué dejas configurado?",
+      "respuesta": "Un cajón de no entregadas: tras cierto número de intentos la carta se aparta y la fila sigue; después la revisas y la devuelves.",
+      "nucleo": "DLQ con maxReceiveCount"
+    }
+  ],
+  "pares": [
+    {
+      "a": "S3 Event Notifications",
+      "b": "S3 con EventBridge",
+      "a_es": "El timbre directo de la bodega",
+      "b_es": "La carta al clasificador de la oficina",
+      "como_distinguir": "Si el destino es SNS, SQS estándar o Lambda y el filtro es prefijo o sufijo → notificaciones; si pide otros destinos o reglas ricas → EventBridge."
+    },
+    {
+      "a": "SNS",
+      "b": "SQS",
+      "a_es": "La circular que copia a todos",
+      "b_es": "El apartado donde se espera",
+      "como_distinguir": "Si varios deben recibir copia → SNS; si un trabajo debe esperar y ser tomado una vez → SQS."
+    },
+    {
+      "a": "EventBridge Scheduler",
+      "b": "Regla de EventBridge",
+      "a_es": "La carta que sale a una hora",
+      "b_es": "El clasificador que reacciona a lo que llega",
+      "como_distinguir": "Si la causa es el reloj → Scheduler; si la causa es un evento → regla."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "mensajeria-m1",
+      "dominio": "DEA-1",
+      "seleccion": 1,
+      "enunciado": "A data team must start an AWS Step Functions workflow whenever a file arrives in an Amazon S3 bucket. Only object keys that end in .csv under the raw/ prefix may start it, and the team does not want to write code just to connect the services. Which solution meets these requirements?",
+      "enunciado_es": "Un equipo de datos debe iniciar un flujo de AWS Step Functions cuando llega un archivo a un bucket de S3. Solo deben iniciarlo las claves que terminen en .csv dentro del prefijo raw/ y el equipo no quiere escribir código solo para conectar los servicios. ¿Qué solución lo cumple?",
+      "opciones": {
+        "A": "Enable EventBridge notifications on the bucket and add a rule that targets the workflow",
+        "B": "Configure an S3 event notification that sends the object event straight to the state machine",
+        "C": "Schedule a Lambda function every minute to list the bucket and start the workflow for new keys",
+        "D": "Publish S3 events to an SNS topic and subscribe the state machine to the topic"
+      },
+      "opciones_es": {
+        "A": "Activar las notificaciones de EventBridge en el bucket y crear una regla con el flujo como destino",
+        "B": "Configurar una notificación de evento de S3 que envíe el evento directo a la máquina de estados",
+        "C": "Programar una función Lambda cada minuto que liste el bucket e inicie el flujo con las claves nuevas",
+        "D": "Publicar los eventos de S3 en un tema de SNS y suscribir la máquina de estados al tema"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "only .csv keys under raw/ start a Step Functions workflow",
+      "explicacion": "🏠 Imagínalo: la caja llega y la bodega manda una carta al clasificador, que llama a la obra.\n⚙️ Paso a paso:\n1. Si activas EventBridge en el bucket → cada archivo nuevo genera un evento.\n2. Si la regla filtra prefijo raw/ y sufijo .csv → solo pasan esas claves.\n3. Si la meta de la regla es la máquina de estados → arranca sin código.\n4. Resultado → flujo iniciado solo por los archivos correctos\n✅ Por eso gana: EventBridge filtra y llega a Step Functions sin código puente.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → intentarías un timbre directo → no cumple porque las notificaciones de S3 no tienen a Step Functions como destino.",
+        "C": "Si eliges esto → listarías cada minuto → no cumple porque es código propio, con demora y control de archivos ya vistos.",
+        "D": "Si eliges esto → usarías la circular → no cumple porque una máquina de estados no se suscribe a un tema de SNS."
+      },
+      "regla": "Archivo en S3 hacia Step Functions → EventBridge con regla de prefijo y sufijo.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventBridge.html"
+    },
+    {
+      "id": "mensajeria-m2",
+      "dominio": "DEA-1",
+      "seleccion": 1,
+      "enunciado": "A pipeline must start an AWS Glue job every day at 02:00 local time in a country that observes daylight saving time. The team wants the call retried automatically if it fails and does not want to run servers or write Lambda code. Which solution is the most operationally efficient?",
+      "enunciado_es": "Un pipeline debe iniciar un job de Glue cada día a las 02:00 hora local en un país con horario de verano. El equipo quiere reintentos automáticos si la llamada falla y no quiere operar servidores ni escribir código Lambda. ¿Cuál es la solución que menos operación requiere?",
+      "opciones": {
+        "A": "Run a cron job on an Amazon EC2 instance that calls the AWS CLI to start the job",
+        "B": "Create a rate-based EventBridge Scheduler schedule that runs every 24 hours",
+        "C": "Create a cron schedule in EventBridge Scheduler with the time zone and a StartJobRun universal target",
+        "D": "Create an AWS Glue scheduled trigger in UTC and edit its expression when the clocks change"
+      },
+      "opciones_es": {
+        "A": "Correr un cron en una instancia EC2 que llame a la AWS CLI para iniciar el job",
+        "B": "Crear un horario de Scheduler tipo rate que corra cada 24 horas",
+        "C": "Crear en Scheduler un cron con zona horaria y destino universal StartJobRun",
+        "D": "Crear un trigger programado de Glue en UTC y editar su expresión cuando cambie el reloj"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "02:00 local time with daylight saving changes, no servers or code",
+      "explicacion": "🏠 Imagínalo: una carta programada con la zona horaria escrita en el sobre.\n⚙️ Paso a paso:\n1. Si el cron lleva zona horaria → Scheduler respeta el horario de verano.\n2. Si la meta es el destino universal StartJobRun → llama a Glue sin código.\n3. Si la llamada falla → Scheduler reintenta según su política.\n4. Resultado → job a las 02:00 locales sin servidores\n✅ Por eso gana: combina zona horaria, reintentos y llamada directa al API.",
+      "distractores": {
+        "A": "Si eliges esto → funcionaría → no cumple porque hay que administrar la instancia y sus reintentos.",
+        "B": "Si eliges esto → correría cada 24 horas → no cumple porque un intervalo no se ancla a las 02:00 ni sigue el cambio de reloj.",
+        "D": "⚠️ Trampa: Si eliges esto → usarías el reloj de Glue → no cumple porque el horario es en UTC y obliga a editarlo a mano."
+      },
+      "regla": "Hora local exacta sin servidores → EventBridge Scheduler con zona horaria.",
+      "fuente": "https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-targets-universal.html"
+    },
+    {
+      "id": "mensajeria-m3",
+      "dominio": "DEA-3",
+      "seleccion": 1,
+      "enunciado": "An operations team must receive an email within minutes whenever any production AWS Glue job run ends as FAILED or TIMEOUT. The solution must not require changes to the job scripts and must automatically cover jobs that are created later. Which solution meets these requirements?",
+      "enunciado_es": "El equipo de operación debe recibir un correo en minutos cuando cualquier ejecución de un job de Glue de producción termine en FAILED o TIMEOUT. La solución no debe exigir cambios en los scripts y debe cubrir sola los jobs que se creen después. ¿Qué solución lo cumple?",
+      "opciones": {
+        "A": "Add code at the end of every job script to publish to an SNS topic",
+        "B": "Schedule a Lambda function each hour to list job runs and email failures",
+        "C": "Create a CloudWatch alarm on the output object count of each job",
+        "D": "Route Glue job state change events in EventBridge to an SNS topic"
+      },
+      "opciones_es": {
+        "A": "Agregar código al final de cada script para publicar en un tema de SNS",
+        "B": "Programar una Lambda cada hora que liste las ejecuciones y envíe los fallos por correo",
+        "C": "Crear una alarma de CloudWatch sobre la cantidad de objetos de salida de cada job",
+        "D": "Enviar los eventos de cambio de estado de Glue en EventBridge a un tema de SNS"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "any job FAILED or TIMEOUT, no job code changes, covers new jobs",
+      "explicacion": "🏠 Imagínalo: el turno que termina mal avisa solo, y la circular le llega al equipo.\n⚙️ Paso a paso:\n1. Si Glue publica \"Glue Job State Change\" → no hay que tocar ningún script.\n2. Si la regla filtra FAILED y TIMEOUT sin fijar nombre de job → cubre los futuros.\n3. Si el destino es SNS con correo → llega en minutos.\n4. Resultado → aviso rápido para todos los jobs, actuales y nuevos\n✅ Por eso gana: el evento ya existe y la regla vale para todos.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el aviso saldría del propio job → no cumple porque exige cambiar scripts y un job que se cae antes del final no avisa.",
+        "B": "Si eliges esto → revisarías cada hora → no cumple porque no llega en minutos y es código propio.",
+        "C": "Si eliges esto → vigilarías la salida → no cumple porque hay que crear una alarma por job y no distingue el estado."
+      },
+      "regla": "Aviso de fallo de Glue sin código → EventBridge (Job State Change) → SNS.",
+      "fuente": "https://docs.aws.amazon.com/glue/latest/dg/automating-awsglue-with-cloudwatch-events.html"
+    },
+    {
+      "id": "mensajeria-m4",
+      "dominio": "DEA-1",
+      "seleccion": 1,
+      "enunciado": "Each new object in a raw data bucket must be processed by three independent applications: cataloging, validation, and archiving. Each application must work at its own pace and must not lose events if it is unavailable for several hours. New applications may be added later. What should the data engineer build?",
+      "enunciado_es": "Cada objeto nuevo de un bucket de datos crudos debe procesarse por tres aplicaciones independientes: catalogación, validación y archivo. Cada una debe trabajar a su ritmo y no perder eventos si está caída varias horas. Luego pueden sumarse más aplicaciones. ¿Qué debe construir el ingeniero de datos?",
+      "opciones": {
+        "A": "Create three S3 event notifications for the same prefix, one for each Lambda function",
+        "B": "Publish the events to an SNS topic and subscribe one SQS queue per application",
+        "C": "Send the events to one SQS queue that all applications poll",
+        "D": "Invoke one Lambda function that calls the three applications in order"
+      },
+      "opciones_es": {
+        "A": "Crear tres notificaciones de evento de S3 para el mismo prefijo, una por cada función Lambda",
+        "B": "Publicar los eventos en un tema de SNS y suscribir una cola SQS por aplicación",
+        "C": "Enviar los eventos a una sola cola SQS que consultan todas",
+        "D": "Invocar una Lambda que llame a las tres aplicaciones en orden"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "each consumer at its own pace, no lost events if one is down",
+      "explicacion": "🏠 Imagínalo: la circular deja copia en el apartado de cada oficina, y cada una la abre cuando puede.\n⚙️ Paso a paso:\n1. Si el evento entra a SNS → se copia a cada cola suscrita.\n2. Si una aplicación cae → su cola guarda los mensajes hasta que vuelva.\n3. Si aparece otra aplicación → solo agregas otra cola.\n4. Resultado → tres consumidores aislados y ampliables\n✅ Por eso gana: copia para todos y memoria propia por consumidor.",
+      "distractores": {
+        "A": "Si eliges esto → repetirías notificaciones → no cumple porque S3 no admite filtros superpuestos para el mismo evento.",
+        "C": "⚠️ Trampa: Si eliges esto → compartirían la cola → no cumple porque cada mensaje lo recibe solo una aplicación.",
+        "D": "Si eliges esto → encadenarías las llamadas → no cumple porque una caída frena o pierde el trabajo de las otras."
+      },
+      "regla": "Varios procesos, cada uno con su copia → SNS con una cola SQS por consumidor.",
+      "fuente": "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html"
+    },
+    {
+      "id": "mensajeria-m5",
+      "dominio": "DEA-3",
+      "seleccion": 2,
+      "enunciado": "S3 events go to an SQS standard queue that a Lambda function consumes. The function timeout is 5 minutes and the queue visibility timeout is also 5 minutes. Engineers see some messages processed twice, and a few corrupted files are retried for days, delaying the others. Which TWO changes fix these problems? (Select TWO.)",
+      "enunciado_es": "Los eventos de S3 van a una cola SQS estándar que consume una función Lambda. El timeout de la función es de 5 minutos y el visibility timeout de la cola también. Se ven mensajes procesados dos veces y algunos archivos corruptos se reintentan durante días y atrasan a los demás. ¿Qué DOS cambios lo arreglan? (Elige DOS.)",
+      "opciones": {
+        "A": "Raise the queue visibility timeout to six times the function timeout",
+        "B": "Enable long polling on the queue",
+        "C": "Lower the message retention period to one hour",
+        "D": "Add a dead-letter queue with a maxReceiveCount redrive policy",
+        "E": "Replace the queue with an SNS topic that invokes the Lambda function for every uploaded file"
+      },
+      "opciones_es": {
+        "A": "Subir el visibility timeout de la cola a seis veces el timeout de la función",
+        "B": "Activar long polling en la cola",
+        "C": "Bajar la retención de los mensajes a una hora",
+        "D": "Agregar una DLQ con una redrive policy y maxReceiveCount",
+        "E": "Cambiar la cola por un tema de SNS que invoque la función Lambda por cada archivo subido"
+      },
+      "correctas": [
+        "A",
+        "D"
+      ],
+      "palabra_decisiva": "duplicate processing and corrupted files retried for days",
+      "explicacion": "🏠 Imagínalo: la carta reaparece antes de que terminen de atenderla, y la mala nunca sale de la fila.\n⚙️ Paso a paso:\n1. Si el visibility timeout es holgado → nadie más toma el mensaje mientras se procesa o se reintenta.\n2. Si falla el mensaje N veces → pasa a la DLQ.\n3. Si sale de la fila → los demás mensajes avanzan.\n4. Resultado → menos repeticiones y sin mensajes venenosos dando vueltas\n✅ Por eso gana: A y D: una cubre las reapariciones y la otra aparta lo que siempre falla.",
+      "distractores": {
+        "B": "Si eliges esto → consultarías con espera → no cumple porque el long polling solo reduce consultas vacías.",
+        "C": "⚠️ Trampa: Si eliges esto → borrarías mensajes viejos antes → no cumple porque perderías eventos válidos sin resolver el fallo.",
+        "E": "Si eliges esto → quitarías la cola → no cumple porque perderías el amortiguador y los archivos malos seguirían fallando."
+      },
+      "regla": "Duplicados y archivo que siempre falla → visibility timeout ×6 y DLQ.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "lambda",
+    "pregunta": "Ya sabes quién avisa y quién espera. ¿Cómo debe trabajar el taxi que recoge esas cartas o esas piezas cuando hay miles a la vez?"
+  },
+  "reglas": [
+    "Archivo nuevo en S3 con destino simple → notificación de S3; con otros destinos o reglas → EventBridge.",
+    "Hora fija sin servidores → EventBridge Scheduler.",
+    "Fallo de un job → evento de estado en EventBridge y aviso con SNS.",
+    "Varios consumidores del mismo evento → SNS con una cola SQS por cada uno.",
+    "Mensaje que siempre falla → DLQ con maxReceiveCount.",
+    "Cola que se atrasa → alarma sobre la antigüedad del mensaje más viejo."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventBridge.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-how-to-filtering.html",
+    "https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html",
+    "https://docs.aws.amazon.com/glue/latest/dg/automating-awsglue-with-cloudwatch-events.html",
+    "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+    "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-available-cloudwatch-metrics.html",
+    "https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-targets-universal.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html"
+  ]
+}

@@ -1,0 +1,361 @@
+{
+  "modulo": "iam",
+  "examen": "DEA",
+  "orden": 16,
+  "titulo": "IAM para datos: roles de Glue, Redshift, Lambda y EMR",
+  "imagen": "Edificio de oficinas con control de acceso",
+  "dominios": ["DEA-4"],
+  "objetivo": "Dar a cada servicio de datos y a cada persona el gafete justo: roles de servicio, permisos a la medida, etiquetas y puntos de acceso.",
+  "tareas_guia": [
+    "Task 4.1 Crear grupos, roles y políticas para Lambda, Glue, Redshift y EMR, aplicarlas a puntos de acceso y distinguir servicios gestionados de no gestionados",
+    "Task 4.2 Escribir políticas propias de privilegio mínimo y elegir autorización por rol, por etiqueta o por atributo"
+  ],
+  "calentamiento": [
+    {
+      "id": "iam-c1",
+      "pregunta": "Una cuadrilla externa debe entrar cada noche a la bodega a reempacar cajas. ¿Qué le entregas?",
+      "opciones": {"A": "La llave maestra del dueño", "B": "Un gafete temporal con solo las puertas que necesita", "C": "La credencial de un empleado"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la cuadrilla recibe un gafete que vence.\n✅ Respuesta: en AWS es un rol que el servicio asume."
+    },
+    {
+      "id": "iam-c2",
+      "pregunta": "Una empleada quiere entregar un gafete de gerente a un mensajero. ¿Qué revisa la recepción?",
+      "opciones": {"A": "Si ella tiene permiso para entregar ese gafete", "B": "Si el mensajero tiene bicicleta", "C": "Nada, cualquiera puede entregar gafetes"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: entregar gafetes a otros también requiere permiso.\n✅ Respuesta: ese permiso es iam:PassRole."
+    },
+    {
+      "id": "iam-c3",
+      "pregunta": "Cada proyecto tiene sus archivadores y cada mes nace un proyecto nuevo. ¿Qué regla envejece mejor?",
+      "opciones": {"A": "Un reglamento por persona y por archivador", "B": "Dar a todos la llave de todo", "C": "Abre si la etiqueta del gafete coincide con la del archivador"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: un solo reglamento compara dos etiquetas.\n✅ Respuesta: se llama ABAC, control de acceso por atributos."
+    },
+    {
+      "id": "iam-c4",
+      "pregunta": "La bodega atiende a muchos equipos y el cartel de la entrada ya no se entiende. ¿Qué harías?",
+      "opciones": {"A": "Construir una bodega por equipo y copiar las cajas", "B": "Abrir una ventanilla por equipo, con su propio cartel", "C": "Quitar el cartel"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: cada ventanilla tiene sus reglas y las cajas no se copian.\n✅ Respuesta: en S3 son los access points."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "iam-t1",
+      "titulo": "Repaso: el servicio usa un gafete, no una llave",
+      "analogia": "🏠 Imagínalo: el edificio tiene una lista de quién puede pedir cada gafete y un reglamento de qué puertas abre.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un servicio de AWS debe actuar por ti → creas un rol y el servicio lo asume (AssumeRole).\n2. Si defines quién puede pedirlo → lo escribes en la política de confianza (trust policy).\n3. Si defines qué puede hacer → adjuntas políticas de permisos al rol.\n4. Si piensas en guardar access keys en el código → descártalo, porque no vencen solas y se filtran.\n✅ En corto: confianza dice quién, permisos dicen qué.",
+      "clave_examen": "Si el enunciado dice \"sin credenciales de larga duración\" → rol de IAM para el servicio.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
+    },
+    {
+      "id": "iam-t2",
+      "titulo": "El gafete de AWS Glue",
+      "analogia": "🏠 Imagínalo: la cuadrilla de reempaque necesita entrar al pasillo de origen, al de destino y al cerrajero.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas un job o un crawler → le pasas un rol que confía en glue.amazonaws.com.\n2. Si necesita las tareas propias de Glue → adjuntas la política administrada AWSGlueServiceRole.\n3. Si lee o escribe en S3 → agregas permisos sobre esas cubetas y prefijos, no sobre todo S3.\n4. Si los datos usan SSE-KMS (cifrado con llave de AWS KMS) → agregas permiso sobre esa llave.\n✅ En corto: rol de Glue = base de Glue + tus datos + tu llave.",
+      "clave_examen": "Si el enunciado dice \"el job de Glue recibe AccessDenied al leer S3\" → revisa el rol del job y la llave KMS.",
+      "fuente": "https://docs.aws.amazon.com/glue/latest/dg/create-an-iam-role.html"
+    },
+    {
+      "id": "iam-t3",
+      "titulo": "El gafete de Amazon Redshift",
+      "analogia": "🏠 Imagínalo: el almacén histórico sale a buscar cajas a la bodega con su propio gafete, no con el de un empleado.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas COPY, UNLOAD o Spectrum → Redshift necesita permiso para llegar a S3.\n2. Si creas un rol que confía en Redshift → lo asocias al clúster o al namespace serverless.\n3. Si escribes el comando → indicas IAM_ROLE con el ARN (el identificador del rol).\n4. Si marcas un rol como predeterminado → puedes escribir IAM_ROLE default.\n✅ En corto: COPY y UNLOAD con rol asociado, sin claves en el SQL.",
+      "clave_examen": "Si el enunciado dice \"COPY sin guardar claves\" → rol de IAM asociado a Redshift.",
+      "fuente": "https://docs.aws.amazon.com/redshift/latest/mgmt/copy-unload-iam-role.html"
+    },
+    {
+      "id": "iam-t4",
+      "titulo": "Lambda: lo que hace y quién la llama",
+      "analogia": "🏠 Imagínalo: el taxi lleva su gafete para abrir puertas, y aparte tiene una lista de quién puede pedirlo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la función lee una tabla o escribe en S3 → el permiso va en su rol de ejecución.\n2. Si S3, SNS u otra cuenta deben invocarla → el permiso va en la política basada en recursos de la función.\n3. Si la función lee un stream o una cola por mapeo de origen → usa su rol de ejecución para leer.\n✅ En corto: rol de ejecución para actuar; política de la función para dejarse llamar.",
+      "clave_examen": "Si el enunciado dice \"otro servicio no puede invocar la función\" → política basada en recursos de Lambda.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/access-control-resource-based.html"
+    },
+    {
+      "id": "iam-t5",
+      "titulo": "Amazon EMR: dos gafetes y uno por trabajo",
+      "analogia": "🏠 Imagínalo: el capataz tiene un gafete, los obreros otro, y cada equipo visitante puede traer el suyo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si EMR debe crear los recursos del clúster → usa el rol de servicio de EMR.\n2. Si el código en los nodos accede a datos → usa el instance profile de EC2 (gafete de las máquinas).\n3. Si varios equipos comparten el clúster → cada step de Spark o Hive usa un runtime role propio.\n4. Si quieres usar runtime roles → necesitas EMR 6.7.0 o posterior y una security configuration.\n✅ En corto: servicio para crear, instance profile para los nodos, runtime role para separar equipos.",
+      "clave_examen": "Si el enunciado dice \"clúster compartido y datos separados por equipo\" → runtime roles de EMR.",
+      "fuente": "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-steps-runtime-roles.html"
+    },
+    {
+      "id": "iam-t6",
+      "titulo": "iam:PassRole: entregar el gafete a un servicio",
+      "analogia": "🏠 Imagínalo: la recepción no deja que alguien entregue a una cuadrilla un gafete de un puesto más alto que el suyo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si alguien crea un job, una función o un clúster con un rol → necesita iam:PassRole sobre ese rol.\n2. Si limitas el recurso al ARN del rol → no puede entregar otros roles más poderosos.\n3. Si agregas la condición iam:PassedToService → solo lo entrega al servicio que indiques.\n✅ En corto: el rol confía en el servicio y la persona necesita permiso para entregarlo.",
+      "clave_examen": "Si el enunciado dice \"AccessDenied al crear el job con ese rol\" → falta iam:PassRole.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html"
+    },
+    {
+      "id": "iam-t7",
+      "titulo": "Privilegio mínimo cuando la política de AWS sobra",
+      "analogia": "🏠 Imagínalo: el reglamento estándar abre todo el piso. Para un solo archivador escribes uno a la medida.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la política administrada da más de lo necesario → escribes una política administrada por el cliente.\n2. Si solo se lee un prefijo → permites s3:GetObject sobre ese prefijo.\n3. Si también se listan archivos → permites s3:ListBucket en la cubeta con la condición s3:prefix.\n4. Si no sabes qué usa el rol → IAM Access Analyzer propone una política a partir de CloudTrail.\n✅ En corto: acciones concretas sobre recursos concretos.",
+      "clave_examen": "Si el enunciado dice \"la política administrada da demasiado\" → política propia con acciones y recursos concretos.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html"
+    },
+    {
+      "id": "iam-t8",
+      "titulo": "Por rol (RBAC), por etiqueta o por atributo (ABAC)",
+      "analogia": "🏠 Imagínalo: un edificio reparte gafetes por puesto; otro compara la etiqueta del gafete con la de la puerta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los puestos son pocos y estables → das permisos por rol (RBAC).\n2. Si nacen proyectos todo el tiempo → etiquetas roles y recursos, y comparas las etiquetas (ABAC).\n3. Si la persona entra federada → sus atributos pueden viajar como etiquetas de sesión.\n4. Si usas ABAC → cuida quién puede cambiar las etiquetas, porque ellas abren las puertas.\n✅ En corto: ABAC crece sin editar políticas; RBAC pide una política por cada caso nuevo.",
+      "clave_examen": "Si el enunciado dice \"sin editar políticas por cada proyecto nuevo\" → ABAC con etiquetas.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html"
+    },
+    {
+      "id": "iam-t9",
+      "titulo": "S3 Access Points: una ventanilla por aplicación",
+      "analogia": "🏠 Imagínalo: la bodega abre varias ventanillas, cada una con su cartel, y las cajas siguen en el mismo sitio.",
+      "concepto": "⚙️ Paso a paso:\n1. Si muchas aplicaciones comparten una cubeta → creas un access point para cada una.\n2. Si cada una ve prefijos distintos → escribes la política en su access point.\n3. Si una debe entrar solo desde tu red → configuras ese access point como exclusivo de una VPC.\n4. Si usas access points → la política de la cubeta debe permitir el acceso que llega por ellos.\n✅ En corto: un solo dato, varias puertas con reglas propias.",
+      "clave_examen": "Si el enunciado dice \"bucket policy enorme para un lago compartido\" → S3 Access Points.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points.html"
+    },
+    {
+      "id": "iam-t10",
+      "titulo": "Entre cuentas: hacen falta las dos firmas",
+      "analogia": "🏠 Imagínalo: para sacar cajas del edificio vecino necesitas permiso de tu jefe y del dueño de allá.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un rol de la cuenta A lee datos de la cuenta B → su política de identidad debe permitirlo.\n2. Si el recurso está en B → su política de recurso (bucket policy) también debe permitirlo.\n3. Si los datos usan una llave KMS de B → la key policy y el rol deben permitir usarla.\n✅ En corto: entre cuentas, identidad y recurso deben decir que sí.",
+      "clave_examen": "Si el enunciado dice \"otra cuenta\" y AccessDenied → revisa los dos lados y la llave.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html"
+    },
+    {
+      "id": "iam-t11",
+      "titulo": "Servicios gestionados y no gestionados",
+      "analogia": "🏠 Imagínalo: en una oficina amueblada te limpian y reparan. En una oficina vacía, todo lo haces tú.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas un servicio gestionado o serverless (Glue, Redshift Serverless) → AWS parcha servidores y sistema operativo.\n2. Si instalas tu base o Spark en EC2 → tú parchas, respaldas y aseguras el sistema operativo.\n3. Si usas EMR en EC2 → AWS ayuda a crear el clúster, pero tú eliges versiones y configuración.\n4. Si es gestionado o no → tus datos, permisos y cifrado siguen siendo tu responsabilidad.\n✅ En corto: más gestionado, menos operación; el acceso a los datos siempre es tuyo.",
+      "clave_examen": "Si el enunciado dice \"menor sobrecarga operativa\" → el servicio gestionado o serverless.",
+      "fuente": "https://aws.amazon.com/compliance/shared-responsibility-model/"
+    }
+  ],
+  "practica": [
+    {
+      "id": "iam-p1",
+      "despues_de": "iam-t2",
+      "pregunta_libre": "Un job de Glue nuevo lee un prefijo cifrado con tu llave y escribe en otro. ¿Qué pones en su rol?",
+      "respuesta": "La cuadrilla necesita entrar a dos pasillos y pedir la llave. Rol que confía en Glue, AWSGlueServiceRole, lectura del origen, escritura del destino y permiso sobre la llave KMS.",
+      "nucleo": "Base de Glue, datos de origen y destino, y llave"
+    },
+    {
+      "id": "iam-p2",
+      "despues_de": "iam-t4",
+      "pregunta_libre": "Llega un archivo a S3 y la función Lambda nunca se ejecuta, aunque su rol lee S3. ¿Qué miras?",
+      "respuesta": "Falta la lista de quién puede pedir el taxi. S3 necesita permiso en la política basada en recursos de la función para invocarla.",
+      "nucleo": "Política basada en recursos para que S3 invoque"
+    },
+    {
+      "id": "iam-p3",
+      "despues_de": "iam-t6",
+      "pregunta_libre": "Tienes permiso total de Glue y aun así no puedes crear un job con un rol. ¿Qué te falta?",
+      "respuesta": "Te falta el permiso para entregar ese gafete a otro. Es iam:PassRole sobre el ARN del rol, idealmente limitado al servicio Glue.",
+      "nucleo": "iam:PassRole sobre ese rol"
+    },
+    {
+      "id": "iam-p4",
+      "despues_de": "iam-t9",
+      "pregunta_libre": "Treinta aplicaciones leen el mismo lago y la bucket policy ya no se puede mantener. ¿Qué propones?",
+      "respuesta": "Abres una ventanilla por aplicación sin copiar cajas. Son access points de S3, cada uno con su política y, si hace falta, solo para una VPC.",
+      "nucleo": "Un access point con su política por aplicación"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Rol de ejecución de Lambda",
+      "b": "Política basada en recursos de Lambda",
+      "a_es": "El gafete que lleva el taxi para abrir puertas",
+      "b_es": "La lista de quién puede pedir el taxi",
+      "como_distinguir": "Si la función necesita leer o escribir algo → rol de ejecución; si alguien necesita invocarla → política de la función."
+    },
+    {
+      "a": "Rol de servicio de EMR",
+      "b": "Instance profile de EMR",
+      "a_es": "El gafete del capataz que arma la cuadrilla",
+      "b_es": "El portagafete pegado a cada máquina que hace el trabajo",
+      "como_distinguir": "Si falla la creación de recursos del clúster → rol de servicio; si el código no puede leer datos → instance profile o runtime role."
+    },
+    {
+      "a": "RBAC",
+      "b": "ABAC",
+      "a_es": "Gafetes por puesto",
+      "b_es": "Etiquetas en el gafete y en la puerta que deben coincidir",
+      "como_distinguir": "Si pide permisos fijos por función → RBAC; si pide que proyectos nuevos funcionen sin editar políticas → ABAC."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "iam-m1",
+      "dominio": "DEA-4",
+      "seleccion": 1,
+      "enunciado": "A data engineer must load CSV files from one Amazon S3 bucket into an Amazon Redshift provisioned cluster every night with the COPY command. The security team does not allow long-term access keys in SQL scripts, in secrets, or in the database, and the cluster must not gain access to other buckets. Which solution meets these requirements?",
+      "enunciado_es": "Una ingeniera de datos debe cargar cada noche archivos CSV de una cubeta de S3 en un clúster de Redshift con COPY. Seguridad no permite access keys de larga duración en scripts, secretos ni base de datos, y el clúster no debe acceder a otras cubetas. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Keep the access keys of an IAM user in AWS Secrets Manager and pass them to COPY in the CREDENTIALS clause",
+        "B": "Create an IAM role for Redshift with read access to that bucket, associate it, and use IAM_ROLE",
+        "C": "Add a bucket policy that allows the private IP addresses of the cluster nodes to read the files",
+        "D": "Attach the AmazonS3FullAccess managed policy to the IAM user of the engineer who schedules the load"
+      },
+      "opciones_es": {
+        "A": "Guardar las access keys de un usuario IAM en Secrets Manager y pasarlas a COPY en la cláusula CREDENTIALS",
+        "B": "Crear un rol IAM para Redshift con lectura de esa cubeta, asociarlo y usar IAM_ROLE",
+        "C": "Agregar una bucket policy que permita a las IP privadas de los nodos del clúster leer los archivos",
+        "D": "Adjuntar AmazonS3FullAccess al usuario IAM de la ingeniera que programa la carga"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "does not allow long-term access keys; only one bucket",
+      "explicacion": "🏠 Imagínalo: el almacén recibe su propio gafete, válido solo para un pasillo de la bodega.\n⚙️ Paso a paso:\n1. Si creas un rol que confía en Redshift → el servicio obtiene credenciales temporales (AssumeRole).\n2. Si el rol solo lee esa cubeta → el clúster no llega a las demás.\n3. Si el COPY indica IAM_ROLE → no escribes ninguna clave.\n4. Resultado → carga nocturna sin claves largas y con privilegio mínimo.\n✅ Por eso gana: B es la única sin access keys y limitada a una cubeta.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → las claves quedarían bien guardadas → no cumple porque siguen siendo de larga duración, también prohibidas en secretos.",
+        "C": "Si eliges esto → intentarías autorizar por dirección de red → no cumple porque COPY necesita credenciales de IAM, no una lista de IP.",
+        "D": "Si eliges esto → darías todo S3 a una persona → no cumple porque el clúster no recibe permisos y sobra acceso."
+      },
+      "regla": "Redshift que lee o escribe S3 → rol de IAM asociado al clúster, limitado a sus cubetas.",
+      "fuente": "https://docs.aws.amazon.com/redshift/latest/mgmt/copy-unload-iam-role.html"
+    },
+    {
+      "id": "iam-m2",
+      "dominio": "DEA-4",
+      "seleccion": 1,
+      "enunciado": "A data engineer creates AWS Glue jobs with an IAM policy that allows all AWS Glue actions. When the engineer saves a job that uses an existing role named etl-sales, the request fails with AccessDenied. The role already trusts AWS Glue and has the required Amazon S3 permissions. The company requires least privilege. What should an administrator do?",
+      "enunciado_es": "Una ingeniera crea jobs de Glue con una política que permite todas las acciones de Glue. Al guardar un job que usa el rol etl-sales, recibe AccessDenied. El rol ya confía en Glue y tiene los permisos de S3. La empresa exige privilegio mínimo. ¿Qué debe hacer un administrador?",
+      "opciones": {
+        "A": "Add the engineer's IAM principal to the trust policy of etl-sales so that the engineer can assume it",
+        "B": "Attach the AdministratorAccess managed policy to the engineer until all of the Glue jobs are created",
+        "C": "Allow iam:PassRole on the etl-sales role ARN, with iam:PassedToService set to glue.amazonaws.com",
+        "D": "Allow sts:AssumeRole on every role in the account and have the engineer switch to etl-sales before saving"
+      },
+      "opciones_es": {
+        "A": "Agregar el principal de la ingeniera a la trust policy de etl-sales para que pueda asumirlo",
+        "B": "Adjuntar AdministratorAccess a la ingeniera hasta que termine de crear todos los jobs de Glue",
+        "C": "Permitir iam:PassRole sobre el ARN de etl-sales, con iam:PassedToService igual a glue.amazonaws.com",
+        "D": "Permitir sts:AssumeRole sobre todos los roles y que la ingeniera cambie a etl-sales antes de guardar"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "saves a job that uses an existing role; least privilege",
+      "explicacion": "🏠 Imagínalo: la ingeniera puede contratar cuadrillas, pero la recepción no le deja entregarles ese gafete.\n⚙️ Paso a paso:\n1. Si guardas un job con un rol → estás entregando ese rol a Glue.\n2. Si no tienes iam:PassRole → AWS rechaza la entrega aunque controles Glue.\n3. Si limitas el ARN y el servicio → solo se entrega etl-sales y solo a Glue.\n4. Resultado → el job se guarda con el permiso justo.\n✅ Por eso gana: C agrega el único permiso que falta y lo acota.",
+      "distractores": {
+        "A": "Si eliges esto → ella podría usar el rol en persona → no cumple porque Glue sigue sin recibirlo de su parte.",
+        "B": "⚠️ Trampa: Si eliges esto → el error desaparecería → no cumple porque da control total y rompe el privilegio mínimo.",
+        "D": "Si eliges esto → podría asumir cualquier rol → no cumple porque sobra muchísimo acceso y no concede PassRole."
+      },
+      "regla": "Crear un recurso con un rol y AccessDenied → iam:PassRole limitado a ese rol y servicio.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html"
+    },
+    {
+      "id": "iam-m3",
+      "dominio": "DEA-4",
+      "seleccion": 1,
+      "enunciado": "Several analytics teams submit Apache Spark steps to one shared, long-running Amazon EMR cluster on Amazon EC2. Each team's steps must read only that team's data in Amazon S3. Today every step uses the permissions of the cluster's EC2 instance profile. The company does not want to run a separate cluster for each team. Which solution meets these requirements?",
+      "enunciado_es": "Varios equipos envían steps de Spark a un mismo clúster de EMR en EC2 que está siempre encendido. Los steps de cada equipo deben leer solo sus datos en S3. Hoy todos usan el instance profile del clúster. No quieren un clúster por equipo. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Set up EMR runtime roles, so that each step runs with the IAM role of the team that submits it",
+        "B": "Add the S3 permissions of every team to the instance profile and give each team its own folder name",
+        "C": "Create a separate Amazon EMR service role for each team and select that role when a step is submitted",
+        "D": "Encrypt each team's S3 data with a separate AWS KMS key and keep one instance profile"
+      },
+      "opciones_es": {
+        "A": "Configurar runtime roles de EMR para que cada step corra con el rol IAM de su equipo",
+        "B": "Sumar los permisos de todos los equipos al instance profile y dar a cada equipo su carpeta",
+        "C": "Crear un rol de servicio de EMR por equipo y elegirlo al enviar cada step",
+        "D": "Cifrar los datos de cada equipo con una llave KMS distinta y conservar un solo instance profile"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "one shared cluster; only that team's data",
+      "explicacion": "🏠 Imagínalo: la obra es una sola, pero cada equipo visitante trabaja con su propio gafete.\n⚙️ Paso a paso:\n1. Si activas runtime roles con una security configuration → cada step puede llevar un rol propio.\n2. Si el rol del equipo solo lee sus prefijos → el step no ve datos ajenos.\n3. Si el clúster es el mismo → no pagas uno por equipo.\n4. Resultado → datos separados en un clúster compartido.\n✅ Por eso gana: A separa permisos por step sin crear más clústeres.",
+      "distractores": {
+        "B": "Si eliges esto → todos tendrían todos los permisos → no cumple porque un nombre de carpeta no impide leer datos ajenos.",
+        "C": "⚠️ Trampa: Si eliges esto → cambiarías el gafete del capataz → no cumple porque el rol de servicio crea recursos, no lee datos.",
+        "D": "Si eliges esto → el mismo gafete usaría todas las llaves → no cumple porque el cifrado no separa lo que cada step lee."
+      },
+      "regla": "Clúster EMR compartido con datos por equipo → runtime roles por step.",
+      "fuente": "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-steps-runtime-roles.html"
+    },
+    {
+      "id": "iam-m4",
+      "dominio": "DEA-4",
+      "seleccion": 2,
+      "enunciado": "A company stores database credentials for dozens of analytics projects in AWS Secrets Manager. Engineers sign in through a federated identity provider that can send each person's project name. New projects appear every month. Engineers must read only the secrets of their own project, and administrators do not want to edit IAM policies for each new project. Which TWO actions meet these requirements? (Select TWO.)",
+      "enunciado_es": "Una empresa guarda en Secrets Manager las credenciales de decenas de proyectos de analítica. Los ingenieros entran con un proveedor federado que envía su proyecto. Cada mes nacen proyectos. Cada quien lee solo los secretos de su proyecto, sin editar políticas IAM por cada proyecto nuevo. ¿Qué DOS acciones cumplen? (Elige DOS.)",
+      "opciones": {
+        "A": "Create one IAM role and one customer managed policy for every project that lists the ARNs of its secrets",
+        "B": "Send the project name as a session tag at sign-in and tag every secret with the same project key",
+        "C": "Set a permissions boundary on engineers that lists today's project secrets",
+        "D": "Write one policy that allows reading a secret when aws:ResourceTag/project matches aws:PrincipalTag/project",
+        "E": "Add a resource policy to each secret that names, one by one, the engineers who currently belong to that project"
+      },
+      "opciones_es": {
+        "A": "Crear un rol y una política administrada por cada proyecto con los ARN de sus secretos",
+        "B": "Enviar el proyecto como etiqueta de sesión al entrar y etiquetar cada secreto con la misma clave",
+        "C": "Poner en los ingenieros un permissions boundary con los secretos de los proyectos de hoy",
+        "D": "Escribir una sola política que permita leer si aws:ResourceTag/project coincide con aws:PrincipalTag/project",
+        "E": "Agregar a cada secreto una política de recurso que nombre, uno por uno, a los ingenieros que hoy pertenecen a ese proyecto"
+      },
+      "correctas": ["B", "D"],
+      "palabra_decisiva": "New projects every month; do not want to edit IAM policies",
+      "explicacion": "🏠 Imagínalo: el gafete y el archivador llevan una etiqueta, y un solo reglamento las compara.\n⚙️ Paso a paso:\n1. Si el proveedor envía el proyecto → la sesión queda etiquetada (session tag).\n2. Si cada secreto tiene la etiqueta project → hay con qué comparar.\n3. Si una sola política exige que coincidan → cada persona lee solo lo suyo (ABAC).\n4. Resultado → un proyecto nuevo solo necesita etiquetas.\n✅ Por eso gana: B y D forman ABAC, que crece sin tocar políticas.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → separarías bien los accesos → no cumple porque cada proyecto nuevo exige otro rol y otra política.",
+        "C": "Si eliges esto → solo pondrías un techo de hoy → no cumple porque un boundary no concede permisos y habría que editarlo.",
+        "E": "Si eliges esto → mantendrías listas de nombres en cada secreto → no cumple porque cada alta o proyecto obliga a editar."
+      },
+      "regla": "Proyectos que nacen sin parar → etiquetas de sesión y una sola política ABAC.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html"
+    },
+    {
+      "id": "iam-m5",
+      "dominio": "DEA-4",
+      "seleccion": 1,
+      "enunciado": "A data lake bucket is read by 40 analytics applications that each need different prefixes. The single bucket policy has become very long, and every change risks breaking other applications. One application must reach the data only from inside its VPC. The company wants to keep one copy of the data. Which solution is the MOST manageable?",
+      "enunciado_es": "Cuarenta aplicaciones de analítica leen prefijos distintos de una cubeta del lago de datos. La única bucket policy es muy larga y cada cambio puede romper otras. Una aplicación debe entrar solo desde su VPC. Quieren una sola copia de los datos. ¿Qué solución es la MÁS fácil de administrar?",
+      "opciones": {
+        "A": "Copy the needed prefixes into one bucket per application with S3 replication rules",
+        "B": "Create an IAM user for each application and put all of the prefix permissions in its inline policy",
+        "C": "Generate presigned URLs for every object that an application needs and renew them with a Lambda function",
+        "D": "Create one S3 access point per application with its own policy, and make one of them VPC-only"
+      },
+      "opciones_es": {
+        "A": "Copiar los prefijos necesarios a una cubeta por aplicación con reglas de replicación de S3",
+        "B": "Crear un usuario IAM por aplicación y poner todos los permisos de prefijos en su política inline",
+        "C": "Generar URL prefirmadas de cada objeto que necesita una aplicación y renovarlas con una función Lambda",
+        "D": "Crear un access point de S3 por aplicación con su política, y dejar uno limitado a una VPC"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "one copy of the data; only from inside its VPC",
+      "explicacion": "🏠 Imagínalo: la bodega abre una ventanilla por equipo, cada una con su cartel.\n⚙️ Paso a paso:\n1. Si creas un access point por aplicación → cada política es corta e independiente.\n2. Si cambias una → las demás no se tocan.\n3. Si uno se marca para una VPC → solo atiende desde esa red.\n4. Resultado → un solo dato, con accesos separados y fáciles de mantener.\n✅ Por eso gana: D reparte la política sin duplicar datos.",
+      "distractores": {
+        "A": "Si eliges esto → cada aplicación tendría su cubeta → no cumple porque crea muchas copias de los datos.",
+        "B": "⚠️ Trampa: Si eliges esto → repartirías los permisos en usuarios → no cumple porque suma claves largas y no limita a la VPC.",
+        "C": "Si eliges esto → firmarías enlaces uno por uno → no cumple porque es mucha operación y crece con cada objeto."
+      },
+      "regla": "Lago compartido con bucket policy inmanejable → un access point por aplicación.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "vpc",
+    "pregunta": "El gafete ya está bien. ¿Cómo llega la cuadrilla a una fuente que vive en una casa sin puerta a la calle?"
+  },
+  "reglas": [
+    "Servicio que actúa por ti → rol: la confianza dice quién y los permisos dicen qué.",
+    "AccessDenied al crear algo con un rol → iam:PassRole sobre ese rol.",
+    "EMR compartido entre equipos → runtime roles por step.",
+    "Proyectos nuevos sin editar políticas → ABAC con etiquetas.",
+    "Lago compartido entre muchas aplicaciones → S3 Access Points.",
+    "Otra cuenta → permiso en la identidad, en el recurso y en la llave."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html",
+    "https://docs.aws.amazon.com/glue/latest/dg/create-an-iam-role.html",
+    "https://docs.aws.amazon.com/redshift/latest/mgmt/copy-unload-iam-role.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/access-control-resource-based.html",
+    "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-iam-roles.html",
+    "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-steps-runtime-roles.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-points.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html",
+    "https://aws.amazon.com/compliance/shared-responsibility-model/"
+  ]
+}

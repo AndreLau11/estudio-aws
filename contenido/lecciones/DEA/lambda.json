@@ -1,0 +1,392 @@
+{
+  "modulo": "lambda",
+  "examen": "DEA",
+  "orden": 9,
+  "titulo": "Lambda en pipelines: lotes, fallos, ritmo, discos y APIs de datos",
+  "imagen": "Taxi",
+  "dominios": [
+    "DEA-1",
+    "DEA-3"
+  ],
+  "objetivo": "Usar el taxi para mover y transformar datos: consumir cintas sin atascarse, no ahogar al destino, darle disco cuando lo necesita y hablar con APIs y almacenes.",
+  "tareas_guia": [
+    "Task 1.1 Consumir APIs de datos e invocar Lambda desde Kinesis",
+    "Task 1.2 Crear APIs para que otros sistemas usen los datos",
+    "Task 1.4 Reducir el tiempo de ejecución, ajustar concurrencia y rendimiento y usar almacenamiento en Lambda",
+    "Task 3.1 Usar los SDK, mantener APIs de datos y automatizar el procesamiento con Lambda"
+  ],
+  "calentamiento": [
+    {
+      "id": "lambda-c1",
+      "pregunta": "El taxi de reparto tiene que hacer un viaje de dos horas sin parar. ¿Qué dices?",
+      "opciones": {
+        "A": "Es perfecto para el taxi",
+        "B": "El taxi tiene un tope por viaje; hace falta otro vehículo",
+        "C": "Le pones más gasolina y ya"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: cada viaje del taxi tiene un máximo de duración.\n✅ Respuesta: Lambda corre hasta 30 minutos por invocación; para más, otro servicio o varios pasos."
+    },
+    {
+      "id": "lambda-c2",
+      "pregunta": "Una pieza defectuosa hace que el despachador repita el mismo lote sin avanzar. ¿Qué pides?",
+      "opciones": {
+        "A": "Que apague la cinta",
+        "B": "Que reintente para siempre con más ganas",
+        "C": "Que limite los intentos y aparte lo que falla"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: el lote malo no debe tapar el carril indefinidamente.\n✅ Respuesta: se configuran reintentos máximos, división del lote y un destino para fallos."
+    },
+    {
+      "id": "lambda-c3",
+      "pregunta": "Muchos taxis llegan a la vez a una tienda pequeña que solo atiende a pocos. ¿Qué haces?",
+      "opciones": {
+        "A": "Limitas cuántos taxis pueden ir a la vez",
+        "B": "Compras más taxis",
+        "C": "Abres la puerta trasera"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: la tienda (la base de datos) se protege limitando los taxis.\n✅ Respuesta: es la concurrencia reservada o máxima."
+    },
+    {
+      "id": "lambda-c4",
+      "pregunta": "El asiento trasero del taxi es pequeño para una caja enorme. ¿Qué haces?",
+      "opciones": {
+        "A": "La amarras al techo",
+        "B": "Pides un maletero más grande o un depósito compartido",
+        "C": "Dejas la caja en la calle"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: el taxi puede llevar más espacio temporal o conectarse a un depósito.\n✅ Respuesta: es /tmp ampliable o un sistema de archivos como EFS."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "lambda-t1",
+      "titulo": "Repaso: los límites que deciden",
+      "analogia": "🏠 Imagínalo: el taxi tiene viaje máximo, tamaño de motor y maletero.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la tarea dura más de 30 minutos por invocación → una sola función normal no alcanza.\n2. Si necesita mucha memoria → puedes dar de 128 MB a 10.240 MB.\n3. Si necesita disco temporal → /tmp va de 512 MB a 10.240 MB.\n4. Si es un trabajo enorme con Spark → piensa en Glue o EMR y no en Lambda.\n✅ En corto: Lambda es para trozos cortos y por evento.",
+      "clave_examen": "Si el enunciado dice \"procesar durante horas\" → no es Lambda; si dice \"por cada archivo pequeño\" → Lambda.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+    },
+    {
+      "id": "lambda-t2",
+      "titulo": "Kinesis y Lambda: lotes por carril",
+      "analogia": "🏠 Imagínalo: un despachador recoge un lote de cada carril y manda un taxi con todo el lote.",
+      "concepto": "⚙️ Paso a paso:\n1. Si configuras BatchSize y la ventana de lotes → cada taxi lleva más piezas y haces menos viajes.\n2. Si un shard va atrasado → ParallelizationFactor (1 a 10) lanza varios lotes a la vez sin perder orden por clave.\n3. Si varios consumidores compiten por leer → enhanced fan-out da ancho propio a la función.\n4. Si no configuras nada → se procesa un lote por shard a la vez, en orden.\n✅ En corto: el lote y el paralelismo ajustan el ritmo.",
+      "clave_examen": "Si el enunciado dice \"Lambda no alcanza el ritmo del stream\" → ParallelizationFactor o más memoria.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis.html"
+    },
+    {
+      "id": "lambda-t3",
+      "titulo": "La pieza venenosa: que no tape el carril",
+      "analogia": "🏠 Imagínalo: si un lote falla, el despachador insiste hasta que caduca, salvo que le pongas límites.",
+      "concepto": "⚙️ Paso a paso:\n1. Si activas BisectBatchOnFunctionError → el lote fallido se parte en dos para aislar la pieza mala.\n2. Si pones MaximumRetryAttempts o MaximumRecordAgeInSeconds → se deja de insistir.\n3. Si agregas un destino de fallos (SQS, SNS, S3 o Kafka) → queda rastro; S3 guarda también los registros.\n4. Si la función devuelve los elementos fallidos → solo se reintenta desde ahí.\n✅ En corto: partir, limitar y apartar para que la fila avance.",
+      "clave_examen": "Si el enunciado dice \"un registro malo bloquea el procesamiento\" → bisect, reintentos máximos y destino de fallos.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/kinesis-on-failure-destination.html"
+    },
+    {
+      "id": "lambda-t4",
+      "titulo": "Cuántos taxis a la vez",
+      "analogia": "🏠 Imagínalo: la central puede apartar un cupo de taxis para que nadie ahogue a la tienda de atrás.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la base de datos aguanta pocas conexiones → limitas la concurrencia de la función.\n2. Si la fuente es SQS → la concurrencia máxima del mapeo limita sin quitar taxis a otras funciones.\n3. Si apartas concurrencia reservada → la función tiene cupo garantizado y un tope.\n4. Si el problema es la demora del primer viaje → concurrencia aprovisionada, taxis con motor encendido.\n✅ En corto: reservada pone tope; aprovisionada quita el arranque en frío.",
+      "clave_examen": "Si el enunciado dice \"proteger el destino de la avalancha\" → concurrencia máxima o reservada.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html"
+    },
+    {
+      "id": "lambda-t5",
+      "titulo": "Más rápido: memoria, arranque y reutilizar",
+      "analogia": "🏠 Imagínalo: un taxi más grande trae más motor, y lo que preparas al arrancar sirve para los viajes siguientes.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la función usa mucha CPU → sube la memoria: la CPU crece en proporción.\n2. Si dudas del tamaño → pruebas varios, por ejemplo con AWS Lambda Power Tuning.\n3. Si creas clientes del SDK o conexiones → hazlo fuera del handler para reutilizarlos.\n4. Si quieres medir antes de cambiar → mira duración y memoria usada en los logs.\n✅ En corto: optimizar código y memoria baja tiempo, y a veces costo.",
+      "clave_examen": "Si el enunciado dice \"reducir duración de una función limitada por CPU\" → más memoria.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html"
+    },
+    {
+      "id": "lambda-t6",
+      "titulo": "Discos: /tmp, EFS y S3 Files",
+      "analogia": "🏠 Imagínalo: el asiento trasero sirve para un viaje; el depósito compartido lo ven todos los taxis.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los archivos son temporales y de una sola ejecución → /tmp, hasta 10.240 MB.\n2. Si varias funciones deben compartir o conservar archivos → montas Amazon EFS.\n3. Si quieres leer un bucket como carpeta → Amazon S3 Files (una función usa EFS o S3 Files, no ambos).\n4. Si guardas en /tmp esperando que dure → no: no se garantiza entre invocaciones.\n✅ En corto: temporal en /tmp, compartido en un sistema de archivos.",
+      "clave_examen": "Si el enunciado dice \"compartir archivos entre funciones\" → Amazon EFS.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-filesystem.html"
+    },
+    {
+      "id": "lambda-t7",
+      "titulo": "Consumir una API: reintentos y páginas",
+      "analogia": "🏠 Imagínalo: el taxi pide pedidos a una oficina ajena, que entrega por páginas y se enoja si la llaman demasiado.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la API responde que vas muy rápido (throttling) → reintentas con espera creciente y aleatoria.\n2. Si usas un SDK de AWS → ya trae reintentos; puedes ajustar su modo.\n3. Si la respuesta viene paginada → sigues el token o el paginador del SDK hasta el final.\n4. Si hay claves de la API → las guardas en Secrets Manager y no en el código.\n✅ En corto: respeta el ritmo ajeno y no olvides páginas.",
+      "clave_examen": "Si el enunciado dice \"HTTP 429 o ThrottlingException\" → backoff exponencial y menos concurrencia.",
+      "fuente": "https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html"
+    },
+    {
+      "id": "lambda-t8",
+      "titulo": "Ofrecer los datos como API",
+      "analogia": "🏠 Imagínalo: la ventanilla recibe pedidos por HTTP y manda un taxi a buscar el dato.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres rutas, autorización y límites → Amazon API Gateway delante de Lambda.\n2. Si basta un endpoint simple → una Function URL de Lambda.\n3. Si los resultados son grandes → devuelve páginas y no todo en una respuesta.\n4. Si la consulta es pesada → precalcula el resultado o usa una vista materializada.\n✅ En corto: API Gateway o Function URL según cuánto control necesites.",
+      "clave_examen": "Si el enunciado dice \"exponer datos a otros sistemas con autorización y límites\" → API Gateway con Lambda.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html"
+    },
+    {
+      "id": "lambda-t9",
+      "titulo": "Consultar sin abrir conexiones",
+      "analogia": "🏠 Imagínalo: en vez de dejar una línea telefónica abierta, mandas un recado y recoges la respuesta después.",
+      "concepto": "⚙️ Paso a paso:\n1. Si consultas Redshift desde Lambda → la Redshift Data API: sin conexiones persistentes y en modo asíncrono.\n2. Si la consulta tarda → la función envía la sentencia y otro paso recoge el resultado.\n3. Si muchas funciones abren conexiones a Amazon RDS o Aurora → RDS Proxy las agrupa.\n4. Si mantienes credenciales → la Data API puede usar Secrets Manager o credenciales temporales.\n✅ En corto: menos conexiones que administrar.",
+      "clave_examen": "Si el enunciado dice \"Lambda consulta Redshift sin administrar conexiones\" → Redshift Data API.",
+      "fuente": "https://docs.aws.amazon.com/redshift/latest/mgmt/data-api.html"
+    },
+    {
+      "id": "lambda-t10",
+      "titulo": "Más allá del taxi: cuando no basta",
+      "analogia": "🏠 Imagínalo: no todos los viajes son de taxi: a veces hace falta camión o maestro de obra.",
+      "concepto": "⚙️ Paso a paso:\n1. Si hay varios pasos con reintentos y ramas → Step Functions coordina las Lambdas.\n2. Si es transformación pesada de muchos datos → un job de Glue o un clúster de EMR.\n3. Si el trabajo dura horas y va en contenedor → AWS Batch o Amazon ECS.\n4. Si es corto y reacciona a un evento → Lambda sigue siendo lo más simple.\n✅ En corto: elige el vehículo por duración, tamaño y complejidad.",
+      "clave_examen": "Si el enunciado dice \"ETL de terabytes con Spark\" → Glue o EMR, no Lambda.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "lambda-p1",
+      "despues_de": "lambda-t3",
+      "pregunta_libre": "Un lote de 100 piezas falla por una sola. ¿Qué tres ajustes usas?",
+      "respuesta": "Partir el lote para aislar la pieza mala, poner tope de intentos y mandar lo descartado a un destino de fallos. Así el carril sigue.",
+      "nucleo": "Bisect, reintentos máximos, destino de fallos"
+    },
+    {
+      "id": "lambda-p2",
+      "despues_de": "lambda-t4",
+      "pregunta_libre": "La base admite pocas conexiones y llegan miles de archivos. ¿Cómo frenas a los taxis?",
+      "respuesta": "Como poner un cupo en la puerta de la tienda: concurrencia máxima en el mapeo de la cola (o reservada en la función). La cola guarda lo que espera.",
+      "nucleo": "Limitar concurrencia"
+    },
+    {
+      "id": "lambda-p3",
+      "despues_de": "lambda-t6",
+      "pregunta_libre": "Dos funciones necesitan leer el mismo catálogo de archivos grandes. ¿/tmp o algo más?",
+      "respuesta": "/tmp es el asiento trasero de cada taxi y no se comparte. Hace falta un depósito común: un sistema de archivos como EFS.",
+      "nucleo": "Compartir = EFS, no /tmp"
+    },
+    {
+      "id": "lambda-p4",
+      "despues_de": "lambda-t9",
+      "pregunta_libre": "Lambda lanza una consulta larga a Redshift. ¿Por qué no esperar en línea?",
+      "respuesta": "Pagarías por el taxi parado y podría agotarse el viaje. Con la Data API envías la consulta y después recoges el resultado.",
+      "nucleo": "Data API asíncrona"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Concurrencia reservada",
+      "b": "Concurrencia aprovisionada",
+      "a_es": "Cupo apartado y tope de taxis",
+      "b_es": "Taxis con el motor ya encendido",
+      "como_distinguir": "Si pide proteger un destino o garantizar cupo → reservada; si pide quitar demora del arranque → aprovisionada."
+    },
+    {
+      "a": "/tmp",
+      "b": "Amazon EFS",
+      "a_es": "El asiento trasero de un solo viaje",
+      "b_es": "El depósito compartido por toda la flota",
+      "como_distinguir": "Si es temporal y propio → /tmp; si se comparte o debe durar → EFS."
+    },
+    {
+      "a": "Redshift Data API",
+      "b": "Amazon RDS Proxy",
+      "a_es": "Mandar el recado y volver por la respuesta",
+      "b_es": "Una central de líneas compartidas",
+      "como_distinguir": "Si es Redshift sin manejar conexiones → Data API; si son muchas conexiones a RDS o Aurora → RDS Proxy."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "lambda-m1",
+      "dominio": "DEA-1",
+      "seleccion": 1,
+      "enunciado": "A Lambda function decompresses a 4 GB archive to local disk before it processes the files, and it fails with a \"No space left on device\" error. The files are temporary, private to each invocation, and cannot be processed as a stream. Which change solves the problem with the least operational effort?",
+      "enunciado_es": "Una función Lambda descomprime en disco local un archivo de 4 GB antes de procesarlo y falla con el error \"No space left on device\". Los archivos son temporales, propios de cada invocación y no se pueden procesar como flujo. ¿Qué cambio lo resuelve con menos esfuerzo operativo?",
+      "opciones": {
+        "A": "Increase the memory of the function to 10,240 MB",
+        "B": "Mount an Amazon EFS file system and write the temporary files there",
+        "C": "Split the work into two functions that read each other's /tmp directory",
+        "D": "Increase the ephemeral storage of the function above 4 GB"
+      },
+      "opciones_es": {
+        "A": "Subir la memoria de la función a 10.240 MB",
+        "B": "Montar un sistema de archivos Amazon EFS y escribir ahí los temporales",
+        "C": "Dividir el trabajo en dos funciones que lean el /tmp una de la otra",
+        "D": "Subir el almacenamiento efímero de la función por encima de 4 GB"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "no space left on device while decompressing to local disk",
+      "explicacion": "🏠 Imagínalo: el asiento trasero quedó chico para la caja; basta pedir un maletero más grande.\n⚙️ Paso a paso:\n1. Si el error es de disco → la memoria no lo arregla.\n2. Si /tmp se puede ampliar hasta 10.240 MB → caben los 4 GB.\n3. Si los archivos son temporales → no hace falta un sistema compartido.\n4. Resultado → más disco temporal con un solo ajuste\n✅ Por eso gana: resuelve el espacio sin añadir red ni infraestructura.",
+      "distractores": {
+        "A": "Si eliges esto → tendrías más memoria y CPU → no cumple porque el disco de /tmp se configura aparte.",
+        "B": "⚠️ Trampa: Si eliges esto → habría espacio → no cumple porque exige conectar la función a una VPC y administrar un sistema de archivos.",
+        "C": "Si eliges esto → repartirías el trabajo → no cumple porque cada entorno tiene su propio /tmp y no se lee el ajeno."
+      },
+      "regla": "Disco temporal lleno en Lambda → ampliar el almacenamiento efímero.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-ephemeral-storage.html"
+    },
+    {
+      "id": "lambda-m2",
+      "dominio": "DEA-1",
+      "seleccion": 1,
+      "enunciado": "A Lambda function starts analytical queries on an Amazon Redshift cluster after new files arrive. Queries can take up to ten minutes, the team does not want to manage database drivers or connection pools, and the function should not stay running while it waits. Which approach should the data engineer use?",
+      "enunciado_es": "Una función Lambda lanza consultas analíticas en un clúster de Redshift cuando llegan archivos nuevos. Las consultas pueden tardar hasta diez minutos, el equipo no quiere administrar drivers ni pools de conexiones y la función no debe seguir corriendo mientras espera. ¿Qué enfoque debe usar el ingeniero de datos?",
+      "opciones": {
+        "A": "Open a JDBC connection outside the handler and keep it for later invocations",
+        "B": "Submit the statement with the Redshift Data API and check it later",
+        "C": "Place Amazon RDS Proxy in front of the cluster to pool the connections",
+        "D": "Raise the function timeout and wait for each query to complete"
+      },
+      "opciones_es": {
+        "A": "Abrir una conexión JDBC fuera del handler y conservarla para las siguientes invocaciones",
+        "B": "Enviar la sentencia con la Redshift Data API y revisarla después",
+        "C": "Poner Amazon RDS Proxy delante del clúster para agrupar conexiones",
+        "D": "Subir el timeout de la función y esperar a que termine cada consulta"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "queries take minutes, no connection management",
+      "explicacion": "🏠 Imagínalo: mandas el recado y vuelves después a recoger la respuesta.\n⚙️ Paso a paso:\n1. Si usas la Data API → no manejas conexiones ni drivers.\n2. Si la llamada es asíncrona → la función termina enseguida.\n3. Si otro paso consulta el estado → recoge el resultado cuando esté.\n4. Resultado → consultas largas sin conexiones y sin pagar espera\n✅ Por eso gana: cumple los tres puntos con una API administrada.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → reutilizarías una conexión → no cumple porque sigues manejando drivers y la función espera cada consulta.",
+        "C": "Si eliges esto → usarías un proxy → no cumple porque RDS Proxy es para RDS y Aurora, no para Redshift.",
+        "D": "Si eliges esto → esperarías dentro de la función → no cumple porque pagas el tiempo ocioso y sigues con conexiones."
+      },
+      "regla": "Lambda y Redshift sin conexiones → Redshift Data API.",
+      "fuente": "https://docs.aws.amazon.com/redshift/latest/mgmt/data-api.html"
+    },
+    {
+      "id": "lambda-m3",
+      "dominio": "DEA-1",
+      "seleccion": 2,
+      "enunciado": "A Lambda function reads a Kinesis data stream. One malformed record makes its batch fail, the function retries the same batch over and over, and the shard stops advancing. The team needs the valid records to keep flowing and needs a copy of the failed records for later analysis. Which TWO actions should be taken? (Select TWO.)",
+      "enunciado_es": "Una función Lambda lee un stream de Kinesis. Un registro mal formado hace fallar su lote, la función reintenta el mismo lote una y otra vez y el shard deja de avanzar. El equipo necesita que los registros válidos sigan fluyendo y conservar una copia de los fallidos para analizarlos. ¿Qué DOS acciones se deben tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Add more shards to the data stream",
+        "B": "Set the reserved concurrency of the function to 1",
+        "C": "Turn on batch bisection and limit the number of retries",
+        "D": "Extend the stream retention to 365 days so that no record expires before it succeeds",
+        "E": "Send discarded batches to an Amazon S3 on-failure destination"
+      },
+      "opciones_es": {
+        "A": "Agregar más shards al stream",
+        "B": "Fijar la concurrencia reservada de la función en 1",
+        "C": "Activar la división del lote y limitar los reintentos",
+        "D": "Ampliar la retención del stream a 365 días para que ningún registro caduque antes de tener éxito",
+        "E": "Enviar los lotes descartados a un destino de fallos en Amazon S3"
+      },
+      "correctas": [
+        "C",
+        "E"
+      ],
+      "palabra_decisiva": "keep processing good records and keep a copy of the failed ones",
+      "explicacion": "🏠 Imagínalo: hay que partir el lote, dejar de insistir y apartar la pieza mala en un cajón.\n⚙️ Paso a paso:\n1. Si activas bisect → se aísla el registro malo y el resto se procesa.\n2. Si limitas reintentos → el shard deja de quedarse pegado.\n3. Si el destino de fallos es S3 → se guardan los registros descartados.\n4. Resultado → el flujo sigue y queda copia de lo que falló\n✅ Por eso gana: C y E: una desbloquea el carril y la otra guarda la evidencia.",
+      "distractores": {
+        "A": "Si eliges esto → repartirías la carga → no cumple porque el registro malo seguiría atascando su shard.",
+        "B": "Si eliges esto → quedaría un solo taxi → no cumple porque no cambia que el lote fallido se reintente.",
+        "D": "⚠️ Trampa: Si eliges esto → los datos durarían más → no cumple porque el despachador seguiría repitiendo el mismo lote."
+      },
+      "regla": "Registro venenoso en Kinesis → bisect, tope de reintentos y destino de fallos.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/kinesis-on-failure-destination.html"
+    },
+    {
+      "id": "lambda-m4",
+      "dominio": "DEA-1",
+      "seleccion": 1,
+      "enunciado": "A Lambda function collects orders each night from a partner REST API. The API returns 500 records per page with a next-page token and rejects more than five requests per second with HTTP 429. Every record must be collected, and reading the pages one after another takes about twenty minutes. Which design meets these requirements?",
+      "enunciado_es": "Una función Lambda recoge cada noche pedidos de la API REST de un socio. La API devuelve 500 registros por página con un token de página siguiente y rechaza más de cinco solicitudes por segundo con HTTP 429. Hay que recoger todos los registros y leer las páginas una tras otra lleva unos veinte minutos. ¿Qué diseño cumple?",
+      "opciones": {
+        "A": "Start one function for each page at the same time to shorten the run",
+        "B": "Give the function more memory so that each page downloads faster",
+        "C": "Follow the page token, back off on 429 responses, and set reserved concurrency to 1",
+        "D": "Request only the first page of results and schedule the function to run every few minutes"
+      },
+      "opciones_es": {
+        "A": "Iniciar una función por página a la vez para acortar la ejecución",
+        "B": "Dar más memoria a la función para que cada página baje más rápido",
+        "C": "Seguir el token, esperar ante respuestas 429 y fijar la concurrencia reservada en 1",
+        "D": "Pedir solo la primera página de resultados y programar la función cada pocos minutos"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "pages with a token and HTTP 429 above 5 requests per second",
+      "explicacion": "🏠 Imagínalo: un solo taxi va página por página y espera cuando la oficina pide calma.\n⚙️ Paso a paso:\n1. Si sigues el token → no se pierde ninguna página.\n2. Si ante un 429 esperas cada vez más → respetas el límite.\n3. Si solo corre una copia → no multiplicas las solicitudes.\n4. Si tarda veinte minutos → cabe dentro del máximo de 30.\n5. Resultado → todos los registros sin romper el límite del socio\n✅ Por eso gana: combina paginación, reintentos y un solo cliente.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → correrías en paralelo → no cumple porque superas cinco solicitudes por segundo y no puedes pedir páginas sin su token.",
+        "B": "Si eliges esto → bajaría más rápido cada página → no cumple porque no resuelve el límite de solicitudes.",
+        "D": "Si eliges esto → leerías solo la primera página → no cumple porque nunca recoges el resto de los registros."
+      },
+      "regla": "API paginada y limitada → seguir el token, backoff y poca concurrencia.",
+      "fuente": "https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html"
+    },
+    {
+      "id": "lambda-m5",
+      "dominio": "DEA-3",
+      "seleccion": 1,
+      "enunciado": "A Lambda function compresses incoming data files. It is CPU-bound, takes about 40 seconds at 512 MB of memory, and uses at most 200 MB. The team wants shorter runs without spending more than necessary and does not want to change the code. Which action should the data engineer take first?",
+      "enunciado_es": "Una función Lambda comprime archivos de datos entrantes. Está limitada por CPU, tarda unos 40 segundos con 512 MB de memoria y usa como máximo 200 MB. El equipo quiere ejecuciones más cortas sin gastar más de lo necesario y no quiere cambiar el código. ¿Qué debe hacer primero el ingeniero de datos?",
+      "opciones": {
+        "A": "Test larger memory sizes and compare duration and cost",
+        "B": "Reduce the memory to 256 MB because the function never uses more than that",
+        "C": "Configure provisioned concurrency to remove cold starts",
+        "D": "Raise the function timeout to thirty minutes"
+      },
+      "opciones_es": {
+        "A": "Probar tamaños de memoria mayores y comparar duración y costo",
+        "B": "Reducir la memoria a 256 MB porque la función nunca usa más que eso",
+        "C": "Configurar concurrencia aprovisionada para quitar el arranque en frío",
+        "D": "Subir el timeout de la función a treinta minutos"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "CPU-bound, long duration at low memory",
+      "explicacion": "🏠 Imagínalo: un motor más grande termina el viaje antes; hay que probar qué tamaño conviene.\n⚙️ Paso a paso:\n1. Si la tarea usa CPU → la CPU crece con la memoria.\n2. Si pruebas varios tamaños → ves cuál baja duración sin subir de más el costo.\n3. Si no tocas el código → es solo un ajuste de configuración.\n4. Resultado → menos duración con costo medido\n✅ Por eso gana: ataca la CPU, que es el límite, y decide con datos.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → bajarías la memoria → no cumple porque también bajas CPU y la función tardaría más.",
+        "C": "Si eliges esto → quitarías el arranque en frío → no cumple porque el problema es el cálculo, no el arranque.",
+        "D": "Si eliges esto → darías más tiempo máximo → no cumple porque no acelera nada."
+      },
+      "regla": "Lambda lenta por CPU → más memoria, probando tamaños.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "transformacion-datos",
+    "pregunta": "El taxi sirve para trozos cortos. Cuando son millones de cajas, ¿quién las reempaca, con qué cuadrilla y cómo sabes que salieron bien?"
+  },
+  "reglas": [
+    "Más de 30 minutos o Spark masivo → Glue o EMR, no una Lambda.",
+    "Stream atrasado → ParallelizationFactor y memoria.",
+    "Lote que no avanza → bisect, tope de reintentos y destino de fallos.",
+    "Destino frágil → limitar concurrencia.",
+    "Disco temporal grande → /tmp hasta 10.240 MB; compartido → EFS.",
+    "Redshift desde Lambda → Data API."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/with-kinesis.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/kinesis-on-failure-destination.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-filesystem.html",
+    "https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html",
+    "https://docs.aws.amazon.com/redshift/latest/mgmt/data-api.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-ephemeral-storage.html"
+  ]
+}

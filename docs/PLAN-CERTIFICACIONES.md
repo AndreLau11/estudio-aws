@@ -44,7 +44,7 @@ Lista POR VERIFICAR en la etapa X0 de cada una contra https://aws.amazon.com/cer
 | 7 | Professional | DevOps Engineer Professional (DOP-C02) | LECCIONES HECHAS y activa en la app 2026-12-24; sin banco ni medicion |
 | 8 | Specialty | Advanced Networking | pendiente |
 | 9 | Foundational | AI Practitioner (AIF-C01) | X0, X2, X3, X4 y X5 hechos 2026-12-23; faltan X6 y X7 (ver ESPEC-CONTENIDO) |
-| 10 | Associate | Data Engineer | pendiente |
+| 10 | Associate | Data Engineer | LECCIONES HECHAS y activa en la app 2026-12-24; sin banco ni medicion |
 | 11 | Associate | Machine Learning Engineer | pendiente |
 | 12 | Professional | Generative AI Developer (si sigue vigente) | pendiente |
 | 13 | Specialty | Machine Learning (verificar si sigue vigente) | pendiente |

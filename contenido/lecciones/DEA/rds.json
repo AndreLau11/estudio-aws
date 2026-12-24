@@ -1,0 +1,366 @@
+{
+  "modulo": "rds",
+  "examen": "DEA",
+  "orden": 2,
+  "titulo": "RDS y Aurora para ingeniería de datos: sacar datos, índices, particiones y bloqueos",
+  "imagen": "Archivero con secretaria",
+  "dominios": ["DEA-2", "DEA-1"],
+  "objetivo": "Usar la base relacional como fuente o destino de un flujo de datos sin frenar a la aplicación que la usa.",
+  "tareas_guia": [
+    "Task 1.2 Conectar fuentes relacionales con JDBC u ODBC",
+    "Task 2.1 Elegir y configurar RDS o Aurora según el uso, incluidos los índices vectoriales y los bloqueos",
+    "Task 2.3 Proteger los datos con disponibilidad y respaldos",
+    "Task 2.4 Aplicar buenas prácticas de índices y particiones"
+  ],
+  "calentamiento": [
+    {
+      "id": "rds-c1",
+      "pregunta": "Alguien quiere copiar todo el archivero mientras la oficina atiende. ¿Qué molesta menos?",
+      "opciones": {"A": "Copiar desde una foto del archivero", "B": "Vaciar los cajones y copiar ficha por ficha", "C": "Cerrar la oficina una tarde entera"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: se copia la foto y la secretaria sigue atendiendo.\n✅ Respuesta: es exportar un snapshot a S3."
+    },
+    {
+      "id": "rds-c2",
+      "pregunta": "Los reportes pesados hacen esperar a los clientes en la ventanilla. ¿Qué harías?",
+      "opciones": {"A": "Poner una suplente que solo espera", "B": "Dar a los reportes una fotocopia del archivero", "C": "Guardar menos fotos del archivero"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la fotocopia responde consultas y deja libre el original.\n✅ Respuesta: es una read replica."
+    },
+    {
+      "id": "rds-c3",
+      "pregunta": "Alguien retiene una ficha mientras la cambia y los demás esperan. ¿Qué acorta la espera?",
+      "opciones": {"A": "Retenerla aún más tiempo", "B": "Comprar un archivero más bonito", "C": "Cambiar pocas fichas y soltarlas rápido"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: quien termina pronto libera la ficha.\n✅ Respuesta: son bloqueos, y se acortan con transacciones cortas."
+    },
+    {
+      "id": "rds-c4",
+      "pregunta": "Cada mes tiras las fichas del mes más viejo. ¿Cómo las guardas para hacerlo en un segundo?",
+      "opciones": {"A": "Todas mezcladas en un cajón", "B": "En gavetas separadas por mes", "C": "En orden alfabético por cliente"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: sacas la gaveta entera en vez de revisar ficha por ficha.\n✅ Respuesta: es particionar por fecha."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "rds-t1",
+      "titulo": "Repaso: el archivero en una tubería de datos",
+      "analogia": "🏠 Imagínalo: el archivero guarda las fichas del día. La tubería viene a copiarlas sin estorbar a la secretaria.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la aplicación registra pedidos y pagos con relaciones → base relacional (Amazon RDS o Aurora).\n2. Si el equipo de datos quiere analizarlos → los copia hacia la bodega o el almacén, no consulta encima de producción.\n3. Si la herramienta habla SQL estándar → se conecta con JDBC u ODBC (conectores de base de datos).\n4. Si la base está en una subred privada → el conector necesita red y permiso para llegar a ella.\n✅ En corto: la base atiende el día; el análisis se hace aparte.",
+      "clave_examen": "Si el enunciado dice \"sin afectar la base de producción\" → copiar o replicar, no consultar encima.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html"
+    },
+    {
+      "id": "rds-t2",
+      "titulo": "Leer por JDBC en paralelo",
+      "analogia": "🏠 Imagínalo: un solo mensajero copia el archivero gaveta por gaveta. Con varios, cada uno toma un rango de fichas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un job de AWS Glue lee una tabla grande por JDBC sin opciones → un solo obrero hace casi todo el trabajo.\n2. Si indicas una columna para repartir (hashfield o hashexpression) → Glue divide la lectura en trozos.\n3. Si ajustas hashpartitions → decides cuántas consultas corren a la vez contra la base.\n4. Si subes demasiado esa cifra → la base recibe muchas conexiones juntas y puede saturarse.\n✅ En corto: más obreros no bastan; hay que decirle cómo partir la tabla.",
+      "clave_examen": "Si el enunciado dice \"la lectura JDBC usa un solo ejecutor\" → hashexpression y hashpartitions.",
+      "fuente": "https://docs.aws.amazon.com/glue/latest/dg/run-jdbc-parallel-read-job.html"
+    },
+    {
+      "id": "rds-t3",
+      "titulo": "Exportar a la bodega desde una foto",
+      "analogia": "🏠 Imagínalo: la secretaria toma una foto del archivero y de la foto salen cajas ordenadas por columnas para la bodega.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres la base completa en S3 → exportas un snapshot (RDS y Aurora export to S3).\n2. Si exportas → los archivos salen comprimidos en formato Parquet (columnar), listos para Athena.\n3. Si la exportación corre → trabaja sobre la copia y no frena la base activa.\n4. Si usas Aurora y no quieres crear la foto → puedes exportar datos del cluster, que se clona por dentro.\n✅ En corto: copia completa, en Parquet y sin molestar a la base.",
+      "clave_examen": "Si el enunciado dice \"base entera a S3, sin impacto y sin código ETL\" → export a S3.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ExportSnapshot.html"
+    },
+    {
+      "id": "rds-t4",
+      "titulo": "Cargar y sacar con SQL desde la propia base",
+      "analogia": "🏠 Imagínalo: la secretaria misma manda fichas a la bodega o las recibe de ella, sin un mensajero aparte.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas PostgreSQL y quieres mandar el resultado de una consulta a S3 → función aws_s3.query_export_to_s3.\n2. Si quieres cargar un archivo de S3 en una tabla PostgreSQL → aws_s3.table_import_from_s3.\n3. Si usas Aurora MySQL → SELECT INTO OUTFILE S3 saca y LOAD DATA FROM S3 carga.\n4. Si la base lo hace → usa su propio cómputo, así que evita las horas de más carga.\n✅ En corto: ideal para trozos o cargas puntuales escritas en SQL.",
+      "clave_examen": "Si el enunciado dice \"exportar solo el resultado de una consulta desde PostgreSQL a S3\" → aws_s3.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/postgresql-s3-export.html"
+    },
+    {
+      "id": "rds-t5",
+      "titulo": "Zero-ETL: el archivero copia solo al almacén",
+      "analogia": "🏠 Imagínalo: un tubo lleva cada ficha nueva del archivero al almacén histórico, sin que nadie construya un reparto.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres analizar los datos de la aplicación casi en tiempo real → integración zero-ETL.\n2. Si la creas → RDS o Aurora replica los cambios hacia Amazon Redshift o el lakehouse de SageMaker.\n3. Si las consultas pesadas van al almacén → la base de la aplicación queda libre.\n4. Si necesitas transformar mucho antes de guardar → zero-ETL solo copia; transforma después.\n✅ En corto: datos frescos para analizar sin mantener una tubería.",
+      "clave_examen": "Si el enunciado dice \"análisis casi en tiempo real con la menor operación\" → zero-ETL a Redshift.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/zero-etl.html"
+    },
+    {
+      "id": "rds-t6",
+      "titulo": "Una fotocopia para los que solo leen",
+      "analogia": "🏠 Imagínalo: los reportes van a una fotocopia del archivero y la secretaria sigue libre con los clientes.",
+      "concepto": "⚙️ Paso a paso:\n1. Si las lecturas de reportes o de extracción frenan la aplicación → creas una read replica.\n2. Si apuntas la herramienta de datos a la réplica → la base principal deja de cargar ese trabajo.\n3. Si la réplica va un poco atrás → sirve para análisis que aceptan datos de hace un momento.\n4. Si pensabas usar la suplente Multi-AZ clásica para leer → no atiende consultas.\n✅ En corto: la réplica de lectura aísla; la suplente solo cubre fallas.",
+      "clave_examen": "Si el enunciado dice \"los reportes hacen lenta la aplicación\" → read replica.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+    },
+    {
+      "id": "rds-t7",
+      "titulo": "Índices: ir directo a la ficha",
+      "analogia": "🏠 Imagínalo: el índice del archivero te lleva a la gaveta exacta, en vez de abrirlas todas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una consulta filtra por una columna y recorre toda la tabla → creas un índice en esa columna.\n2. Si filtra siempre por dos columnas juntas → un índice compuesto con las dos.\n3. Si agregas muchos índices → cada escritura cuesta más, porque hay que actualizarlos todos.\n4. Si no sabes qué consulta pesa → la ves en CloudWatch Database Insights.\n✅ En corto: indexa lo que se busca, no todo.",
+      "clave_examen": "Si el enunciado dice \"full table scan en una consulta frecuente\" → índice sobre las columnas del filtro.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_BestPractices.html"
+    },
+    {
+      "id": "rds-t8",
+      "titulo": "Particionar por fecha",
+      "analogia": "🏠 Imagínalo: cada mes tiene su gaveta. Para tirar el mes viejo sacas la gaveta entera.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una tabla crece sin parar y se filtra por fecha → la divides en particiones (PostgreSQL table partitioning).\n2. Si una consulta pide la última semana → solo lee las particiones de esas fechas.\n3. Si debes borrar datos viejos → eliminas la partición entera en lugar de un DELETE enorme.\n4. Si quieres crear y retirar particiones solo → extensión pg_partman.\n✅ En corto: la partición acelera la lectura y abarata el borrado.",
+      "clave_examen": "Si el enunciado dice \"borrar datos antiguos tarda horas\" → particiones por fecha.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL_Partitions.html"
+    },
+    {
+      "id": "rds-t9",
+      "titulo": "Bloqueos: quién hace esperar a quién",
+      "analogia": "🏠 Imagínalo: quien cambia una ficha la retiene. Otro que quiera cambiar la misma ficha espera a que la suelte.",
+      "concepto": "⚙️ Paso a paso:\n1. Si dos transacciones cambian la misma fila → la segunda espera (evento Lock:transactionid en Aurora PostgreSQL).\n2. Si alguien solo lee → en PostgreSQL no bloquea a quien escribe, y al revés.\n3. Si una transacción queda abierta sin terminar → retiene la fila y alarga las esperas.\n4. Si un proceso cambia millones de filas → córtalo en lotes pequeños y confirma cada uno.\n✅ En corto: transacciones cortas, menos esperas.",
+      "clave_examen": "Si el enunciado dice \"las escrituras esperan durante un proceso largo\" → lotes pequeños con commit.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/apg-waits.locktransactionid.html"
+    },
+    {
+      "id": "rds-t10",
+      "titulo": "Que el archivero no se pierda",
+      "analogia": "🏠 Imagínalo: una suplente toma el puesto si falla la secretaria. Las fotos permiten rehacer el archivero.",
+      "concepto": "⚙️ Paso a paso:\n1. Si temes que falle una zona → Multi-AZ, con suplente y relevo automático.\n2. Si alguien borró datos por error → PITR (volver a un minuto concreto) crea un archivero nuevo.\n3. Si debes guardar copias largo tiempo → snapshots manuales o AWS Backup.\n4. Si temes perder la Región → copias el snapshot a otra o usas Aurora Global Database.\n✅ En corto: Multi-AZ cubre fallas; los respaldos cubren errores.",
+      "clave_examen": "Si el enunciado dice \"recuperar justo antes del borrado\" → restauración a un punto en el tiempo.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html"
+    },
+    {
+      "id": "rds-t11",
+      "titulo": "Buscar por parecido en Aurora PostgreSQL",
+      "analogia": "🏠 Imagínalo: además de fichas, el archivero guarda una huella de cada texto. Un índice de atajos entre temas parecidos la encuentra rápido.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tus datos ya están en PostgreSQL y quieres buscar por significado → extensión pgvector (vectores).\n2. Si hay muchos vectores → creas un índice HNSW (atajos de vecino en vecino) para no comparar uno por uno.\n3. Si usas Amazon Bedrock Knowledge Bases → Aurora PostgreSQL puede ser su almacén de vectores.\n4. Si la respuesta debe salir en microsegundos desde memoria → mira MemoryDB, no el archivero.\n✅ En corto: la misma base relacional puede hacer búsqueda vectorial.",
+      "clave_examen": "Si el enunciado dice \"HNSW en la base PostgreSQL existente\" → Aurora PostgreSQL con pgvector.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.VectorDB.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "rds-p1",
+      "despues_de": "rds-t2",
+      "pregunta_libre": "Un job de Glue tiene 20 obreros pero lee la tabla con uno solo. ¿Qué le falta?",
+      "respuesta": "Le falta saber cómo repartir las fichas. Indicas hashexpression o hashfield y hashpartitions para leer varios rangos a la vez.",
+      "nucleo": "Columna de reparto y número de particiones de lectura"
+    },
+    {
+      "id": "rds-p2",
+      "despues_de": "rds-t5",
+      "pregunta_libre": "¿En qué se diferencia exportar un snapshot de una integración zero-ETL?",
+      "respuesta": "Exportar es fotografiar el archivero y mandar cajas a la bodega de vez en cuando. Zero-ETL es un tubo que copia cada cambio al almacén, casi al momento.",
+      "nucleo": "Copia puntual en Parquet frente a réplica continua"
+    },
+    {
+      "id": "rds-p3",
+      "despues_de": "rds-t8",
+      "pregunta_libre": "¿Por qué eliminar una partición es mucho mejor que un DELETE de millones de filas?",
+      "respuesta": "Porque sacas la gaveta entera. El DELETE revisa ficha por ficha, tarda y deja huecos; quitar la partición es casi inmediato.",
+      "nucleo": "Quita todo de golpe sin borrar fila por fila"
+    },
+    {
+      "id": "rds-p4",
+      "despues_de": "rds-t9",
+      "pregunta_libre": "Un proceso nocturno cambia millones de fichas y la aplicación espera. ¿Qué cambias en el proceso?",
+      "respuesta": "Que no retenga todo a la vez: cambia lotes pequeños y confirma cada lote para soltar las fichas.",
+      "nucleo": "Lotes pequeños con commit frecuente"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Read replica",
+      "b": "Multi-AZ",
+      "a_es": "La fotocopia donde leen los reportes",
+      "b_es": "La suplente sentada esperando que la titular falle",
+      "como_distinguir": "Si pide aliviar lecturas → read replica; si pide seguir funcionando ante una falla → Multi-AZ."
+    },
+    {
+      "a": "Exportar snapshot a S3",
+      "b": "Integración zero-ETL",
+      "a_es": "Cajas de columnas sacadas de una foto",
+      "b_es": "El tubo que lleva cada cambio al almacén",
+      "como_distinguir": "Si pide una copia periódica para el lago → exportar; si pide datos casi en tiempo real en Redshift → zero-ETL."
+    },
+    {
+      "a": "Índice",
+      "b": "Partición",
+      "a_es": "La guía que lleva a la ficha exacta",
+      "b_es": "Las gavetas separadas por mes",
+      "como_distinguir": "Si pide encontrar pocas filas por un valor → índice; si pide retirar o recorrer bloques por fecha → partición."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "rds-m1",
+      "dominio": "DEA-2",
+      "seleccion": 1,
+      "enunciado": "An AWS Glue job reads a 600-million-row table from Amazon RDS for PostgreSQL over JDBC. The job has many workers, but the read runs in a single task and takes five hours. The table has a numeric order_id column with evenly spread values. The team wants a faster read without changing the source database. Which change should the team make?",
+      "enunciado_es": "Un job de AWS Glue lee por JDBC una tabla de 600 millones de filas en Amazon RDS for PostgreSQL. El job tiene muchos obreros, pero la lectura corre en una sola tarea y tarda cinco horas. La tabla tiene una columna numérica order_id con valores bien repartidos. Quieren una lectura más rápida sin cambiar la base de origen. ¿Qué cambio deben hacer?",
+      "opciones": {
+        "A": "Increase the number of workers and the worker size of the Glue job",
+        "B": "Turn on job bookmarks for the Glue job so that it reads less data",
+        "C": "Set hashexpression to order_id and hashpartitions to 20 on the read",
+        "D": "Write the Glue job output in Apache Parquet format instead of CSV"
+      },
+      "opciones_es": {
+        "A": "Aumentar la cantidad y el tamaño de los obreros del job de Glue",
+        "B": "Activar los job bookmarks del job de Glue para que lea menos datos",
+        "C": "Poner hashexpression en order_id y hashpartitions en 20 en la lectura",
+        "D": "Escribir la salida del job de Glue en Apache Parquet en lugar de CSV"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "read runs in a single task",
+      "explicacion": "🏠 Imagínalo: el taller trae muchos obreros, pero solo uno copia porque nadie repartió las fichas.\n⚙️ Paso a paso:\n1. Si indicas order_id como columna de reparto → Glue arma una consulta por cada rango (hashexpression).\n2. Si fijas 20 particiones → 20 consultas leen a la vez y varios obreros trabajan (hashpartitions).\n3. Resultado → la lectura se reparte sin tocar la base de origen.\n✅ Por eso gana: C ataca la causa, que es la lectura sin partir, y no cambia la base.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → pagarías más obreros → no cumple porque sin columna de reparto la lectura sigue en una sola tarea.",
+        "B": "Si eliges esto → saltarías datos ya leídos en corridas siguientes → no cumple porque no divide la lectura de la tabla entre obreros.",
+        "D": "Si eliges esto → guardarías mejor la salida → no cumple porque el formato de salida no acelera la lectura por JDBC."
+      },
+      "regla": "Lectura JDBC en una sola tarea → hashexpression o hashfield y hashpartitions.",
+      "fuente": "https://docs.aws.amazon.com/glue/latest/dg/run-jdbc-parallel-read-job.html"
+    },
+    {
+      "id": "rds-m2",
+      "dominio": "DEA-2",
+      "seleccion": 1,
+      "enunciado": "A company needs the full contents of an Amazon RDS for MySQL database in its S3 data lake once a week for Amazon Athena queries. The production database must not be slowed down, the files must be in a columnar format, and the team does not want to write ETL code or manage servers. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa necesita cada semana el contenido completo de una base Amazon RDS for MySQL en su lago de datos de S3 para consultarlo con Amazon Athena. La base de producción no debe volverse lenta, los archivos deben ser columnares y el equipo no quiere escribir código ETL ni administrar servidores. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Take a DB snapshot and export it to Amazon S3 with the RDS export feature",
+        "B": "Run a weekly AWS Glue job that reads production over JDBC and writes Parquet",
+        "C": "Run SELECT INTO OUTFILE S3 for every table on the instance",
+        "D": "Create a read replica and copy a mysqldump file to S3 from an EC2 instance"
+      },
+      "opciones_es": {
+        "A": "Tomar un snapshot de la base y exportarlo a Amazon S3 con la función de exportación de RDS",
+        "B": "Correr cada semana un job de AWS Glue que lea producción por JDBC y escriba Parquet",
+        "C": "Ejecutar SELECT INTO OUTFILE S3 para cada tabla en la instancia",
+        "D": "Crear una read replica y copiar a S3 un archivo de mysqldump desde una instancia EC2"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "must not be slowed down",
+      "explicacion": "🏠 Imagínalo: la secretaria fotografía el archivero y de la foto salen las cajas para la bodega.\n⚙️ Paso a paso:\n1. Si exportas un snapshot → el proceso trabaja sobre la copia, no sobre la base activa (RDS export to S3).\n2. Si exporta → los archivos quedan en Parquet, que Athena lee por columnas.\n3. Resultado → copia completa semanal sin código ni servidores y sin frenar producción.\n✅ Por eso gana: A cumple columnar, sin código y sin carga sobre la base.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → tendrías Parquet → no cumple porque lee la base de producción y obliga a mantener un job.",
+        "C": "Si eliges esto → querrías sacar tablas con SQL → no cumple porque esa instrucción es de Aurora MySQL y genera texto.",
+        "D": "Si eliges esto → aliviarías la base con una réplica → no cumple porque genera texto y obliga a administrar un servidor."
+      },
+      "regla": "Base RDS entera al lago, columnar y sin impacto → exportar snapshot a S3.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ExportSnapshot.html"
+    },
+    {
+      "id": "rds-m3",
+      "dominio": "DEA-2",
+      "seleccion": 1,
+      "enunciado": "A nightly job on Amazon Aurora PostgreSQL updates 8 million rows inside one transaction. While it runs, application requests that update the same rows wait for minutes with Lock:transactionid wait events. Read queries work normally. The job cannot run at another time, and the team wants the application writes to stop waiting so long. What should the team do?",
+      "enunciado_es": "Un proceso nocturno en Amazon Aurora PostgreSQL actualiza 8 millones de filas en una sola transacción. Mientras corre, las peticiones de la aplicación que actualizan esas filas esperan minutos con el evento Lock:transactionid. Las consultas de lectura funcionan normal. El proceso no puede correr a otra hora y quieren que las escrituras dejen de esperar tanto. ¿Qué deben hacer?",
+      "opciones": {
+        "A": "Add an Aurora Replica and send the application write requests to the replica",
+        "B": "Move the application read queries to the reader endpoint of the cluster",
+        "C": "Scale the writer to a larger instance class with more CPU and memory",
+        "D": "Make the job update the rows in small batches and commit after each one"
+      },
+      "opciones_es": {
+        "A": "Agregar una Aurora Replica y enviar las escrituras de la aplicación a la réplica",
+        "B": "Mover las consultas de lectura de la aplicación al reader endpoint del cluster",
+        "C": "Subir la instancia de escritura a una clase mayor con más CPU y memoria",
+        "D": "Hacer que el proceso actualice las filas en lotes pequeños y confirme cada uno"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "one transaction",
+      "explicacion": "🏠 Imagínalo: el proceso retiene ocho millones de fichas hasta el final; los demás esperan.\n⚙️ Paso a paso:\n1. Si el proceso confirma por lotes pequeños → suelta cada grupo de filas enseguida (COMMIT).\n2. Si las filas quedan libres pronto → la aplicación solo espera lo que dura un lote.\n3. Resultado → las escrituras dejan de esperar minutos.\n✅ Por eso gana: D reduce el tiempo que se retiene cada fila, que es la causa del bloqueo.",
+      "distractores": {
+        "A": "Si eliges esto → mandarías cambios a una fotocopia → no cumple porque la réplica solo admite lectura.",
+        "B": "Si eliges esto → repartirías las lecturas → no cumple porque las lecturas ya van bien y el problema es de escritura.",
+        "C": "⚠️ Trampa: Si eliges esto → el proceso iría algo más rápido → no cumple porque sigue reteniendo todas las filas hasta terminar."
+      },
+      "regla": "Transacción enorme que bloquea → dividir en lotes y confirmar cada uno.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/apg-waits.locktransactionid.html"
+    },
+    {
+      "id": "rds-m4",
+      "dominio": "DEA-2",
+      "seleccion": 1,
+      "enunciado": "An Amazon RDS for PostgreSQL table holds 3 TB of click events. Queries almost always filter on the last few days. Each month, a DELETE statement removes events older than 13 months, runs for hours, and leaves table bloat. The team wants quick removal of old data and faster recent queries, and must stay on PostgreSQL. What should the team do?",
+      "enunciado_es": "Una tabla de Amazon RDS for PostgreSQL guarda 3 TB de clics. Las consultas casi siempre filtran los últimos días. Cada mes, un DELETE quita los eventos de más de 13 meses, tarda horas y deja la tabla inflada. Quieren quitar rápido lo viejo y acelerar las consultas recientes, sin salir de PostgreSQL. ¿Qué deben hacer?",
+      "opciones": {
+        "A": "Add a B-tree index on the event date and keep the monthly DELETE",
+        "B": "Partition the table by date range and drop the oldest partition each month",
+        "C": "Turn on storage autoscaling and run VACUUM FULL after each monthly DELETE",
+        "D": "Create a read replica and run the monthly DELETE statement there"
+      },
+      "opciones_es": {
+        "A": "Agregar un índice B-tree sobre la fecha y seguir con el DELETE mensual",
+        "B": "Particionar la tabla por rango de fecha y eliminar cada mes la partición más vieja",
+        "C": "Activar storage autoscaling y ejecutar VACUUM FULL después de cada DELETE mensual",
+        "D": "Crear una read replica y ejecutar allí el DELETE mensual"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "quick removal of old data",
+      "explicacion": "🏠 Imagínalo: una gaveta por mes. Para tirar lo viejo sacas la gaveta entera.\n⚙️ Paso a paso:\n1. Si particionas por rango de fecha → cada mes queda en su propia parte de la tabla.\n2. Si las consultas piden días recientes → solo leen esas particiones.\n3. Si eliminas la partición vieja → se va de golpe, sin DELETE ni hinchazón.\n4. Resultado → borrado rápido y consultas recientes más ágiles en PostgreSQL.\n✅ Por eso gana: B resuelve a la vez el borrado y las consultas por fecha.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → encontrarías antes las filas → no cumple porque el DELETE sigue borrando millones una por una.",
+        "C": "Si eliges esto → recuperarías espacio → no cumple porque VACUUM FULL bloquea la tabla y el DELETE sigue lento.",
+        "D": "Si eliges esto → querrías mover la carga → no cumple porque una read replica no admite borrar datos."
+      },
+      "regla": "Borrar lo viejo por fecha en PostgreSQL → particionar por rango y soltar particiones.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL_Partitions.html"
+    },
+    {
+      "id": "rds-m5",
+      "dominio": "DEA-2",
+      "seleccion": 2,
+      "enunciado": "A reporting team runs heavy SQL on the production Amazon RDS for PostgreSQL instance. The queries filter by customer_id and order_date but scan the whole orders table. Customers complain that checkout is slow while the reports run. The team must keep the reports in SQL and improve both checkout and report speed. Which TWO actions should the team take? (Select TWO.)",
+      "enunciado_es": "Un equipo de reportes ejecuta SQL pesado en la instancia de producción de Amazon RDS for PostgreSQL. Las consultas filtran por customer_id y order_date, pero recorren toda la tabla de pedidos. Los clientes se quejan de que el pago va lento mientras corren los reportes. Deben seguir en SQL y mejorar el pago y los reportes. ¿Qué DOS acciones deben tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Turn on Multi-AZ and point the reporting queries at the standby instance",
+        "B": "Create a read replica and point the reporting connections at it",
+        "C": "Add a composite index on the customer_id and order_date columns",
+        "D": "Put Amazon RDS Proxy in front of the production database instance",
+        "E": "Raise the automated backup retention period of the instance"
+      },
+      "opciones_es": {
+        "A": "Activar Multi-AZ y apuntar las consultas de reportes a la instancia en espera",
+        "B": "Crear una read replica y apuntar a ella las conexiones de reportes",
+        "C": "Agregar un índice compuesto sobre las columnas customer_id y order_date",
+        "D": "Poner Amazon RDS Proxy delante de la instancia de producción",
+        "E": "Subir el periodo de retención de los respaldos automáticos de la instancia"
+      },
+      "correctas": ["B", "C"],
+      "palabra_decisiva": "scan the whole orders table",
+      "explicacion": "🏠 Imagínalo: los reportes leen en una fotocopia y el índice los lleva directo a las fichas.\n⚙️ Paso a paso:\n1. Si los reportes van a una read replica → la base principal queda libre para el pago.\n2. Si creas el índice por customer_id y order_date → la consulta deja de recorrer toda la tabla.\n3. Resultado → el pago mejora y los reportes también.\n✅ Por eso gana: B y C: una quita carga a producción y la otra acelera la consulta.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → tendrías una suplente lista → no cumple porque la suplente de Multi-AZ clásico no atiende consultas.",
+        "D": "Si eliges esto → ordenarías las conexiones → no cumple porque no cambia cómo se ejecuta la consulta ni mueve su carga.",
+        "E": "Si eliges esto → guardarías más respaldos → no cumple porque los respaldos no aceleran consultas."
+      },
+      "regla": "Reportes que frenan producción y recorren todo → read replica más índice.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "dynamodb",
+    "pregunta": "¿Y si los datos se buscan siempre por una sola llave y llegan millones por segundo?"
+  },
+  "reglas": [
+    "Base entera al lago sin impacto → exportar snapshot en Parquet.",
+    "Datos casi en tiempo real en Redshift sin tubería → zero-ETL.",
+    "Lectura JDBC lenta en una sola tarea → columna de reparto y hashpartitions.",
+    "Reportes que estorban → read replica; consulta que recorre todo → índice.",
+    "Borrar por fecha rápido → particionar y soltar particiones.",
+    "Proceso largo que bloquea → lotes pequeños y commit."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html",
+    "https://docs.aws.amazon.com/glue/latest/dg/run-jdbc-parallel-read-job.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ExportSnapshot.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/export-cluster-data.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/postgresql-s3-export.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PostgreSQL.S3Import.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Integrating.SaveIntoS3.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/zero-etl.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_BestPractices.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL_Partitions.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/apg-waits.locktransactionid.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIT.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.VectorDB.html"
+  ]
+}

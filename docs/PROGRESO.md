@@ -254,3 +254,9 @@ Downloads\EstudioAWS-v9.zip (1212 KB). Pendiente SCS: decision ordenar/relaciona
 - [x] X2, X3 y X5 con 4 agentes sonnet-high en paralelo (G1 314.167, G2 292.541, G3 293.388, G4 326.587 = 1.226.683 tokens vs 1,1-1,25 M; ~12-15 min cada uno; ~65k por leccion): 19/19 lecciones, 95 minis, modulo nuevo pruebas-pipeline, 23 elementos en modulos existentes, 7 siglas, activa en app y artifact. Minis leidos uno por uno; explicaciones no releidas una por una.
 - [ ] Banco DOP: esperar simulacros de Hector. Medicion en frio: con su OK.
 - Contenido viejo por corregir (con OK de Hector), se suma a las listas de SOA y SAP: SCS analitica ofrece CloudTrail Lake sin avisar que esta cerrado; SCS cumplimiento-auditoria usa mucho Audit Manager (cerrado a nuevos); SOA organizations (mover una cuenta de OU: existe la auto-inscripcion con landing zone 3.1+).
+
+# Data Engineer Associate (DEA-C01) — 2026-12-24
+- [x] Integracion y 19 lecciones (4 agentes nuevos sonnet-high, 1.123.884 tokens vs 1,2-1,35 M): 4 modulos nuevos anexos de analitica (lago-datos, transformacion-datos, almacen-datos, consulta-analitica), 95 minis, activo en la app. Los 95 minis leidos (enunciado, opciones y respuesta); explicaciones no releidas.
+- [x] Security: aviso de vigencia (Audit Manager, CloudTrail Lake, ARC readiness check) en 5 lecciones; ninguna respuesta cambio.
+- [ ] Banco DEA: esperar simulacros de Hector. Medicion en frio: con su OK.
+- [ ] Vigencia a revisar: Snowball (la pagina de AWS da fin el 2026-12-31) en CLF/migracion y analogias; AWS Data Exchange cierra a suscriptores nuevos el 2027-01-15.

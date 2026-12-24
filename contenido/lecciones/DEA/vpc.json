@@ -1,0 +1,361 @@
+{
+  "modulo": "vpc",
+  "examen": "DEA",
+  "orden": 17,
+  "titulo": "Redes para datos: llegar a fuentes privadas",
+  "imagen": "Condominio cerrado",
+  "dominios": ["DEA-1", "DEA-4"],
+  "objetivo": "Conectar Glue, Redshift, Lambda y Firehose a fuentes privadas o externas abriendo solo lo necesario.",
+  "tareas_guia": [
+    "Task 1.1 Crear listas de direcciones IP permitidas para conectar con fuentes de datos",
+    "Task 4.1 Actualizar security groups y aplicar políticas a endpoints y PrivateLink"
+  ],
+  "calentamiento": [
+    {
+      "id": "vpc-c1",
+      "pregunta": "Una cuadrilla trabaja dentro del condominio y sus miembros deben poder hablar entre sí. ¿Qué le dices al portero?",
+      "opciones": {"A": "Que deje entrar a todos los que lleven el mismo uniforme de la cuadrilla", "B": "Que abra a toda la calle", "C": "Que no deje pasar a nadie"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el portero deja pasar a los de su mismo grupo.\n✅ Respuesta: es una regla que se referencia a sí misma en el security group."
+    },
+    {
+      "id": "vpc-c2",
+      "pregunta": "Un proveedor de fuera solo abre a números de casa que anotó antes. ¿Qué le das?",
+      "opciones": {"A": "El número de cada casa interior", "B": "Un solo número fijo por donde salen todos", "C": "El mapa completo de la ciudad"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: todos salen por la misma puerta con número fijo.\n✅ Respuesta: un NAT gateway con Elastic IP."
+    },
+    {
+      "id": "vpc-c3",
+      "pregunta": "Quieres ir de tu casa interior a la bodega de casilleros sin salir a la calle. ¿Qué construyes?",
+      "opciones": {"A": "Un portón más grande", "B": "Una ventana al vecino", "C": "Un túnel privado hasta la bodega"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: el túnel llega a la bodega sin pisar la calle.\n✅ Respuesta: un VPC endpoint de gateway para S3."
+    },
+    {
+      "id": "vpc-c4",
+      "pregunta": "Las casas cambian de número a cada rato, pero el portero debe seguir reconociendo a una familia. ¿Qué regla pones?",
+      "opciones": {"A": "Permitir por el uniforme de la familia, no por el número", "B": "Anotar cada número nuevo a mano", "C": "Permitir toda la ciudad"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el uniforme no cambia aunque la casa cambie.\n✅ Respuesta: es usar como origen el security group del cliente."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "vpc-t1",
+      "titulo": "Repaso: portero, garita y calles",
+      "analogia": "🏠 Imagínalo: cada casa tiene un portero que recuerda quién salió, y cada calle una garita que revisa ida y vuelta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres filtrar en el recurso → usas security group (recuerda la conexión y solo permite).\n2. Si quieres filtrar toda la subred, o negar algo → usas NACL (no recuerda; permite y niega).\n3. Si el recurso es una base de datos → la dejas en subred privada.\n✅ En corto: security group en la casa, NACL en la calle, datos adentro.",
+      "clave_examen": "Si el enunciado dice \"base de datos\" y \"privada\" → subred privada y security group con origen acotado.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html"
+    },
+    {
+      "id": "vpc-t2",
+      "titulo": "Glue entra a tu condominio con una conexión",
+      "analogia": "🏠 Imagínalo: la cuadrilla externa pone sus propias puertas en una calle de tu condominio para trabajar dentro.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el origen es privado (RDS, Redshift) → creas una conexión de Glue con subred y security group.\n2. Si el job corre con ella → Glue crea interfaces de red en esa subred.\n3. Si sus partes deben hablar entre sí → el security group lleva una regla de entrada autorreferenciada para todo TCP.\n4. Si la base tiene otro security group → permite el puerto desde el grupo de la conexión.\n✅ En corto: conexión, subred, grupo autorreferenciado y puerto de la base.",
+      "clave_examen": "Si el enunciado dice \"at least one security group must open all ingress ports\" → regla autorreferenciada.",
+      "fuente": "https://docs.aws.amazon.com/glue/latest/dg/setup-vpc-for-glue-access.html"
+    },
+    {
+      "id": "vpc-t3",
+      "titulo": "Desde la VPC hacia S3",
+      "analogia": "🏠 Imagínalo: la cuadrilla ya está dentro, pero la bodega queda fuera. Sin túnel o salida, no llega.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el job de Glue está en tu VPC → sus interfaces no reciben IP pública.\n2. Si debe leer S3 sin salir a internet → creas un gateway endpoint de S3 en la tabla de rutas de la subred.\n3. Si restringes la salida del security group → permites HTTPS 443 a la lista de prefijos de S3.\n✅ En corto: Glue en VPC + S3 → gateway endpoint, sin NAT ni portón.",
+      "clave_examen": "Si el enunciado dice \"job en VPC no llega a S3\" y \"sin internet\" → gateway endpoint de S3.",
+      "fuente": "https://docs.aws.amazon.com/glue/latest/dg/vpc-endpoints-s3.html"
+    },
+    {
+      "id": "vpc-t4",
+      "titulo": "Redshift: enrutamiento mejorado por la VPC",
+      "analogia": "🏠 Imagínalo: el almacén manda sus camiones por la calle general, salvo que le obligues a usar tus calles.",
+      "concepto": "⚙️ Paso a paso:\n1. Si activas enhanced VPC routing → COPY y UNLOAD viajan por tu VPC.\n2. Si viajan por tu VPC → aplican security groups, NACL, endpoints y flow logs.\n3. Si no creas un camino (endpoint de S3 o NAT) → el COPY puede fallar.\n4. Si usas Redshift Spectrum → esta opción no aplica a sus consultas.\n✅ En corto: activar la opción y además construir el camino.",
+      "clave_examen": "Si el enunciado dice \"COPY/UNLOAD dentro de la VPC\" o \"visible en flow logs\" → enhanced VPC routing.",
+      "fuente": "https://docs.aws.amazon.com/redshift/latest/mgmt/enhanced-vpc-routing.html"
+    },
+    {
+      "id": "vpc-t5",
+      "titulo": "Lista de IP permitidas en un proveedor externo",
+      "analogia": "🏠 Imagínalo: el proveedor anota un número fijo en su libreta, así que todos salen por la misma puerta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un tercero solo acepta IP registradas → tu carga sale por un NAT gateway con Elastic IP.\n2. Si la carga es Glue o Lambda en VPC → la pones en subred privada con ruta a ese NAT.\n3. Si hay varias AZ con un NAT cada una → registras la IP de cada NAT.\n✅ En corto: IP de salida fija = NAT gateway con Elastic IP.",
+      "clave_examen": "Si el enunciado dice \"el proveedor solo permite una lista de IP\" → NAT gateway con Elastic IP.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html"
+    },
+    {
+      "id": "vpc-t6",
+      "titulo": "Cuando el servicio de AWS es quien llega desde fuera",
+      "analogia": "🏠 Imagínalo: el mensajero de la ciudad no vive en el condominio; el portero necesita sus números.",
+      "concepto": "⚙️ Paso a paso:\n1. Si Amazon Data Firehose carga en un Redshift de tu VPC → el clúster debe ser público.\n2. Si es público → permites en su security group el rango CIDR de Firehose de esa Región.\n3. Si Amazon Quick (QuickSight) consulta una base pública → permites el rango de IP de Quick de esa Región.\n✅ En corto: el servicio llega desde un rango publicado; abres solo ese rango.",
+      "clave_examen": "Si el enunciado dice \"Firehose no puede cargar en Redshift\" → clúster público y CIDR de Firehose permitido.",
+      "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/controlling-access.html"
+    },
+    {
+      "id": "vpc-t7",
+      "titulo": "Lambda hacia una base privada",
+      "analogia": "🏠 Imagínalo: el taxi recibe un pase para circular por tus calles; dentro no tiene salida a la calle por sí solo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la función debe llegar a una base privada → la conectas a subredes privadas con un security group.\n2. Si la base debe aceptarla → permites el puerto desde el security group de la función.\n3. Si además necesita internet o APIs de AWS → agregas NAT gateway o VPC endpoints.\n✅ En corto: subred privada, grupo propio y salida solo si hace falta.",
+      "clave_examen": "Si el enunciado dice \"Lambda en VPC no llega a internet\" → NAT gateway o el endpoint del servicio.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html"
+    },
+    {
+      "id": "vpc-t8",
+      "titulo": "Un security group como origen",
+      "analogia": "🏠 Imagínalo: el portero reconoce el uniforme de la familia, aunque cambien de casa cada día.",
+      "concepto": "⚙️ Paso a paso:\n1. Si las IP del cliente cambian → usas como origen el security group del cliente.\n2. Si permites todo el CIDR de la VPC → entra cualquier recurso de la red.\n3. Si solo una aplicación debe conectar → dale su propio security group y permite ese.\n✅ En corto: origen por grupo, no por direcciones que cambian.",
+      "clave_examen": "Si el enunciado dice \"solo esta aplicación\" y \"las IP cambian\" → referencia a security group.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html"
+    },
+    {
+      "id": "vpc-t9",
+      "titulo": "Gateway endpoint o interface endpoint",
+      "analogia": "🏠 Imagínalo: un túnel va directo a la bodega; otro abre una puerta propia dentro del condominio.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el destino es S3 o DynamoDB y sale de tu VPC → gateway endpoint, por tabla de rutas y sin costo.\n2. Si es Kinesis Data Streams, Secrets Manager, KMS o Glue → interface endpoint (PrivateLink), con costo.\n3. Si usas interface endpoint → su security group debe permitir HTTPS desde tus recursos.\n✅ En corto: gateway para S3 y DynamoDB; interfaz para los demás.",
+      "clave_examen": "Si el enunciado dice \"sin internet\" hacia un servicio de AWS → VPC endpoint del tipo correcto.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/concepts.html"
+    },
+    {
+      "id": "vpc-t10",
+      "titulo": "Políticas en el túnel y en la bodega",
+      "analogia": "🏠 Imagínalo: un cartel en el túnel dice a dónde se puede ir, y otro en la bodega desde qué túnel se entra.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres limitar a qué cubetas se llega desde la VPC → política del endpoint.\n2. Si quieres que la cubeta solo acepte por ese túnel → bucket policy con aws:SourceVpce.\n3. Si el acceso falla → revisa también la política de IAM, porque el endpoint no concede permisos.\n✅ En corto: el endpoint filtra la salida; la cubeta filtra la entrada.",
+      "clave_examen": "Si el enunciado dice \"evitar que se copien datos a cubetas ajenas\" → política del endpoint.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html"
+    },
+    {
+      "id": "vpc-t11",
+      "titulo": "Llegar a Redshift desde otra VPC o cuenta",
+      "analogia": "🏠 Imagínalo: el almacén abre una ventanilla dentro del condominio vecino, sin unir los dos condominios.",
+      "concepto": "⚙️ Paso a paso:\n1. Si clientes SQL de otra VPC deben llegar sin acceso público → Redshift-managed VPC endpoint.\n2. Si la otra VPC es de otra cuenta → el dueño autoriza esa cuenta primero.\n3. Si el clúster es aprovisionado → necesita cluster relocation o Multi-AZ activado.\n✅ En corto: acceso privado puntual, sin unir redes completas.",
+      "clave_examen": "Si el enunciado dice \"otra VPC\" y \"sin internet ni peering\" hacia Redshift → endpoint administrado por Redshift.",
+      "fuente": "https://docs.aws.amazon.com/redshift/latest/mgmt/managing-cluster-cross-vpc.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "vpc-p1",
+      "despues_de": "vpc-t2",
+      "pregunta_libre": "La prueba de una conexión de Glue falla porque sus componentes no se comunican. ¿Qué agregas?",
+      "respuesta": "Le dices al portero que deje pasar a los del mismo uniforme. Es una regla de entrada autorreferenciada para todo TCP en el security group de la conexión.",
+      "nucleo": "Regla autorreferenciada de todo TCP"
+    },
+    {
+      "id": "vpc-p2",
+      "despues_de": "vpc-t4",
+      "pregunta_libre": "Activaste enhanced VPC routing y el COPY desde S3 empezó a fallar. ¿Por qué?",
+      "respuesta": "Obligaste a los camiones a usar tus calles, pero no hay camino a la bodega. Falta un gateway endpoint de S3 o una salida por NAT.",
+      "nucleo": "Falta la ruta a S3 desde la VPC"
+    },
+    {
+      "id": "vpc-p3",
+      "despues_de": "vpc-t6",
+      "pregunta_libre": "Firehose escribe en S3, pero no puede cargar en tu Redshift. ¿Qué dos cosas de red revisas?",
+      "respuesta": "El mensajero viene de fuera y el portero no lo conoce. Revisas que el clúster sea público y que su security group permita el CIDR de Firehose.",
+      "nucleo": "Clúster público y CIDR de Firehose"
+    },
+    {
+      "id": "vpc-p4",
+      "despues_de": "vpc-t10",
+      "pregunta_libre": "Los jobs solo deben escribir en las cubetas de la empresa. ¿En qué cartel lo pones?",
+      "respuesta": "En el cartel del túnel, que dice a dónde se puede ir desde adentro. Es la política del VPC endpoint de S3.",
+      "nucleo": "Política del endpoint"
+    }
+  ],
+  "pares": [
+    {
+      "a": "NAT gateway",
+      "b": "Gateway endpoint",
+      "a_es": "La salida de solo ida hacia la calle, con número fijo",
+      "b_es": "El túnel directo a la bodega, sin pisar la calle",
+      "como_distinguir": "Si el destino es de terceros y pide una IP fija → NAT gateway; si el destino es S3 o DynamoDB sin internet → gateway endpoint."
+    },
+    {
+      "a": "Política del endpoint",
+      "b": "Bucket policy con aws:SourceVpce",
+      "a_es": "El cartel del túnel: a dónde puedes ir",
+      "b_es": "El cartel de la bodega: por dónde te dejo entrar",
+      "como_distinguir": "Si pide limitar destinos desde la VPC → política del endpoint; si pide que la cubeta rechace otras redes → bucket policy."
+    },
+    {
+      "a": "Enhanced VPC routing",
+      "b": "Publicly accessible desactivado",
+      "a_es": "Obliga a los camiones del almacén a usar tus calles",
+      "b_es": "Quita la puerta a la calle para quien quiera visitar el almacén",
+      "como_distinguir": "Si habla del tráfico de COPY o UNLOAD → enhanced VPC routing; si habla de quién se conecta al clúster desde internet → acceso público."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "vpc-m1",
+      "dominio": "DEA-1",
+      "seleccion": 1,
+      "enunciado": "An AWS Glue ETL job reads from an Amazon RDS for PostgreSQL database in private subnets through a Glue JDBC connection. The connection test fails with a message that at least one security group must open all ingress ports. The database security group already allows port 5432 from the connection's security group. The database must stay private. What should the data engineer do?",
+      "enunciado_es": "Un job de Glue lee una base RDS for PostgreSQL en subredes privadas mediante una conexión JDBC. La prueba falla: al menos un security group debe abrir todos los puertos de entrada. La base ya permite el 5432 desde el grupo de la conexión y debe seguir privada. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Add a self-referencing inbound rule for all TCP ports to the security group that the Glue connection uses",
+        "B": "Allow inbound TCP 5432 from 0.0.0.0/0 in the database security group and keep the subnets private",
+        "C": "Make the RDS instance publicly accessible and remove the network settings from the Glue connection",
+        "D": "Add a network ACL rule on the private subnets that allows all inbound traffic from the internet"
+      },
+      "opciones_es": {
+        "A": "Agregar al security group de la conexión una regla de entrada autorreferenciada para todos los puertos TCP",
+        "B": "Permitir TCP 5432 desde 0.0.0.0/0 en el security group de la base y mantener las subredes privadas",
+        "C": "Hacer pública la instancia RDS y quitar la configuración de red de la conexión de Glue",
+        "D": "Agregar en las subredes privadas de la base una regla de NACL de entrada que permita todo el tráfico que venga desde internet"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "at least one security group must open all ingress ports",
+      "explicacion": "🏠 Imagínalo: los miembros de la cuadrilla se bloquean entre sí en tu portería.\n⚙️ Paso a paso:\n1. Si Glue corre en tu VPC → sus componentes hablan entre sí por la red.\n2. Si el grupo se permite a sí mismo en todo TCP → se comunican.\n3. Si el origen es el propio grupo → no abres nada a otras redes.\n4. Resultado → la conexión funciona y la base sigue privada.\n✅ Por eso gana: A es la regla que pide Glue y no expone nada.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → abrirías el puerto de la base a cualquiera → no cumple porque no resuelve la comunicación interna de Glue.",
+        "C": "Si eliges esto → la base quedaría expuesta → no cumple porque el enunciado exige que siga privada.",
+        "D": "Si eliges esto → cambiarías la garita de la calle → no cumple porque falta la regla del security group y se abre a internet."
+      },
+      "regla": "Conexión de Glue en VPC → security group con regla de entrada autorreferenciada.",
+      "fuente": "https://docs.aws.amazon.com/glue/latest/dg/setup-vpc-for-glue-access.html"
+    },
+    {
+      "id": "vpc-m2",
+      "dominio": "DEA-1",
+      "seleccion": 1,
+      "enunciado": "A data engineering team runs an AWS Glue job with a network connection in a VPC. The job must pull data from a partner's database on the public internet. The partner accepts connections only from IP addresses that it has registered in advance, and those addresses must not change when Glue workers change. Which solution meets these requirements?",
+      "enunciado_es": "Un equipo ejecuta un job de Glue con una conexión de red en una VPC. Debe extraer datos de la base de un socio en internet. El socio solo acepta direcciones IP registradas de antemano, y no deben cambiar aunque cambien los workers de Glue. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Give the partner the AWS IP ranges for the Glue service in the Region from the ip-ranges.json file",
+        "B": "Put the connection in a public subnet and attach an Elastic IP address to each Glue job worker",
+        "C": "Create a gateway VPC endpoint in the VPC and register the endpoint's prefix list with the partner",
+        "D": "Run the connection in a private subnet that routes to a NAT gateway with an Elastic IP, and register it"
+      },
+      "opciones_es": {
+        "A": "Dar al socio los rangos de IP de AWS para Glue en la Región, tomados de ip-ranges.json",
+        "B": "Poner la conexión en una subred pública y asignar una Elastic IP a cada worker del job",
+        "C": "Crear un gateway endpoint en la VPC y registrar en el socio su lista de prefijos",
+        "D": "Usar una subred privada con ruta a un NAT gateway con Elastic IP y registrar esa dirección"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "registered in advance; must not change",
+      "explicacion": "🏠 Imagínalo: todos los de la cuadrilla salen por una misma puerta con número fijo.\n⚙️ Paso a paso:\n1. Si la conexión usa una subred privada → los workers salen por la tabla de rutas.\n2. Si la ruta a internet va a un NAT gateway → todos salen con su Elastic IP.\n3. Si el socio registra esa IP → no cambia aunque cambien los workers.\n4. Resultado → una sola dirección estable en la lista del socio.\n✅ Por eso gana: D da una salida fija y sin exponer los workers.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el socio abriría rangos enormes y cambiantes → no cumple porque no identifican tu job y cambian con el tiempo.",
+        "B": "Si eliges esto → intentarías fijar IP por worker → no cumple porque no puedes asignar Elastic IP a los workers de Glue.",
+        "C": "Si eliges esto → crearías un túnel a S3 o DynamoDB → no cumple porque no sirve para llegar a la base del socio."
+      },
+      "regla": "Tercero que filtra por IP → salida por NAT gateway con Elastic IP.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html"
+    },
+    {
+      "id": "vpc-m3",
+      "dominio": "DEA-1",
+      "seleccion": 1,
+      "enunciado": "A company uses Amazon Data Firehose to load streaming records into a provisioned Amazon Redshift cluster. The cluster is publicly accessible in a public subnet, and its security group allows port 5439 only from the corporate network. Firehose writes the files to Amazon S3, but loading them into Redshift fails. The company wants to open as little access as possible. What should the data engineer do?",
+      "enunciado_es": "Firehose carga registros en streaming en un clúster de Redshift aprovisionado, público y en subred pública. Su security group permite el 5439 solo desde la red corporativa. Firehose escribe en S3, pero la carga en Redshift falla. Quieren abrir lo mínimo posible. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Add an inbound rule for port 5439 from 0.0.0.0/0 so that Firehose can connect from any address",
+        "B": "Add an inbound rule for port 5439 from the Amazon Data Firehose CIDR block of that Region",
+        "C": "Reference the security group of the Firehose stream in the cluster rule",
+        "D": "Create a gateway VPC endpoint for Amazon S3 so that the Redshift cluster can reach the staged files"
+      },
+      "opciones_es": {
+        "A": "Agregar una regla de entrada al 5439 desde 0.0.0.0/0 para que Firehose conecte desde cualquier dirección",
+        "B": "Agregar una regla de entrada al 5439 desde el bloque CIDR de Firehose de esa Región",
+        "C": "Usar como origen de la regla el security group del stream de Firehose",
+        "D": "Crear un gateway endpoint de S3 para que el clúster de Redshift llegue a los archivos intermedios"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "loading into Redshift fails; open as little access as possible",
+      "explicacion": "🏠 Imagínalo: el mensajero de la ciudad llega a la puerta y el portero no tiene su número.\n⚙️ Paso a paso:\n1. Si Firehose ya escribe en S3 → el problema está en la carga hacia el clúster.\n2. Si Firehose conecta desde fuera de tu VPC → usa un bloque CIDR publicado por Región.\n3. Si permites solo ese bloque en el 5439 → entra Firehose y nadie más.\n4. Resultado → la carga funciona con la apertura mínima.\n✅ Por eso gana: B abre justo el rango de Firehose.",
+      "distractores": {
+        "A": "Si eliges esto → la carga funcionaría → no cumple porque abre el puerto a todo internet.",
+        "C": "⚠️ Trampa: Si eliges esto → intentarías permitir por uniforme → no cumple porque Firehose no se conecta con un security group tuyo.",
+        "D": "Si eliges esto → mejorarías el camino a S3 → no cumple porque Firehose sigue sin poder entrar al clúster."
+      },
+      "regla": "Firehose hacia Redshift → clúster accesible y CIDR de Firehose de la Región permitido.",
+      "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/controlling-access.html"
+    },
+    {
+      "id": "vpc-m4",
+      "dominio": "DEA-4",
+      "seleccion": 2,
+      "enunciado": "A healthcare company runs COPY and UNLOAD commands on an Amazon Redshift provisioned cluster against Amazon S3 in the same Region. The security team requires this traffic to stay inside the VPC path, to be visible in VPC Flow Logs, and to be controllable with a policy on the network path. No NAT gateway is allowed. Which TWO actions are required? (Select TWO.)",
+      "enunciado_es": "Una empresa de salud ejecuta COPY y UNLOAD en un clúster de Redshift contra S3 de la misma Región. Seguridad exige que ese tráfico vaya por la VPC, se vea en VPC Flow Logs y se controle con una política en el camino. No se permite NAT gateway. ¿Qué DOS acciones se necesitan? (Elige DOS.)",
+      "opciones": {
+        "A": "Turn on enhanced VPC routing for the Redshift cluster",
+        "B": "Turn off the publicly accessible setting of the cluster and keep the current routing behavior",
+        "C": "Create an S3 gateway endpoint and add it to the route tables of the cluster subnets",
+        "D": "Set require_ssl to true in the parameter group",
+        "E": "Create an internet gateway and add a route from the cluster subnets to reach Amazon S3"
+      },
+      "opciones_es": {
+        "A": "Activar enhanced VPC routing en el clúster de Redshift",
+        "B": "Desactivar el acceso público del clúster y conservar el enrutamiento actual",
+        "C": "Crear un gateway endpoint de S3 y agregarlo a las tablas de rutas de las subredes del clúster",
+        "D": "Poner require_ssl en true en el parameter group",
+        "E": "Crear un internet gateway y agregar una ruta desde las subredes del clúster para que puedan llegar a Amazon S3"
+      },
+      "correctas": ["A", "C"],
+      "palabra_decisiva": "stay inside the VPC path; no NAT gateway",
+      "explicacion": "🏠 Imagínalo: obligas a los camiones del almacén a usar tus calles y les construyes un túnel a la bodega.\n⚙️ Paso a paso:\n1. Si activas enhanced VPC routing → COPY y UNLOAD pasan por tu VPC.\n2. Si creas el gateway endpoint de S3 → hay camino privado sin NAT.\n3. Si pasan por tu VPC → los ves en flow logs y aplicas política al endpoint.\n4. Resultado → tráfico privado, visible y controlado.\n✅ Por eso gana: A y C son la opción que obliga a usar la VPC y el camino que la hace posible.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → impedirías conexiones desde internet → no cumple porque no cambia la ruta de COPY y UNLOAD.",
+        "D": "Si eliges esto → exigirías conexiones cifradas de los clientes → no cumple porque no lleva el tráfico a S3 por la VPC.",
+        "E": "Si eliges esto → sacarías el tráfico hacia la calle → no cumple porque un endpoint ya da camino privado y esto expone la subred."
+      },
+      "regla": "COPY/UNLOAD privado y auditable → enhanced VPC routing + gateway endpoint de S3.",
+      "fuente": "https://docs.aws.amazon.com/redshift/latest/mgmt/enhanced-vpc-routing.html"
+    },
+    {
+      "id": "vpc-m5",
+      "dominio": "DEA-4",
+      "seleccion": 1,
+      "enunciado": "An AWS Lambda function in private subnets loads data into an Amazon Redshift cluster in the same VPC. The function has its own security group, and its network interfaces get different private IP addresses over time. The Redshift security group currently allows the whole VPC CIDR range on port 5439. Auditors require that only this function can connect. What should the data engineer do?",
+      "enunciado_es": "Una función Lambda en subredes privadas carga datos en un Redshift de la misma VPC. Tiene su propio security group y sus interfaces cambian de IP. El grupo de Redshift permite hoy todo el CIDR de la VPC en el 5439. Los auditores exigen que solo conecte esta función. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Add the current private IP addresses of the function's interfaces as rules and refresh them with a script",
+        "B": "Add a network ACL on the Redshift subnets that denies port 5439 to every address outside the VPC range",
+        "C": "Allow port 5439 only from the function's security group and remove the VPC CIDR rule",
+        "D": "Make the cluster public and allow only a NAT gateway address"
+      },
+      "opciones_es": {
+        "A": "Agregar como reglas las IP privadas actuales de la función y actualizarlas con un script",
+        "B": "Agregar una NACL en las subredes de Redshift que niegue el 5439 fuera del rango de la VPC",
+        "C": "Permitir el 5439 solo desde el security group de la función y quitar la regla del CIDR",
+        "D": "Hacer público el clúster y permitir solo la dirección de un NAT gateway"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "IP addresses change; only this function",
+      "explicacion": "🏠 Imagínalo: el portero del almacén reconoce el uniforme de ese taxi, aunque cambie de número.\n⚙️ Paso a paso:\n1. Si la función tiene su security group → sirve como identidad de red.\n2. Si la regla de Redshift usa ese grupo como origen → las IP pueden cambiar.\n3. Si quitas el CIDR de la VPC → el resto de la red ya no entra.\n4. Resultado → solo la función conecta, sin mantener listas.\n✅ Por eso gana: C limita por grupo y no depende de direcciones.",
+      "distractores": {
+        "A": "Si eliges esto → perseguirías direcciones → no cumple porque cambian y el script puede dejar huecos o cortes.",
+        "B": "⚠️ Trampa: Si eliges esto → bloquearías lo externo → no cumple porque todo lo que está dentro de la VPC seguiría entrando.",
+        "D": "Si eliges esto → sacarías el almacén a internet → no cumple porque expone el clúster sin necesidad."
+      },
+      "regla": "Solo una aplicación debe entrar y sus IP cambian → su security group como origen.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cifrado",
+    "pregunta": "El camino ya es privado. ¿Cómo pones candado a las cajas, y cómo muestras una copia sin que se lean los datos personales?"
+  },
+  "reglas": [
+    "Glue hacia una base privada → conexión en VPC y security group autorreferenciado.",
+    "Glue o Redshift en la VPC hacia S3 sin internet → gateway endpoint de S3.",
+    "COPY y UNLOAD por tu red → enhanced VPC routing.",
+    "Tercero que filtra por IP → NAT gateway con Elastic IP.",
+    "Firehose hacia Redshift → permitir el CIDR de Firehose de la Región.",
+    "Origen con IP cambiantes → referencia a su security group."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html",
+    "https://docs.aws.amazon.com/glue/latest/dg/setup-vpc-for-glue-access.html",
+    "https://docs.aws.amazon.com/glue/latest/dg/vpc-endpoints-s3.html",
+    "https://docs.aws.amazon.com/redshift/latest/mgmt/enhanced-vpc-routing.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+    "https://docs.aws.amazon.com/firehose/latest/dev/controlling-access.html",
+    "https://docs.aws.amazon.com/quick/latest/userguide/regions-and-ip-ranges.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html",
+    "https://docs.aws.amazon.com/vpc/latest/privatelink/concepts.html",
+    "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html",
+    "https://docs.aws.amazon.com/redshift/latest/mgmt/managing-cluster-cross-vpc.html"
+  ]
+}
