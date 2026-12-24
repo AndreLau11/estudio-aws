@@ -260,3 +260,8 @@ Downloads\EstudioAWS-v9.zip (1212 KB). Pendiente SCS: decision ordenar/relaciona
 - [x] Security: aviso de vigencia (Audit Manager, CloudTrail Lake, ARC readiness check) en 5 lecciones; ninguna respuesta cambio.
 - [ ] Banco DEA: esperar simulacros de Hector. Medicion en frio: con su OK.
 - [ ] Vigencia a revisar: Snowball (la pagina de AWS da fin el 2026-12-31) en CLF/migracion y analogias; AWS Data Exchange cierra a suscriptores nuevos el 2027-01-15.
+
+# Generative AI Developer Professional (AIP-C01) — 2026-12-24
+- [x] Integracion y 20 lecciones (4 agentes nuevos sonnet-high, 1.318.246 tokens vs 1,2-1,4 M): 2 modulos nuevos (almacen-vectorial, costo-rendimiento-genai), 67 elementos, 100 minis, activo en la app. Los 100 minis leidos (enunciado, opciones y respuesta); explicaciones no releidas.
+- [ ] Banco AIP: esperar simulacros de Hector. Medicion en frio: con su OK.
+- [ ] Vigencia a revisar: DVA/seguridad-ia (Bedrock y retencion de prompts, ver la pagina data-retention).

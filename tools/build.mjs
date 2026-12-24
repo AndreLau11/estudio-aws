@@ -23,8 +23,8 @@ const OUT = opcion('salida') || path.join(ROOT, 'app', 'data');
 const ESTRICTO = ARGS.has('--estricto');
 const SOLO_VALIDAR = ARGS.has('--solo-validar');
 
-// Examenes activos: CLF, SAA, SCS, DVA, AIF, SOA, SAP, DOP y DEA.
-const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA'];
+// Examenes activos: CLF, SAA, SCS, DVA, AIF, SOA, SAP, DOP, DEA y AIP.
+const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA', 'AIP'];
 
 // Orden oficial de modulos por examen (docs/ESPEC-CONTENIDO.md). Los modulos de cada examen salen de analogias.json
 // (los que listan el examen en "examenes"); si llega uno que no este aqui, se agrega al final con una advertencia.
@@ -82,6 +82,12 @@ const ORDEN = {
     'migracion', 'mensajeria', 'lambda', 'transformacion-datos', 'orquestacion', 'iac-plataforma',
     'consulta-analitica', 'rag-conocimiento', 'monitoreo', 'iam', 'vpc', 'cifrado',
     'cumplimiento-auditoria'
+  ],
+  AIP: [
+    'conceptos-genai', 'ia-ml', 'seleccion-modelos', 'entrenar-ajustar-fm', 'ingenieria-prompts', 'analitica',
+    'almacen-vectorial', 'rag-conocimiento', 'agentes-ia', 'orquestacion', 'lambda', 'api-gateway',
+    'cicd', 'desarrollo-asistido-ia', 'seguridad-ia', 'evaluacion-fm', 'ia-responsable', 'cumplimiento-auditoria',
+    'costo-rendimiento-genai', 'monitoreo'
   ]
 };
 
@@ -95,7 +101,8 @@ const CANT = {
   SOA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   SAP: { calentamiento: [4, 4], tarjetas: [8, 14], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   DOP: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
-  DEA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] }
+  DEA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  AIP: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] }
 };
 const rng = ([a, b]) => (a === b ? String(a) : a + '-' + b);
 const fuera = (n, [a, b]) => n < a || n > b;
