@@ -36,6 +36,9 @@ El avance se guarda en el navegador (localStorage). Desde **Perfil → Datos** s
 - **Puntos débiles:** 10 preguntas de tus dominios más flojos y de tu error más repetido.
 - **Pregúntale a ChatGPT:** abre el chat con la pregunta y tu razonamiento ya escritos (sin claves; la app no se conecta a ninguna IA).
 - **Reportar:** marca las preguntas mal hechas o confusas.
+- **¿Cuál es cuál?:** servicios que se confunden, con la pregunta que los separa; en Security, 15 grupos con preguntas rápidas.
+- **Buscador:** lecciones, reglas, comparaciones, tarjetas y preguntas de un examen.
+- **Resumen de la semana:** qué mejoró, qué bajó y qué atacar después.
 - **Medición en frío:** 65 preguntas reservadas que nunca se ven en la práctica, para medir si estás listo.
 - **Cheat-sheet y estadísticas** por dominio y por módulo.
 - Botón **ES** para ver en español las preguntas que están en inglés.
