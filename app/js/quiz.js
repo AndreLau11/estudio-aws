@@ -275,8 +275,9 @@ Quiz.libre = (p, o) => {
     SND.tap(); const texto = ta.value.trim();
     ta.disabled = true; EA.$('#revelar').disabled = true; EA.$('#nome').disabled = true;
     card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px"><div class="modelo"><div class="hint">Respuesta modelo</div>' + t(p.resp) + '</div>' +
-      (p.nucleo ? '<div class="key">Lo minimo para contar como correcta: <b>' + esc(p.nucleo) + '</b></div>' : '') +
+      (p.nucleo ? '<div class="key">Lo minimo para contar como correcta: <b>' + esc(p.nucleo) + '</b></div>' : '') + EA.Extra.html() +
       '<div><b>¿Con esto habrias elegido la opcion correcta?</b></div><div class="row"><button class="btn ok" id="siL">✅ Si</button><button class="btn bad" id="noL">❌ No</button></div></div>');
+    EA.Extra.wire(card, p, null, { razon: texto });
     const calif = ok => {
       EA.$$('#siL,#noL').forEach(b => { b.disabled = true; });
       if (ok) SND.ok(); else SND.bad();
@@ -333,10 +334,12 @@ Quiz.colas = o => {
       if (q) h += htmlOpciones(q, v) + htmlExplica(q, null, [], v) + EA.Extra.html();
       else if (it.t === 'q') h += '<div class="modelo"><div class="hint">Respuesta modelo</div>' + t(it.def.resp) + '</div>' + (it.def.nucleo ? '<div class="key">Lo minimo para contar como correcta: <b>' + esc(it.def.nucleo) + '</b></div>' : '');
       else h += '<div class="rule">📌 ' + esc(it.txt) + '</div>';
+      if (!q) h += EA.Extra.html();
       h += '<div class="row"><button class="btn ok" id="siC">✅ La sabía</button><button class="btn bad" id="noC">❌ No la sabía</button></div>' +
         '<div class="hint">Cuenta como ✅ si con tu respuesta habrías elegido la opción correcta en el examen.</div></div>';
       card.insertAdjacentHTML('beforeend', h);
       if (q) { marcar(card, q, []); EA.Extra.wire(card, q, v, { razon: memoria }); }
+      else EA.Extra.wire(card, it.t === 'q' ? it.def : { tipo: 'p', preg: it.preg || 'Recuerda la regla de este tema.', resp: it.txt }, null, { razon: memoria });
       EA.$('#siC').onclick = () => { if (calif(true)) siguiente(); };
       EA.$('#noC').onclick = () => { if (calif(false)) siguiente(); };
       const s = EA.$('#siC'); if (s.scrollIntoView) s.scrollIntoView({ behavior: 'smooth', block: 'center' });
