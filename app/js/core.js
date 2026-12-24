@@ -211,7 +211,7 @@ function plantilla(nombre, emoji) {
     meta: { tipo: 'preg', valor: 10 },
     dia: { fecha: h, preg: 0, seg: 0, xp: 0, metaOk: false },
     ex, insignias: {}, ultimaVisita: null, relampago: null, ultimoExamen: null,
-    guia: null, rut: {}
+    guia: null, rut: {}, plan: null, reportes: []
   };
 }
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -322,6 +322,9 @@ function completar(P) {
   Object.keys(P.ex).forEach(id => { if (/^[A-Za-z0-9_-]{1,12}$/.test(id)) ex[id] = saneaEx(objeto(P.ex[id]), h, id); });
   Object.keys(base.ex).forEach(id => { if (!ex[id]) ex[id] = saneaEx({}, h, id); }); // un avance por cada examen cargado
   P.ex = ex;
+  // plan con fecha de examen y preguntas reportadas (js/extras.js); un perfil viejo no los trae
+  const p0 = objeto(P.plan); P.plan = typeof p0.ex === 'string' && ex[p0.ex] && fechaOk(p0.fecha, null) ? { ex: p0.ex, fecha: p0.fecha, inicio: fechaOk(p0.inicio, h), pend: Math.max(0, num(p0.pend)) } : null;
+  P.reportes = (Array.isArray(P.reportes) ? P.reportes : []).slice(0, 200).map(objeto).filter(r => /^[A-Za-z0-9_-]{1,12}$/.test(r.ex) && /^[A-Za-z0-9_.-]{1,80}$/.test(r.id) && ['mal', 'dificil', 'otro'].includes(r.tipo)).map(r => ({ ex: r.ex, id: r.id, tipo: r.tipo, nota: String(r.nota || '').slice(0, 300), fecha: fechaOk(r.fecha, h) }));
   P.ultimoExamen = typeof P.ultimoExamen === 'string' && ex[P.ultimoExamen] ? P.ultimoExamen : null;
   Object.keys(P.insignias).forEach(k => { P.insignias[k] = fechaOk(P.insignias[k], h); });
   return ligarExamen(P);

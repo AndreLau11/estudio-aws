@@ -32,6 +32,10 @@ El avance se guarda en el navegador (localStorage). Desde **Perfil → Datos** s
 - **Recorrido:** una lección por módulo, con calentamiento, tarjetas, práctica, pares y mini examen, cada dato con fuente oficial de AWS.
 - **Simulacros:** banco de práctica + mini exámenes, con los pesos por dominio de la guía oficial.
 - **Repaso:** repetición espaciada de lo fallado.
+- **Plan con fecha de examen:** reparte las lecciones por día, avisa si vas atrasado y reserva los últimos días para simulacros.
+- **Puntos débiles:** 10 preguntas de tus dominios más flojos y de tu error más repetido.
+- **Pregúntale a ChatGPT:** abre el chat con la pregunta y tu razonamiento ya escritos (sin claves; la app no se conecta a ninguna IA).
+- **Reportar:** marca las preguntas mal hechas o confusas.
 - **Medición en frío:** 65 preguntas reservadas que nunca se ven en la práctica, para medir si estás listo.
 - **Cheat-sheet y estadísticas** por dominio y por módulo.
 - Botón **ES** para ver en español las preguntas que están en inglés.

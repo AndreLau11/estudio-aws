@@ -126,10 +126,12 @@ function bloqueRecons(card, q, sel, alRevelar, v) {
     '<textarea class="why" placeholder="Escribe tu razonamiento..."></textarea>' +
     '<div class="hint">¿Que tipo de error fue?</div><div class="row">' +
     FALLO.map(([k, tx]) => '<button class="btn ghost te" data-t="' + k + '">' + tx + '</button>').join('') +
-    '</div><div class="row"><button class="btn rev" disabled>Ver la correcta</button></div></div>');
+    '</div><div class="row"><button class="btn rev" disabled>Ver la correcta</button>' + EA.Extra.IA.html('🤖 Que ChatGPT me diga en qué fallé') + '</div><div class="hint">Se abre en otra pestaña con la pregunta y lo que escribiste (y te dirá la correcta).</div></div>');
   let te = null;
   const why = EA.$('.why', card), rev = EA.$('.rev', card);
-  const upd = () => { rev.disabled = !(te && why.value.trim().length > 3); };
+  // El chat tambien exige escribir antes el razonamiento: es lo que va a corregir
+  const ia = EA.Extra.IA.wire(EA.$('.recons', card), q, v, () => ({ sel, razon: why.value, te }), () => why.value.trim().length > 3);
+  const upd = () => { rev.disabled = !(te && why.value.trim().length > 3); ia(); };
   why.oninput = upd;
   EA.$$('.te', card).forEach(b => b.onclick = () => { SND.tap(); te = b.dataset.t; EA.$$('.te', card).forEach(x => { x.style.outline = x === b ? '2px solid var(--acc)' : ''; }); upd(); });
   rev.onclick = e => {
@@ -228,7 +230,8 @@ function pregunta(S, q) {
     S.res.push({ id: q.id, ok, conf, te, mods: q.mods, dominio: q.dominio });
     const ultima = S.pos + 1 >= S.items.length;
     card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px">' + (ok ? '<div class="verdict ok">✅ Correcta</div>' : (nota ? '' : '<div class="verdict bad">❌ Todavia no, y esta bien: es calentamiento</div>')) +
-      htmlExplica(q, cfg.imagen, ok ? [] : sel, v) + '<div class="row"><button class="btn" id="next">' + (ultima ? 'Ver resultado' : 'Siguiente →') + '</button></div></div>');
+      htmlExplica(q, cfg.imagen, ok ? [] : sel, v) + EA.Extra.html() + '<div class="row"><button class="btn" id="next">' + (ultima ? 'Ver resultado' : 'Siguiente →') + '</button></div></div>');
+    EA.Extra.wire(card, q, v, { sel, razon, te, ok });
     EA.hud();
     const nx = document.getElementById('next');
     nx.onclick = () => {
@@ -324,15 +327,16 @@ Quiz.colas = o => {
     const siguiente = () => { SND.tap(); pos++; paso(); };
     const cierraZona = () => { const z = document.getElementById('zona'); if (z) z.remove(); };
     EA.$('#ver').onclick = () => {
+      const memoria = document.getElementById('resp') ? document.getElementById('resp').value : '';
       SND.tap(); cierraZona();
       let h = '<div style="margin-top:14px">';
-      if (q) h += htmlOpciones(q, v) + htmlExplica(q, null, [], v);
+      if (q) h += htmlOpciones(q, v) + htmlExplica(q, null, [], v) + EA.Extra.html();
       else if (it.t === 'q') h += '<div class="modelo"><div class="hint">Respuesta modelo</div>' + t(it.def.resp) + '</div>' + (it.def.nucleo ? '<div class="key">Lo minimo para contar como correcta: <b>' + esc(it.def.nucleo) + '</b></div>' : '');
       else h += '<div class="rule">📌 ' + esc(it.txt) + '</div>';
       h += '<div class="row"><button class="btn ok" id="siC">✅ La sabía</button><button class="btn bad" id="noC">❌ No la sabía</button></div>' +
         '<div class="hint">Cuenta como ✅ si con tu respuesta habrías elegido la opción correcta en el examen.</div></div>';
       card.insertAdjacentHTML('beforeend', h);
-      if (q) marcar(card, q, []);
+      if (q) { marcar(card, q, []); EA.Extra.wire(card, q, v, { razon: memoria }); }
       EA.$('#siC').onclick = () => { if (calif(true)) siguiente(); };
       EA.$('#noC').onclick = () => { if (calif(false)) siguiente(); };
       const s = EA.$('#siC'); if (s.scrollIntoView) s.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -356,8 +360,9 @@ Quiz.colas = o => {
         calif(ok);
         marcar(card, q, sel);
         const ultima = pos + 1 >= items.length;
-        card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px"><div class="verdict ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✅ Correcta' : '❌ Incorrecta: vuelve a la noche') + '</div>' + htmlExplica(q, null, ok ? [] : sel, v) +
+        card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px"><div class="verdict ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✅ Correcta' : '❌ Incorrecta: vuelve a la noche') + '</div>' + htmlExplica(q, null, ok ? [] : sel, v) + EA.Extra.html() +
           '<div class="row"><button class="btn" id="next">' + (ultima ? 'Terminar' : 'Siguiente →') + '</button></div></div>');
+        EA.Extra.wire(card, q, v, { sel, ok });
         EA.$('#next').onclick = siguiente;
         const nx = EA.$('#next'); if (nx.scrollIntoView) nx.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
@@ -520,7 +525,8 @@ Quiz.revision = (res, alFinal, salir) => {
     bloqueRecons(card, q, d.sel, (te, razon) => {
       marcar(card, q, d.sel);
       EA.SRS.anotar(q.id, te, razon, d.sel); if (te === 'par') EA.SRS.agendarPar(q); EA.guardar();
-      card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px">' + htmlExplica(q, null, d.sel, v) + '<div class="row"><button class="btn" id="next">' + (i + 1 >= fall.length ? 'Terminar revision' : 'Siguiente →') + '</button></div></div>');
+      card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px">' + htmlExplica(q, null, d.sel, v) + EA.Extra.html() + '<div class="row"><button class="btn" id="next">' + (i + 1 >= fall.length ? 'Terminar revision' : 'Siguiente →') + '</button></div></div>');
+      EA.Extra.wire(card, q, v, { sel: d.sel, razon, te });
       EA.$('#next').onclick = () => { SND.tap(); i++; paso1(); };
       EA.$('#next').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, v);
