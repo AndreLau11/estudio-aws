@@ -23,7 +23,7 @@
         "C": "Pedir al cliente que no cambie de taxi nunca"
       },
       "correctas": ["A"],
-      "explicacion": "🏠 Imagínalo: el bolso vive en la pared, no en el taxi.\n✅ Respuesta: es externalizar el estado, por ejemplo en DynamoDB."
+      "explicacion": "🏠 Imagínalo: el bolso vive en la pared, no en el taxi.\n⚙️ Paso a paso:\n1. Si la sesión está dentro del servidor → se pierde cuando ese servidor desaparece.\n2. Si la guardas en una tabla de DynamoDB → cualquier servidor la puede leer.\n3. Si quitas o cambias servidores → el cliente no pierde nada.\n✅ Por eso gana: sacar el estado de los servidores, por ejemplo a DynamoDB, es como dejar el bolso en un casillero común."
     },
     {
       "id": "dynamodb-c2",
@@ -34,7 +34,7 @@
         "C": "Allá se duplica"
       },
       "correctas": ["B"],
-      "explicacion": "🏠 Imagínalo: la pared copiada repite cada cambio.\n✅ Respuesta: una tabla global no reemplaza los respaldos."
+      "explicacion": "🏠 Imagínalo: la pared copiada repite cada cambio.\n⚙️ Paso a paso:\n1. Si borras una ficha en Lima → la tabla global replica ese borrado.\n2. Si llega a Bogotá → allá también desaparece.\n3. Si quieres volver atrás → necesitas PITR o respaldos, no la réplica.\n✅ Por eso gana: una tabla global copia también los errores: no reemplaza los respaldos."
     },
     {
       "id": "dynamodb-c3",
@@ -45,7 +45,7 @@
         "C": "Cerrarlas y abrirlas cada hora"
       },
       "correctas": ["B"],
-      "explicacion": "🏠 Imagínalo: lo estable se contrata.\n✅ Respuesta: en DynamoDB es la capacidad reservada."
+      "explicacion": "🏠 Imagínalo: lo estable se contrata.\n⚙️ Paso a paso:\n1. Si el uso es parejo día y noche por tres años → conviene comprometerte.\n2. Si compras capacidad reservada → obtienes un descuento frente a la tarifa normal.\n✅ Por eso gana: en DynamoDB el contrato con descuento es la capacidad reservada."
     },
     {
       "id": "dynamodb-c4",
@@ -56,7 +56,7 @@
         "C": "Repartir las fichas en varios pasillos"
       },
       "correctas": ["C"],
-      "explicacion": "🏠 Imagínalo: un pasillo tiene su propio tope.\n✅ Respuesta: se reparte la clave (write sharding)."
+      "explicacion": "🏠 Imagínalo: un pasillo tiene su propio tope.\n⚙️ Paso a paso:\n1. Si todos piden la misma clave → ese pasillo (partición) se llena aunque la tabla tenga espacio.\n2. Si repartes la clave con sufijos → las escrituras van a varios pasillos.\n✅ Por eso gana: repartir la clave (write sharding) evita la fila de un solo pasillo."
     }
   ],
   "tarjetas": [
@@ -65,6 +65,16 @@
       "titulo": "Repaso: pasillos, ventanillas y topes",
       "analogia": "🏠 Imagínalo: cada casillero se busca por pasillo y posición, y cada pasillo atiende un máximo aunque haya ventanillas libres.",
       "concepto": "⚙️ Paso a paso:\n1. Si conoces la clave → vas directo al pasillo (Query), no recorres toda la pared (Scan).\n2. Si un pasillo recibe demasiado → topa en 3,000 lecturas o 1,000 escrituras por segundo (partición).\n3. Si no sabes la demanda → ventanillas que se abren solas (on-demand).\n✅ En corto: el diseño de la clave manda más que la capacidad total.",
+      "tecnico": {
+        "base": [
+          "Conoces la clave → Query va directo a ese pasillo; no recorre toda la tabla como hace Scan.",
+          "Tope por partición (pasillo interno) → 3,000 lecturas o 1,000 escrituras por segundo.",
+          "El diseño de la clave → manda más que la capacidad total."
+        ],
+        "opcional": [
+          "Modo on-demand (la capacidad se ajusta sola) → si no sabes cuánta demanda habrá."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"throttled but the table has spare capacity\" → partición caliente.",
       "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html"
     },
@@ -73,6 +83,19 @@
       "titulo": "Estado fuera de los servidores",
       "analogia": "🏠 Imagínalo: el bolso del cliente va a un casillero con fecha de vencimiento, no al maletero del taxi que lo lleva.",
       "concepto": "⚙️ Paso a paso:\n1. Si guardas la sesión dentro del servidor → se pierde cuando el servidor desaparece.\n2. Si la guardas en una tabla → cualquier servidor la lee y el escalado queda libre (DynamoDB).\n3. Si debe caducar sola → pones una hora de vencimiento por ficha, sin cobro por ese borrado en la Región (TTL).\n4. Si la app corre en varias Regiones → replicas la tabla (Global Tables).\n✅ En corto: servidores sin memoria propia, sesión en la pared.",
+      "tecnico": {
+        "orden": [
+          "Sesión dentro del servidor → se pierde cuando ese servidor desaparece.",
+          "Sesión en una tabla de DynamoDB → cualquier servidor la lee y puedes escalar libremente."
+        ],
+        "opcional": [
+          "TTL (hora de vencimiento por ficha) → la sesión caduca sola. Ese borrado no se cobra en la Región.",
+          "Global Tables (tabla copiada en varias Regiones) → si la app corre en varias Regiones."
+        ],
+        "detalle": [
+          "La idea → servidores sin memoria propia (stateless) y la sesión guardada aparte."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"sticky sessions\" y \"lost on scale-in\" → sacar la sesión a una tabla o caché compartida.",
       "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html"
     },
@@ -81,6 +104,16 @@
       "titulo": "Tablas globales: rápida o exacta",
       "analogia": "🏠 Imagínalo: una pared copiada puede avisar después, en un instante, o no dar por guardada la ficha hasta que otra ciudad confirme.",
       "concepto": "⚙️ Paso a paso:\n1. Si toleras copia en segundos y gana la última escritura → modo eventual, con escritura rápida (MREC).\n2. Si exiges leer lo último en cualquier Región y RPO cero → modo fuerte, con escritura más lenta (MRSC).\n3. Si usas MRSC → son exactamente tres Regiones: tres réplicas, o dos réplicas y un testigo.\n4. Si necesitas TTL, índices locales o transacciones → MRSC no los admite.\n✅ En corto: MREC es velocidad; MRSC es exactitud con límites.",
+      "tecnico": {
+        "base": [
+          "MREC (consistencia eventual) → escritura rápida; la copia llega en segundos y gana la última escritura.",
+          "MRSC (consistencia fuerte) → lees lo último en cualquier Región, con RPO cero (no se pierde nada). Escribir es más lento."
+        ],
+        "detalle": [
+          "MRSC usa exactamente tres Regiones → tres réplicas, o dos réplicas y un witness (testigo: no se lee ni se escribe en él).",
+          "MRSC no admite TTL, índices locales (índices secundarios en la misma partición) ni transacciones."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"RPO of zero\" entre Regiones → MRSC; si dice \"lowest write latency\" → MREC.",
       "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-mrsc.html"
     },
@@ -89,6 +122,15 @@
       "titulo": "Paredes copiadas en cuentas distintas",
       "analogia": "🏠 Imagínalo: cada empresa del grupo tiene su propia pared en su ciudad, y todas reciben las mismas fichas.",
       "concepto": "⚙️ Paso a paso:\n1. Si quieres separar fallas y permisos por cuenta → réplicas en cuentas distintas (multi-account global tables).\n2. Si todas las réplicas viven en una cuenta → es el modelo de misma cuenta.\n3. Si usas varias cuentas → solo existe el modo eventual (MREC), no el fuerte.\n✅ En corto: varias cuentas sí, pero con consistencia eventual.",
+      "tecnico": {
+        "base": [
+          "Misma cuenta → todas las réplicas (copias) viven en una sola cuenta.",
+          "Multi-account global tables → réplicas en cuentas distintas, para separar fallas y permisos."
+        ],
+        "detalle": [
+          "Con varias cuentas solo existe el modo eventual (MREC), no el fuerte."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"replicas in separate accounts, active-active\" → tabla global multicuenta con MREC.",
       "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/globaltables-MultiAccount.html"
     },
@@ -97,6 +139,16 @@
       "titulo": "Cuánto cuesta una pared copiada",
       "analogia": "🏠 Imagínalo: cada ciudad paga sus propias ventanillas, casilleros y las copias que recibe. El testigo solo anota y no cobra esas copias.",
       "concepto": "⚙️ Paso a paso:\n1. Si replicas → cada réplica paga su escritura, almacenamiento y lecturas.\n2. Si comparas la escritura replicada con una normal → hoy cuesta lo mismo por unidad (rWCU y rWRU).\n3. Si usas un testigo en MRSC → no paga escrituras replicadas, almacenamiento ni transferencia (witness).\n✅ En corto: el costo crece con cada réplica; agrega Regiones solo donde hay usuarios o requisitos.",
+      "tecnico": {
+        "base": [
+          "Cada réplica paga → su escritura, su almacenamiento y sus lecturas.",
+          "Escritura replicada (rWCU y rWRU, sus unidades de cobro) → hoy cuesta lo mismo por unidad que una normal.",
+          "Witness (testigo de MRSC) → no paga escrituras replicadas, almacenamiento ni transferencia."
+        ],
+        "detalle": [
+          "El costo crece con cada réplica → agrega Regiones solo donde haya usuarios o requisitos."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"strong consistency at lowest cost, data queried in two Regions\" → dos réplicas y un testigo.",
       "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-billing.html"
     },
@@ -105,6 +157,16 @@
       "titulo": "Pagar menos a gran escala",
       "analogia": "🏠 Imagínalo: puedes pagar por visita, contratar ventanillas fijas, reservarlas años o prometer un gasto que sirve también para otros archiveros.",
       "concepto": "⚙️ Paso a paso:\n1. Si el tráfico es estable por años → capacidad reservada, hasta 54 % de ahorro en 1 año y 77 % en 3.\n2. Si la tabla es on-demand, Standard-IA o la escritura es replicada → esa reserva no aplica.\n3. Si prefieres flexibilidad entre bases → Database Savings Plans, con ahorro menor en DynamoDB.\n✅ En corto: reserva la base pareja; no reserves lo que no califica.",
+      "tecnico": {
+        "base": [
+          "Tráfico estable por años → capacidad reservada: hasta 54 % de ahorro en 1 año y 77 % en 3.",
+          "Flexibilidad entre bases → Database Savings Plans (compromiso de gasto), con ahorro menor en DynamoDB."
+        ],
+        "detalle": [
+          "La reserva no aplica a tablas on-demand, a la clase Standard-IA (acceso poco frecuente) ni a escrituras replicadas.",
+          "En corto → reserva la base pareja; no reserves lo que no califica."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"predictable baseline for three years\" → provisioned con capacidad reservada.",
       "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/reserved-capacity.html"
     },
@@ -113,6 +175,17 @@
       "titulo": "Repartir el pasillo con fila",
       "analogia": "🏠 Imagínalo: en vez de un pasillo llamado \"hoy\", abres varios pasillos \"hoy-1\", \"hoy-2\" y preguntas en todos a la vez.",
       "concepto": "⚙️ Paso a paso:\n1. Si todas las escrituras usan la misma clave → un solo pasillo se satura.\n2. Si agregas un sufijo al azar o calculado → las escrituras se reparten (write sharding).\n3. Si el sufijo se calcula a partir de un dato conocido → sabes a qué pasillo ir para leer una ficha concreta.\n4. Si necesitas todo el día → consultas los sufijos en paralelo y juntas los resultados.\n✅ En corto: más pasillos para escribir, unión de resultados al leer.",
+      "tecnico": {
+        "orden": [
+          "Todas las escrituras usan la misma clave → un solo pasillo (partición) se satura.",
+          "Agregas un sufijo a la clave → las escrituras se reparten en varios pasillos (write sharding).",
+          "Para leer todo un día → consultas los sufijos en paralelo y juntas los resultados."
+        ],
+        "opcional": [
+          "Sufijo al azar → reparte las escrituras; para leer hay que consultar los sufijos.",
+          "Sufijo calculado a partir de un dato conocido → sabes a qué pasillo ir para leer una ficha concreta."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"date as partition key\" y \"write throttling\" → sufijos en la clave.",
       "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html"
     },
@@ -121,6 +194,16 @@
       "titulo": "Volver atrás: la copia no basta",
       "analogia": "🏠 Imagínalo: las paredes gemelas copian hasta el error. Las fotos continuas y las fotocopias en otra empresa te dejan volver.",
       "concepto": "⚙️ Paso a paso:\n1. Si un error daña fichas → restauras a un segundo concreto de los últimos 1 a 35 días, en una tabla nueva (PITR).\n2. Si debes guardar copias meses o años → usas respaldos con retención (AWS Backup).\n3. Si la copia debe vivir en otra cuenta → activas las funciones avanzadas de DynamoDB y copias con candado.\n✅ En corto: réplica para seguir, PITR y respaldos para volver atrás.",
+      "tecnico": {
+        "base": [
+          "Para qué sirve cada cosa → la réplica para seguir funcionando; PITR y los respaldos para volver atrás.",
+          "PITR (recuperación a un momento exacto) → restaura a un segundo de los últimos 1 a 35 días, en una tabla nueva."
+        ],
+        "opcional": [
+          "AWS Backup con retención → si debes guardar copias meses o años.",
+          "Funciones avanzadas de DynamoDB (en AWS Backup) → copias en otra cuenta y con candado."
+        ]
+      },
       "clave_examen": "Si el enunciado dice \"recover from accidental writes\" → PITR, no tabla global.",
       "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/advanced-ddb-backup.html"
     }
@@ -130,28 +213,28 @@
       "id": "dynamodb-p1",
       "despues_de": "dynamodb-t2",
       "pregunta_libre": "¿Por qué sacar las sesiones de los servidores ayuda a escalar?",
-      "respuesta": "Es como dejar el bolso en la pared y no en el taxi: cualquier taxi puede atender al cliente y puedes quitar taxis sin perder nada.",
+      "respuesta": "✅ Respuesta corta: Con los servidores sin estado y la sesión compartida en una tabla, puedes poner y quitar servidores sin perder sesiones.\n⚙️ Paso a paso:\n1. Si la sesión vive en DynamoDB → cualquier servidor atiende a cualquier cliente.\n2. Si ningún cliente depende de un servidor → puedes agregar más en el pico.\n3. Si quitas un servidor → no se pierde nada.",
       "nucleo": "Servidores sin estado, sesión compartida"
     },
     {
       "id": "dynamodb-p2",
       "despues_de": "dynamodb-t3",
       "pregunta_libre": "¿Qué pierdes al elegir la pared que espera confirmación de otra ciudad?",
-      "respuesta": "Escribir tarda más y no puedes usar TTL, índices locales ni transacciones. A cambio lees siempre lo último y el RPO es cero.",
+      "respuesta": "✅ Respuesta corta: Con MRSC pierdes velocidad de escritura y algunas funciones; a cambio ganas exactitud.\n⚙️ Paso a paso:\n1. Si eliges MRSC → cada escritura espera confirmación de otra Región y tarda más (latencia).\n2. Si necesitas TTL, índices locales o transacciones → MRSC no los admite.\n3. Si lees en cualquier Región → ves lo último y el RPO (lo que puedes perder) es cero.",
       "nucleo": "MRSC: exactitud a cambio de latencia y funciones"
     },
     {
       "id": "dynamodb-p3",
       "despues_de": "dynamodb-t6",
       "pregunta_libre": "¿En qué casos la capacidad reservada no sirve?",
-      "respuesta": "No sirve en on-demand, en la clase Standard-IA ni para las escrituras replicadas de una tabla global.",
+      "respuesta": "✅ Respuesta corta: La capacidad reservada solo sirve para capacidad provisionada en clase Standard que no sea replicada.\n⚙️ Paso a paso:\n1. Si la tabla es on-demand (sin capacidad fija) → la reserva no aplica.\n2. Si la tabla usa la clase Standard-IA → tampoco aplica.\n3. Si son escrituras replicadas de una tabla global → tampoco aplica.",
       "nucleo": "Solo capacidad provisionada Standard no replicada"
     },
     {
       "id": "dynamodb-p4",
       "despues_de": "dynamodb-t8",
       "pregunta_libre": "Una versión mala de tu app corrompe fichas en una tabla global. ¿Cómo vuelves atrás?",
-      "respuesta": "La pared gemela copió el error. Usa las fotos continuas (PITR) para armar una tabla nueva de antes del fallo.",
+      "respuesta": "✅ Respuesta corta: Con PITR: restauras a un segundo anterior al fallo, en una tabla nueva.\n⚙️ Paso a paso:\n1. Si la versión mala corrompe fichas → la tabla global copia el error a las otras Regiones.\n2. Si tienes PITR activo → eliges un momento de los últimos 1 a 35 días, antes del fallo.\n3. Si restauras → obtienes una tabla nueva y apuntas la app o copias lo bueno desde ella.",
       "nucleo": "PITR a una tabla nueva"
     }
   ],
