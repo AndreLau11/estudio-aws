@@ -1,0 +1,401 @@
+{
+  "modulo": "defensa-perimetral",
+  "examen": "SAP",
+  "orden": 7,
+  "titulo": "Inspección y acceso en una red de muchas cuentas",
+  "imagen": "Castillo con foso, murallas y puertas vigiladas",
+  "dominios": [
+    "SAP-1",
+    "SAP-2"
+  ],
+  "objetivo": "Decidir dónde poner la inspección, el filtrado y el acceso remoto cuando hay muchas VPC y cuentas, y administrarlo desde un solo lugar.",
+  "tareas_guia": [
+    "Task 1.4 Diseñar seguridad de red con inspección y filtrado (Network Firewall, Gateway Load Balancer, WAF, DNS Firewall)",
+    "Task 2.1 Diseñar perímetros de datos y acceso externo (políticas de endpoint, Access Analyzer, Verified Access)",
+    "Task 2.4 Proteger datos con controles de acceso y registro para cumplir requisitos"
+  ],
+  "calentamiento": [
+    {
+      "id": "defensa-perimetral-c1",
+      "pregunta": "El reino tiene veinte castillos y un solo equipo de guardias muy caro. ¿Cómo los aprovechas?",
+      "opciones": {
+        "A": "Un equipo completo en cada castillo",
+        "B": "Una aduana central por donde pasan todos",
+        "C": "Sin guardias"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: una aduana central revisa a todos y se paga una vez.\n✅ Respuesta: en AWS es una VPC de inspección detrás del Transit Gateway."
+    },
+    {
+      "id": "defensa-perimetral-c2",
+      "pregunta": "El guardia anota quién entró para dejarlo salir. ¿Qué pasa si sale por otra garita?",
+      "opciones": {
+        "A": "El otro guardia no lo conoce y lo detiene",
+        "B": "Sale más rápido",
+        "C": "Nada cambia"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: el segundo guardia nunca vio la entrada.\n✅ Respuesta: los firewalls con estado necesitan ida y vuelta por el mismo punto (modo appliance)."
+    },
+    {
+      "id": "defensa-perimetral-c3",
+      "pregunta": "Quieres que ningún castillo nuevo quede sin guardia en la puerta. ¿Qué haces?",
+      "opciones": {
+        "A": "Confiar en que cada señor lo recuerde",
+        "B": "Visitar los castillos cada año",
+        "C": "Nombrar un jefe que ponga las mismas reglas solo"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: el jefe de guardias llega a cada castillo, también a los nuevos.\n✅ Respuesta: ese jefe es AWS Firewall Manager."
+    },
+    {
+      "id": "defensa-perimetral-c4",
+      "pregunta": "Un empleado solo necesita una sala del castillo. ¿Qué le das?",
+      "opciones": {
+        "A": "Las llaves de todo el castillo",
+        "B": "Un puente que lo lleva solo a esa sala",
+        "C": "Un túnel a todos los patios"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: el puente muestra la credencial y lleva a un solo lugar.\n✅ Respuesta: eso hace AWS Verified Access, sin VPN."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "defensa-perimetral-t1",
+      "titulo": "Repaso: qué capa detiene qué",
+      "analogia": "🏠 Imagínalo: el foso frena la avalancha, la puerta revisa lo que trae el visitante y las murallas vigilan los patios.",
+      "concepto": "⚙️ Paso a paso:\n1. Si llega una avalancha de tráfico (DDoS) → la frenan el borde y el foso (CloudFront y Shield).\n2. Si el pedido web trae trucos (SQL injection) → lo revisa la puerta (AWS WAF).\n3. Si el tráfico entre redes necesita reglas profundas → la muralla con detectores (Network Firewall).\n4. Si solo hay que decir qué puerto entra → portero y garita (security group y NACL).\n✅ En corto: primero mira en qué capa está el problema; cada herramienta ve cosas distintas.",
+      "clave_examen": "Si el enunciado dice \"inspect HTTP requests\" → WAF; si dice \"all VPC traffic, IDS/IPS\" → Network Firewall.",
+      "fuente": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html"
+    },
+    {
+      "id": "defensa-perimetral-t2",
+      "titulo": "Inspección central o repartida",
+      "analogia": "🏠 Imagínalo: puedes poner guardias en la puerta de cada castillo, o una sola aduana por donde pasan todos los caminos del reino.",
+      "concepto": "⚙️ Paso a paso:\n1. Si hay muchas VPC y un solo equipo de seguridad → inspección central: todo pasa por el Transit Gateway hacia el firewall.\n2. Si cada VPC debe quedar aislada de fallas y sin pagar rotonda → inspección repartida: un firewall o endpoint en cada VPC.\n3. Si hay que vigilar tráfico entre VPC (este-oeste) → la aduana central lo ve; los porteros sueltos no.\n4. Si el volumen es enorme → compara el cargo por GB del Transit Gateway con el de más endpoints.\n✅ En corto: central = una política y menos endpoints; repartida = menos saltos y fallas más aisladas.",
+      "clave_examen": "Si el enunciado dice \"centralized inspection\" para muchas VPC → Transit Gateway con firewall central.",
+      "fuente": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/architectures.html"
+    },
+    {
+      "id": "defensa-perimetral-t3",
+      "titulo": "VPC de inspección: que la vuelta pase por el mismo guardia",
+      "analogia": "🏠 Imagínalo: el guardia que anota la entrada debe ser el mismo que ve la salida, aunque haya guardias en varias torres.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el firewall vive en una VPC de inspección → las tablas de rutas de la rotonda mandan allí el tráfico entre VPC.\n2. Si ida y vuelta podrían entrar por zonas distintas → activas appliance mode en la conexión de la VPC de inspección.\n3. Si también sale a internet por ahí → después del firewall van el NAT gateway y el portón.\n✅ En corto: sin appliance mode, un firewall con estado puede ver solo media conversación y cortar conexiones.",
+      "clave_examen": "Si el enunciado dice \"asymmetric routing\" con un firewall central → appliance mode.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html"
+    },
+    {
+      "id": "defensa-perimetral-t4",
+      "titulo": "Firewall pegado directamente a la rotonda",
+      "analogia": "🏠 Imagínalo: en vez de construir una torre aduana con sus calles, el guardia se instala en la propia rotonda.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres inspección central sin armar una VPC de inspección → creas el Network Firewall como conexión del Transit Gateway.\n2. Si la rotonda es de otra cuenta → te la comparten con AWS RAM y creas el firewall desde la tuya.\n3. Si el tráfico debe pasar por él → lo diriges con rutas estáticas en las tablas de la rotonda.\n4. Si usas este modo → appliance mode viene siempre activo y AWS administra subredes y endpoints.\n✅ En corto: menos piezas que operar; la conexión se llama network function attachment.",
+      "clave_examen": "Si el enunciado dice \"central inspection\" y \"least operational overhead\", sin VPC de inspección → firewall adjunto al Transit Gateway.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nf-fw.html"
+    },
+    {
+      "id": "defensa-perimetral-t5",
+      "titulo": "Gateway Load Balancer: guardias de otra compañía",
+      "analogia": "🏠 Imagínalo: el pasillo obligatorio lleva a todos ante los detectores que tú contrataste y los devuelve al mismo camino.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la empresa exige su firewall de un fabricante → corre como appliances en EC2 detrás de un Gateway Load Balancer.\n2. Si otras VPC deben usarlos → cada una crea un Gateway Load Balancer endpoint y enruta hacia él.\n3. Si el appliance recibe el paquete → llega envuelto en GENEVE (puerto 6081), sin cambiar origen ni destino.\n4. Si prefieres un firewall administrado por AWS → eso es Network Firewall, no este balanceador.\n✅ En corto: GWLB es para appliances de terceros, con escalado y chequeo de salud.",
+      "clave_examen": "Si el enunciado dice \"third-party virtual appliances\" → Gateway Load Balancer.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html"
+    },
+    {
+      "id": "defensa-perimetral-t6",
+      "titulo": "Network Firewall para muchas cuentas",
+      "analogia": "🏠 Imagínalo: una misma muralla puede tener puertas en varios castillos, todas con el mismo reglamento.",
+      "concepto": "⚙️ Paso a paso:\n1. Si varias cuentas deben usar el mismo firewall → lo compartes con AWS RAM y crean endpoints en sus VPC.\n2. Si cada equipo tiene su firewall pero las reglas son comunes → compartes la política o los grupos de reglas.\n3. Si solo se permiten ciertos dominios → grupo de reglas con estado sobre el nombre del sitio.\n4. Si hay que mirar dentro del tráfico cifrado → configuración de inspección TLS con certificados.\n✅ En corto: el firewall y su política se administran en un lugar y se usan en muchos.",
+      "clave_examen": "Si el enunciado dice \"decrypt and inspect outbound TLS\" → Network Firewall con TLS inspection.",
+      "fuente": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/creating-vpc-endpoint-association.html"
+    },
+    {
+      "id": "defensa-perimetral-t7",
+      "titulo": "AWS Firewall Manager: el jefe de todos los guardias",
+      "analogia": "🏠 Imagínalo: el jefe reparte el mismo reglamento a cada castillo y revisa los que se construyan mañana.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la organización quiere las mismas reglas WAF en todos los balanceadores → una política de Firewall Manager.\n2. Si quiere Network Firewall en cada VPC → política repartida; si quiere uno solo → política central.\n3. Si aparece una cuenta o un recurso nuevo → la política se aplica sola.\n4. Si vas a usarlo → necesitas Organizations, una cuenta administradora y AWS Config activo.\n✅ En corto: Firewall Manager no filtra nada; obliga a que los filtros existan en todas partes.",
+      "clave_examen": "Si el enunciado dice \"enforce across all accounts, including new ones\" reglas de firewall → Firewall Manager.",
+      "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/network-firewall-policies.html"
+    },
+    {
+      "id": "defensa-perimetral-t8",
+      "titulo": "DNS Firewall para muchas VPC",
+      "analogia": "🏠 Imagínalo: la lista de nombres vetados se escribe una vez y se entrega a todos los mensajeros del reino.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres bloquear dominios maliciosos o permitir solo los tuyos → grupo de reglas de Route 53 Resolver DNS Firewall.\n2. Si son muchas VPC y cuentas → asocias el grupo a un Route 53 Profile y lo compartes con AWS RAM.\n3. Si una instancia usa otro servidor DNS → DNS Firewall no lo ve; bloquea la salida al puerto 53 con la muralla o la garita.\n4. Si lo quieres imponer desde la organización → política de DNS Firewall en Firewall Manager.\n✅ En corto: el filtro de nombres solo cubre lo que pregunta al Resolver de la VPC.",
+      "clave_examen": "Si el enunciado dice \"data exfiltration through DNS\" en muchas VPC → DNS Firewall compartido.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/profiles.html"
+    },
+    {
+      "id": "defensa-perimetral-t9",
+      "titulo": "La puerta pública: borde primero y sin atajos",
+      "analogia": "🏠 Imagínalo: los visitantes pasan por el puente principal; si hay una puerta trasera abierta, de nada sirve el guardia del puente.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la aplicación es pública → CloudFront adelante, con WAF y, si el riesgo lo pide, Shield Advanced.\n2. Si nadie debe saltarse el borde → el balanceador va privado como VPC origin de CloudFront.\n3. Si muchas cuentas publican aplicaciones → Firewall Manager les pone el mismo WAF.\n4. Si hay que probar qué se bloqueó → guardas los registros de WAF en un lugar central.\n✅ En corto: revisar en el borde y cerrar el camino directo al origen.",
+      "clave_examen": "Si el enunciado dice \"users must not bypass CloudFront\" → VPC origin (o restringir el origen).",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html"
+    },
+    {
+      "id": "defensa-perimetral-t10",
+      "titulo": "Verified Access: entrar a una aplicación sin VPN",
+      "analogia": "🏠 Imagínalo: el puente levadizo baja solo para quien muestra credencial y equipo sano, y lleva a una sola sala.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los empleados deben usar aplicaciones internas sin VPN → endpoint de Verified Access por aplicación.\n2. Si cada pedido debe cumplir condiciones → política en lenguaje Cedar con datos del usuario y del equipo.\n3. Si no es web (SSH, base de datos) → endpoints TCP (rango de red o RDS).\n4. Si muchas cuentas lo usan → compartes el grupo de Verified Access con AWS RAM.\n✅ En corto: acceso por aplicación y por pedido, sin dar entrada a la red entera.",
+      "clave_examen": "Si el enunciado dice \"zero trust\", \"no VPN\" y \"user and device\" → AWS Verified Access.",
+      "fuente": "https://docs.aws.amazon.com/verified-access/latest/ug/what-is-verified-access.html"
+    },
+    {
+      "id": "defensa-perimetral-t11",
+      "titulo": "Perímetro de datos: mi gente, mis puertas, mis bodegas",
+      "analogia": "🏠 Imagínalo: la regla del castillo: solo mi gente, desde mis puertas, toca mis archivos, y nadie los saca a bodegas ajenas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si por tu túnel privado solo debe llegarse a tus bodegas → política del endpoint que limita la organización de los recursos.\n2. Si tus bodegas solo aceptan a tu gente y tus redes → políticas de recursos y de organización con condiciones.\n3. Si quieres saber qué quedó compartido fuera → IAM Access Analyzer con la organización como zona de confianza.\n4. Si buscas caminos de red abiertos de más → Network Access Analyzer.\n✅ En corto: identidades, recursos y redes de confianza, comprobados en las tres direcciones.",
+      "clave_examen": "Si el enunciado dice \"prevent data from leaving to accounts outside the organization\" → política del endpoint con aws:ResourceOrgID.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "defensa-perimetral-p1",
+      "despues_de": "defensa-perimetral-t3",
+      "pregunta_libre": "Tienes un firewall central en una VPC de inspección con dos zonas y algunas conexiones se cuelgan. ¿Qué revisas primero?",
+      "respuesta": "Es el guardia que solo ve media conversación. Activas appliance mode en la conexión de la VPC de inspección y revisas que ida y vuelta pasen por ahí.",
+      "nucleo": "Appliance mode y rutas simétricas"
+    },
+    {
+      "id": "defensa-perimetral-p2",
+      "despues_de": "defensa-perimetral-t5",
+      "pregunta_libre": "El equipo de redes ya paga un firewall de otro fabricante y quiere usarlo para 50 VPC. ¿Cómo lo pones en el camino?",
+      "respuesta": "Es el pasillo hacia los detectores contratados: Gateway Load Balancer delante de los appliances y endpoints en cada VPC, o una conexión de función de red en la rotonda.",
+      "nucleo": "Appliances detrás de un Gateway Load Balancer"
+    },
+    {
+      "id": "defensa-perimetral-p3",
+      "despues_de": "defensa-perimetral-t7",
+      "pregunta_libre": "Cada mes aparece una cuenta nueva sin WAF en su balanceador. ¿Qué cambias?",
+      "respuesta": "Falta el jefe de guardias: una política de Firewall Manager aplica el mismo WAF a los balanceadores actuales y futuros.",
+      "nucleo": "Política de AWS Firewall Manager"
+    },
+    {
+      "id": "defensa-perimetral-p4",
+      "despues_de": "defensa-perimetral-t11",
+      "pregunta_libre": "Un atacante usa credenciales robadas de otra cuenta suya para copiar datos fuera por tu túnel a S3. ¿Qué regla lo frena?",
+      "respuesta": "La garita del túnel debe mirar de quién es la bodega: política del endpoint que solo permite recursos y principales de tu organización.",
+      "nucleo": "Política del endpoint limitada a la organización"
+    }
+  ],
+  "pares": [
+    {
+      "a": "AWS Network Firewall",
+      "b": "Gateway Load Balancer",
+      "a_es": "La muralla que AWS opera por ti",
+      "b_es": "El pasillo hacia los guardias que tú contratas",
+      "como_distinguir": "Si quieren un firewall administrado con reglas Suricata → Network Firewall; si exigen appliances de un fabricante → Gateway Load Balancer."
+    },
+    {
+      "a": "Firewall Manager",
+      "b": "Network Firewall",
+      "a_es": "El jefe que obliga a tener guardias",
+      "b_es": "El guardia que revisa el tráfico",
+      "como_distinguir": "Si el problema es aplicar políticas en muchas cuentas → Firewall Manager; si es inspeccionar paquetes → Network Firewall."
+    },
+    {
+      "a": "AWS Verified Access",
+      "b": "AWS Client VPN",
+      "a_es": "Un puente a una sola sala, revisando cada visita",
+      "b_es": "Un túnel personal hacia las redes del castillo",
+      "como_distinguir": "Si piden acceso por aplicación según usuario y equipo → Verified Access; si necesitan llegar a la red con cualquier protocolo → Client VPN."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "defensa-perimetral-m1",
+      "dominio": "SAP-1",
+      "seleccion": 1,
+      "enunciado": "A company has 35 VPCs in one AWS Region, all attached to one transit gateway. Security now requires that all traffic between VPCs and all outbound internet traffic pass through a stateful firewall managed by AWS. The network team is small and does not want to build or maintain an inspection VPC, firewall subnets, or per-VPC firewall endpoints. Which solution meets these requirements with the LEAST operational overhead?",
+      "enunciado_es": "Una empresa tiene 35 VPC en una Región unidas a un Transit Gateway. Seguridad exige que todo el tráfico entre VPC y todo el de salida a internet pase por un firewall con estado administrado por AWS. El equipo de redes es pequeño y no quiere construir ni mantener una VPC de inspección, subredes de firewall ni endpoints por VPC. ¿Qué cumple con la MENOR carga operativa?",
+      "opciones": {
+        "A": "Use AWS Firewall Manager to deploy a distributed AWS Network Firewall model with firewall endpoints in every one of the VPCs",
+        "B": "Deploy third-party firewall appliances on EC2 behind a Gateway Load Balancer in a new inspection VPC",
+        "C": "Attach an AWS Network Firewall directly to the transit gateway and steer traffic to it with transit gateway routes",
+        "D": "Associate a shared Route 53 Resolver DNS Firewall rule group with all of the VPCs in the Region"
+      },
+      "opciones_es": {
+        "A": "Usar Firewall Manager para desplegar un Network Firewall repartido con endpoints en cada una de las VPC",
+        "B": "Desplegar firewalls de terceros en EC2 tras un Gateway Load Balancer en una nueva VPC de inspección",
+        "C": "Adjuntar un Network Firewall al Transit Gateway y dirigirle el tráfico con las rutas de la rotonda",
+        "D": "Asociar un grupo de reglas compartido de DNS Firewall a todas las VPC de la Región"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "does not want to build or maintain an inspection VPC",
+      "explicacion": "🏠 Imagínalo: el guardia se instala en la misma rotonda por donde ya pasan todos, sin levantar una torre aduana.\n⚙️ Paso a paso:\n1. Si creas el firewall como conexión del Transit Gateway → AWS pone y administra lo necesario detrás (Network Firewall).\n2. Si las tablas de la rotonda mandan el tráfico a esa conexión → todo pasa por la inspección.\n3. Si usas este modo → appliance mode queda activo y la conversación pasa completa.\n4. Resultado → inspección central sin VPC de inspección ni endpoints por VPC.\n✅ Por eso gana: es la única que inspecciona todo el tráfico sin VPC de inspección ni endpoints por VPC.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → se automatizaría el despliegue → no cumple porque crea endpoints y subredes en cada VPC, justo lo que no quieren.",
+        "B": "Si eliges esto → habría inspección con estado → no cumple porque pide una VPC de inspección y appliances que ellos operan.",
+        "D": "Si eliges esto → se filtrarían nombres de dominio → no cumple porque no inspecciona el tráfico entre VPC ni la salida completa."
+      },
+      "regla": "Inspección central sin VPC de inspección → Network Firewall adjunto al Transit Gateway.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nf-fw.html"
+    },
+    {
+      "id": "defensa-perimetral-m2",
+      "dominio": "SAP-1",
+      "seleccion": 1,
+      "enunciado": "A company requires that all east-west traffic between its application VPCs be inspected by the same third-party firewall product that it uses on premises. The firewall vendor offers EC2 virtual appliances. The solution must scale the appliances automatically, keep both directions of each flow on the same appliance, and be usable by many VPCs connected through a transit gateway. What should a solutions architect do?",
+      "enunciado_es": "Una empresa exige que todo el tráfico entre sus VPC de aplicaciones lo inspeccione el mismo firewall de terceros que usa en su oficina. El fabricante ofrece appliances virtuales en EC2. La solución debe escalarlos sola, mantener ida y vuelta en el mismo appliance y servir a muchas VPC unidas por un Transit Gateway. ¿Qué debe hacer el arquitecto?",
+      "opciones": {
+        "A": "Run the appliances behind a Gateway Load Balancer in an inspection VPC and enable appliance mode on its attachment",
+        "B": "Run the appliances behind an internal Network Load Balancer in an inspection VPC and point the transit gateway routes to it",
+        "C": "Replace the appliances with AWS Network Firewall and import the on-premises policies as security group rules",
+        "D": "Install one appliance in each application VPC and use route tables to send traffic to its network interface"
+      },
+      "opciones_es": {
+        "A": "Poner los appliances tras un Gateway Load Balancer en una VPC de inspección y activar appliance mode en su conexión",
+        "B": "Poner los appliances tras un Network Load Balancer en una VPC de inspección y apuntar a él las rutas de la rotonda",
+        "C": "Reemplazar los appliances por AWS Network Firewall e importar las políticas de la oficina como reglas de security groups",
+        "D": "Instalar un appliance en cada VPC de aplicación y enviar el tráfico con rutas a su interfaz de red"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "same third-party firewall product",
+      "explicacion": "🏠 Imagínalo: el pasillo obligatorio reparte visitantes entre detectores contratados y devuelve a cada uno por el mismo detector.\n⚙️ Paso a paso:\n1. Si pones los appliances tras un Gateway Load Balancer → escalan y se revisa su salud solos.\n2. Si el balanceador fija cada flujo a un appliance → ida y vuelta las ve el mismo.\n3. Si activas appliance mode en la conexión de la VPC de inspección → la rotonda no cambia de zona a mitad del flujo.\n4. Resultado → el mismo producto inspecciona el tráfico de todas las VPC.\n✅ Por eso gana: solo el Gateway Load Balancer mete appliances de terceros en el camino, con escala y flujo simétrico.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → balancearías conexiones hacia los appliances → no cumple porque un NLB no sirve como salto de ruta transparente.",
+        "C": "Si eliges esto → tendrías un firewall administrado → no cumple porque exigen el mismo producto y los security groups no son políticas de firewall.",
+        "D": "Si eliges esto → inspeccionarías en cada VPC → no cumple porque no escala sola, multiplica equipos y deja puntos únicos de falla."
+      },
+      "regla": "Appliances de terceros que deben escalar → Gateway Load Balancer más appliance mode.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html"
+    },
+    {
+      "id": "defensa-perimetral-m3",
+      "dominio": "SAP-2",
+      "seleccion": 2,
+      "enunciado": "A company has 120 accounts in AWS Organizations. Every internet-facing Application Load Balancer, including ones created later, must be protected by the same baseline AWS WAF rules. Workloads must also be unable to resolve a list of known malicious domains from any VPC. The security team wants to manage both controls centrally. Which TWO actions should a solutions architect take? (Select TWO.)",
+      "enunciado_es": "Una empresa tiene 120 cuentas en AWS Organizations. Todo Application Load Balancer público, incluidos los futuros, debe tener las mismas reglas base de AWS WAF. Además, ninguna carga en ninguna VPC debe poder resolver una lista de dominios maliciosos. Seguridad quiere administrar ambos controles desde un solo lugar. ¿Qué DOS acciones debe tomar el arquitecto? (Elige DOS.)",
+      "opciones": {
+        "A": "Attach a service control policy that denies the creation of any load balancer that does not have an AWS WAF web ACL",
+        "B": "Create an AWS Firewall Manager AWS WAF policy that applies to the load balancers across the organization",
+        "C": "Add deny rules for the malicious domains to the network ACLs of the private subnets",
+        "D": "Enable Amazon GuardDuty in every account and alert on DNS findings",
+        "E": "Create a Firewall Manager DNS Firewall policy that associates a block rule group with every VPC"
+      },
+      "opciones_es": {
+        "A": "Adjuntar una SCP que niegue crear cualquier balanceador que no tenga asociada una web ACL de AWS WAF",
+        "B": "Crear en Firewall Manager una política de WAF para los balanceadores de toda la organización",
+        "C": "Agregar reglas de denegación para esos dominios en las NACL de las subredes privadas",
+        "D": "Activar Amazon GuardDuty en todas las cuentas y enviar una alerta al equipo por cada hallazgo de DNS",
+        "E": "Crear en Firewall Manager una política de DNS Firewall que ponga el bloqueo en cada VPC"
+      },
+      "correctas": [
+        "B",
+        "E"
+      ],
+      "palabra_decisiva": "including ones created later, unable to resolve",
+      "explicacion": "🏠 Imagínalo: el jefe de guardias pone la misma revisión en cada puerta y entrega la lista de nombres vetados a cada mensajero.\n⚙️ Paso a paso:\n1. Si creas una política de WAF en Firewall Manager → cada balanceador, actual o nuevo, recibe las reglas base.\n2. Si creas una política de DNS Firewall → cada VPC recibe el grupo que bloquea los dominios.\n3. Si nace una cuenta → ambas políticas se aplican solas.\n4. Resultado → los dos controles quedan en todas partes desde la cuenta administradora.\n✅ Por eso gana: B y E: aplican y mantienen solos el WAF y el bloqueo de nombres en toda la organización.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → impedirías algunas acciones → no cumple porque una SCP no puede exigir ni adjuntar una web ACL al crear el balanceador.",
+        "C": "Si eliges esto → intentarías filtrar en la garita → no cumple porque las NACL solo entienden direcciones IP, no nombres de dominio.",
+        "D": "Si eliges esto → te enterarías de consultas sospechosas → no cumple porque detectar no impide resolver el dominio."
+      },
+      "regla": "Mismo WAF y mismo bloqueo DNS en muchas cuentas, también nuevas → Firewall Manager.",
+      "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/fms-chapter.html"
+    },
+    {
+      "id": "defensa-perimetral-m4",
+      "dominio": "SAP-2",
+      "seleccion": 1,
+      "enunciado": "Employees and contractors use a dozen internal web applications that run in private subnets of several AWS accounts. The company wants to stop giving them network access through a VPN. Each request must be allowed only if the user belongs to the right group in the corporate identity provider and the device is reported as compliant. Administrators also want access logs per request. Which solution meets these requirements?",
+      "enunciado_es": "Empleados y contratistas usan una docena de aplicaciones web internas en subredes privadas de varias cuentas. La empresa quiere dejar de darles acceso de red por VPN. Cada pedido solo debe permitirse si el usuario está en el grupo correcto del proveedor de identidad y el equipo figura como conforme. También quieren registros por pedido. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Keep AWS Client VPN and add authorization rules that map each identity group to the subnet of its application",
+        "B": "Publish each application with a public load balancer and use authenticate-oidc actions plus security group rules",
+        "C": "Put the applications behind CloudFront with AWS WAF and allow only the public IP ranges of the company offices",
+        "D": "Create AWS Verified Access endpoints with Cedar policies that use identity and device trust providers"
+      },
+      "opciones_es": {
+        "A": "Mantener Client VPN y agregar reglas de autorización que unan cada grupo con la subred de su aplicación",
+        "B": "Publicar cada aplicación con un balanceador público y usar acciones authenticate-oidc y security groups",
+        "C": "Poner las aplicaciones tras CloudFront con WAF y permitir solo las IP públicas de las oficinas",
+        "D": "Crear endpoints de AWS Verified Access con políticas Cedar basadas en la identidad y el equipo"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "stop VPN, device is compliant, per request",
+      "explicacion": "🏠 Imagínalo: el puente levadizo revisa la credencial y la salud del equipo en cada visita y lleva a una sola sala.\n⚙️ Paso a paso:\n1. Si creas un endpoint por aplicación → nadie recibe acceso a la red entera (Verified Access).\n2. Si conectas el proveedor de identidad y el de equipos → cada pedido trae grupo y estado del equipo.\n3. Si la política Cedar exige ambos → solo entra quien cumple las dos condiciones.\n4. Resultado → acceso sin VPN, por pedido y con registros.\n✅ Por eso gana: evalúa identidad y estado del equipo en cada pedido y no entrega acceso de red.",
+      "distractores": {
+        "A": "Si eliges esto → ordenarías quién llega a cada subred → no cumple porque sigue siendo acceso de red por VPN.",
+        "B": "⚠️ Trampa: Si eliges esto → pedirías inicio de sesión → no cumple porque no evalúa el estado del equipo y expone balanceadores públicos.",
+        "C": "Si eliges esto → filtrarías por origen → no cumple porque una dirección IP no prueba grupo ni equipo conforme."
+      },
+      "regla": "Sin VPN, por aplicación, con usuario y equipo → AWS Verified Access.",
+      "fuente": "https://docs.aws.amazon.com/verified-access/latest/ug/what-is-verified-access.html"
+    },
+    {
+      "id": "defensa-perimetral-m5",
+      "dominio": "SAP-2",
+      "seleccion": 1,
+      "enunciado": "Applications in private subnets reach Amazon S3 through a gateway endpoint. An auditor found that a user with access to an instance could copy company data to a bucket in a personal AWS account by using personal credentials. The company must stop this from any VPC without blocking access to the buckets owned by its organization, and without inspecting encrypted traffic. What should a solutions architect do?",
+      "enunciado_es": "Las aplicaciones en subredes privadas llegan a S3 por un gateway endpoint. Un auditor halló que alguien con acceso a una instancia podía copiar datos de la empresa a un bucket de una cuenta personal usando credenciales personales. La empresa debe impedirlo desde cualquier VPC, sin bloquear los buckets de su organización y sin inspeccionar tráfico cifrado. ¿Qué debe hacer el arquitecto?",
+      "opciones": {
+        "A": "Add a bucket policy to every company bucket that denies any request that comes from outside of the organization",
+        "B": "Set an endpoint policy that allows only principals and resources that belong to the organization",
+        "C": "Create a Network Firewall domain list that allows only Amazon S3 host names for outbound traffic",
+        "D": "Restrict the instance role so that it can write only to the buckets that the application uses"
+      },
+      "opciones_es": {
+        "A": "Agregar a cada bucket de la empresa una política que niegue pedidos de fuera de la organización",
+        "B": "Poner en el endpoint una política que permita solo identidades y recursos de la organización",
+        "C": "Crear en Network Firewall una lista de dominios que permita solo nombres de Amazon S3 hacia fuera",
+        "D": "Restringir el rol de la instancia para que escriba solo en los buckets que usa la aplicación"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "personal credentials, personal account bucket",
+      "explicacion": "🏠 Imagínalo: la garita del túnel mira de quién es el gafete y de quién es la bodega; si algo no es de la casa, no pasa.\n⚙️ Paso a paso:\n1. Si la política del endpoint exige aws:PrincipalOrgID → las credenciales personales no pasan por el túnel.\n2. Si exige aws:ResourceOrgID → tampoco se llega a buckets ajenos.\n3. Si los buckets propios cumplen ambas → las aplicaciones siguen igual.\n4. Resultado → nadie saca datos a otra cuenta por el camino privado.\n✅ Por eso gana: controla identidad y destino en el túnel, sin descifrar nada.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → protegerías tus buckets de extraños → no cumple porque el robo escribe en un bucket ajeno, que esa política no gobierna.",
+        "C": "Si eliges esto → filtrarías por nombre de sitio → no cumple porque el bucket personal también es de S3 y el nombre no dice de quién es.",
+        "D": "Si eliges esto → limitarías al rol → no cumple porque el atacante usa sus propias credenciales, no el rol de la instancia."
+      },
+      "regla": "Sacar datos a cuentas ajenas por un endpoint → política del endpoint con PrincipalOrgID y ResourceOrgID.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "entrega-contenido",
+    "pregunta": "La red ya está vigilada. ¿Cómo encuentran tus clientes de todo el mundo la franquicia más cercana, y tu oficina los nombres privados?"
+  },
+  "reglas": [
+    "Muchas VPC y un equipo de seguridad → inspección central por el Transit Gateway.",
+    "Firewall central con estado → appliance mode para que ida y vuelta coincidan.",
+    "Sin VPC de inspección → Network Firewall adjunto al Transit Gateway; appliances de terceros → Gateway Load Balancer.",
+    "Mismas reglas en todas las cuentas, también nuevas → Firewall Manager.",
+    "Sin VPN, por aplicación y por pedido → Verified Access.",
+    "Datos que no deben salir → política del endpoint limitada a la organización."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html",
+    "https://docs.aws.amazon.com/network-firewall/latest/developerguide/architectures.html",
+    "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html",
+    "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nf-fw.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html",
+    "https://docs.aws.amazon.com/network-firewall/latest/developerguide/creating-vpc-endpoint-association.html",
+    "https://docs.aws.amazon.com/waf/latest/developerguide/network-firewall-policies.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/profiles.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html",
+    "https://docs.aws.amazon.com/verified-access/latest/ug/what-is-verified-access.html",
+    "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html",
+    "https://docs.aws.amazon.com/waf/latest/developerguide/fms-chapter.html"
+  ]
+}

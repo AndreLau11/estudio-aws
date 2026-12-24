@@ -1,0 +1,358 @@
+{
+  "modulo": "dynamodb",
+  "examen": "SAP",
+  "orden": 20,
+  "titulo": "DynamoDB a nivel arquitecto: estado fuera de los servidores, tablas globales y costo",
+  "imagen": "Pared de casilleros numerados",
+  "dominios": ["SAP-1", "SAP-3", "SAP-4"],
+  "objetivo": "Decidir cuándo sacar el estado a DynamoDB, qué tabla global elegir según consistencia y cuentas, y cómo pagar y proteger tablas a gran escala.",
+  "tareas_guia": [
+    "Task 1.1 Diseñar arquitecturas nativas de la nube con estado externalizado",
+    "Task 1.5 Diseñar el escalado y la alta disponibilidad de bases según consistencia y acceso",
+    "Task 3.2 Configurar replicación entre Regiones cuidando el costo",
+    "Task 3.4 Optimizar el costo con modos de capacidad y reservas",
+    "Task 4.3 Proteger los datos y diseñar arquitecturas resilientes"
+  ],
+  "calentamiento": [
+    {
+      "id": "dynamodb-c1",
+      "pregunta": "Cada taxista guarda el bolso del cliente en su maletero. Si el taxi se va, se pierde. ¿Qué cambias?",
+      "opciones": {
+        "A": "Guardar el bolso en un casillero que todos los taxis abren",
+        "B": "Comprar taxis con maletero más grande",
+        "C": "Pedir al cliente que no cambie de taxi nunca"
+      },
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el bolso vive en la pared, no en el taxi.\n✅ Respuesta: es externalizar el estado, por ejemplo en DynamoDB."
+    },
+    {
+      "id": "dynamodb-c2",
+      "pregunta": "Borras por error una ficha en la pared de Lima, que se copia a Bogotá. ¿Qué pasa allá?",
+      "opciones": {
+        "A": "Allá queda intacta para siempre",
+        "B": "Allá también se borra",
+        "C": "Allá se duplica"
+      },
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la pared copiada repite cada cambio.\n✅ Respuesta: una tabla global no reemplaza los respaldos."
+    },
+    {
+      "id": "dynamodb-c3",
+      "pregunta": "Sabes que usarás las mismas ventanillas día y noche durante tres años. ¿Qué conviene?",
+      "opciones": {
+        "A": "Pagar siempre la tarifa de último momento",
+        "B": "Reservarlas con contrato y obtener descuento",
+        "C": "Cerrarlas y abrirlas cada hora"
+      },
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: lo estable se contrata.\n✅ Respuesta: en DynamoDB es la capacidad reservada."
+    },
+    {
+      "id": "dynamodb-c4",
+      "pregunta": "Todos preguntan por el mismo pasillo y se forma una fila. ¿Qué ayuda?",
+      "opciones": {
+        "A": "Pintar el pasillo",
+        "B": "Abrir más ventanillas en la puerta de entrada",
+        "C": "Repartir las fichas en varios pasillos"
+      },
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: un pasillo tiene su propio tope.\n✅ Respuesta: se reparte la clave (write sharding)."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "dynamodb-t1",
+      "titulo": "Repaso: pasillos, ventanillas y topes",
+      "analogia": "🏠 Imagínalo: cada casillero se busca por pasillo y posición, y cada pasillo atiende un máximo aunque haya ventanillas libres.",
+      "concepto": "⚙️ Paso a paso:\n1. Si conoces la clave → vas directo al pasillo (Query), no recorres toda la pared (Scan).\n2. Si un pasillo recibe demasiado → topa en 3,000 lecturas o 1,000 escrituras por segundo (partición).\n3. Si no sabes la demanda → ventanillas que se abren solas (on-demand).\n✅ En corto: el diseño de la clave manda más que la capacidad total.",
+      "clave_examen": "Si el enunciado dice \"throttled but the table has spare capacity\" → partición caliente.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html"
+    },
+    {
+      "id": "dynamodb-t2",
+      "titulo": "Estado fuera de los servidores",
+      "analogia": "🏠 Imagínalo: el bolso del cliente va a un casillero con fecha de vencimiento, no al maletero del taxi que lo lleva.",
+      "concepto": "⚙️ Paso a paso:\n1. Si guardas la sesión dentro del servidor → se pierde cuando el servidor desaparece.\n2. Si la guardas en una tabla → cualquier servidor la lee y el escalado queda libre (DynamoDB).\n3. Si debe caducar sola → pones una hora de vencimiento por ficha, sin cobro por ese borrado en la Región (TTL).\n4. Si la app corre en varias Regiones → replicas la tabla (Global Tables).\n✅ En corto: servidores sin memoria propia, sesión en la pared.",
+      "clave_examen": "Si el enunciado dice \"sticky sessions\" y \"lost on scale-in\" → sacar la sesión a una tabla o caché compartida.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html"
+    },
+    {
+      "id": "dynamodb-t3",
+      "titulo": "Tablas globales: rápida o exacta",
+      "analogia": "🏠 Imagínalo: una pared copiada puede avisar después, en un instante, o no dar por guardada la ficha hasta que otra ciudad confirme.",
+      "concepto": "⚙️ Paso a paso:\n1. Si toleras copia en segundos y gana la última escritura → modo eventual, con escritura rápida (MREC).\n2. Si exiges leer lo último en cualquier Región y RPO cero → modo fuerte, con escritura más lenta (MRSC).\n3. Si usas MRSC → son exactamente tres Regiones: tres réplicas, o dos réplicas y un testigo.\n4. Si necesitas TTL, índices locales o transacciones → MRSC no los admite.\n✅ En corto: MREC es velocidad; MRSC es exactitud con límites.",
+      "clave_examen": "Si el enunciado dice \"RPO of zero\" entre Regiones → MRSC; si dice \"lowest write latency\" → MREC.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-mrsc.html"
+    },
+    {
+      "id": "dynamodb-t4",
+      "titulo": "Paredes copiadas en cuentas distintas",
+      "analogia": "🏠 Imagínalo: cada empresa del grupo tiene su propia pared en su ciudad, y todas reciben las mismas fichas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres separar fallas y permisos por cuenta → réplicas en cuentas distintas (multi-account global tables).\n2. Si todas las réplicas viven en una cuenta → es el modelo de misma cuenta.\n3. Si usas varias cuentas → solo existe el modo eventual (MREC), no el fuerte.\n✅ En corto: varias cuentas sí, pero con consistencia eventual.",
+      "clave_examen": "Si el enunciado dice \"replicas in separate accounts, active-active\" → tabla global multicuenta con MREC.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/globaltables-MultiAccount.html"
+    },
+    {
+      "id": "dynamodb-t5",
+      "titulo": "Cuánto cuesta una pared copiada",
+      "analogia": "🏠 Imagínalo: cada ciudad paga sus propias ventanillas, casilleros y las copias que recibe. El testigo solo anota y no cobra esas copias.",
+      "concepto": "⚙️ Paso a paso:\n1. Si replicas → cada réplica paga su escritura, almacenamiento y lecturas.\n2. Si comparas la escritura replicada con una normal → hoy cuesta lo mismo por unidad (rWCU y rWRU).\n3. Si usas un testigo en MRSC → no paga escrituras replicadas, almacenamiento ni transferencia (witness).\n✅ En corto: el costo crece con cada réplica; agrega Regiones solo donde hay usuarios o requisitos.",
+      "clave_examen": "Si el enunciado dice \"strong consistency at lowest cost, data queried in two Regions\" → dos réplicas y un testigo.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-billing.html"
+    },
+    {
+      "id": "dynamodb-t6",
+      "titulo": "Pagar menos a gran escala",
+      "analogia": "🏠 Imagínalo: puedes pagar por visita, contratar ventanillas fijas, reservarlas años o prometer un gasto que sirve también para otros archiveros.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el tráfico es estable por años → capacidad reservada, hasta 54 % de ahorro en 1 año y 77 % en 3.\n2. Si la tabla es on-demand, Standard-IA o la escritura es replicada → esa reserva no aplica.\n3. Si prefieres flexibilidad entre bases → Database Savings Plans, con ahorro menor en DynamoDB.\n✅ En corto: reserva la base pareja; no reserves lo que no califica.",
+      "clave_examen": "Si el enunciado dice \"predictable baseline for three years\" → provisioned con capacidad reservada.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/reserved-capacity.html"
+    },
+    {
+      "id": "dynamodb-t7",
+      "titulo": "Repartir el pasillo con fila",
+      "analogia": "🏠 Imagínalo: en vez de un pasillo llamado \"hoy\", abres varios pasillos \"hoy-1\", \"hoy-2\" y preguntas en todos a la vez.",
+      "concepto": "⚙️ Paso a paso:\n1. Si todas las escrituras usan la misma clave → un solo pasillo se satura.\n2. Si agregas un sufijo al azar o calculado → las escrituras se reparten (write sharding).\n3. Si el sufijo se calcula a partir de un dato conocido → sabes a qué pasillo ir para leer una ficha concreta.\n4. Si necesitas todo el día → consultas los sufijos en paralelo y juntas los resultados.\n✅ En corto: más pasillos para escribir, unión de resultados al leer.",
+      "clave_examen": "Si el enunciado dice \"date as partition key\" y \"write throttling\" → sufijos en la clave.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html"
+    },
+    {
+      "id": "dynamodb-t8",
+      "titulo": "Volver atrás: la copia no basta",
+      "analogia": "🏠 Imagínalo: las paredes gemelas copian hasta el error. Las fotos continuas y las fotocopias en otra empresa te dejan volver.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un error daña fichas → restauras a un segundo concreto de los últimos 1 a 35 días, en una tabla nueva (PITR).\n2. Si debes guardar copias meses o años → usas respaldos con retención (AWS Backup).\n3. Si la copia debe vivir en otra cuenta → activas las funciones avanzadas de DynamoDB y copias con candado.\n✅ En corto: réplica para seguir, PITR y respaldos para volver atrás.",
+      "clave_examen": "Si el enunciado dice \"recover from accidental writes\" → PITR, no tabla global.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/advanced-ddb-backup.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "dynamodb-p1",
+      "despues_de": "dynamodb-t2",
+      "pregunta_libre": "¿Por qué sacar las sesiones de los servidores ayuda a escalar?",
+      "respuesta": "Es como dejar el bolso en la pared y no en el taxi: cualquier taxi puede atender al cliente y puedes quitar taxis sin perder nada.",
+      "nucleo": "Servidores sin estado, sesión compartida"
+    },
+    {
+      "id": "dynamodb-p2",
+      "despues_de": "dynamodb-t3",
+      "pregunta_libre": "¿Qué pierdes al elegir la pared que espera confirmación de otra ciudad?",
+      "respuesta": "Escribir tarda más y no puedes usar TTL, índices locales ni transacciones. A cambio lees siempre lo último y el RPO es cero.",
+      "nucleo": "MRSC: exactitud a cambio de latencia y funciones"
+    },
+    {
+      "id": "dynamodb-p3",
+      "despues_de": "dynamodb-t6",
+      "pregunta_libre": "¿En qué casos la capacidad reservada no sirve?",
+      "respuesta": "No sirve en on-demand, en la clase Standard-IA ni para las escrituras replicadas de una tabla global.",
+      "nucleo": "Solo capacidad provisionada Standard no replicada"
+    },
+    {
+      "id": "dynamodb-p4",
+      "despues_de": "dynamodb-t8",
+      "pregunta_libre": "Una versión mala de tu app corrompe fichas en una tabla global. ¿Cómo vuelves atrás?",
+      "respuesta": "La pared gemela copió el error. Usa las fotos continuas (PITR) para armar una tabla nueva de antes del fallo.",
+      "nucleo": "PITR a una tabla nueva"
+    }
+  ],
+  "pares": [
+    {
+      "a": "MREC",
+      "b": "MRSC",
+      "a_es": "La pared copiada que avisa a las otras ciudades un instante después",
+      "b_es": "La pared que espera la confirmación de otra ciudad antes de dar por guardado",
+      "como_distinguir": "Si importa la escritura rápida y tolera retraso → MREC; si exige la última versión en todas partes y RPO cero → MRSC."
+    },
+    {
+      "a": "Capacidad reservada",
+      "b": "Database Savings Plans",
+      "a_es": "Contrato de ventanillas solo para DynamoDB",
+      "b_es": "Promesa de gasto que sirve para varias bases",
+      "como_distinguir": "Si es DynamoDB estable por años y buscas el mayor descuento → reservada; si quieres mover el gasto entre bases → Savings Plans."
+    },
+    {
+      "a": "Tabla global",
+      "b": "PITR",
+      "a_es": "Paredes gemelas que copian cada cambio",
+      "b_es": "Fotos continuas para volver a un momento anterior",
+      "como_distinguir": "Si cae una Región → tabla global; si alguien escribió mal los datos → PITR."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "dynamodb-m1",
+      "dominio": "SAP-1",
+      "seleccion": 1,
+      "enunciado": "A company wants an order catalog that two business units can write to at the same time, one in us-east-1 and one in eu-west-1. To limit the blast radius and keep separate permissions, each replica must live in that unit's own AWS account. A replication delay of a few seconds is acceptable, and the company does not want to write replication code. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa quiere un catálogo de pedidos en el que dos unidades escriban a la vez, una en us-east-1 y otra en eu-west-1. Para limitar el impacto y separar permisos, cada réplica debe vivir en la cuenta de su unidad. Se acepta un retraso de pocos segundos y no se quiere programar la replicación. ¿Qué solución lo cumple?",
+      "opciones": {
+        "A": "Stream changes to a Lambda function that writes to the other account's table",
+        "B": "Create a multi-Region strong consistency global table across the two accounts",
+        "C": "Create a multi-account global table that uses eventual consistency",
+        "D": "Copy AWS Backup recovery points of the table to the other account every hour"
+      },
+      "opciones_es": {
+        "A": "Enviar los cambios a una función Lambda que escriba en la tabla de la otra cuenta",
+        "B": "Crear una tabla global de consistencia fuerte multi-Región entre las dos cuentas",
+        "C": "Crear una tabla global multicuenta que use consistencia eventual",
+        "D": "Copiar cada hora los puntos de AWS Backup de la tabla a la otra cuenta"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "each replica must live in that unit's own AWS account",
+      "explicacion": "🏠 Imagínalo: cada empresa del grupo tiene su pared en su ciudad y las fichas viajan solas entre ambas.\n⚙️ Paso a paso:\n1. Si creas una tabla global multicuenta → cada réplica queda en la cuenta de su unidad.\n2. Si ambas escriben → la replicación es en los dos sentidos y gana la última escritura (MREC).\n3. Si AWS replica → no hay código propio.\n4. Resultado → dos escritores separados y copia en segundos.\n✅ Por eso gana: es la única forma administrada de tener réplicas activas en cuentas distintas.",
+      "distractores": {
+        "A": "Si eliges esto → armarías tu replicador → no cumple porque hay que programar conflictos, errores y permisos entre cuentas.",
+        "B": "⚠️ Trampa: Si eliges esto → pedirías exactitud inmediata → no cumple porque la consistencia fuerte no admite réplicas en cuentas distintas.",
+        "D": "Si eliges esto → tendrías copias por hora → no cumple porque no son tablas que escriban a la vez ni se atrasan segundos."
+      },
+      "regla": "Réplicas activas en cuentas distintas → tabla global multicuenta, con MREC.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/globaltables-MultiAccount.html"
+    },
+    {
+      "id": "dynamodb-m2",
+      "dominio": "SAP-1",
+      "seleccion": 1,
+      "enunciado": "A web application keeps user sessions in memory on Amazon EC2 instances behind an Application Load Balancer with sticky sessions. Users are signed out whenever the Auto Scaling group scales in. The company is adding a second Region, wants both Regions to accept session writes, wants sessions removed automatically after they expire, and does not want to manage cache nodes. Which solution meets these requirements?",
+      "enunciado_es": "Una aplicación web guarda las sesiones en la memoria de instancias EC2 detrás de un Application Load Balancer con sesiones pegajosas. Los usuarios salen cuando el Auto Scaling group reduce. Se agrega otra Región, ambas deben aceptar escrituras de sesión, las vencidas deben borrarse solas y no se quieren administrar nodos de caché. ¿Qué solución lo cumple?",
+      "opciones": {
+        "A": "Store sessions in a DynamoDB global table and expire them with TTL",
+        "B": "Store sessions in an ElastiCache global datastore with a primary in one Region",
+        "C": "Store sessions on a shared Amazon EFS file system that replicates to the second Region",
+        "D": "Keep sessions on the instances and extend the load balancer stickiness duration"
+      },
+      "opciones_es": {
+        "A": "Guardar las sesiones en una tabla global de DynamoDB y vencerlas con TTL",
+        "B": "Guardar las sesiones en un global datastore de ElastiCache con un primario en una Región",
+        "C": "Guardar las sesiones en un sistema Amazon EFS compartido que replica a la otra Región",
+        "D": "Dejar las sesiones en las instancias y alargar la duración de la afinidad del balanceador"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "both Regions to accept session writes",
+      "explicacion": "🏠 Imagínalo: el bolso va a una pared copiada en dos ciudades, con fecha para vaciarse solo.\n⚙️ Paso a paso:\n1. Si la sesión sale del servidor → reducir instancias ya no desconecta a nadie.\n2. Si la tabla es global → ambas Regiones escriben (DynamoDB Global Tables).\n3. Si cada ficha lleva vencimiento → se borra sola (TTL).\n4. Resultado → sesión compartida, sin nodos que administrar.\n✅ Por eso gana: es la única con escritura en dos Regiones, caducidad automática y sin servidores.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → tendrías caché muy rápida → no cumple porque la otra Región solo lee y habría nodos que dimensionar.",
+        "C": "Si eliges esto → compartirías archivos → no cumple porque la réplica de EFS deja el destino de solo lectura.",
+        "D": "Si eliges esto → alargarías la afinidad → no cumple porque la sesión sigue en la instancia que se elimina."
+      },
+      "regla": "Sesiones compartidas, escritura en varias Regiones y sin nodos → DynamoDB global con TTL.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GlobalTables.html"
+    },
+    {
+      "id": "dynamodb-m3",
+      "dominio": "SAP-1",
+      "seleccion": 1,
+      "enunciado": "A payments company must read the latest account balance correctly from either of two Regions and cannot lose an acknowledged write if a Region fails. Applications only query data in those two Regions, and the company does not want to pay replicated writes or storage for a third queryable copy. The tables use no transactions, TTL, or local secondary indexes. Which design meets these requirements?",
+      "enunciado_es": "Una empresa de pagos debe leer el saldo más reciente desde cualquiera de dos Regiones y no puede perder una escritura confirmada si cae una Región. Solo se consulta en esas dos Regiones y no quiere pagar escrituras ni almacenamiento de una tercera copia consultable. Las tablas no usan transacciones, TTL ni índices locales. ¿Qué diseño lo cumple?",
+      "opciones": {
+        "A": "A multi-Region eventual consistency global table in the two Regions with strongly consistent reads",
+        "B": "A multi-Region strong consistency global table with replicas in three Regions",
+        "C": "A single-Region table with PITR and hourly cross-Region backup copies",
+        "D": "A multi-Region strong consistency global table with two replicas and a witness"
+      },
+      "opciones_es": {
+        "A": "Una tabla global de consistencia eventual en las dos Regiones con lecturas fuertes",
+        "B": "Una tabla global de consistencia fuerte multi-Región con réplicas en tres Regiones",
+        "C": "Una tabla de una Región con PITR y copias horarias a otra",
+        "D": "Una tabla global de consistencia fuerte con dos réplicas y un testigo"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "cannot lose an acknowledged write",
+      "explicacion": "🏠 Imagínalo: dos paredes atienden y un testigo en otra ciudad solo anota para que la ficha quede confirmada.\n⚙️ Paso a paso:\n1. Si la consistencia es fuerte → cada escritura se confirma en otra Región y la lectura fuerte ve lo último (MRSC).\n2. Si se pide dos Regiones consultables → la tercera puede ser solo testigo (witness).\n3. Si es testigo → no paga escrituras replicadas ni almacenamiento.\n4. Resultado → saldo al día, RPO cero y costo menor.\n✅ Por eso gana: cumple la exactitud con dos copias consultables y sin pagar una tercera.",
+      "distractores": {
+        "A": "Si eliges esto → la lectura fuerte solo valdría en su Región → no cumple porque puede faltar lo recién escrito en la otra.",
+        "B": "⚠️ Trampa: Si eliges esto → tendrías la misma exactitud → no cumple porque pagas una tercera réplica que nadie consulta.",
+        "C": "Si eliges esto → guardarías respaldos remotos → no cumple porque puedes perder una hora y no hay dos Regiones activas."
+      },
+      "regla": "RPO cero y solo dos Regiones consultables → MRSC con dos réplicas y un testigo.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-mrsc.html"
+    },
+    {
+      "id": "dynamodb-m4",
+      "dominio": "SAP-3",
+      "seleccion": 1,
+      "enunciado": "A company runs a single-Region DynamoDB table in the Standard table class. Traffic has a large, predictable baseline around the clock plus short daily peaks, and the company is sure it will stay on DynamoDB in the same Region and table class for at least three years. It wants the lowest cost without changing the application. Which approach meets these requirements?",
+      "enunciado_es": "Una empresa tiene una tabla DynamoDB de una sola Región en clase Standard. El tráfico tiene una base grande y previsible día y noche, más picos cortos diarios, y es seguro que seguirá en DynamoDB, misma Región y clase, al menos tres años. Quiere el menor costo sin cambiar la aplicación. ¿Qué enfoque lo cumple?",
+      "opciones": {
+        "A": "Switch to on-demand mode and buy a one-year Database Savings Plan",
+        "B": "Use provisioned mode with auto scaling and three-year reserved capacity for the baseline",
+        "C": "Switch to the Standard-IA table class and buy three-year reserved capacity",
+        "D": "Keep provisioned mode fixed at the daily peak with no commitment"
+      },
+      "opciones_es": {
+        "A": "Pasar a modo on-demand y comprar un Database Savings Plan de un año",
+        "B": "Usar modo provisionado con auto scaling y reservar tres años la capacidad base",
+        "C": "Pasar a la clase Standard-IA y comprar capacidad reservada por tres años",
+        "D": "Fijar la capacidad provisionada en el pico diario sin compromiso"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "predictable baseline",
+      "explicacion": "🏠 Imagínalo: contratas por tres años las ventanillas que siempre usas y abres extras solo en la hora punta.\n⚙️ Paso a paso:\n1. Si la base es estable → la reservas tres años (reserved capacity, hasta 77 %).\n2. Si hay picos cortos → suben y bajan solas encima de la base (auto scaling).\n3. Si nada cambia en la app → solo ajustas capacidad y compra.\n4. Resultado → menor costo para un patrón conocido.\n✅ Por eso gana: une el mayor descuento para la base con capacidad extra solo cuando hace falta.",
+      "distractores": {
+        "A": "Si eliges esto → pagarías por solicitud con descuento pequeño → no cumple porque el ahorro es mucho menor para una base constante.",
+        "C": "⚠️ Trampa: Si eliges esto → abaratarías el almacenamiento → no cumple porque la capacidad reservada no existe para Standard-IA.",
+        "D": "Si eliges esto → pagarías el pico todo el día → no cumple porque desperdicias capacidad y no hay descuento."
+      },
+      "regla": "Base previsible por años en Standard → provisioned, auto scaling y capacidad reservada.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/reserved-capacity.html"
+    },
+    {
+      "id": "dynamodb-m5",
+      "dominio": "SAP-4",
+      "seleccion": 2,
+      "enunciado": "A booking platform uses a DynamoDB global table in two Regions. A faulty release recently overwrote thousands of items, and both replicas received the bad data. The company must be able to recover to any moment within the last 35 days, and must keep monthly copies for one year that administrators of the production account cannot delete. Which actions meet these requirements? (Select TWO.)",
+      "enunciado_es": "Una plataforma de reservas usa una tabla global de DynamoDB en dos Regiones. Una versión defectuosa sobrescribió miles de elementos y ambas réplicas recibieron los datos malos. Debe poder recuperarse a cualquier momento de los últimos 35 días y guardar un año copias mensuales que los administradores de producción no puedan borrar. ¿Qué acciones lo cumplen? (Elige DOS.)",
+      "opciones": {
+        "A": "Enable point-in-time recovery and restore to a new table from before the release",
+        "B": "Add a third replica Region to the global table and use it as the clean copy after incidents",
+        "C": "Use AWS Backup to copy monthly backups to a locked vault in another account",
+        "D": "Recreate the global table with multi-Region strong consistency",
+        "E": "Process DynamoDB Streams records later to rebuild the earlier item values"
+      },
+      "opciones_es": {
+        "A": "Activar la recuperación a un punto en el tiempo y restaurar a una tabla nueva previa al fallo",
+        "B": "Agregar una tercera Región réplica a la tabla global y usarla como copia limpia tras cualquier incidente",
+        "C": "Usar AWS Backup para copiar respaldos mensuales a una bóveda con candado en otra cuenta",
+        "D": "Recrear la tabla global con consistencia fuerte multi-Región",
+        "E": "Procesar después los registros de DynamoDB Streams para reconstruir los valores anteriores"
+      },
+      "correctas": ["A", "C"],
+      "palabra_decisiva": "recover to any moment",
+      "explicacion": "🏠 Imagínalo: fotos continuas para volver a un instante, y fotocopias selladas en otra empresa para un año.\n⚙️ Paso a paso:\n1. Si activas PITR → restauras a cualquier segundo de hasta 35 días, en una tabla nueva.\n2. Si la tabla nueva es de antes del fallo → recuperas los datos buenos.\n3. Si copias mensualmente a otra cuenta con candado → producción no puede borrarlas (AWS Backup con funciones avanzadas).\n4. Resultado → vuelta atrás fina y archivo de un año protegido.\n✅ Por eso gana: A y C: una cubre los 35 días y la otra la copia anual intocable.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → tendrías otra copia viva → no cumple porque recibe los mismos datos malos en segundos.",
+        "D": "Si eliges esto → replicarías con más exactitud → no cumple porque copia el error antes de confirmar y no hay historia.",
+        "E": "Si eliges esto → dependerías de los cambios recientes → no cumple porque el stream solo guarda 24 horas."
+      },
+      "regla": "Datos corrompidos en tabla global → PITR; copias de un año a salvo → AWS Backup en otra cuenta con candado.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Point-in-time-recovery.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cache",
+    "pregunta": "La pared contesta rápido. ¿Y si las mismas preguntas llegan miles de veces y prefieres tenerlas en un post-it?"
+  },
+  "reglas": [
+    "Sesiones fuera del servidor → tabla (o caché) compartida con vencimiento.",
+    "Escritura rápida entre Regiones → MREC; RPO cero → MRSC con exactamente tres Regiones.",
+    "Réplicas en cuentas distintas → tabla global multicuenta, solo MREC.",
+    "Base estable por años → capacidad reservada (no en on-demand ni Standard-IA).",
+    "Una clave con todas las escrituras → sufijos en la clave.",
+    "Datos dañados → PITR; la tabla global también copia el error."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GlobalTables.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-mrec.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-mrsc.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/globaltables-MultiAccount.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-billing.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/reserved-capacity.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Point-in-time-recovery.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/advanced-ddb-backup.html",
+    "https://aws.amazon.com/savingsplans/database-pricing/"
+  ]
+}

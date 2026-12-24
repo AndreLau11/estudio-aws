@@ -1,0 +1,359 @@
+{
+  "modulo": "cifrado",
+  "examen": "SAP",
+  "orden": 4,
+  "titulo": "Cifrado a escala: llaves, certificados, poscuántica y secretos",
+  "imagen": "Cerrajeria",
+  "dominios": ["SAP-2", "SAP-5"],
+  "objetivo": "Elegir la llave, el certificado y el lugar donde vive cada secreto cuando hay muchas cuentas y Regiones, reguladores exigentes y la amenaza de las computadoras cuánticas.",
+  "tareas_guia": [
+    "Task 2.2 Cifrar en reposo con llaves administradas por el cliente y rotación automática (AWS KMS)",
+    "Task 2.2 Cifrar en tránsito con gestión de certificados (TLS 1.3, ACM, AWS Private CA) y usar HSM dedicados cuando lo exige la norma (AWS CloudHSM)",
+    "Task 2.2 Diseñar estrategias de criptografía poscuántica (AWS KMS con ML-DSA y ML-KEM)",
+    "Task 2.4 Cumplir requisitos de protección de datos con cifrado y controles de acceso",
+    "Task 5.1 Administrar secretos en la infraestructura como código (Secrets Manager, Parameter Store)"
+  ],
+  "calentamiento": [
+    {
+      "id": "cifrado-c1",
+      "pregunta": "Necesitas abrir las mismas cajas en dos ciudades, aunque una quede incomunicada. ¿Qué pides al cerrajero?",
+      "opciones": {"A": "Copias de la misma llave maestra en ambas ciudades", "B": "Dos llaves distintas sin relación", "C": "Llamar a la otra ciudad cada vez"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la copia local abre sin llamar a la otra ciudad.\n✅ Respuesta: en KMS se llaman llaves multi-Region."
+    },
+    {
+      "id": "cifrado-c2",
+      "pregunta": "Alguien graba hoy tus cajas en tránsito para abrirlas en diez años. ¿Qué parte te preocupa más?",
+      "opciones": {"A": "El color de la caja", "B": "La cerradura con la que se acuerda la clave del viaje", "C": "El peso de la caja"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: graban ahora y abren después.\n✅ Respuesta: es \"cosechar ahora, descifrar después\"; se combate con ML-KEM."
+    },
+    {
+      "id": "cifrado-c3",
+      "pregunta": "La ley exige una caja fuerte donde solo tú tengas la combinación y nadie más la comparta. ¿Qué es?",
+      "opciones": {"A": "El cajón común del cerrajero", "B": "Un papel en el escritorio", "C": "Una caja fuerte propia dentro de la cerrajería"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: la caja es solo tuya y tú mandas en ella.\n✅ Respuesta: es AWS CloudHSM, de un solo cliente."
+    },
+    {
+      "id": "cifrado-c4",
+      "pregunta": "Tu plano de obra se sube a un archivo compartido. ¿Qué no debe ir escrito en él?",
+      "opciones": {"A": "La contraseña de la base de datos", "B": "El tamaño de las habitaciones", "C": "El número de pisos"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el plano solo dice dónde está la caja fuerte.\n✅ Respuesta: el secreto vive en Secrets Manager y el plano lo referencia."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cifrado-t1",
+      "titulo": "Repaso rápido: candado pequeño, llave maestra y lista",
+      "analogia": "🏠 Imagínalo: cada caja tiene su candado pequeño, guardado bajo la llave maestra, y el cerrajero solo atiende a quien está en la lista.",
+      "concepto": "⚙️ Paso a paso:\n1. Si cifras datos grandes → se usa una llave de datos, y esa llave se cifra con la de KMS (envelope encryption).\n2. Si alguien pide usar la llave → manda la key policy; las políticas IAM solo valen si ella lo permite.\n3. Si necesitas controlar quién usa y auditar → llave administrada por el cliente, no la de AWS.\n✅ En corto: sin lista del cerrajero no hay llave.",
+      "clave_examen": "Si el enunciado dice \"controlar y auditar el uso de la llave\" → customer managed key.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html"
+    },
+    {
+      "id": "cifrado-t2",
+      "titulo": "Llaves entre cuentas",
+      "analogia": "🏠 Imagínalo: otra empresa quiere usar tu llave. Tú la anotas en la lista y su jefe además debe darle permiso.",
+      "concepto": "⚙️ Paso a paso:\n1. Si otra cuenta usará tu llave → la key policy debe nombrar esa cuenta o su rol.\n2. Si ya la nombraste → en la otra cuenta hace falta además una política IAM; una sola no basta.\n3. Si el dato está cifrado con la llave administrada por AWS (aws/...) → no se puede compartir; usa una propia.\n✅ En corto: dos firmas y llave administrada por ti.",
+      "clave_examen": "Si el enunciado dice \"otra cuenta no puede descifrar\" → revisar key policy e IAM en ambos lados.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html"
+    },
+    {
+      "id": "cifrado-t3",
+      "titulo": "Multi-Region: misma cerradura, varias ciudades",
+      "analogia": "🏠 Imagínalo: copias de la misma llave maestra en varias cerrajerías, cada una con su propia lista de permisos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si lo cifrado en una Región debe descifrarse en otra → creas una llave primaria y la replicas.\n2. Si la primera Región cae → la réplica descifra sin llamar a la otra.\n3. Si activas rotación → se configura solo en la primaria y las réplicas la siguen.\n4. Si dudas → cada réplica tiene su key policy propia, no se copia sola.\n✅ En corto: sirve para cifrado del lado cliente y recuperación; no es una llave global.",
+      "clave_examen": "Si el enunciado dice \"descifrar en otra Región sin llamadas entre Regiones\" → multi-Region keys.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html"
+    },
+    {
+      "id": "cifrado-t4",
+      "titulo": "Rotación: automática, ahora mismo o a mano",
+      "analogia": "🏠 Imagínalo: el cerrajero cambia el interior de la cerradura con calendario, o ahora mismo si se lo pides.",
+      "concepto": "⚙️ Paso a paso:\n1. Si es una llave simétrica con material de KMS → rotación automática, 365 días por defecto (rango 90 a 2,560).\n2. Si hay una sospecha o una auditoría → rotación bajo demanda (hasta 25 veces por llave).\n3. Si es asimétrica o HMAC → no rota sola; creas otra llave y cambias el alias (nombre que apunta a ella).\n4. Si rota → los datos viejos se siguen abriendo, no se reescriben.\n✅ En corto: las simétricas rotan solas; las asimétricas y HMAC, a mano.",
+      "clave_examen": "Si el enunciado dice \"rotar cada 180 días automáticamente\" → periodo de rotación personalizado.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
+    },
+    {
+      "id": "cifrado-t5",
+      "titulo": "CloudHSM: cuando la norma pide hardware solo tuyo",
+      "analogia": "🏠 Imagínalo: el cerrajero atiende a muchos clientes. La caja fuerte propia es de un solo cliente y tú administras quién la opera.",
+      "concepto": "⚙️ Paso a paso:\n1. Si exigen HSM de un solo cliente y manejar sus usuarios → AWS CloudHSM.\n2. Si la aplicación usa PKCS#11 o JCE (interfaces estándar) → se conecta al clúster de CloudHSM.\n3. Si quieres servicios de AWS con KMS pero llaves en tu HSM → custom key store con CloudHSM.\n4. Si solo piden validación FIPS 140-3 nivel 3 → KMS también la tiene, no hace falta CloudHSM.\n✅ En corto: CloudHSM por control exclusivo, no solo por la certificación.",
+      "clave_examen": "Si el enunciado dice \"single-tenant\" y \"el cliente administra los usuarios del HSM\" → CloudHSM.",
+      "fuente": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html"
+    },
+    {
+      "id": "cifrado-t6",
+      "titulo": "Certificados: ACM y la notaría privada",
+      "analogia": "🏠 Imagínalo: un notario emite sellos públicos y los renueva; tu notariado privado firma sellos internos con notarios subordinados.",
+      "concepto": "⚙️ Paso a paso:\n1. Si es un dominio público → certificado de ACM validado por DNS, que se renueva solo (vale 198 días).\n2. Si el destino es CloudFront → el certificado va en us-east-1; para un ALB, en su Región.\n3. Si son nombres internos → AWS Private CA con jerarquía raíz y subordinadas.\n4. Si otras cuentas deben emitir desde esa CA → la compartes con AWS RAM.\n✅ En corto: público con ACM, interno con Private CA.",
+      "clave_examen": "Si el enunciado dice \"una sola CA privada usada por varias cuentas\" → compartirla con AWS RAM.",
+      "fuente": "https://docs.aws.amazon.com/privateca/latest/userguide/pca-resource-sharing.html"
+    },
+    {
+      "id": "cifrado-t7",
+      "titulo": "TLS 1.3 y cifrado de punta a punta",
+      "analogia": "🏠 Imagínalo: el precinto puede abrirse en la recepción y volver a ponerse, o cruzar sin abrirse hasta el destino.",
+      "concepto": "⚙️ Paso a paso:\n1. Si exigen TLS 1.3 → eliges una política de seguridad del listener (ALB, NLB) o de CloudFront que lo incluya.\n2. Si el balanceador descifra → configuras HTTPS hacia los destinos para volver a cifrar.\n3. Si nadie intermedio debe descifrar → NLB con TCP que pasa el tráfico tal cual.\n4. Si el cliente también debe presentar certificado → mutual TLS en el ALB (modo verify o passthrough).\n✅ En corto: decide dónde se termina el TLS antes de elegir balanceador.",
+      "clave_examen": "Si el enunciado dice \"autenticar clientes con certificado\" → mTLS en el ALB con trust store.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/mutual-authentication.html"
+    },
+    {
+      "id": "cifrado-t8",
+      "titulo": "Poscuántica: qué está en riesgo",
+      "analogia": "🏠 Imagínalo: los candados de AES-256 siguen firmes; las cerraduras que acuerdan claves o firman podrían abrirse algún día.",
+      "concepto": "⚙️ Paso a paso:\n1. Si graban tráfico hoy para descifrarlo luego → proteges el acuerdo de claves con ML-KEM (mecanismo poscuántico).\n2. Si firmas documentos o software que valen años → firmas con ML-DSA.\n3. Si el dato está en reposo con AES-256 → se considera resistente; no se rehace por esto.\n4. Si hay clientes antiguos → usas modo híbrido, que combina clásico y poscuántico.\n✅ En corto: ML-KEM acuerda claves, ML-DSA firma.",
+      "clave_examen": "Si el enunciado dice \"harvest now, decrypt later\" → TLS híbrido con ML-KEM.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/pqkeys.html"
+    },
+    {
+      "id": "cifrado-t9",
+      "titulo": "Poscuántica en AWS, paso a paso",
+      "analogia": "🏠 Imagínalo: el cerrajero ya fabrica cerraduras nuevas y el precinto del viaje puede llevar las dos a la vez.",
+      "concepto": "⚙️ Paso a paso:\n1. Si necesitas firmar → llave KMS ML_DSA_44, 65 u 87 con uso SIGN_VERIFY.\n2. Si necesitas establecer un secreto compartido → llave KMS ML-KEM con uso ENCAPSULATE_DECAPSULATE.\n3. Si el riesgo es la conexión a KMS, ACM o Secrets Manager → TLS híbrido poscuántico desde el SDK.\n4. Si es tráfico de tus usuarios → política con PQ en el ALB o NLB.\n✅ En corto: firma con ML-DSA, secreto con ML-KEM y tránsito con políticas híbridas.",
+      "clave_examen": "Si el enunciado dice \"firma resistente a cuántica sin sacar la llave del HSM\" → KMS con ML-DSA.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/pqtls.html"
+    },
+    {
+      "id": "cifrado-t10",
+      "titulo": "Secretos dentro de la infraestructura como código",
+      "analogia": "🏠 Imagínalo: el plano dice en qué caja fuerte está la combinación, nunca la escribe.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la plantilla necesita un secreto → referencia dinámica resolve:secretsmanager (busca el valor al desplegar).\n2. Si es un valor cifrado sin rotación → resolve:ssm-secure de Parameter Store, solo en propiedades compatibles.\n3. Si es la contraseña de RDS → activas ManageMasterUserPassword y RDS la crea y la rota.\n4. Si usas un parámetro NoEcho → solo la oculta en pantalla; igual hay que entregarla y no rota.\n✅ En corto: el secreto se guarda fuera y se referencia.",
+      "clave_examen": "Si el enunciado dice \"sin contraseñas en la plantilla y con rotación\" → Secrets Manager (o ManageMasterUserPassword).",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cifrado-p1",
+      "despues_de": "cifrado-t3",
+      "pregunta_libre": "Cifras registros en Virginia y debes poder abrirlos en Oregón aunque Virginia esté caída. ¿Qué llave usas?",
+      "respuesta": "La copia de la misma llave maestra: una llave multi-Region con réplica en Oregón, que descifra localmente.",
+      "nucleo": "Llave multi-Region con réplica"
+    },
+    {
+      "id": "cifrado-p2",
+      "despues_de": "cifrado-t5",
+      "pregunta_libre": "Un auditor pide FIPS 140-3 nivel 3. ¿Basta con eso para elegir CloudHSM?",
+      "respuesta": "No. El cerrajero (KMS) también usa hardware validado. CloudHSM se elige si piden caja solo tuya, tus propios usuarios o interfaces como PKCS#11.",
+      "nucleo": "CloudHSM por control exclusivo, no solo por certificación"
+    },
+    {
+      "id": "cifrado-p3",
+      "despues_de": "cifrado-t8",
+      "pregunta_libre": "Te preocupa que alguien grabe hoy tu tráfico y lo abra en quince años. ¿Qué cambias y qué no?",
+      "respuesta": "Cambias el precinto del viaje por uno híbrido con ML-KEM. No necesitas rehacer los datos en reposo cifrados con AES-256.",
+      "nucleo": "TLS híbrido con ML-KEM; AES-256 en reposo se mantiene"
+    },
+    {
+      "id": "cifrado-p4",
+      "despues_de": "cifrado-t10",
+      "pregunta_libre": "Un compañero pone la contraseña de la base como parámetro NoEcho de la plantilla. ¿Qué le propones?",
+      "respuesta": "Que el plano solo señale la caja fuerte: Secrets Manager o la contraseña administrada por RDS, con rotación automática.",
+      "nucleo": "Referencia dinámica o contraseña administrada por RDS"
+    }
+  ],
+  "pares": [
+    {
+      "a": "AWS KMS",
+      "b": "AWS CloudHSM",
+      "a_es": "El cerrajero que guarda llaves para muchos clientes",
+      "b_es": "La caja fuerte propia de un solo cliente",
+      "como_distinguir": "Si basta con controlar llaves y auditar → KMS; si piden HSM de un solo cliente con tus usuarios → CloudHSM."
+    },
+    {
+      "a": "ML-KEM",
+      "b": "ML-DSA",
+      "a_es": "La cerradura nueva para acordar la clave del viaje",
+      "b_es": "El sello nuevo que prueba quién firmó",
+      "como_distinguir": "Si piden proteger el intercambio de claves → ML-KEM; si piden firmar o verificar → ML-DSA."
+    },
+    {
+      "a": "ACM (certificado público)",
+      "b": "AWS Private CA",
+      "a_es": "El notario que emite sellos que todos reconocen",
+      "b_es": "El notariado propio para sellos internos",
+      "como_distinguir": "Si lo ven navegadores de internet → ACM público; si son servicios internos → Private CA."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cifrado-m1",
+      "dominio": "SAP-2",
+      "seleccion": 1,
+      "enunciado": "A company's web application sits behind an Application Load Balancer and handles records that must stay confidential for 20 years. The security team fears that attackers may capture traffic now and decrypt it later with quantum computers. The company cannot change the application code, and older browsers must still be able to connect. Which solution meets these requirements?",
+      "enunciado_es": "La aplicación web de una empresa está detrás de un Application Load Balancer y maneja registros que deben seguir siendo confidenciales 20 años. El equipo de seguridad teme que atacantes capturen tráfico hoy y lo descifren después con computadoras cuánticas. No se puede cambiar el código de la aplicación y los navegadores antiguos deben seguir conectando. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Set the HTTPS listener to an ELB security policy that offers hybrid post-quantum key exchange",
+        "B": "Re-encrypt all stored records with a new AES-256 AWS KMS key and rotate that key every 90 days",
+        "C": "Replace the listener certificate with an RSA 4096-bit certificate and enforce TLS 1.2 only",
+        "D": "Move the application behind a Network Load Balancer that passes TCP traffic to the instances"
+      },
+      "opciones_es": {
+        "A": "Configurar el listener HTTPS con una política de seguridad de ELB que ofrezca intercambio híbrido poscuántico",
+        "B": "Volver a cifrar todos los registros guardados con una llave KMS AES-256 nueva y programar que esa llave rote cada 90 días",
+        "C": "Cambiar el certificado del listener por uno RSA de 4096 bits y exigir únicamente TLS 1.2",
+        "D": "Mover la aplicación detrás de un Network Load Balancer que pase el tráfico TCP a las instancias"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "capture now, decrypt later, older browsers",
+      "explicacion": "🏠 Imagínalo: el precinto del viaje lleva dos cerraduras, la clásica y la nueva, y cada visitante usa la que entiende.\n⚙️ Paso a paso:\n1. Si el listener usa una política PQ → ofrece ML-KEM combinado con el método clásico.\n2. Si el navegador moderno lo soporta → el tráfico grabado hoy no se podrá abrir después.\n3. Si el navegador es viejo → usa el intercambio clásico y sigue conectando.\n4. Resultado → protección futura sin tocar el código.\n✅ Por eso gana: A protege el intercambio de claves y mantiene compatibilidad.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → cambiarías llaves de los datos guardados → no cumple porque el riesgo es el tráfico capturado, y AES-256 ya se considera resistente.",
+        "C": "Si eliges esto → usarías RSA más largo → no cumple porque RSA sigue siendo vulnerable a la computación cuántica y no cambia el intercambio de claves.",
+        "D": "Si eliges esto → pasarías el TLS a las instancias → no cumple porque no agrega protección poscuántica y la aplicación no puede cambiar."
+      },
+      "regla": "Tráfico capturado hoy para descifrarlo mañana → política híbrida poscuántica (ML-KEM) en el listener.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html"
+    },
+    {
+      "id": "cifrado-m2",
+      "dominio": "SAP-2",
+      "seleccion": 1,
+      "enunciado": "A manufacturer signs firmware images that field devices must verify for the next 15 years. A new policy requires signatures that resist quantum computers. The private key must never leave a FIPS-validated hardware security module, and the company wants a managed service with little administration. Devices can verify signatures locally with the public key. Which solution meets these requirements?",
+      "enunciado_es": "Un fabricante firma imágenes de firmware que los equipos en campo deben verificar durante los próximos 15 años. Una nueva política exige firmas resistentes a computadoras cuánticas. La llave privada nunca debe salir de un módulo de seguridad validado por FIPS y la empresa quiere un servicio administrado con poca administración. Los equipos pueden verificar firmas localmente con la llave pública. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Create an AWS KMS asymmetric key with key spec ECC_NIST_P384 and use it to sign each firmware image",
+        "B": "Create an AWS KMS asymmetric key with an ML-KEM key spec and use it to sign each firmware image",
+        "C": "Create an AWS KMS asymmetric key with an ML-DSA key spec and use it to sign each firmware image",
+        "D": "Generate an ML-DSA key pair on a build server and store the private key in AWS Secrets Manager"
+      },
+      "opciones_es": {
+        "A": "Crear en AWS KMS una llave asimétrica ECC_NIST_P384 y usarla para firmar cada imagen de firmware",
+        "B": "Crear en AWS KMS una llave asimétrica con especificación ML-KEM y usarla para firmar cada imagen de firmware",
+        "C": "Crear en AWS KMS una llave asimétrica con especificación ML-DSA y usarla para firmar cada imagen de firmware",
+        "D": "Generar un par de llaves ML-DSA en un servidor de compilación y guardar la privada en AWS Secrets Manager"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "quantum-resistant signatures, key stays in HSM",
+      "explicacion": "🏠 Imagínalo: el cerrajero guarda el sello nuevo y firma sin entregarlo jamás.\n⚙️ Paso a paso:\n1. Si creas una llave ML-DSA con uso SIGN_VERIFY → la privada se queda en el HSM de KMS.\n2. Si firmas con ella → la firma resiste ataques cuánticos.\n3. Si distribuyes la llave pública → los equipos verifican sin llamar a AWS.\n4. Resultado → firmas futuras, llave protegida y poca administración.\n✅ Por eso gana: C es el algoritmo de firma poscuántico dentro de un servicio administrado.",
+      "distractores": {
+        "A": "Si eliges esto → firmarías con curva elíptica → no cumple porque ECC no resiste computadoras cuánticas.",
+        "B": "⚠️ Trampa: Si eliges esto → tendrías una llave poscuántica para otra tarea → no cumple porque ML-KEM establece secretos, no firma.",
+        "D": "Si eliges esto → la privada estaría en un servidor y una caja fuerte → no cumple porque sale del HSM y la administras tú."
+      },
+      "regla": "Firmar de forma resistente a cuántica → llave KMS con ML-DSA.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/pqkeys.html"
+    },
+    {
+      "id": "cifrado-m3",
+      "dominio": "SAP-2",
+      "seleccion": 2,
+      "enunciado": "An application encrypts records on the client side before writing them to Amazon DynamoDB in us-east-1 and replicates the items to eu-west-1. During a failure of us-east-1, the application in eu-west-1 must decrypt the data without calling us-east-1. The keys must be customer managed and their material must rotate every year automatically. Which TWO actions should the company take? (Select TWO.)",
+      "enunciado_es": "Una aplicación cifra registros del lado del cliente antes de escribirlos en Amazon DynamoDB en us-east-1 y replica los ítems a eu-west-1. Si falla us-east-1, la aplicación en eu-west-1 debe descifrar los datos sin llamar a us-east-1. Las llaves deben ser administradas por el cliente y su material debe rotar cada año de forma automática. ¿Qué DOS acciones debe tomar la compañía? (Elige DOS.)",
+      "opciones": {
+        "A": "Create a multi-Region primary key in us-east-1 and replicate it into eu-west-1",
+        "B": "Create one independent customer managed key in each Region and use it locally",
+        "C": "Use the AWS managed key for DynamoDB in both Regions for client-side encryption",
+        "D": "Turn on automatic key rotation on the primary key so that replicas follow it",
+        "E": "Import the same key material into two single-Region keys and rotate both by hand"
+      },
+      "opciones_es": {
+        "A": "Crear una llave primaria multi-Region en us-east-1 y replicarla en eu-west-1",
+        "B": "Crear en cada Región una llave administrada por el cliente independiente y usarla localmente",
+        "C": "Usar la llave administrada por AWS para DynamoDB en ambas Regiones para cifrar en el cliente",
+        "D": "Activar la rotación automática en la llave primaria para que las réplicas la sigan",
+        "E": "Importar el mismo material en dos llaves de una sola Región y rotar ambas a mano"
+      },
+      "correctas": ["A", "D"],
+      "palabra_decisiva": "decrypt in eu-west-1 without us-east-1, yearly automatic rotation",
+      "explicacion": "🏠 Imagínalo: la misma llave maestra en dos cerrajerías y un solo calendario de cambio de cerradura.\n⚙️ Paso a paso:\n1. Si la primaria se replica en eu-west-1 → la réplica descifra lo cifrado en us-east-1.\n2. Si cae us-east-1 → la aplicación usa la réplica local.\n3. Si activas la rotación en la primaria → las réplicas reciben el material nuevo.\n4. Resultado → descifrado local y rotación anual sin trabajo manual.\n✅ Por eso gana: A y D dan la llave en ambas Regiones y la rotación automática.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → cada Región tendría una llave distinta → no cumple porque la de eu-west-1 no descifra lo cifrado con la otra.",
+        "C": "Si eliges esto → usarías una llave que AWS maneja → no cumple porque piden llaves del cliente y esa no sirve en otra Región.",
+        "E": "Si eliges esto → llevarías dos llaves a mano → no cumple porque la rotación debe ser automática y son llaves distintas para KMS."
+      },
+      "regla": "Descifrar en otra Región sin depender de la primera → multi-Region key con rotación en la primaria.",
+      "fuente": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html"
+    },
+    {
+      "id": "cifrado-m4",
+      "dominio": "SAP-2",
+      "seleccion": 1,
+      "enunciado": "A payment company is moving an application that uses the PKCS#11 interface to AWS. Its regulator requires that keys be generated and used in single-tenant hardware security modules, and that only company staff manage the module's users. The solution must survive the loss of one Availability Zone and keep the application interface unchanged. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa de pagos mueve a AWS una aplicación que usa la interfaz PKCS#11. Su regulador exige que las llaves se generen y usen en módulos de seguridad de hardware de un solo cliente, y que solo el personal de la empresa administre los usuarios del módulo. La solución debe sobrevivir a la pérdida de una zona de disponibilidad y no cambiar la interfaz de la aplicación. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Use AWS KMS customer managed keys and have the application call the KMS Encrypt API",
+        "B": "Deploy an AWS CloudHSM cluster with HSMs in two Availability Zones and use its PKCS#11 library",
+        "C": "Store the keys in AWS Secrets Manager with multi-Region replication and automatic rotation",
+        "D": "Create a private CA in AWS Private CA and issue certificates that protect the application keys"
+      },
+      "opciones_es": {
+        "A": "Usar llaves administradas por el cliente en AWS KMS y que la aplicación llame a la API Encrypt",
+        "B": "Desplegar un clúster de AWS CloudHSM con HSM en dos zonas de disponibilidad y usar su librería PKCS#11",
+        "C": "Guardar las llaves en AWS Secrets Manager con réplica en varias Regiones y rotación automática",
+        "D": "Crear una CA privada en AWS Private CA y emitir certificados que protejan las llaves de la aplicación"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "single-tenant HSM, PKCS#11, own user management",
+      "explicacion": "🏠 Imagínalo: la caja fuerte propia, de un solo cliente, con copias en dos edificios.\n⚙️ Paso a paso:\n1. Si creas un clúster con HSM en dos zonas → sobrevive a la pérdida de una.\n2. Si es CloudHSM → el hardware es de un solo cliente y tus usuarios lo administran.\n3. Si la aplicación usa la librería PKCS#11 → no cambia su interfaz.\n4. Resultado → cumple la norma y la disponibilidad.\n✅ Por eso gana: B es el único HSM exclusivo que habla PKCS#11 con usuarios tuyos.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → usarías hardware validado y compartido → no cumple porque no es de un solo cliente, no administras sus usuarios y cambia la interfaz.",
+        "C": "Si eliges esto → guardarías llaves como secretos → no cumple porque Secrets Manager no es un HSM de un solo cliente.",
+        "D": "Si eliges esto → emitirías certificados → no cumple porque Private CA firma certificados y no atiende llamadas PKCS#11 de la aplicación."
+      },
+      "regla": "HSM exclusivo, usuarios propios y PKCS#11 → AWS CloudHSM en varias zonas.",
+      "fuente": "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html"
+    },
+    {
+      "id": "cifrado-m5",
+      "dominio": "SAP-5",
+      "seleccion": 1,
+      "enunciado": "A team provisions an Amazon RDS for PostgreSQL database with AWS CloudFormation templates kept in Git. The master password must not appear in the template, in Git or in stack parameters, and it must rotate automatically. The team wants the least operational effort and no custom rotation code. Which change to the template meets these requirements?",
+      "enunciado_es": "Un equipo crea una base Amazon RDS para PostgreSQL con plantillas de AWS CloudFormation guardadas en Git. La contraseña maestra no debe aparecer en la plantilla, en Git ni en los parámetros de la pila, y debe rotar sola. El equipo quiere el menor esfuerzo operativo y no escribir código de rotación. ¿Qué cambio en la plantilla cumple?",
+      "opciones": {
+        "A": "Declare the password as a parameter with NoEcho set to true and type it at deploy time",
+        "B": "Reference a Parameter Store SecureString with an ssm-secure dynamic reference in the template",
+        "C": "Keep the password in an encrypted S3 object and read it with a CloudFormation custom resource",
+        "D": "Set ManageMasterUserPassword to true so that RDS creates and rotates the secret"
+      },
+      "opciones_es": {
+        "A": "Declarar la contraseña como parámetro con NoEcho en true y escribirla al desplegar",
+        "B": "Referenciar un SecureString de Parameter Store con una referencia dinámica ssm-secure en la plantilla",
+        "C": "Guardar la contraseña en un objeto S3 cifrado y leerla con un recurso personalizado de CloudFormation",
+        "D": "Poner ManageMasterUserPassword en true para que RDS cree y rote el secreto"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "not in template or parameters, automatic rotation",
+      "explicacion": "🏠 Imagínalo: el propio constructor pone la combinación en la caja fuerte y la cambia solo.\n⚙️ Paso a paso:\n1. Si activas ManageMasterUserPassword → RDS genera la contraseña y la guarda en Secrets Manager.\n2. Si el secreto queda ahí → no aparece en plantilla, Git ni parámetros.\n3. Si RDS lo rota (cada 7 días por defecto) → no hace falta código.\n4. Resultado → rotación automática con un solo cambio.\n✅ Por eso gana: D crea, guarda y rota sin trabajo tuyo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → ocultarías el valor en la consola → no cumple porque sigue siendo un parámetro que entregas y no rota.",
+        "B": "Si eliges esto → sacarías la contraseña de la plantilla → no cumple porque Parameter Store no rota solo.",
+        "C": "Si eliges esto → mantendrías código para leer el objeto → no cumple porque hay más trabajo y no hay rotación."
+      },
+      "regla": "Contraseña de RDS fuera del código y con rotación → ManageMasterUserPassword.",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cumplimiento-auditoria",
+    "pregunta": "Ya cierras todo con llave. Ahora llega el auditor: ¿cómo le pruebas, con sellos y actas, que de verdad cumples?"
+  },
+  "reglas": [
+    "Otra cuenta usa tu llave → key policy y además IAM allá; nunca la llave administrada por AWS.",
+    "Descifrar en otra Región → multi-Region key, rotación en la primaria.",
+    "HSM de un solo cliente y PKCS#11 → CloudHSM.",
+    "Tráfico capturado → ML-KEM híbrido; firmas → ML-DSA; AES-256 en reposo se mantiene.",
+    "CA interna para varias cuentas → Private CA compartida con AWS RAM.",
+    "Secreto en una plantilla → referencia dinámica o contraseña administrada, nunca texto."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/pqkeys.html",
+    "https://docs.aws.amazon.com/kms/latest/developerguide/pqtls.html",
+    "https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html",
+    "https://docs.aws.amazon.com/acm/latest/userguide/acm-certificate-characteristics.html",
+    "https://docs.aws.amazon.com/privateca/latest/userguide/pca-resource-sharing.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/mutual-authentication.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-secretsmanager.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/dynamic-references-ssm-secure-strings.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html"
+  ]
+}

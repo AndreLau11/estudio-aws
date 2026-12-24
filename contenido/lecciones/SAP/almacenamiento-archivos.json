@@ -1,0 +1,372 @@
+{
+  "modulo": "almacenamiento-archivos",
+  "examen": "SAP",
+  "orden": 18,
+  "titulo": "Archivos híbridos y respaldo central: sincronizar, proteger y pagar lo justo",
+  "imagen": "Biblioteca",
+  "dominios": ["SAP-1", "SAP-3", "SAP-4"],
+  "objetivo": "Elegir cómo sincronizar archivos entre la oficina y AWS, qué biblioteca usar, y cómo gobernar respaldos de muchas cuentas que resistan un ataque sin pagar de más.",
+  "tareas_guia": [
+    "Task 1.3 Diseñar la sincronización de datos híbrida con DataSync, Storage Gateway y Transfer Family",
+    "Task 1.5 Diseñar almacenamiento según el patrón de acceso y el rendimiento",
+    "Task 3.4 Implementar respaldo y recuperación con retenciones que cuiden el costo",
+    "Task 4.3 Gobernar respaldos entre cuentas y protegerlos contra ransomware"
+  ],
+  "calentamiento": [
+    {
+      "id": "almacenamiento-archivos-c1",
+      "pregunta": "Tu oficina quiere seguir prestando libros como siempre, pero guardarlos en la bodega de la ciudad. ¿Qué pones?",
+      "opciones": {
+        "A": "Un camión que pasa una vez al año",
+        "B": "Un buzón en la oficina que envía los libros y guarda los más usados",
+        "C": "Un cartel con la dirección de la bodega"
+      },
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el buzón recibe el libro y lo manda solo.\n✅ Respuesta: eso hace AWS Storage Gateway."
+    },
+    {
+      "id": "almacenamiento-archivos-c2",
+      "pregunta": "Hay 60 sucursales y todas deben fotocopiar igual, sin que cada jefe cambie el calendario. ¿Qué haces?",
+      "opciones": {
+        "A": "Una regla central que cada sucursal solo puede leer",
+        "B": "Pedir a cada jefe que arme su calendario",
+        "C": "Fotocopiar solo cuando alguien se acuerde"
+      },
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el calendario lo pone la central.\n✅ Respuesta: son las backup policies de AWS Organizations."
+    },
+    {
+      "id": "almacenamiento-archivos-c3",
+      "pregunta": "Borraste un libro y la sala de respaldo copia todo al instante. ¿Qué pasa con la copia?",
+      "opciones": {
+        "A": "Se conserva para siempre",
+        "B": "Se borra también",
+        "C": "Se duplica"
+      },
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el espejo repite hasta los errores.\n✅ Respuesta: replicar no reemplaza respaldar."
+    },
+    {
+      "id": "almacenamiento-archivos-c4",
+      "pregunta": "Guardas fotocopias siete años y casi nunca las miras. ¿Dónde las pones?",
+      "opciones": {
+        "A": "En el mostrador principal",
+        "B": "En el sótano barato, sabiendo que hay una estadía mínima",
+        "C": "En la mesa de cada lector"
+      },
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: al sótano va lo que casi nadie pide.\n✅ Respuesta: AWS Backup tiene almacenamiento frío, con mínimo de 90 días."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "almacenamiento-archivos-t1",
+      "titulo": "Repaso: cuál biblioteca",
+      "analogia": "🏠 Imagínalo: hay una biblioteca pública para Linux, otra con préstamo de Windows, una sala ultrarrápida y otras con reglas propias.",
+      "concepto": "⚙️ Paso a paso:\n1. Si muchos Linux comparten por NFS → biblioteca pública elástica (Amazon EFS).\n2. Si son usuarios Windows con SMB y Active Directory → préstamo de Windows (FSx for Windows File Server).\n3. Si es cálculo de alto rendimiento → sala ultrarrápida (FSx for Lustre).\n4. Si necesitas NFS y SMB a la vez sobre los mismos datos → biblioteca NetApp (FSx for NetApp ONTAP).\n✅ En corto: el protocolo y el rendimiento deciden la biblioteca.",
+      "clave_examen": "Si el enunciado dice \"both NFS and SMB\" o \"NetApp on premises\" → FSx for NetApp ONTAP.",
+      "fuente": "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/what-is-fsx-ontap.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t2",
+      "titulo": "Híbrido: camión, buzón o ventanilla",
+      "analogia": "🏠 Imagínalo: un camión lleva libros en viajes, un buzón en tu oficina atiende a diario y una ventanilla recibe entregas de socios.",
+      "concepto": "⚙️ Paso a paso:\n1. Si hay que mover o sincronizar archivos en tandas programadas → el camión (AWS DataSync).\n2. Si las aplicaciones de la oficina siguen leyendo y escribiendo como siempre, con datos en AWS → el buzón (AWS Storage Gateway).\n3. Si socios externos entregan por SFTP o AS2 y no quieres servidores → la ventanilla (AWS Transfer Family).\n✅ En corto: tandas, DataSync; uso diario, Storage Gateway; socios, Transfer Family.",
+      "clave_examen": "Si el enunciado dice \"scheduled transfer\" → DataSync; si dice \"applications keep using NFS or SMB\" → Storage Gateway; si dice \"partners use SFTP\" → Transfer Family.",
+      "fuente": "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t3",
+      "titulo": "DataSync a escala",
+      "analogia": "🏠 Imagínalo: un camión con chofer en tu oficina, con horario, límite de velocidad y revisión de que cada caja llegó igual.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el origen es NFS, SMB o HDFS en tu oficina → instalas el chofer (DataSync agent).\n2. Si el enlace se comparte con el negocio → limitas el ancho de banda de la tarea.\n3. Si quieres repetir los cambios → programas la tarea, con un mínimo de 1 hora entre viajes (task schedule).\n4. Si no puede pasar por internet → usas un endpoint privado sobre Direct Connect o VPN (VPC endpoint).\n✅ En corto: agente, horario, límite y verificación.",
+      "clave_examen": "Si el enunciado dice \"incremental scheduled sync with bandwidth limit\" → DataSync.",
+      "fuente": "https://docs.aws.amazon.com/datasync/latest/userguide/task-scheduling.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t4",
+      "titulo": "Los buzones de Storage Gateway",
+      "analogia": "🏠 Imagínalo: el buzón recibe archivos y los guarda como cajas en la bodega, presta estantes de disco o finge ser una cinteca.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieren NFS o SMB y que cada archivo sea un objeto de S3, con caché local → S3 File Gateway.\n2. Si quieren discos por iSCSI con respaldo en AWS → Volume Gateway.\n3. Si el software de respaldo escribe en cintas → Tape Gateway.\n4. Si proponen FSx File Gateway → ya no admite clientes nuevos.\n✅ En corto: archivo a objeto, disco por red o cinta virtual.",
+      "clave_examen": "Si el enunciado dice \"files available as objects in S3\" y \"low-latency local access\" → S3 File Gateway.",
+      "fuente": "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t5",
+      "titulo": "Ventanilla para socios: Transfer Family",
+      "analogia": "🏠 Imagínalo: la ventanilla de recepción atiende a los socios con su forma de siempre y deja los libros en la bodega o en la biblioteca.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los socios usan SFTP, FTPS, FTP o AS2 → Transfer Family los atiende y guarda en Amazon S3 o Amazon EFS.\n2. Si sus cortafuegos exigen direcciones fijas → publicas el endpoint en tu VPC con direcciones Elastic IP (SFTP o FTPS).\n3. Si las cuentas de usuario viven en otro sistema → conectas tu propio proveedor de identidad (custom identity provider).\n✅ En corto: el socio no cambia su forma de enviar y tú no administras servidores.",
+      "clave_examen": "Si el enunciado dice \"partners allow-list IP addresses\" → endpoint en VPC con Elastic IP.",
+      "fuente": "https://docs.aws.amazon.com/transfer/latest/userguide/create-server-in-vpc.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t6",
+      "titulo": "Un calendario de fotocopias para toda la organización",
+      "analogia": "🏠 Imagínalo: la central cuelga un calendario de fotocopiado en cada sucursal. La sucursal lo ve, pero no lo puede borrar ni editar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si todas las cuentas de una unidad deben respaldar igual → pones una política en la OU (backup policies de AWS Organizations).\n2. Si entra una cuenta nueva en la OU → hereda el plan, que allí es de solo lectura.\n3. Si la copia debe salir de la cuenta → el plan copia a una bóveda de otra cuenta de la misma organización (cross-account copy).\n4. Si el respaldo va cifrado con la clave administrada por AWS → para algunos recursos no se puede compartir; usa una clave propia (AWS KMS).\n✅ En corto: política en la OU, bóveda central y clave propia.",
+      "clave_examen": "Si el enunciado dice \"centrally enforce backups across accounts\" → backup policies de Organizations.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_backup.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t7",
+      "titulo": "Candados contra ransomware",
+      "analogia": "🏠 Imagínalo: la bóveda de fotocopias tiene candado. En un modo lo abre alguien con permiso; en el otro, ni el dueño.",
+      "concepto": "⚙️ Paso a paso:\n1. Si nadie debe borrar antes del plazo → candado estricto, que tras el periodo de gracia ni AWS puede quitar (Backup Vault Lock compliance).\n2. Si además quieres restaurar aunque pierdas la cuenta → bóveda aislada que se comparte con otra cuenta (logically air-gapped vault).\n3. Si son fotos sueltas de discos → las bloqueas una por una (EBS snapshot lock).\n✅ En corto: candado compliance y, si temes perder la cuenta, bóveda aislada compartida.",
+      "clave_examen": "Si el enunciado dice \"not even the root user can delete\" → modo compliance.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t8",
+      "titulo": "Retener barato: sótano, calendario y niveles",
+      "analogia": "🏠 Imagínalo: las fotocopias viejas bajan al sótano, donde deben quedarse un tiempo mínimo. Los libros dormidos también bajan solos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los respaldos de EBS o EFS se guardan años → pasan a almacenamiento frío, con mínimo de 90 días allí (AWS Backup lifecycle).\n2. Si solo automatizas fotos y AMIs de discos → calendario más simple (Amazon Data Lifecycle Manager).\n3. Si son archivos de EFS sin lecturas → bajan solos a niveles baratos (EFS lifecycle a IA y Archive).\n✅ En corto: frío para lo que se guarda mucho; calcula el mínimo antes de mover.",
+      "clave_examen": "Si el enunciado dice \"retain backups for years at lowest cost\" → transición a almacenamiento frío.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/plan-options-and-configuration.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t9",
+      "titulo": "Recuperar en otra ciudad: copia continua y fotocopias",
+      "analogia": "🏠 Imagínalo: una biblioteca gemela recibe los cambios a cada rato. Las fotocopias guardan cómo estaba todo antes de un error.",
+      "concepto": "⚙️ Paso a paso:\n1. Si EFS necesita una copia en otra Región con pocos minutos de atraso → la replicación la mantiene, con 15 minutos para la mayoría (EFS Replication).\n2. Si es FSx for NetApp ONTAP → copias volúmenes con SnapMirror.\n3. Si alguien borra o cifra por error → la réplica lo repite; vuelves atrás con respaldos (AWS Backup).\n4. Si debes demostrar que el respaldo sirve → programas restauraciones de prueba (restore testing).\n✅ En corto: réplica para volver rápido, respaldo para volver atrás y pruebas para creerlo.",
+      "clave_examen": "Si el enunciado dice \"prove that backups can be restored\" → AWS Backup restore testing.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/efs-replication.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "almacenamiento-archivos-p1",
+      "despues_de": "almacenamiento-archivos-t2",
+      "pregunta_libre": "¿Cuándo eliges DataSync y cuándo Storage Gateway?",
+      "respuesta": "DataSync es el camión que lleva tandas y termina su viaje. Storage Gateway es el buzón que se queda en la oficina y las aplicaciones usan a diario.",
+      "nucleo": "Transferencia en tandas frente a acceso continuo"
+    },
+    {
+      "id": "almacenamiento-archivos-p2",
+      "despues_de": "almacenamiento-archivos-t6",
+      "pregunta_libre": "¿Qué gana la central al usar backup policies en lugar de pedir un plan a cada cuenta?",
+      "respuesta": "El calendario se hereda por la OU, las cuentas nuevas lo reciben solas y allí no se puede editar ni borrar.",
+      "nucleo": "Herencia automática y plan inmutable en la cuenta"
+    },
+    {
+      "id": "almacenamiento-archivos-p3",
+      "despues_de": "almacenamiento-archivos-t7",
+      "pregunta_libre": "¿Qué protege una bóveda aislada que no protege un candado en tu misma cuenta?",
+      "respuesta": "Si pierdes la cuenta, las fotocopias siguen alcanzables: la bóveda trae candado compliance y se comparte con otra cuenta para restaurar.",
+      "nucleo": "Restaurar desde otra cuenta"
+    },
+    {
+      "id": "almacenamiento-archivos-p4",
+      "despues_de": "almacenamiento-archivos-t9",
+      "pregunta_libre": "Tienes EFS replicado a otra Región. ¿Por qué aún necesitas respaldos?",
+      "respuesta": "La biblioteca gemela copia también el borrado. Solo una fotocopia anterior te devuelve el libro.",
+      "nucleo": "La réplica repite errores; el respaldo permite volver atrás"
+    }
+  ],
+  "pares": [
+    {
+      "a": "DataSync",
+      "b": "Storage Gateway",
+      "a_es": "El camión que lleva archivos en viajes programados",
+      "b_es": "El buzón en la oficina que las aplicaciones usan todos los días",
+      "como_distinguir": "Si hay que mover o sincronizar datos → DataSync; si las aplicaciones locales siguen leyendo y escribiendo → Storage Gateway."
+    },
+    {
+      "a": "AWS Backup",
+      "b": "Amazon Data Lifecycle Manager",
+      "a_es": "El fotocopiado de todo el acervo, con bóvedas y candados",
+      "b_es": "El calendario de fotos solo para los maleteros",
+      "como_distinguir": "Si hay varios servicios, cuentas o bóvedas → AWS Backup; si son solo volúmenes EBS y sus AMIs → Data Lifecycle Manager."
+    },
+    {
+      "a": "EFS Replication",
+      "b": "Respaldo de EFS",
+      "a_es": "La biblioteca gemela que copia cada cambio",
+      "b_es": "La fotocopia guardada de una fecha anterior",
+      "como_distinguir": "Si pide volver a operar rápido en otra Región → replicación; si pide deshacer un borrado o cifrado → respaldo."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "almacenamiento-archivos-m1",
+      "dominio": "SAP-1",
+      "seleccion": 1,
+      "enunciado": "A design studio's on-premises applications save large project files over SMB to a local file server that is running out of capacity. The studio will not buy more local storage, wants every file to appear as its own object in Amazon S3 for cloud analytics, recently used files to stay available with low latency in the office, and no changes to the applications. Which solution meets these requirements?",
+      "enunciado_es": "Las aplicaciones locales de un estudio de diseño guardan archivos grandes por SMB en un servidor que se está llenando. El estudio no comprará más disco local y quiere que cada archivo sea un objeto propio en Amazon S3 para analítica en la nube, que lo usado hace poco siga rápido en la oficina y no cambiar las aplicaciones. ¿Qué solución lo cumple?",
+      "opciones": {
+        "A": "Schedule an AWS DataSync task that copies the file server to Amazon S3 every hour",
+        "B": "Use AWS Transfer Family so that the applications upload files to S3 over SFTP",
+        "C": "Use a Volume Gateway with cached volumes attached to the file server over iSCSI",
+        "D": "Deploy an Amazon S3 File Gateway and point the applications to its SMB share"
+      },
+      "opciones_es": {
+        "A": "Programar una tarea de AWS DataSync que copie el servidor a Amazon S3 cada hora",
+        "B": "Usar AWS Transfer Family para que las aplicaciones suban archivos a S3 por SFTP",
+        "C": "Usar un Volume Gateway con volúmenes en caché conectados al servidor por iSCSI",
+        "D": "Instalar un Amazon S3 File Gateway y apuntar las aplicaciones a su carpeta SMB"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "recently used files to stay available with low latency",
+      "explicacion": "🏠 Imagínalo: un buzón en la oficina recibe cada libro, lo manda a la bodega como caja propia y deja a mano los recientes.\n⚙️ Paso a paso:\n1. Si las aplicaciones usan la carpeta SMB del buzón → no cambian nada (S3 File Gateway).\n2. Si el buzón sube cada archivo → queda como un objeto propio en Amazon S3.\n3. Si un archivo se usó hace poco → sale de la caché local.\n4. Resultado → la oficina no se llena y la nube analiza los objetos.\n✅ Por eso gana: es la única que mantiene SMB, da caché local y entrega objetos.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → copiarías a S3 cada hora → no cumple porque el servidor local sigue guardando todo y se llena.",
+        "B": "Si eliges esto → las aplicaciones subirían por SFTP → no cumple porque habría que cambiarlas y no queda caché en la oficina.",
+        "C": "Si eliges esto → tendrías discos con respaldo en AWS → no cumple porque son bloques, no un objeto por archivo en tu bucket."
+      },
+      "regla": "Oficina sigue con SMB o NFS y quiere objetos en S3 con caché → S3 File Gateway.",
+      "fuente": "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m2",
+      "dominio": "SAP-3",
+      "seleccion": 1,
+      "enunciado": "A hospital uses AWS Backup to take monthly backups of Amazon EBS volumes and Amazon EFS file systems, and regulations require keeping them for seven years. Backups older than three months are almost never restored, and a slower restore is acceptable. The company wants to reduce storage cost without building or running custom code. What should a solutions architect do?",
+      "enunciado_es": "Un hospital usa AWS Backup para respaldar cada mes volúmenes de Amazon EBS y sistemas de Amazon EFS, y la norma exige guardarlos siete años. Los de más de tres meses casi nunca se restauran y se acepta que tarden más. La empresa quiere bajar el costo de almacenamiento sin construir ni operar código propio. ¿Qué debe hacer el arquitecto?",
+      "opciones": {
+        "A": "Export each recovery point with a Lambda function into S3 Glacier Deep Archive",
+        "B": "Replace the plan with Amazon Data Lifecycle Manager policies for both services",
+        "C": "Add a backup plan lifecycle rule that moves recovery points to cold storage",
+        "D": "Copy each monthly recovery point to a vault in a lower-priced AWS Region"
+      },
+      "opciones_es": {
+        "A": "Exportar cada punto de recuperación con una función Lambda propia a S3 Glacier Deep Archive",
+        "B": "Cambiar el plan por políticas de Amazon Data Lifecycle Manager para ambos servicios",
+        "C": "Poner en el plan una regla que pase los puntos de recuperación a almacenamiento frío",
+        "D": "Copiar cada respaldo mensual a una bóveda en una Región de precio más bajo"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "without building or running custom code",
+      "explicacion": "🏠 Imagínalo: el calendario de fotocopiado manda solo las copias viejas al sótano barato.\n⚙️ Paso a paso:\n1. Si agregas la regla de ciclo de vida → la copia baja sola a frío pasados tres meses (AWS Backup lifecycle).\n2. Si son EBS y EFS → ambos admiten almacenamiento frío; en EBS se activa el archivo de snapshots.\n3. Si se guardan siete años → cumplen de sobra los 90 días mínimos en frío.\n4. Resultado → menor costo sin programar nada.\n✅ Por eso gana: es un ajuste del mismo plan y cubre los dos servicios.",
+      "distractores": {
+        "A": "Si eliges esto → armarías tu propio archivo → no cumple porque agrega código que mantener y complica la restauración.",
+        "B": "⚠️ Trampa: Si eliges esto → automatizarías las fotos de disco → no cumple porque Data Lifecycle Manager no respalda sistemas EFS.",
+        "D": "Si eliges esto → tendrías otra copia más → no cumple porque pagas almacenamiento y transferencia adicionales en vez de ahorrar."
+      },
+      "regla": "Respaldos de años que casi no se restauran → ciclo de vida a almacenamiento frío en AWS Backup.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/plan-options-and-configuration.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m3",
+      "dominio": "SAP-4",
+      "seleccion": 1,
+      "enunciado": "A company has 60 AWS accounts in AWS Organizations. Every account in the Production OU, including accounts created later, must run the same backup schedule and copy its backups to a vault in a dedicated backup account. Administrators of the member accounts must not be able to edit or delete the schedule. Which solution meets these requirements with the LEAST operational overhead?",
+      "enunciado_es": "Una empresa tiene 60 cuentas en AWS Organizations. Cada cuenta de la OU Producción, incluidas las futuras, debe seguir el mismo calendario de respaldo y copiar a una bóveda de una cuenta dedicada. Los administradores de las cuentas miembro no deben poder editar ni borrar el calendario. ¿Qué solución lo cumple con MENOS operación?",
+      "opciones": {
+        "A": "Deploy a backup plan to each account with CloudFormation StackSets and automatic deployment",
+        "B": "Attach a backup policy with a cross-account copy action to the Production OU",
+        "C": "Run a Lambda function in the backup account that creates snapshots through assumed roles",
+        "D": "Use an AWS Config rule that reports the resources that have no recent backup"
+      },
+      "opciones_es": {
+        "A": "Desplegar un plan de respaldo en cada cuenta con StackSets y despliegue automático",
+        "B": "Aplicar a la OU Producción una política de respaldo con copia a otra cuenta",
+        "C": "Correr en la cuenta de respaldo una función Lambda que cree snapshots asumiendo roles",
+        "D": "Usar una regla de AWS Config que informe los recursos sin respaldo reciente"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "must not be able to edit or delete the schedule",
+      "explicacion": "🏠 Imagínalo: la central cuelga el calendario en cada sucursal de Producción; ellos lo leen y no lo pueden tocar.\n⚙️ Paso a paso:\n1. Si la política está en la OU → las cuentas actuales y futuras la heredan (backup policies).\n2. Si el plan llega por la política → en la cuenta miembro solo se puede ver.\n3. Si incluye copia a otra cuenta → cada respaldo llega a la bóveda central.\n4. Resultado → un calendario único que nadie local cambia.\n✅ Por eso gana: hereda solo, es inmutable en las cuentas y no hay código.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el plan llegaría a todas → no cumple porque los administradores locales pueden cambiar esos recursos.",
+        "C": "Si eliges esto → programarías tú los respaldos → no cumple porque agrega código, roles y errores que operar.",
+        "D": "Si eliges esto → verías quién no respaldó → no cumple porque solo informa y no crea calendario ni copias."
+      },
+      "regla": "Mismo respaldo obligatorio en toda una OU → backup policy de AWS Organizations.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_backup.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m4",
+      "dominio": "SAP-4",
+      "seleccion": 1,
+      "enunciado": "A manufacturer is moving an on-premises NetApp ONTAP system to AWS. Linux servers mount its volumes with NFS and Windows users open the same data with SMB, and the applications must not change. After the move, the company needs a copy in a second AWS Region that transfers only changed blocks on a schedule of a few minutes. Which solution meets these requirements?",
+      "enunciado_es": "Una fábrica mueve a AWS un sistema NetApp ONTAP local. Servidores Linux montan los volúmenes por NFS y usuarios Windows abren los mismos datos por SMB, y las aplicaciones no deben cambiar. Después necesita una copia en una segunda Región que envíe solo los bloques cambiados cada pocos minutos. ¿Qué solución lo cumple?",
+      "opciones": {
+        "A": "Move to Amazon FSx for NetApp ONTAP and replicate the volumes with SnapMirror",
+        "B": "Move to Amazon EFS with AWS DataSync and turn on EFS Replication to the second Region",
+        "C": "Move to FSx for Windows File Server and copy backups across Regions",
+        "D": "Move the files to Amazon S3 through a File Gateway and enable Cross-Region Replication"
+      },
+      "opciones_es": {
+        "A": "Pasar a Amazon FSx for NetApp ONTAP y replicar los volúmenes con SnapMirror",
+        "B": "Pasar a Amazon EFS con AWS DataSync y activar EFS Replication a la otra Región",
+        "C": "Pasar a FSx for Windows File Server y copiar sus respaldos",
+        "D": "Llevar los archivos a Amazon S3 con un File Gateway y activar la replicación entre Regiones"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "the same data with SMB",
+      "explicacion": "🏠 Imagínalo: la biblioteca NetApp de la ciudad presta igual que la tuya y manda a la gemela solo las páginas cambiadas.\n⚙️ Paso a paso:\n1. Si usas ONTAP administrado → NFS y SMB leen los mismos datos (FSx for NetApp ONTAP).\n2. Si ya usas NetApp → copias con SnapMirror sin cambiar aplicaciones.\n3. Si programas SnapMirror a la otra Región → solo viajan los bloques cambiados.\n4. Resultado → mismos protocolos y copia regional frecuente.\n✅ Por eso gana: es la única que da los dos protocolos y la copia por bloques.",
+      "distractores": {
+        "B": "Si eliges esto → los Linux seguirían con NFS → no cumple porque EFS no atiende SMB a los usuarios Windows.",
+        "C": "⚠️ Trampa: Si eliges esto → Windows quedaría feliz con SMB → no cumple porque no atiende NFS y los respaldos no replican bloques cada minutos.",
+        "D": "Si eliges esto → los datos serían objetos en S3 → no cumple porque copia objetos completos y altera el comportamiento del sistema de archivos."
+      },
+      "regla": "NetApp local con NFS y SMB que se muda → FSx for NetApp ONTAP y SnapMirror.",
+      "fuente": "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/scheduled-replication.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m5",
+      "dominio": "SAP-4",
+      "seleccion": 2,
+      "enunciado": "A company's content system stores files on Amazon EFS in one AWS Region. It needs a standby copy in a second Region that lags by only minutes, and it must also be able to recover files that a malicious script deleted or encrypted days earlier, even if the attacker has administrator rights in the workload account. Which actions meet these requirements? (Select TWO.)",
+      "enunciado_es": "El sistema de contenidos de una empresa guarda archivos en Amazon EFS en una Región. Necesita una copia en espera en otra Región con solo minutos de atraso y poder recuperar archivos que un script malicioso borró o cifró días antes, aun si el atacante tiene permisos de administrador en la cuenta de cargas. ¿Qué acciones lo cumplen? (Elige DOS.)",
+      "opciones": {
+        "A": "Turn on an EFS lifecycle policy that moves older files to the Archive storage class",
+        "B": "Schedule an AWS DataSync task that copies the file system to the second Region once a day",
+        "C": "Configure Amazon EFS Replication to a file system in the second Region",
+        "D": "Copy daily AWS Backup recovery points to a compliance-locked vault in another account",
+        "E": "Change the source file system to Provisioned Throughput mode"
+      },
+      "opciones_es": {
+        "A": "Activar una regla de ciclo de vida de EFS que pase los archivos más antiguos a la clase Archive",
+        "B": "Programar una tarea de AWS DataSync que copie el sistema a la otra Región una vez al día",
+        "C": "Configurar Amazon EFS Replication hacia un sistema de archivos en la segunda Región",
+        "D": "Copiar a diario los puntos de AWS Backup a una bóveda con candado compliance de otra cuenta",
+        "E": "Cambiar el sistema de origen al modo Provisioned Throughput"
+      },
+      "correctas": ["C", "D"],
+      "palabra_decisiva": "deleted or encrypted days earlier",
+      "explicacion": "🏠 Imagínalo: una biblioteca gemela para abrir rápido y, en otra casa, fotocopias viejas bajo un candado que nadie rompe.\n⚙️ Paso a paso:\n1. Si replicas EFS → la otra Región queda con pocos minutos de atraso (EFS Replication).\n2. Si el script borra o cifra → la réplica lo repite, así que hacen falta fotos anteriores.\n3. Si esas fotos van a otra cuenta con candado compliance → el atacante no las alcanza (Vault Lock).\n4. Resultado → vuelves rápido y también vuelves atrás.\n✅ Por eso gana: C y D: una da la espera casi al día y la otra una historia intocable.",
+      "distractores": {
+        "A": "Si eliges esto → guardarías más barato → no cumple porque no crea copia en otra Región ni versiones anteriores.",
+        "B": "⚠️ Trampa: Si eliges esto → habría copia remota diaria → no cumple porque puede atrasarse un día y no minutos.",
+        "E": "Si eliges esto → fijarías el caudal → no cumple porque el rendimiento no protege ni copia ningún archivo."
+      },
+      "regla": "Espera con minutos de atraso y vuelta atrás ante ataque → réplica más respaldo bloqueado en otra cuenta.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/efs-replication.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "rds",
+    "pregunta": "Los archivos ya tienen biblioteca y fotocopias. ¿Y qué archivero y qué suplentes pones a las fichas que cambian a cada segundo?"
+  },
+  "reglas": [
+    "Tandas programadas → DataSync; uso diario desde la oficina → Storage Gateway; socios por SFTP o AS2 → Transfer Family.",
+    "NFS y SMB sobre los mismos datos → FSx for NetApp ONTAP.",
+    "Mismo respaldo en muchas cuentas → backup policy en la OU.",
+    "Ni root puede borrar → candado compliance; restaurar sin la cuenta dueña → bóveda aislada compartida.",
+    "Retención de años → almacenamiento frío, respetando los 90 días.",
+    "Réplica para volver rápido → respaldo para volver atrás."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/what-is-fsx-ontap.html",
+    "https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/scheduled-replication.html",
+    "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+    "https://docs.aws.amazon.com/datasync/latest/userguide/task-scheduling.html",
+    "https://docs.aws.amazon.com/datasync/latest/userguide/configure-bandwidth.html",
+    "https://docs.aws.amazon.com/datasync/latest/userguide/choose-service-endpoint.html",
+    "https://docs.aws.amazon.com/filegateway/latest/files3/what-is-file-s3.html",
+    "https://docs.aws.amazon.com/storagegateway/latest/APIReference/Welcome.html",
+    "https://docs.aws.amazon.com/transfer/latest/userguide/create-server-in-vpc.html",
+    "https://docs.aws.amazon.com/transfer/latest/userguide/custom-idp-intro.html",
+    "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_backup.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/create-cross-account-backup.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/plan-options-and-configuration.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/restore-testing.html",
+    "https://docs.aws.amazon.com/efs/latest/ug/efs-replication.html",
+    "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshot-lock.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html"
+  ]
+}

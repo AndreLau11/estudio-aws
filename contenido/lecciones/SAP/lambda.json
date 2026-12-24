@@ -1,0 +1,351 @@
+{
+  "modulo": "lambda",
+  "examen": "SAP",
+  "orden": 12,
+  "titulo": "Lambda a escala: flujos que esperan, concurrencia, reintentos y costo",
+  "imagen": "Taxi",
+  "dominios": ["SAP-1", "SAP-3", "SAP-5"],
+  "objetivo": "Decidir cuándo un taxi puede esperar sin cobrar, cómo frenar o preparar la flota, cómo recuperarse de fallas y cómo bajar la factura.",
+  "tareas_guia": [
+    "Task 1.1 Diseñar flujos duraderos y escalado serverless (Step Functions, Lambda durable functions, concurrencia)",
+    "Task 3.1 Diseñar arquitecturas de menor costo con AWS Lambda y Graviton",
+    "Task 5.4 Automatizar la recuperación ante fallas con políticas de reintento de Lambda"
+  ],
+  "calentamiento": [
+    {
+      "id": "lambda-c1",
+      "pregunta": "El pasajero entra a firmar un papel y tarda dos días. ¿Qué taxi te conviene?",
+      "opciones": {"A": "Uno que anota por dónde iba, se apaga y retoma", "B": "Uno que espera dos días con el taxímetro corriendo", "C": "Ninguno sirve"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el taxi anota el punto y no cobra mientras espera.\n✅ Respuesta: es Lambda durable functions."
+    },
+    {
+      "id": "lambda-c2",
+      "pregunta": "Una oficina solo puede atender 50 taxis a la vez, pero llegan cientos de pedidos en una fila. ¿Qué haces?",
+      "opciones": {"A": "Comprar más oficinas en el momento", "B": "Decirle al despachador que mande como máximo 50", "C": "Tirar los pedidos que sobren"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: los pedidos esperan en la fila hasta que toque su turno.\n✅ Respuesta: es el maximum concurrency del event source mapping de SQS."
+    },
+    {
+      "id": "lambda-c3",
+      "pregunta": "Un viaje falla siempre por un paquete roto y detiene toda la fila detrás. ¿Qué ayuda?",
+      "opciones": {"A": "Reintentar para siempre", "B": "Apagar el taxi", "C": "Partir el lote y apartar el paquete roto"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: apartas la caja mala y siguen las demás.\n✅ Respuesta: se usa bisect, límite de reintentos y destino de falla."
+    },
+    {
+      "id": "lambda-c4",
+      "pregunta": "Todos los días a las 8 llega una multitud y el primer taxi tarda en arrancar. ¿Qué preparas?",
+      "opciones": {"A": "Taxis encendidos justo antes de las 8", "B": "Taxis encendidos todo el día", "C": "Un taxi más grande"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: enciendes motores solo cuando llega la multitud.\n✅ Respuesta: es provisioned concurrency programada."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "lambda-t1",
+      "titulo": "Repaso: los límites del taxi",
+      "analogia": "🏠 Imagínalo: cada viaje tiene duración máxima, tamaño del auto y un asiento trasero que se limpia al terminar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una invocación dura más de 30 minutos → Lambda estándar la corta.\n2. Si subes la memoria → también subes la CPU disponible.\n3. Si necesitas disco temporal → usas /tmp, que no es almacenamiento durable.\n4. Si el proceso es largo y con pausas → piensas en flujo duradero, no en alargar el timeout.\n✅ En corto: viajes cortos y sin estado; lo demás se orquesta.",
+      "clave_examen": "Si el enunciado dice \"una sola tarea de más de 30 minutos\" → un contenedor, no una función estándar.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+    },
+    {
+      "id": "lambda-t2",
+      "titulo": "Durable functions: el taxi que anota por dónde va",
+      "analogia": "🏠 Imagínalo: el taxista anota cada parada. Si algo falla, repasa la libreta y sigue donde quedó, sin repetir lo hecho.",
+      "concepto": "⚙️ Paso a paso:\n1. Si envuelves un trabajo en un paso → su resultado queda guardado como punto de control (checkpoint).\n2. Si la función se reanuda → vuelve a correr el código, pero salta los pasos ya guardados (replay).\n3. Si pides una espera o una respuesta externa → la función se suspende sin cobrar cómputo.\n4. Si el flujo dura mucho → la ejecución completa puede llegar a un año.\n✅ En corto: flujo de varios pasos escrito como código, con memoria.",
+      "clave_examen": "Si el enunciado dice \"esperar días una aprobación sin pagar cómputo\" y \"en el código de la función\" → Lambda durable functions.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html"
+    },
+    {
+      "id": "lambda-t3",
+      "titulo": "Durable functions: reglas que cambian la respuesta",
+      "analogia": "🏠 Imagínalo: este servicio de taxi se contrata al comprar el auto. Para pedirlo dices qué versión quieres.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la función ya existe → no puedes activarlo; se activa al crearla.\n2. Si la invocas → usas una versión, un alias o $LATEST, no el nombre solo.\n3. Si la invocas en modo síncrono o desde SQS → todo el flujo debe caber en 30 minutos.\n4. Si el flujo tarda horas o días → la invocas de forma asíncrona.\n✅ En corto: esperas largas piden invocación asíncrona.",
+      "clave_examen": "Si el enunciado dice \"flujo de varios días\" con durable functions → invocación asíncrona con execution timeout amplio.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/durable-invoking.html"
+    },
+    {
+      "id": "lambda-t4",
+      "titulo": "Durable functions o Step Functions",
+      "analogia": "🏠 Imagínalo: un taxista que lleva su propia libreta, frente a un maestro de obra con un cronograma dibujado.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el equipo quiere el flujo en su lenguaje y junto a su lógica → Lambda durable functions.\n2. Si quiere ver el flujo dibujado y conectar muchos servicios sin código → AWS Step Functions.\n3. Si son muchísimas ejecuciones cortas → Step Functions Express.\n4. Si son procesos largos y auditables → Step Functions Standard también sirve.\n✅ En corto: código propio frente a cronograma visual.",
+      "clave_examen": "Si el enunciado dice \"flujo visual\" o \"integraciones sin código\" → Step Functions; si dice \"como código en la función\" → durable functions.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html"
+    },
+    {
+      "id": "lambda-t5",
+      "titulo": "Concurrencia en una cuenta con muchas funciones",
+      "analogia": "🏠 Imagínalo: la ciudad da un cupo de taxis para toda tu empresa. Puedes apartar algunos para una ruta crítica.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una función crece sin control → consume el cupo compartido y las demás se quedan sin taxis.\n2. Si apartas cupo para una función → queda garantizado y también es su máximo (reserved concurrency).\n3. Si hay arranques lentos en horas conocidas → enciendes taxis antes (provisioned concurrency).\n4. Si el tráfico sube de golpe → cada función suma hasta 1 000 entornos cada 10 segundos.\n✅ En corto: reserva protege, provisioned calienta.",
+      "clave_examen": "Si el enunciado dice \"que una función no agote las demás\" → reserved concurrency; si dice \"sin cold start\" → provisioned concurrency o SnapStart.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/scaling-behavior.html"
+    },
+    {
+      "id": "lambda-t6",
+      "titulo": "SQS con Lambda: frenar el despachador",
+      "analogia": "🏠 Imagínalo: el despachador retira pedidos de la fila y decide cuántos taxis manda a la vez.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la base de datos aguanta poco → limitas los taxis de esa cola (maximum concurrency del event source mapping).\n2. Si en vez de eso usas reserved concurrency → los pedidos sobrantes chocan contra el límite y pueden acabar en la DLQ.\n3. Si necesitas arrancar más rápido y con más volumen → activas provisioned mode de sondeo.\n4. Si eliges provisioned mode → no puedes usar además maximum concurrency.\n✅ En corto: para proteger el destino desde una cola, limita en el mapeo.",
+      "clave_examen": "Si el enunciado dice \"cola SQS\" y \"la base admite pocas conexiones\" → maximum concurrency en el event source mapping.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html"
+    },
+    {
+      "id": "lambda-t7",
+      "titulo": "Flujos de Kinesis y DynamoDB: el lote que se atasca",
+      "analogia": "🏠 Imagínalo: en una fila en orden, una caja rota detiene a todas las de atrás hasta que la apartas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el lote falla con la configuración por defecto → se reintenta hasta que los registros vencen, y ese shard no avanza.\n2. Si activas BisectBatchOnFunctionError → el lote se parte en dos para aislar el registro malo.\n3. Si fijas reintentos y edad máxima → Lambda deja de insistir y sigue.\n4. Si configuras un destino de falla → queda el dato del registro descartado para revisarlo.\n✅ En corto: partir, limitar y apartar.",
+      "clave_examen": "Si el enunciado dice \"un registro malo bloquea el shard\" → bisect, límite de reintentos y on-failure destination.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/kinesis-on-failure-destination.html"
+    },
+    {
+      "id": "lambda-t8",
+      "titulo": "Bajar la factura del taxi",
+      "analogia": "🏠 Imagínalo: cambias a un motor más eficiente, pruebas el tamaño de auto ideal y contratas una membresía por el uso fijo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tu código corre en ARM → lo cambias a arm64 (Graviton) con mejor precio por rendimiento.\n2. Si la memoria está mal elegida → ensayas tamaños y mides costo y tiempo (Lambda Power Tuning).\n3. Si el uso es constante → un Compute Savings Plan descuenta la duración y la provisioned concurrency.\n4. Si la función casi no corre → no pagues taxis encendidos.\n✅ En corto: arquitectura, tamaño y compromiso.",
+      "clave_examen": "Si el enunciado dice \"reducir costo de Lambda sin reescribir\" → arm64, memoria ajustada y Compute Savings Plans.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/foundation-arch.html"
+    },
+    {
+      "id": "lambda-t9",
+      "titulo": "Lambda Managed Instances: taxis sobre tus carros",
+      "analogia": "🏠 Imagínalo: la central de taxis maneja carros de la agencia alquilados a tu nombre. Cada carro lleva varios pasajeros.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el tráfico es alto y estable → la función puede correr en instancias EC2 de tu cuenta, administradas por Lambda.\n2. Si la función espera mucho por red o disco → cada entorno atiende varias peticiones a la vez.\n3. Si ya tienes Savings Plans o RI de EC2 → aplican, más un cargo de administración del 15 %.\n4. Si el tráfico es esporádico → la función estándar sigue siendo lo simple.\n✅ En corto: programación Lambda con precios de EC2.",
+      "clave_examen": "Si el enunciado dice \"carga estable y alta\" y \"usar descuentos de EC2 sin administrar servidores\" → Lambda Managed Instances.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-managed-instances.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "lambda-p1",
+      "despues_de": "lambda-t2",
+      "pregunta_libre": "Un préstamo necesita 3 pasos y luego esperar 5 días a un analista. ¿Cómo lo harías con el taxi?",
+      "respuesta": "El taxi anota cada paso como punto de control y se suspende a esperar la respuesta, sin cobrar. Al llegar, retoma. Es una función durable invocada de forma asíncrona.",
+      "nucleo": "Durable function con checkpoint y espera sin costo"
+    },
+    {
+      "id": "lambda-p2",
+      "despues_de": "lambda-t6",
+      "pregunta_libre": "Una cola llena de pedidos tumba tu base de datos cuando Lambda escala. ¿Qué límite pones y dónde?",
+      "respuesta": "Le dices al despachador cuántos taxis puede mandar a la vez: maximum concurrency en el event source mapping. Los pedidos esperan en la cola sin perderse.",
+      "nucleo": "Maximum concurrency en el mapeo de SQS"
+    },
+    {
+      "id": "lambda-p3",
+      "despues_de": "lambda-t7",
+      "pregunta_libre": "Un registro corrupto frena un shard de Kinesis desde ayer. ¿Qué tres ajustes haces?",
+      "respuesta": "Partir el lote para aislar la caja rota, poner un máximo de reintentos o de edad, y mandar lo descartado a un destino de falla.",
+      "nucleo": "Bisect, límite de reintentos y destino de falla"
+    },
+    {
+      "id": "lambda-p4",
+      "despues_de": "lambda-t9",
+      "pregunta_libre": "Una API con tráfico altísimo y constante pasa la mayor parte del tiempo esperando respuestas. ¿Qué opción de Lambda miras?",
+      "respuesta": "Taxis que corren sobre carros de tu cuenta y llevan varios pasajeros a la vez: Lambda Managed Instances, que además permite usar descuentos de EC2.",
+      "nucleo": "Managed Instances con varias peticiones por entorno"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Lambda durable functions",
+      "b": "AWS Step Functions",
+      "a_es": "El taxista que anota su recorrido en la libreta",
+      "b_es": "El maestro de obra con el cronograma dibujado",
+      "como_distinguir": "Si pide el flujo como código dentro de la función → durable functions; si pide flujo visual con muchos servicios → Step Functions."
+    },
+    {
+      "a": "Reserved concurrency",
+      "b": "Maximum concurrency (SQS)",
+      "a_es": "Taxis apartados y topados para una función entera",
+      "b_es": "El tope de taxis que manda el despachador de una cola",
+      "como_distinguir": "Si el límite es para proteger otras funciones → reserved; si es para frenar el consumo de una cola sin rechazos → maximum concurrency."
+    },
+    {
+      "a": "Provisioned concurrency",
+      "b": "SnapStart",
+      "a_es": "Taxis encendidos esperando, que se pagan por tiempo",
+      "b_es": "La foto del motor caliente para arrancar más rápido",
+      "como_distinguir": "Si pide arranque estable de milisegundos o usa Node.js → provisioned concurrency; si usa Java, Python o .NET y basta acelerar → SnapStart."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "lambda-m1",
+      "dominio": "SAP-1",
+      "seleccion": 1,
+      "enunciado": "A lending company processes each application in several steps: validate data, call a credit bureau, then wait up to five days for a human underwriter to approve. The developers want the whole workflow written as Python code in one AWS Lambda function and tested with their usual tools, without maintaining a separate state machine or a database for progress. They must not pay for compute while waiting. Which design meets these requirements?",
+      "enunciado_es": "Una financiera procesa cada solicitud en varios pasos: valida datos, llama a un buró de crédito y espera hasta cinco días la aprobación de un analista. Los desarrolladores quieren todo el flujo escrito como código Python en una función Lambda, probado con sus herramientas, sin mantener una máquina de estados aparte ni una base para el avance. No deben pagar cómputo mientras esperan. ¿Qué diseño cumple?",
+      "opciones": {
+        "A": "Use a standard Lambda function with a 30-minute timeout that polls a table until the underwriter answers",
+        "B": "Create a Lambda durable function that waits for a callback and is invoked asynchronously",
+        "C": "Model it as a Step Functions Express workflow that waits for the approval",
+        "D": "Chain Lambda functions through an Amazon SQS delay queue and store the progress in DynamoDB"
+      },
+      "opciones_es": {
+        "A": "Usar una función Lambda estándar con timeout de 30 minutos que consulte una tabla hasta que el analista responda",
+        "B": "Crear una Lambda durable function que espere un callback y se invoque de forma asíncrona",
+        "C": "Modelarlo como Step Functions Express que espere la aprobación",
+        "D": "Encadenar funciones Lambda con una cola SQS con retraso y guardar el avance en DynamoDB"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "must not pay for compute while waiting",
+      "explicacion": "🏠 Imagínalo: el taxista anota dónde va, apaga el taxímetro y retoma cuando el analista firma.\n⚙️ Paso a paso:\n1. Si cada paso queda como punto de control → no se repite lo ya hecho (durable functions).\n2. Si la función espera un callback → se suspende sin cobrar cómputo.\n3. Si se invoca de forma asíncrona → la ejecución puede durar días.\n4. Resultado → flujo en código Python, sin base propia y sin pagar la espera.\n✅ Por eso gana: B es la única que espera días gratis y mantiene todo en el código.",
+      "distractores": {
+        "A": "Si eliges esto → pagarías mientras consulta → no cumple porque la función muere a los 30 minutos y la espera dura días.",
+        "C": "⚠️ Trampa: Si eliges esto → usarías un orquestador → no cumple porque Express dura 5 minutos como máximo y no es código.",
+        "D": "Si eliges esto → lo armarías a mano → no cumple porque el retraso máximo es de 15 minutos y mantienes una base."
+      },
+      "regla": "Flujo en código que espera días sin pagar → Lambda durable functions.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html"
+    },
+    {
+      "id": "lambda-m2",
+      "dominio": "SAP-1",
+      "seleccion": 1,
+      "enunciado": "An application puts orders in an Amazon SQS standard queue. A Lambda function consumes them and writes to a relational database that supports at most 40 concurrent writers. During sales, Lambda scales far beyond that and database connections fail. Other functions in the account must not be affected, no order may be lost, and orders should not be sent to the dead-letter queue just because of the limit. What should the solutions architect do?",
+      "enunciado_es": "Una aplicación pone pedidos en una cola estándar de SQS. Una función Lambda los consume y escribe en una base relacional que admite como máximo 40 escritores a la vez. En las ofertas, Lambda escala mucho más y las conexiones fallan. No deben afectarse otras funciones, no puede perderse ningún pedido y no deben ir a la DLQ solo por el límite. ¿Qué debe hacer el arquitecto?",
+      "opciones": {
+        "A": "Set reserved concurrency of 40 on the function and keep the default event source mapping",
+        "B": "Configure provisioned concurrency of 40 on an alias and point the mapping to that alias",
+        "C": "Ask for a higher account concurrency quota so that the other functions keep their capacity",
+        "D": "Set the maximum concurrency of the SQS event source mapping to 40"
+      },
+      "opciones_es": {
+        "A": "Poner reserved concurrency de 40 en la función y dejar el event source mapping por defecto",
+        "B": "Configurar provisioned concurrency de 40 en un alias y apuntar el mapeo a ese alias",
+        "C": "Pedir más cuota de concurrencia en la cuenta para que las otras funciones conserven su capacidad",
+        "D": "Poner la maximum concurrency del event source mapping de SQS en 40"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "should not be sent to the dead-letter queue",
+      "explicacion": "🏠 Imagínalo: el despachador no manda más de 40 taxis y los pedidos restantes esperan en la fila.\n⚙️ Paso a paso:\n1. Si limitas el mapeo a 40 → nunca hay más de 40 funciones leyendo esa cola (maximum concurrency).\n2. Si no salen más taxis → los mensajes esperan en la cola sin contar fallos.\n3. Si el límite es solo de ese mapeo → las demás funciones no cambian.\n4. Resultado → la base respira y no se pierde ni se desvía ningún pedido.\n✅ Por eso gana: D frena en el origen sin generar rechazos.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → toparías en 40 → no cumple porque el despachador insiste, hay rechazos y mensajes a la DLQ.",
+        "B": "Si eliges esto → tendrías 40 entornos calientes → no cumple porque calentar no impide escalar más allá de 40.",
+        "C": "Si eliges esto → habría aún más escritores → no cumple porque la base solo aguanta 40."
+      },
+      "regla": "Proteger un destino desde una cola SQS → maximum concurrency en el mapeo.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html"
+    },
+    {
+      "id": "lambda-m3",
+      "dominio": "SAP-3",
+      "seleccion": 2,
+      "enunciado": "A company runs Python Lambda functions that process requests at a high and steady rate all year. The functions are CPU-bound, use pure Python dependencies, and run on x86_64 with memory already tuned. The company wants to lower the monthly Lambda bill without rewriting code or managing servers, and it is willing to commit for one year. Which TWO actions should it take? (Select TWO.)",
+      "enunciado_es": "Una empresa corre funciones Lambda en Python que procesan peticiones a ritmo alto y estable todo el año. Usan sobre todo CPU, sus dependencias son de Python puro y corren en x86_64 con la memoria ya ajustada. Quiere bajar la factura mensual de Lambda sin reescribir código ni administrar servidores, y acepta un compromiso de un año. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Change the functions to the arm64 architecture after testing them",
+        "B": "Turn on SnapStart for every function to shorten the billed duration",
+        "C": "Buy an EC2 Instance Savings Plan for Graviton",
+        "D": "Purchase a one-year Compute Savings Plan based on the steady usage",
+        "E": "Lower the memory of every function to 128 MB to reduce the price per millisecond"
+      },
+      "opciones_es": {
+        "A": "Cambiar las funciones a la arquitectura arm64 después de probarlas",
+        "B": "Activar SnapStart en todas las funciones para acortar la duración facturada",
+        "C": "Comprar un EC2 Instance Savings Plan para Graviton",
+        "D": "Comprar un Compute Savings Plan de un año según el uso estable",
+        "E": "Bajar la memoria de cada función a 128 MB para reducir el precio por milisegundo"
+      },
+      "correctas": ["A", "D"],
+      "palabra_decisiva": "without rewriting code or managing servers",
+      "explicacion": "🏠 Imagínalo: taxis con un motor más eficiente y una membresía por los viajes que haces siempre.\n⚙️ Paso a paso:\n1. Si el código es Python puro → cambia a arm64 (Graviton) sin reescribirse y con mejor precio.\n2. Si el uso es parejo todo el año → un Compute Savings Plan descuenta la duración de Lambda.\n3. Resultado → menor factura sin tocar el código ni cuidar servidores.\n✅ Por eso gana: A y D: A mejora precio por rendimiento y D descuenta el uso estable.",
+      "distractores": {
+        "B": "Si eliges esto → acortarías arranques en frío → no cumple porque con tráfico estable casi no hay, y en Python tiene cargo propio.",
+        "C": "⚠️ Trampa: Si eliges esto → comprarías descuento Graviton → no cumple porque los EC2 Instance Savings Plans no aplican a Lambda estándar.",
+        "E": "Si eliges esto → cada milisegundo costaría menos → no cumple porque con poca CPU tardan mucho más y la memoria ya estaba ajustada."
+      },
+      "regla": "Lambda estable y portable → arm64 más Compute Savings Plans.",
+      "fuente": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html"
+    },
+    {
+      "id": "lambda-m4",
+      "dominio": "SAP-5",
+      "seleccion": 2,
+      "enunciado": "A Lambda function reads telemetry from an Amazon Kinesis data stream with the default event source mapping settings. A single malformed record makes the batch fail again and again, and the shard stops advancing for hours. The operations team wants processing to continue automatically, to keep information about the records that were skipped, and to avoid manual intervention. Which TWO actions should the team take? (Select TWO.)",
+      "enunciado_es": "Una función Lambda lee telemetría de un stream de Amazon Kinesis con la configuración por defecto del event source mapping. Un solo registro mal formado hace fallar el lote una y otra vez y el shard deja de avanzar durante horas. Operaciones quiere que el procesamiento siga solo, conservar información de los registros saltados y evitar intervención manual. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Enable batch splitting on function error and set a limit for retry attempts",
+        "B": "Raise the parallelization factor so that more batches are processed at once for every shard",
+        "C": "Add an on-failure destination to the event source mapping",
+        "D": "Add a dead-letter queue to the function",
+        "E": "Increase the retention period of the data stream to seven days"
+      },
+      "opciones_es": {
+        "A": "Activar la división del lote ante errores y fijar un límite de reintentos",
+        "B": "Subir el parallelization factor para que se procesen más lotes a la vez en cada shard",
+        "C": "Agregar un destino de falla (on-failure destination) al event source mapping",
+        "D": "Agregar una dead-letter queue a la función",
+        "E": "Aumentar la retención del stream a siete días"
+      },
+      "correctas": ["A", "C"],
+      "palabra_decisiva": "keep information about the records that were skipped",
+      "explicacion": "🏠 Imagínalo: el despachador parte el lote, deja de insistir con la caja rota y anota dónde quedó.\n⚙️ Paso a paso:\n1. Si el lote falla y se divide → el registro malo queda aislado (BisectBatchOnFunctionError).\n2. Si hay un tope de reintentos → Lambda lo abandona y el shard avanza.\n3. Si hay un destino de falla → queda la información del registro descartado.\n4. Resultado → el flujo sigue solo y lo saltado se puede revisar.\n✅ Por eso gana: A y C: A destraba el shard y C conserva el rastro.",
+      "distractores": {
+        "B": "Si eliges esto → correrían más lotes a la vez → no cumple porque el lote malo se sigue reintentando sin fin.",
+        "D": "⚠️ Trampa: Si eliges esto → esperarías ver lo fallido en una cola → no cumple porque esa DLQ es para invocaciones asíncronas, no streams.",
+        "E": "Si eliges esto → guardarías datos más tiempo → no cumple porque el shard seguiría atascado por más días."
+      },
+      "regla": "Shard atascado por un registro malo → bisect, tope de reintentos y destino de falla.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/kinesis-on-failure-destination.html"
+    },
+    {
+      "id": "lambda-m5",
+      "dominio": "SAP-5",
+      "seleccion": 1,
+      "enunciado": "A Node.js Lambda function behind an API serves a trading portal. Traffic jumps from almost zero to about 300 concurrent executions every weekday at 08:00 and falls after 10:00. Users must not experience initialization delays during that window. The company wants to avoid paying for idle capacity the rest of the day and wants the change to happen without manual work. Which solution meets these requirements?",
+      "enunciado_es": "Una función Lambda en Node.js detrás de una API atiende un portal de operaciones bursátiles. El tráfico salta de casi cero a unas 300 ejecuciones simultáneas cada día hábil a las 08:00 y baja después de las 10:00. Los usuarios no deben sufrir demoras de inicialización en esa ventana. No quiere pagar capacidad ociosa el resto del día ni hacer trabajo manual. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Use Application Auto Scaling scheduled actions to raise and lower provisioned concurrency on an alias",
+        "B": "Keep 300 provisioned concurrency on an alias all day and every day",
+        "C": "Set reserved concurrency to 300 so that the execution environments are ready at 08:00",
+        "D": "Turn on SnapStart for the published version and point the alias to it"
+      },
+      "opciones_es": {
+        "A": "Usar acciones programadas de Application Auto Scaling para subir y bajar la provisioned concurrency de un alias",
+        "B": "Mantener 300 de provisioned concurrency en un alias todo el día, todos los días",
+        "C": "Poner reserved concurrency en 300 para que los entornos estén listos a las 08:00",
+        "D": "Activar SnapStart en la versión publicada y apuntar el alias a ella"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "avoid paying for idle capacity",
+      "explicacion": "🏠 Imagínalo: la central enciende 300 taxis antes de las 8 y los apaga a media mañana.\n⚙️ Paso a paso:\n1. Si programas una subida antes de las 08:00 → los entornos ya están iniciados (provisioned concurrency).\n2. Si programas la bajada después de las 10:00 → dejas de pagar capacidad ociosa.\n3. Si lo hace Application Auto Scaling → nadie tiene que tocar nada cada día.\n4. Resultado → sin demoras en la ventana y sin gasto el resto del día.\n✅ Por eso gana: A calienta solo cuando hace falta y de forma automática.",
+      "distractores": {
+        "B": "Si eliges esto → nunca habría demoras → no cumple porque pagas 300 entornos ociosos casi todo el día.",
+        "C": "⚠️ Trampa: Si eliges esto → apartarías cupo para la función → no cumple porque reservar no inicia entornos por adelantado.",
+        "D": "Si eliges esto → intentarías acelerar el arranque → no cumple porque SnapStart no admite Node.js."
+      },
+      "regla": "Picos con horario conocido sin demoras → provisioned concurrency programada.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "contenedores",
+    "pregunta": "El viaje ya no cabe en un taxi. ¿Cómo se hablan entre sí los contenedores de un puerto, y qué pasa si el puerto entero se apaga?"
+  },
+  "reglas": [
+    "Esperar días en el código sin pagar cómputo → Lambda durable functions.",
+    "Cola que ahoga a la base → maximum concurrency en el mapeo de SQS.",
+    "Shard atascado → bisect, límite de reintentos y destino de falla.",
+    "Pico con horario conocido → provisioned concurrency programada.",
+    "Carga estable en Lambda → arm64 y Compute Savings Plans.",
+    "Carga alta y estable con descuentos de EC2 → Lambda Managed Instances."
+  ],
+  "elementos_nuevos": {
+    "Lambda durable functions": "Un taxi que anota por dónde va, espera sin cobrar y retoma el viaje donde quedó"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/durable-invoking.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/durable-invoking-esm.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/scaling-behavior.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/kinesis-on-failure-destination.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/foundation-arch.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/lambda-managed-instances.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/provisioned-concurrency.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html",
+    "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html"
+  ]
+}

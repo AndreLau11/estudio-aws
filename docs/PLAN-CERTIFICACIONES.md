@@ -40,7 +40,7 @@ Lista POR VERIFICAR en la etapa X0 de cada una contra https://aws.amazon.com/cer
 | 3 | Associate | Developer (DVA-C03) | EN CURSO (D1 y diagnostico hechos; ver PROGRESO) |
 | 4 | Specialty | Security | siguiente (pedido de Hector); reutiliza iam, organizations, vpc, cifrado, servicios-seguridad, monitoreo |
 | 5 | Associate | CloudOps (SOA-C03) | LECCIONES HECHAS y activa en la app 2026-12-23; sin banco ni medicion |
-| 6 | Professional | Solutions Architect Professional | pendiente (reutiliza SAA) |
+| 6 | Professional | Solutions Architect Professional (SAP-C03) | LECCIONES HECHAS y activa en la app 2026-12-23; sin banco ni medicion |
 | 7 | Professional | DevOps Engineer Professional | pendiente (reutiliza DVA + CloudOps) |
 | 8 | Specialty | Advanced Networking | pendiente |
 | 9 | Foundational | AI Practitioner (AIF-C01) | X0, X2, X3, X4 y X5 hechos 2026-12-23; faltan X6 y X7 (ver ESPEC-CONTENIDO) |
@@ -69,10 +69,9 @@ Ya retiradas (no se planean): Data Analytics Specialty, Database Specialty, SAP 
 - Nuevos probables: operaciones con Systems Manager (parches, automatizacion, inventario) — revisar si cabe en endurecimiento-computo (SCS).
 - Ojo: el examen viejo tenia laboratorios; verificar si C03 los tiene (la app no los simula).
 
-### Solutions Architect Professional (probable SAP-C02)
-- Aprox. 75 preguntas, 180 min, 750. Dominios aprox.: complejidad organizacional 26, soluciones nuevas 29, mejora continua 25, migracion y modernizacion 20.
-- Parte de: SAA (casi todos los modulos) + organizations, migracion, recuperacion-desastres, costos-soporte.
-- Nuevos probables: ninguno; el salto es de profundidad (multicuenta, hibrido, migracion a escala). Lecciones con escenarios largos y preguntas mas extensas.
+### Solutions Architect Professional (SAP-C03, en uso desde 2026-11-17)
+- 75 preguntas (65 puntuadas), 180 min, 750. Dominios: nativas de la nube 25, seguridad y gobierno 25, costo 15, resiliencia y migracion 15, excelencia operativa 20. Se ofrece en español.
+- 31 modulos reutilizados, ninguno nuevo; 38 elementos agregados. Lecciones con escenarios largos (varias restricciones) que dan por sabido SAA y SCS.
 
 ### DevOps Engineer Professional (probable DOP-C02)
 - Aprox. 75 preguntas, 180 min, 750. Dominios aprox.: automatizacion del ciclo de vida 22, configuracion e IaC 17, soluciones resilientes 15, monitoreo y logs 15, respuesta a incidentes y eventos 14, seguridad y cumplimiento 17.

@@ -1,0 +1,337 @@
+{
+  "modulo": "cache",
+  "examen": "SAP",
+  "orden": 21,
+  "titulo": "Caché como decisión de arquitectura: Regiones, durabilidad y costo",
+  "imagen": "Post-its en el escritorio",
+  "dominios": ["SAP-1", "SAP-3", "SAP-4"],
+  "objetivo": "Elegir qué almacén en memoria usar cuando hay varias Regiones, se exige no perder datos o manda el costo, y saber cuándo la caché puede mostrar datos viejos.",
+  "tareas_guia": [
+    "Task 1.1 Diseñar aplicaciones sin estado con el estado guardado fuera del servidor, por ejemplo en ElastiCache o DynamoDB",
+    "Task 1.5 Diseñar estrategias de caché para el rendimiento (ElastiCache, DynamoDB Accelerator)",
+    "Task 3.4 Optimizar el costo de bases de datos con modos de capacidad y compromisos (reservados, Database Savings Plans)",
+    "Task 4.3 Diseñar arquitecturas resilientes con redundancia, tolerancia a fallas y recuperación automática"
+  ],
+  "calentamiento": [
+    {
+      "id": "cache-c1",
+      "pregunta": "Dos ciudades tienen escritorios con post-its. Solo la ciudad principal escribe y la otra copia. ¿Qué gana la segunda ciudad?",
+      "opciones": {"A": "Leer cerca, sin viajar a la ciudad principal", "B": "Escribir sus propios cambios cuando quiera", "C": "Ya no necesitar ningún escritorio"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la copia está cerca, pero solo se lee.\n✅ Respuesta: en ElastiCache se llama Global Datastore."
+    },
+    {
+      "id": "cache-c2",
+      "pregunta": "Tus post-its son tu único archivo, no solo una copia. ¿Qué les falta para no perder nada si se cae el escritorio?",
+      "opciones": {"A": "Ponerlos de otro color", "B": "Despegarlos más rápido", "C": "Un libro de actas duradero que anote cada cambio"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: el libro de actas sobrevive aunque el escritorio se queme.\n✅ Respuesta: MemoryDB guarda un registro de cambios en varias zonas."
+    },
+    {
+      "id": "cache-c3",
+      "pregunta": "Tu escritorio es enorme y caro, pero casi siempre miras los mismos pocos post-its. ¿Cómo gastas menos?",
+      "opciones": {"A": "Comprar un escritorio aún más grande", "B": "Mandar los poco usados a un cajón barato debajo", "C": "Tirar los poco usados sin guardarlos"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: lo que casi no miras baja al cajón y sube cuando lo pides.\n✅ Respuesta: se llama data tiering (niveles de datos)."
+    },
+    {
+      "id": "cache-c4",
+      "pregunta": "Alguien de otra ciudad cambia un casillero en la pared. La libreta de tu mostrador ya tenía ese valor. ¿Qué muestra?",
+      "opciones": {"A": "El valor nuevo, al instante", "B": "Nada, se borra sola", "C": "El valor viejo, hasta que la nota caduque"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: la libreta no escucha lo que se escribió en la pared.\n✅ Respuesta: le pasa a DAX cuando el cambio no pasa por él."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cache-t1",
+      "titulo": "Repaso: qué escribe el post-it y cuándo",
+      "analogia": "🏠 Imagínalo: escribes el post-it cuando alguien pregunta, cada vez que cambia el archivo, o le pones hora para despegarse.",
+      "concepto": "⚙️ Paso a paso:\n1. Si solo quieres guardar lo que se pide → lazy loading (se llena al fallar la búsqueda) con TTL (caducidad).\n2. Si no toleras datos viejos tras escribir → write-through (escribes en la base y en la caché).\n3. Si el almacén es DynamoDB y quieres cambiar poco código → DAX (caché propia de DynamoDB).\n4. Si la fuente es cualquier otra base o quieres estructuras como listas ordenadas → ElastiCache.\n✅ En corto: la estrategia la decide cuánto dato viejo se tolera.",
+      "clave_examen": "Si el enunciado dice \"puede estar unos minutos desactualizado\" → lazy loading con TTL.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
+    },
+    {
+      "id": "cache-t2",
+      "titulo": "Sacar la sesión del servidor",
+      "analogia": "🏠 Imagínalo: el mesero no memoriza quién está atendido. Lo anota en un post-it que cualquier mesero puede leer.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la sesión vive en la memoria de un servidor → perder ese servidor cierra sesiones y estorba al escalar.\n2. Si la sesión va a ElastiCache con TTL → cualquier instancia o contenedor atiende a cualquier usuario.\n3. Si el tráfico es impredecible y el equipo es pequeño → ElastiCache Serverless (sin elegir nodos ni shards).\n4. Si la carga es pareja y quieres controlar el tamaño → clúster por nodos con réplicas en otras zonas.\n✅ En corto: servidores sin estado, sesión en un almacén compartido.",
+      "clave_examen": "Si el enunciado dice \"picos impredecibles\" y \"sin planear capacidad\" → ElastiCache Serverless.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.deployment.html"
+    },
+    {
+      "id": "cache-t3",
+      "titulo": "Global Datastore: una ciudad escribe, las demás leen",
+      "analogia": "🏠 Imagínalo: el tablero de post-its se copia en otra ciudad con un pequeño retraso. Solo la ciudad principal escribe.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usuarios de otra Región necesitan leer rápido → agregas un clúster secundario (hasta dos), de solo lectura.\n2. Si cae la Región principal → tú promueves un secundario a principal; no ocurre solo.\n3. Si la réplica es asíncrona → puedes perder los últimos instantes escritos.\n4. Si quieres usarlo → exige clúster por nodos (no serverless) y no admite clústeres con durabilidad activada.\n✅ En corto: lecturas locales y plan de desastre, con un solo escritor.",
+      "clave_examen": "Si el enunciado dice \"recuperar en otra Región con la caché ya caliente\" → Global Datastore y promover.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastore.html"
+    },
+    {
+      "id": "cache-t4",
+      "titulo": "MemoryDB y MemoryDB Multi-Region",
+      "analogia": "🏠 Imagínalo: un cuaderno de post-its con libro de actas. Sirve como archivo principal, y la versión multiciudad deja escribir en todas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los datos en memoria son tu base principal → MemoryDB guarda un registro de cambios en varias zonas.\n2. Si necesitas lecturas en microsegundos y escrituras durables → MemoryDB responde escrituras en pocos milisegundos.\n3. Si varias Regiones deben escribir → MemoryDB Multi-Region (activo-activo), con réplica asíncrona.\n4. Si dos Regiones tocan la misma clave → resuelve el choque solo: gana el último que escribió.\n✅ En corto: MemoryDB es base de datos en memoria; ElastiCache clásico es caché.",
+      "clave_examen": "Si el enunciado dice \"escrituras locales en varias Regiones\" y \"datos en memoria durables\" → MemoryDB Multi-Region.",
+      "fuente": "https://docs.aws.amazon.com/memorydb/latest/devguide/multi-region.html"
+    },
+    {
+      "id": "cache-t5",
+      "titulo": "Durabilidad en ElastiCache for Valkey",
+      "analogia": "🏠 Imagínalo: ahora el escritorio también puede llevar libro de actas. Tú eliges si firmas antes o después de contestar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas Valkey 9.0 en clúster por nodos → puedes activar durabilidad con un registro en varias zonas.\n2. Si eliges escrituras síncronas → se busca no perder datos, con escrituras de pocos milisegundos.\n3. Si eliges escrituras asíncronas → las escrituras quedan en microsegundos.\n4. Si necesitas copiar a otra Región → recuerda: un clúster durable no entra en Global Datastore.\n✅ En corto: durabilidad dentro de la Región, no entre Regiones.",
+      "clave_examen": "Si el enunciado dice \"no perder datos si cae un nodo\" con Valkey → durabilidad o MemoryDB.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html"
+    },
+    {
+      "id": "cache-t6",
+      "titulo": "DAX con tablas globales: la libreta no se entera",
+      "analogia": "🏠 Imagínalo: cada mostrador tiene su libreta. Lo que llega de otra ciudad va directo a la pared, sin pasar por la libreta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si escribes a través de DAX → DAX escribe en la tabla y actualiza su caché (write-through).\n2. Si algo escribe directo en la tabla, incluida la réplica de otra Región → DAX no se entera.\n3. Si la libreta sigue guardando ese dato → lo sirve viejo hasta que venza el TTL.\n4. Si eso es inaceptable para cierto dato → baja el TTL o lee ese dato directo de DynamoDB.\n✅ En corto: DAX es regional y solo ve lo que pasa por él.",
+      "clave_examen": "Si el enunciado dice \"datos viejos tras escribir desde otra Región\" → DAX no se actualiza con la réplica.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html"
+    },
+    {
+      "id": "cache-t7",
+      "titulo": "Data tiering: memoria arriba, cajón SSD abajo",
+      "analogia": "🏠 Imagínalo: los post-its que casi no miras bajan a un cajón más barato y suben cuando alguien los pide.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas nodos r6gd, r7gd o r8gd → ElastiCache mueve lo menos usado de memoria a SSD local.\n2. Si solo una parte pequeña (hasta ~20 %) se lee seguido → ahorras, con unos cientos de microsegundos extra.\n3. Si vienes de nodos sin tiering → restauras una copia en un clúster nuevo; no hay cambio en línea.\n4. Si tu clúster tiene durabilidad → no puedes usar data tiering.\n✅ En corto: mismos comandos, menos costo cuando casi todo está frío.",
+      "clave_examen": "Si el enunciado dice \"solo una parte se consulta seguido\" y \"bajar costo\" → data tiering.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/data-tiering.html"
+    },
+    {
+      "id": "cache-t8",
+      "titulo": "Pagar la caché: reservados o Database Savings Plans",
+      "analogia": "🏠 Imagínalo: puedes comprometerte por escritorios concretos, o por un gasto fijo por hora que sirve para cualquier mueble de datos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la flota es estable y no cambiará de familia ni Región → nodos reservados de 1 o 3 años.\n2. Si cambias el tamaño dentro de la misma familia → el descuento reservado se adapta solo.\n3. Si vas a cambiar de familia, Región o a serverless → Database Savings Plan de 1 año (hasta 35 %).\n4. Si el motor es Memcached o Redis OSS → revisa: el plan cubre ElastiCache for Valkey.\n✅ En corto: reservado fija la forma; el plan fija el gasto.",
+      "clave_examen": "Si el enunciado dice \"cambiar de familia o Región sin perder el descuento\" → Database Savings Plans.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheNodes.Reserved.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cache-p1",
+      "despues_de": "cache-t3",
+      "pregunta_libre": "Un equipo cree que Global Datastore cambiará solo de Región si algo falla. ¿Qué le corriges y qué debe tener su plan?",
+      "respuesta": "La otra ciudad solo copia y lee. Alguien debe promover el secundario a principal y apuntar la aplicación hacia él. Eso va escrito en el plan de desastre y se ensaya.",
+      "nucleo": "La promoción es manual y va en el runbook"
+    },
+    {
+      "id": "cache-p2",
+      "despues_de": "cache-t4",
+      "pregunta_libre": "Un juego debe escribir en tres Regiones y no perder datos. ¿Por qué no basta Global Datastore y qué propones?",
+      "respuesta": "En ese tablero solo escribe una ciudad. MemoryDB Multi-Region deja escribir en todas, guarda libro de actas y resuelve choques con la última escritura.",
+      "nucleo": "MemoryDB Multi-Region: varios escritores y durable"
+    },
+    {
+      "id": "cache-p3",
+      "despues_de": "cache-t6",
+      "pregunta_libre": "Con tablas globales y DAX en cada Región, Europa ve precios viejos tras un cambio en Estados Unidos. ¿Por qué?",
+      "respuesta": "El cambio llegó directo a la pared, sin pasar por la libreta de Europa. DAX lo sirve viejo hasta que venza el TTL. Se baja el TTL o se lee ese precio directo.",
+      "nucleo": "La réplica no pasa por DAX; TTL o lectura directa"
+    },
+    {
+      "id": "cache-p4",
+      "despues_de": "cache-t8",
+      "pregunta_libre": "Tienes nodos reservados r7g y quieres mudarte a otra familia en seis meses. ¿Qué problema verás?",
+      "respuesta": "El compromiso es por esa familia de escritorios: el descuento no sigue a la nueva. Un Database Savings Plan compromete gasto por hora y se aplica aunque cambies.",
+      "nucleo": "Reservado atado a familia; Database Savings Plan flexible"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Global Datastore",
+      "b": "MemoryDB Multi-Region",
+      "a_es": "El tablero que se copia a otra ciudad, donde solo se lee",
+      "b_es": "Los cuadernos durables donde todas las ciudades escriben",
+      "como_distinguir": "Si pide un solo escritor y recuperación en otra Región → Global Datastore; si pide escribir en varias Regiones → MemoryDB Multi-Region."
+    },
+    {
+      "a": "Multi-AZ con réplicas",
+      "b": "Global Datastore",
+      "a_es": "El suplente en otro barrio de la misma ciudad",
+      "b_es": "La copia del tablero en otra ciudad",
+      "como_distinguir": "Si pide sobrevivir a la caída de una zona → Multi-AZ; si pide sobrevivir a la caída de una Región → Global Datastore."
+    },
+    {
+      "a": "Nodos reservados",
+      "b": "Database Savings Plans",
+      "a_es": "Comprometerte por escritorios de cierta familia en cierta ciudad",
+      "b_es": "Comprometerte por un gasto por hora en muebles de datos",
+      "como_distinguir": "Si pide flota fija por 1 o 3 años → nodos reservados; si pide flexibilidad de familia, Región o serverless → Database Savings Plans."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cache-m1",
+      "dominio": "SAP-1",
+      "seleccion": 1,
+      "enunciado": "A gaming company runs its player inventory service in us-east-1, eu-west-1, and ap-northeast-1. Players in each Region must write to their local Region, reads must take microseconds, and this in-memory data is the system of record, so it must survive node failures. The team already uses Valkey data structures and does not want to write replication or conflict-resolution code. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa de juegos corre el servicio de inventario de jugadores en us-east-1, eu-west-1 y ap-northeast-1. Los jugadores de cada Región deben escribir en su Región, las lecturas deben tardar microsegundos y estos datos en memoria son la fuente principal, así que deben sobrevivir a la falla de un nodo. El equipo ya usa estructuras de datos de Valkey y no quiere programar la réplica ni la resolución de conflictos. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Use ElastiCache for Valkey Global Datastore with the primary in us-east-1 and secondaries in the other Regions",
+        "B": "Use Amazon MemoryDB Multi-Region with an active-active regional cluster in each of the three Regions",
+        "C": "Use DynamoDB global tables as the store and put a DAX cluster in front of them in each Region",
+        "D": "Run separate ElastiCache Serverless caches per Region and synchronize them with a Lambda function"
+      },
+      "opciones_es": {
+        "A": "Usar Global Datastore de ElastiCache for Valkey con el primario en us-east-1 y secundarios en las otras",
+        "B": "Usar Amazon MemoryDB Multi-Region con un clúster regional activo-activo en cada una de las tres Regiones",
+        "C": "Usar tablas globales de DynamoDB como almacén y poner un clúster DAX delante en cada Región",
+        "D": "Correr cachés ElastiCache Serverless separadas por Región y sincronizarlas con una función Lambda"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "system of record and write locally",
+      "explicacion": "🏠 Imagínalo: tres ciudades escriben en sus propios cuadernos con libro de actas, y los cuadernos se copian entre sí.\n⚙️ Paso a paso:\n1. Si cada Región debe escribir localmente → se necesita un modelo activo-activo (MemoryDB Multi-Region).\n2. Si el dato es la fuente principal → MemoryDB lo guarda en un registro de cambios en varias zonas.\n3. Si dos Regiones cambian la misma clave → el servicio resuelve el choque sin código propio.\n4. Resultado → escrituras locales, lecturas en microsegundos y datos durables.\n✅ Por eso gana: es la única opción con varios escritores, memoria durable y estructuras de Valkey.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → Europa y Asia solo podrían leer → no cumple porque los secundarios son de solo lectura y cada Región debe escribir.",
+        "C": "Si eliges esto → cambiarías las estructuras de Valkey por tablas → no cumple porque DAX además sirve datos viejos cuando llega la réplica de otra Región.",
+        "D": "Si eliges esto → tu código copiaría y resolvería choques → no cumple porque el equipo no quiere programar la réplica ni los conflictos."
+      },
+      "regla": "Escrituras en varias Regiones con memoria durable → MemoryDB Multi-Region.",
+      "fuente": "https://docs.aws.amazon.com/memorydb/latest/devguide/multi-region.html"
+    },
+    {
+      "id": "cache-m2",
+      "dominio": "SAP-1",
+      "seleccion": 1,
+      "enunciado": "A retailer is moving a monolithic web application that keeps user sessions in local memory to containers in three Availability Zones behind a load balancer. The new design must survive the loss of a zone. Traffic can grow twentyfold within minutes during flash sales, and the two-person operations team does not want to plan capacity, choose node types, or manage shards. Sessions expire after 30 minutes. Which session store should the architect choose?",
+      "enunciado_es": "Un comercio está pasando una aplicación web monolítica, que guarda las sesiones en memoria local, a contenedores en tres zonas de disponibilidad detrás de un balanceador. El diseño debe sobrevivir a la pérdida de una zona. El tráfico puede crecer veinte veces en minutos durante las ofertas relámpago y el equipo de dos personas no quiere planear capacidad, elegir nodos ni administrar shards. Las sesiones vencen a los 30 minutos. ¿Qué almacén de sesiones conviene?",
+      "opciones": {
+        "A": "A node-based ElastiCache for Valkey replication group in cluster mode, sized for the peak load",
+        "B": "Sticky sessions on the load balancer, keeping each session in the memory of one container",
+        "C": "An Amazon ElastiCache Serverless cache for Valkey that stores each session with a 30-minute TTL",
+        "D": "A Memcached cluster on three EC2 instances that the team resizes by hand before each sale"
+      },
+      "opciones_es": {
+        "A": "Un grupo de réplica de ElastiCache for Valkey por nodos, en modo clúster, dimensionado para el pico",
+        "B": "Sesiones pegajosas en el balanceador, guardando cada sesión en la memoria de un contenedor",
+        "C": "Una caché ElastiCache Serverless para Valkey que guarda cada sesión con TTL de 30 minutos",
+        "D": "Un clúster Memcached en tres instancias EC2 que el equipo redimensiona a mano antes de cada oferta"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "does not want to plan capacity",
+      "explicacion": "🏠 Imagínalo: un escritorio que agranda su superficie solo cuando llega la multitud, con copias en varios barrios.\n⚙️ Paso a paso:\n1. Si la sesión sale de la memoria del contenedor → cualquier contenedor atiende a cualquier usuario (almacén externo).\n2. Si el almacén es ElastiCache Serverless → escala solo y replica entre zonas sin elegir nodos.\n3. Si cada sesión lleva TTL → las vencidas desaparecen sin limpieza manual.\n4. Resultado → la aplicación queda sin estado y aguanta picos con poco trabajo.\n✅ Por eso gana: es la única que da alta disponibilidad y escala sin planear capacidad.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → funcionaría, pero pagando el pico todo el año → no cumple porque el equipo tendría que elegir nodos y shards.",
+        "B": "Si eliges esto → la sesión seguiría dentro de un contenedor → no cumple porque al caer una zona esas sesiones se pierden.",
+        "D": "Si eliges esto → administrarías servidores propios sin copias → no cumple porque Memcached no replica y el cambio de tamaño es manual."
+      },
+      "regla": "Sesiones con picos impredecibles y sin planear capacidad → ElastiCache Serverless.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.deployment.html"
+    },
+    {
+      "id": "cache-m3",
+      "dominio": "SAP-3",
+      "seleccion": 1,
+      "enunciado": "A company runs a steady fleet of ElastiCache for Valkey r7g nodes and Amazon Aurora instances around the clock. Within a year it plans to move to newer instance families, shift some workloads to another Region, and convert one cache to ElastiCache Serverless. Finance wants a discount for a one-year commitment that keeps applying after these changes, without managing individual reservations. What should the architect recommend?",
+      "enunciado_es": "Una empresa mantiene encendida todo el día una flota estable de nodos r7g de ElastiCache for Valkey e instancias Amazon Aurora. En un año planea pasar a familias de instancias más nuevas, mover cargas a otra Región y convertir una caché a ElastiCache Serverless. Finanzas quiere un descuento por un compromiso de un año que siga aplicando tras esos cambios, sin administrar reservas una por una. ¿Qué debe recomendar el arquitecto?",
+      "opciones": {
+        "A": "One-year ElastiCache reserved nodes matching each r7g node type that runs today in the fleet",
+        "B": "A Compute Savings Plan sized to the current hourly spend of the cache and database fleet",
+        "C": "Three-year ElastiCache reserved nodes, relying on size flexibility to absorb the later changes",
+        "D": "A one-year Database Savings Plan based on a committed amount of database spend per hour"
+      },
+      "opciones_es": {
+        "A": "Nodos reservados de ElastiCache a un año que calcen con cada tipo r7g que corre hoy en la flota",
+        "B": "Un Compute Savings Plan según el gasto actual por hora de la flota de cachés y bases de datos",
+        "C": "Nodos reservados de ElastiCache a tres años, confiando en que la flexibilidad de tamaño absorba los cambios",
+        "D": "Un Database Savings Plan de un año basado en un monto comprometido de gasto de bases por hora"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "keeps applying after these changes",
+      "explicacion": "🏠 Imagínalo: en lugar de reservar escritorios concretos, prometes un gasto fijo por hora y sirve para cualquier mueble de datos.\n⚙️ Paso a paso:\n1. Si el compromiso es de gasto por hora → no queda atado a familia ni Región (Database Savings Plans).\n2. Si luego pasas a serverless → el plan también cubre ese uso.\n3. Si Aurora y ElastiCache for Valkey entran en el mismo plan → una sola compra cubre ambos.\n4. Resultado → el descuento sigue tras los cambios sin reservas sueltas.\n✅ Por eso gana: es el único compromiso que sobrevive a cambios de familia, Región y serverless.",
+      "distractores": {
+        "A": "Si eliges esto → el descuento quedaría atado a r7g en una Región → no cumple porque el plan es cambiar de familia y de Región.",
+        "B": "Si eliges esto → pagarías un plan de cómputo → no cumple porque Compute Savings Plans no descuenta ElastiCache ni Aurora.",
+        "C": "⚠️ Trampa: Si eliges esto → cambiarías de tamaño sin problema → no cumple porque la flexibilidad es solo dentro de la misma familia, no entre Regiones."
+      },
+      "regla": "Descuento que sobrevive cambios de familia, Región o serverless → Database Savings Plans.",
+      "fuente": "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html"
+    },
+    {
+      "id": "cache-m4",
+      "dominio": "SAP-3",
+      "seleccion": 1,
+      "enunciado": "A company caches a 400 GB product catalog in an ElastiCache for Valkey replication group on memory-optimized nodes, and the bill is too high. Access logs show that only about 15 percent of the items are read often, while the rest are read a few times a day. A few hundred extra microseconds for rarely read items is acceptable, every item must stay cached, and no application code may change beyond configuration. Which change meets these requirements?",
+      "enunciado_es": "Una empresa guarda en caché un catálogo de 400 GB en un grupo de réplica de ElastiCache for Valkey con nodos optimizados en memoria, y la factura es muy alta. Los registros muestran que solo cerca del 15 % de los artículos se lee seguido y el resto pocas veces al día. Se aceptan unos cientos de microsegundos extra en lo poco leído, todo debe seguir en caché y no puede cambiar el código, solo la configuración. ¿Qué cambio cumple?",
+      "opciones": {
+        "A": "Restore a backup into a new replication group on r7gd data-tiering nodes and repoint the app",
+        "B": "Set a short TTL so that rarely read items expire and are reloaded from the database when needed",
+        "C": "Move the rarely read items to Amazon S3 and have the application check both stores on each read",
+        "D": "Add two read replicas to each shard and send all reads through the reader endpoint instead"
+      },
+      "opciones_es": {
+        "A": "Restaurar una copia en un grupo de réplica nuevo con nodos r7gd con data tiering y apuntar la app ahí",
+        "B": "Poner un TTL corto para que lo poco leído venza pronto y se vuelva a cargar desde la base cuando se pida",
+        "C": "Mover lo poco leído a Amazon S3 y hacer que la aplicación revise ambos almacenes en cada lectura",
+        "D": "Agregar dos réplicas de lectura por shard y enviar todas las lecturas por el reader endpoint"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "every item must stay cached",
+      "explicacion": "🏠 Imagínalo: lo que casi no miras baja a un cajón barato, pero sigue en el escritorio.\n⚙️ Paso a paso:\n1. Si solo ~15 % se lee seguido → la memoria cara se desperdicia en lo frío.\n2. Si usas nodos r7gd → ElastiCache manda lo menos usado a SSD local (data tiering).\n3. Si no se puede cambiar en línea → restauras una copia en un clúster nuevo y cambias el endpoint.\n4. Resultado → todo sigue en caché, con menos costo y sin tocar código.\n✅ Por eso gana: baja el costo sin sacar artículos ni cambiar la aplicación.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → ahorrarías memoria → no cumple porque lo vencido ya no está en caché y se pide todo desde la base.",
+        "C": "Si eliges esto → dividirías el catálogo en dos sitios → no cumple porque exige cambiar código y lo frío deja de estar en caché.",
+        "D": "Si eliges esto → repartirías las lecturas → no cumple porque las réplicas copian todo en memoria y suben la factura."
+      },
+      "regla": "Pocos datos calientes y todo debe quedar en caché, más barato → data tiering.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/data-tiering.html"
+    },
+    {
+      "id": "cache-m5",
+      "dominio": "SAP-4",
+      "seleccion": 2,
+      "enunciado": "An auction company serves bidders from us-east-1 and keeps live bidding state in an ElastiCache for Valkey replication group. If the whole Region becomes unavailable, another Region must take over within minutes with a warm cache that has lost at most a few seconds of data. Writes come from only one Region at a time, and AWS should manage the cross-Region replication. Which TWO actions meet these requirements? (Select TWO.)",
+      "enunciado_es": "Una empresa de subastas atiende a los postores desde us-east-1 y guarda el estado de las pujas en un grupo de réplica de ElastiCache for Valkey. Si toda la Región deja de estar disponible, otra debe tomar el relevo en minutos con la caché caliente y perdiendo como mucho unos segundos de datos. Solo una Región escribe a la vez y AWS debe encargarse de la réplica entre Regiones. ¿Qué DOS acciones cumplen? (Elige DOS.)",
+      "opciones": {
+        "A": "Copy a daily backup to us-west-2 and restore a new cluster there when the Region fails",
+        "B": "Create a Global Datastore with a secondary replication group in us-west-2",
+        "C": "Turn on synchronous durability so that every write is stored in a Multi-AZ transaction log",
+        "D": "In the recovery runbook, promote the secondary cluster and point the application at it",
+        "E": "Add replicas in every Availability Zone of us-east-1 and enable automatic failover"
+      },
+      "opciones_es": {
+        "A": "Copiar un respaldo diario a us-west-2 y restaurar ahí un clúster nuevo cuando falle la Región",
+        "B": "Crear un Global Datastore con un grupo de réplica secundario en us-west-2",
+        "C": "Activar la durabilidad síncrona para guardar cada escritura en un registro en varias zonas",
+        "D": "En el plan de recuperación, promover el clúster secundario y apuntar la aplicación a él",
+        "E": "Agregar réplicas en todas las zonas de us-east-1 y activar la conmutación automática"
+      },
+      "correctas": ["B", "D"],
+      "palabra_decisiva": "warm cache and becomes unavailable",
+      "explicacion": "🏠 Imagínalo: el tablero se copia todo el tiempo a otra ciudad y, si la principal cae, alguien le da la pluma a la copia.\n⚙️ Paso a paso:\n1. Si la otra ciudad debe tener los datos al día → crea la réplica administrada (Global Datastore, B).\n2. Si la réplica es asíncrona → la copia va apenas segundos atrás.\n3. Si cae la Región → el secundario es de solo lectura hasta que lo promueves (D).\n4. Si apuntas la aplicación al nuevo principal → vuelve a escribir con la caché ya cargada.\n5. Resultado → relevo en minutos con pérdida mínima.\n✅ Por eso gana: B y D cubren los datos calientes y el relevo que no es automático.",
+      "distractores": {
+        "A": "Si eliges esto → tendrías la caché de ayer → no cumple porque se perdería casi un día de pujas, no unos segundos.",
+        "C": "⚠️ Trampa: Si eliges esto → protegerías contra la caída de un nodo → no cumple porque el registro vive en la misma Región.",
+        "E": "Si eliges esto → sobrevivirías a la caída de una zona → no cumple porque todas las réplicas están en la Región que falla."
+      },
+      "regla": "Desastre regional con caché caliente → Global Datastore y promover el secundario en el plan.",
+      "fuente": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastores-Console.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "analitica",
+    "pregunta": "Ya guardas respuestas a mano. ¿Cómo procesa la planta montañas de datos y deja que varias empresas los usen sin copiarlos?"
+  },
+  "reglas": [
+    "Picos impredecibles y sin elegir nodos → ElastiCache Serverless.",
+    "Un escritor y desastre regional → Global Datastore, con promoción manual en el plan.",
+    "Varias Regiones escriben y el dato es el principal → MemoryDB Multi-Region.",
+    "DAX no ve escrituras que no pasan por él → TTL corto o lectura directa.",
+    "Solo una parte pequeña se lee seguido → data tiering en nodos r6gd, r7gd o r8gd.",
+    "Descuento flexible entre familias, Regiones y serverless → Database Savings Plans."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.deployment.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastore.html",
+    "https://docs.aws.amazon.com/memorydb/latest/devguide/multi-region.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/data-tiering.html",
+    "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheNodes.Reserved.html",
+    "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html"
+  ]
+}
