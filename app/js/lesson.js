@@ -129,8 +129,9 @@ function tarj(S) {
     (tj.fuente && /^https?:/.test(tj.fuente) ? '<div class="hint small">Fuente: <a href="' + esc(tj.fuente) + '" target="_blank" rel="noopener">' + esc(tj.fuente) + '</a></div>' : '') + '</div>' +
     '<div class="row"><button class="btn ghost" id="ant"' + (ms.pos === 0 ? ' disabled' : '') + '>← Anterior</button>' +
     '<button class="btn ghost" id="ver"' + (leida ? ' hidden' : '') + '>Ver el concepto tecnico</button>' +
-    '<button class="btn" id="sig"' + (leida ? '' : ' hidden') + '>Siguiente →</button></div></div>';
+    '<button class="btn" id="sig"' + (leida ? '' : ' hidden') + '>Siguiente →</button><span id="goat-voz"></span></div></div>';
   ligar(S);
+  if (EA.Goat) EA.Goat.voz(EA.$('#goat-voz'), S, tj);
   EA.$('#ant').onclick = () => { ms.pos--; EA.guardar(); ir(S, 'tarj'); };
   EA.$('#ver').onclick = e => {
     SND.tap();
@@ -199,6 +200,7 @@ function dominado(S, res) {
     zonas.map(z => '<div class="zona-hito" role="status">🏆 ¡Zona ' + esc(z.nombre) + ' completa!</div>').join('') + '<p>Dominaste <b>' + esc(L.imagen) + '</b>.' + (nuevo ? ' <span class="combo">+' + (xp1 + xp2) + ' XP</span> (' + (xp2 ? 'leccion completada 30 + ' : '') + 'edificio 50).' : '') + '</p>' +
     '<div class="analog"><h4>📌 Estas reglas ya estan en tu cheat-sheet</h4>' + L.reglas.map(r => '<div class="rule">' + esc(r) + '</div>').join('') + '</div>' +
     '<div class="row"><button class="btn" id="av">Ver el avance del siguiente modulo →</button><button class="btn ghost" id="vv">Volver al recorrido</button></div></div>';
+  if (EA.Goat) EA.Goat.celebra(S, res);
   EA.$('#av').onclick = () => { marca(S, 'fin'); fin(S); };
   EA.$('#vv').onclick = volver;
 }
