@@ -154,14 +154,22 @@ function pocas(hay, volver) {
 }
 
 // ---------- 3. Modo escuchar ----------
-const VELS = [0.9, 1, 1.2];
+const VELS = [0.7, 0.8, 0.9, 1, 1.2];
+G.PAUSA = 260; // ms de silencio entre ideas
 const synth = () => (window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null);
-G.elegirVoz = voces => {
-  const l = v => String(v.lang || '').replace('_', '-').toLowerCase();
-  const es = (voces || []).filter(v => /^es(-|$)/.test(l(v)));
-  for (const p of ['es-mx', 'es-us', 'es-419']) { const v = es.find(x => l(x) === p); if (v) return v; }
-  return es[0] || null;
+const lang = v => String(v.lang || '').replace('_', '-').toLowerCase();
+// Cuánto promete sonar natural una voz. El teléfono no lo dice: se deduce del nombre.
+// Eddy, Flo, Rocko... son las voces robóticas de iPhone y Mac; espeak, la de algunos Android y Linux.
+const calidad = v => {
+  const n = v.name + ' ' + v.voiceURI, l = lang(v);
+  return (/^(eddy|flo|grandma|grandpa|abuela|abuelo|reed|rocko|sandy|shelley)\b/i.test(v.name) || /espeak|eloquence/i.test(n) ? -100 : 0) +
+    (/natural|neural|premium|enhanced|mejorad|multiling|siri/i.test(n) ? 40 : 0) + (/google|online|network/i.test(n) ? 20 : 0) + (/compact/i.test(n) ? -5 : 0) +
+    ({ 'es-mx': 6, 'es-us': 5, 'es-419': 4, 'es-es': 0, 'en-us': 3 }[l] || (/^es-/.test(l) ? 2 : 0));
 };
+G.voces = (voces, idioma) => (voces || []).filter(v => new RegExp('^' + (idioma || 'es') + '(-|$)').test(lang(v)))
+  .map((v, i) => ({ v, i, c: calidad(v) })).sort((a, b) => b.c - a.c || a.i - b.i).map(x => x.v);
+const idVoz = v => v.voiceURI || v.name;
+G.elegirVoz = voces => { const es = G.voces(voces); return es.find(v => idVoz(v) === EA.aj.voz) || es[0] || null; };
 // Texto para leer en voz alta: las flechas son una pausa y no se leen emojis ni comillas
 G.limpiarTexto = s => String(s || '')
   .replace(/\s*[\u2190-\u21FF\u2794\u279C\u27F5-\u27FF]\s*/g, ', ')
@@ -193,8 +201,8 @@ G.guion = tj => {
   return r;
 };
 
-const V = G.Voz = { el: null, S: null, tj: null, voz: null, frases: [], i: 0, estado: 'parado', gen: 0, seguir: false, u: null, oyendo: false };
-const vel = () => (VELS.includes(EA.aj.vel) ? EA.aj.vel : 1);
+const V = G.Voz = { el: null, S: null, tj: null, voz: null, ingles: null, frases: [], i: 0, estado: 'parado', gen: 0, seguir: false, u: null, oyendo: false };
+const vel = () => (VELS.includes(EA.aj.vel) ? EA.aj.vel : 0.9);
 const apagado = () => EA.toast('🔇 El sonido está apagado: enciéndelo arriba, en el menú ⋮, para poder escuchar.');
 function callar() {
   V.gen++;
@@ -218,22 +226,26 @@ function marcarVista() {
   ['#conc', '#sig'].forEach(x => { const e = EA.$(x); if (e) e.hidden = false; });
   if (v) v.hidden = true;
 }
+function frase(t, voz) {
+  const u = new window.SpeechSynthesisUtterance(t);
+  u.voice = voz; u.lang = voz.lang; u.rate = vel();
+  return u;
+}
 function hablar() {
   const s = synth();
   if (!s || !V.el || !V.el.isConnected) return callar();
   if (EA.aj.mute) { callar(); pintar(); return apagado(); }
   if (V.i >= V.frases.length) return acabar();
-  const g = ++V.gen, u = new window.SpeechSynthesisUtterance(V.frases[V.i]);
-  u.voice = V.voz; u.lang = V.voz.lang; u.rate = vel();
-  u.onend = () => { if (g !== V.gen) return; V.i++; hablar(); };
-  u.onerror = () => { if (g !== V.gen) return; callar(); pintar(); };
+  const f = V.frases[V.i], g = ++V.gen, u = frase(f.t, f.en ? V.ingles : V.voz);
+  u.onend = () => { if (g !== V.gen) return; V.i++; if (G.PAUSA) setTimeout(() => { if (g === V.gen) hablar(); }, G.PAUSA); else hablar(); };
+  u.onerror = () => { if (g !== V.gen) return; callar(); pintar(); EA.toast('No se pudo leer con esa voz. Prueba otra en 🎙️ Voz.'); };
   V.u = u; V.estado = 'hablando'; pintar(); // V.u: sin referencia, Chrome puede perder el aviso de fin
   s.speak(u);
 }
 function iniciar() {
   if (EA.aj.mute) return apagado();
   marcarVista();
-  V.frases = G.guion(V.tj); V.i = 0;
+  V.frases = EA.VozTexto.leer(G.guion(V.tj), !!V.ingles); V.i = 0;
   synth().cancel();
   hablar();
 }
@@ -249,22 +261,45 @@ function acabar() {
 function montar() {
   const el = V.el;
   if (!el || !el.isConnected || el.firstChild) return false;
-  V.voz = G.elegirVoz(synth().getVoices());
+  const voces = synth().getVoices();
+  V.voz = G.elegirVoz(voces); V.ingles = G.voces(voces, 'en').filter(v => calidad(v) >= 0)[0] || null;
   if (!V.voz) return false;
   el.innerHTML = '<button type="button" class="btn ghost" id="vozBtn" aria-label="Escuchar la tarjeta">🔊 Escuchar</button><span class="voz-op" hidden>' +
-    '<label>Velocidad <select id="vozVel">' + VELS.map(v => '<option value="' + v + '"' + (v === vel() ? ' selected' : '') + '>' + v + '×</option>').join('') + '</select></label>' +
+    '<button type="button" class="btn ghost" id="vozCual">🎙️ Voz</button>' +
     '<label><input type="checkbox" id="vozAuto"' + (EA.aj.seguirSolo ? ' checked' : '') + '> Seguir solo</label></span>';
   EA.$('#vozBtn', el).onclick = () => {
     if (V.estado === 'hablando') { callar(); V.estado = 'pausa'; return pintar(); } // pause() falla en Android: se corta y se retoma la frase
     if (V.estado === 'pausa') return hablar();
     iniciar();
   };
-  EA.$('#vozVel', el).onchange = e => {
-    EA.aj.vel = +e.target.value; EA.guardarAjustes();
-    if (V.estado === 'hablando') { synth().cancel(); hablar(); }
-  };
+  EA.$('#vozCual', el).onclick = panel;
   EA.$('#vozAuto', el).onchange = e => { EA.aj.seguirSolo = e.target.checked; EA.guardarAjustes(); };
   return true;
+}
+// Elegir la voz: las que trae el dispositivo, de la más natural a la más robótica; al tocar una se oye
+G.MUESTRA = 'Con CloudTrail ves quién usó la llave de KMS, y GuardDuty te avisa si algo es raro.';
+function panel() {
+  const s = synth(), es = G.voces(s.getVoices()); if (!es.length || EA.$('#vozPanel')) return;
+  if (V.estado === 'hablando') { callar(); V.estado = 'pausa'; pintar(); }
+  const bg = document.createElement('div'), vistos = {};
+  const nombre = v => { const t = v.name.replace(/^Microsoft /, '').replace(/ - .*$/, '') + ' · ' + String(v.lang).replace('_', '-'); vistos[t] = (vistos[t] || 0) + 1; return t + (vistos[t] > 1 ? ' (' + vistos[t] + ')' : ''); };
+  bg.id = 'vozPanel'; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-label', 'Elegir la voz');
+  bg.innerHTML = '<div class="card voz-caja"><h3>🎙️ Elige la voz</h3><div class="hint">Toca una para oírla. La app recuerda la que dejes marcada en este dispositivo.</div><div class="voz-lista">' +
+    es.map((v, i) => '<label><input type="radio" name="vozSel" value="' + i + '"' + (idVoz(v) === idVoz(V.voz) ? ' checked' : '') + '> <span>' + esc(nombre(v)) + (i === 0 && calidad(v) >= 20 ? ' <span class="chip">Sugerida</span>' : '') + (calidad(v) < -50 ? ' <span class="hint">robótica</span>' : '') + '</span></label>').join('') + '</div>' +
+    '<label class="voz-vel">Velocidad <select id="vozVel">' + VELS.map(v => '<option value="' + v + '"' + (v === vel() ? ' selected' : '') + '>' + v + '×</option>').join('') + '</select></label>' +
+    '<details class="goat-como"><summary>¿Todas suenan mal? Baja una mejor, es gratis</summary><div class="small"><p><b>iPhone:</b> Ajustes → Accesibilidad → Leer y hablar (o Contenido leído) → Voces → Español. Baja una que diga «Mejorada» o «Premium».</p><p><b>Android:</b> en Ajustes busca «Texto a voz» → motor de Google → Instalar datos de voz → Español.</p><p>Después cierra la app y ábrela de nuevo. Algunos navegadores no muestran todas las voces del teléfono.</p></div></details>' +
+    '<div class="row"><button type="button" class="btn ghost" id="vozProbar">🔊 Probar</button><button type="button" class="btn" id="vozListo">Listo</button></div></div>';
+  const probar = () => { s.cancel(); V.u = frase(EA.VozTexto.leer([G.MUESTRA], false)[0].t, V.voz); s.speak(V.u); };
+  const tecla = e => { if (e.key === 'Escape') cerrar(); };
+  const cerrar = () => { s.cancel(); document.removeEventListener('keydown', tecla); bg.remove(); const b = EA.$('#vozCual'); if (b) b.focus({ preventScroll: true }); };
+  EA.$$('[name=vozSel]', bg).forEach(x => { x.onchange = () => { V.voz = es[+x.value]; EA.aj.voz = idVoz(V.voz); EA.guardarAjustes(); probar(); }; });
+  EA.$('#vozVel', bg).onchange = e => { EA.aj.vel = +e.target.value; EA.guardarAjustes(); probar(); };
+  EA.$('#vozProbar', bg).onclick = probar;
+  EA.$('#vozListo', bg).onclick = cerrar;
+  bg.onclick = e => { if (e.target === bg) cerrar(); };
+  document.addEventListener('keydown', tecla);
+  document.body.appendChild(bg);
+  EA.$('#vozListo', bg).focus({ preventScroll: true });
 }
 function escuchas() {
   if (V.oyendo) return;
