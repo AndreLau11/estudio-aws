@@ -118,7 +118,7 @@ function marcar(card, q, sel) {
   });
 }
 // Bloque de reconsolidacion (obligatorio al fallar): razonamiento escrito + tipo de error
-function bloqueRecons(card, q, sel, alRevelar, v) {
+function bloqueRecons(card, q, sel, alRevelar, v, alAparecer) {
   const elig = sel.length ? sel.map(k => (v.mapa[k] || k) + ') ' + q.op[k]).join(' + ') : '(sin responder)';
   card.insertAdjacentHTML('beforeend',
     '<div class="recons" style="margin-top:14px"><div class="verdict bad">❌ Incorrecta</div>' +
@@ -127,6 +127,7 @@ function bloqueRecons(card, q, sel, alRevelar, v) {
     '<div class="hint">¿Que tipo de error fue?</div><div class="row">' +
     FALLO.map(([k, tx]) => '<button class="btn ghost te" data-t="' + k + '">' + tx + '</button>').join('') +
     '</div><div class="row"><button class="btn rev" disabled>Ver la correcta</button>' + EA.Extra.IA.html('🤖 Que ChatGPT me diga en qué fallé') + '</div><div class="hint">Se abre en otra pestaña con la pregunta y lo que escribiste (y te dirá la correcta).</div></div>');
+  if (alAparecer) EA.enfocar(EA.$('.recons', card));
   let te = null;
   const why = EA.$('.why', card), rev = EA.$('.rev', card);
   // El chat tambien exige escribir antes el razonamiento: es lo que va a corregir
@@ -206,7 +207,7 @@ function pregunta(S, q) {
     if (nota) EA.tocar();
     if (!ok) {
       SND.bad(); card.classList.add('shake');
-      if (nota) { EA.combo = 0; EA.hud(); bloqueRecons(card, q, sel, (te, razon) => revelar(false, te, razon), v); }
+      if (nota) { EA.combo = 0; EA.hud(); bloqueRecons(card, q, sel, (te, razon) => revelar(false, te, razon), v, true); }
       else revelar(false, null, '');
     } else {
       SND.ok(); card.classList.add('pop');
@@ -239,7 +240,7 @@ function pregunta(S, q) {
       if (nota && cfg.cofre !== false && Math.random() < .25) cofre();
       S.pos++; paso(S);
     };
-    nx.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    EA.enfocar(card.lastElementChild);
   }
 }
 function cofre() { const n = [15, 20, 30, 50][Math.floor(Math.random() * 4)]; SND.chest(); EA.confetti(60); EA.toast('🎁 ¡Cofre sorpresa! +' + n + ' XP'); EA.xp(n); }
@@ -288,11 +289,11 @@ Quiz.libre = (p, o) => {
       }
       card.insertAdjacentHTML('beforeend', '<div class="row"><span class="hint">' + (nota ? (ok ? 'Anotado: vuelve a repasarse en unos dias.' : 'Anotado: vuelve manana al repaso.') : '') + '</span><button class="btn" id="seguir">Continuar →</button></div>');
       EA.$('#seguir').onclick = () => { SND.tap(); o.alTerminar(ok); };
-      EA.$('#seguir').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      EA.enfocar(card.lastElementChild, 'nearest');
     };
     EA.$('#siL').onclick = () => calif(true);
     EA.$('#noL').onclick = () => calif(false);
-    EA.$('#siL').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    EA.enfocar(card.lastElementChild);
   };
   EA.$('#revelar').onclick = revelar;
   EA.$('#nome').onclick = revelar;
@@ -342,7 +343,7 @@ Quiz.colas = o => {
       else EA.Extra.wire(card, it.t === 'q' ? it.def : { tipo: 'p', preg: it.preg || 'Recuerda la regla de este tema.', resp: it.txt }, null, { razon: memoria });
       EA.$('#siC').onclick = () => { if (calif(true)) siguiente(); };
       EA.$('#noC').onclick = () => { if (calif(false)) siguiente(); };
-      const s = EA.$('#siC'); if (s.scrollIntoView) s.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      EA.enfocar(card.lastElementChild);
     };
     const vo = EA.$('#verop');
     if (vo) vo.onclick = () => {
@@ -350,7 +351,7 @@ Quiz.colas = o => {
       let sel = [];
       card.insertAdjacentHTML('beforeend', '<div id="opc">' + htmlOpciones(q, v) + '<div class="hint" id="cfhint" style="margin-top:10px"></div></div>');
       const hint = () => { document.getElementById('cfhint').textContent = (q.n > 1 ? 'Elige ' + q.n + ' opciones (' + sel.length + '/' + q.n + '): ' : 'Elige una opcion: ') + 'la app califica sola.'; };
-      hint();
+      hint(); EA.enfocar(EA.$('#opc'), 'nearest');
       EA.$$('.opt', card).forEach(b => b.onclick = () => {
         if (hecho) return;
         SND.tap(); const k = b.dataset.k;
@@ -367,7 +368,7 @@ Quiz.colas = o => {
           '<div class="row"><button class="btn" id="next">' + (ultima ? 'Terminar' : 'Siguiente →') + '</button></div></div>');
         EA.Extra.wire(card, q, v, { sel, ok });
         EA.$('#next').onclick = siguiente;
-        const nx = EA.$('#next'); if (nx.scrollIntoView) nx.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        EA.enfocar(card.lastElementChild);
       });
     };
   };
@@ -531,7 +532,7 @@ Quiz.revision = (res, alFinal, salir) => {
       card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px">' + htmlExplica(q, null, d.sel, v) + EA.Extra.html() + '<div class="row"><button class="btn" id="next">' + (i + 1 >= fall.length ? 'Terminar revision' : 'Siguiente →') + '</button></div></div>');
       EA.Extra.wire(card, q, v, { sel: d.sel, razon, te });
       EA.$('#next').onclick = () => { SND.tap(); i++; paso1(); };
-      EA.$('#next').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      EA.enfocar(card.lastElementChild);
     }, v);
   };
   paso1();

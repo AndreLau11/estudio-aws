@@ -103,6 +103,12 @@ EA.confetti = (n = 120) => {
   for (let i = 0; i < n; i++) parts.push({ x: innerWidth / 2, y: innerHeight / 3, vx: (Math.random() - .5) * 12, vy: Math.random() * -10 - 3, c: `hsl(${Math.random() * 360},80%,60%)`, l: 90 });
   if (vacio) requestAnimationFrame(fx);
 };
+// Lleva la pantalla al INICIO de lo que acaba de aparecer (nunca al boton del final). pos 'nearest': solo si no se ve.
+EA.enfocar = (el, pos) => {
+  if (!el || !el.scrollIntoView) return;
+  const quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.style.scrollMargin = '12px'; el.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: pos || 'start' });
+};
 EA.toast = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2700); };
 // Confirmacion dentro de la pagina (confirm() del navegador esta bloqueado en algunos visores, p. ej. el artifact de claude.ai)
 EA.confirmar = texto => new Promise(res => {
