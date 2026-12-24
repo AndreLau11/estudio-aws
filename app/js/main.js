@@ -36,6 +36,7 @@ function boot() {
   document.getElementById('bGuia').onclick = () => nav('guia');
   document.getElementById('mute').onclick = () => { EA.aj.mute = !EA.aj.mute; EA.guardarAjustes(); EA.hud(); };
   if (EA.Glosario) EA.Glosario.iniciar();
+  EA.Extra.Duda.iniciar();
   EA.ir('perfiles');
 }
 
