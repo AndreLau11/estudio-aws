@@ -46,7 +46,7 @@ Lista POR VERIFICAR en la etapa X0 de cada una contra https://aws.amazon.com/cer
 | 9 | Foundational | AI Practitioner (AIF-C01) | X0, X2, X3, X4 y X5 hechos 2026-12-23; faltan X6 y X7 (ver ESPEC-CONTENIDO) |
 | 10 | Associate | Data Engineer | LECCIONES HECHAS y activa en la app 2026-12-24; sin banco ni medicion |
 | 11 | Associate | Machine Learning Engineer | pendiente |
-| 12 | Professional | Generative AI Developer (si sigue vigente) | pendiente |
+| 12 | Professional | Generative AI Developer (si sigue vigente) | LECCIONES HECHAS y activa en la app 2026-12-24; sin banco ni medicion |
 | 13 | Specialty | Machine Learning (verificar si sigue vigente) | pendiente |
 
 Recomendacion: terminar DVA antes de abrir Security (DVA ya tiene espec y banco iniciado; dos certs a medias duplican contexto). Security arranca con X0 en una sesion nueva.

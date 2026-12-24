@@ -1,0 +1,357 @@
+{
+  "modulo": "ia-ml",
+  "examen": "AIP",
+  "orden": 2,
+  "titulo": "Integrar Amazon Bedrock: en línea o en cola, streaming, errores y reintentos",
+  "imagen": "Agencia de interpretes y especialistas",
+  "dominios": ["AIP-1", "AIP-2", "AIP-5"],
+  "objetivo": "Llamar a un modelo desde una aplicación real: elegir entre respuesta inmediata, en cola o por partes, resistir fallas y diagnosticar qué salió mal.",
+  "tareas_guia": [
+    "Task 1.3 Mejorar la calidad de los datos de entrada antes de que lleguen al modelo",
+    "Task 2.4 Integrar la API del modelo: llamadas síncronas y asíncronas, streaming, validación y reintentos",
+    "Task 5.2 Diagnosticar problemas de integración con registros de error, validación y análisis de respuestas"
+  ],
+  "calentamiento": [
+    {
+      "id": "ia-ml-c1",
+      "pregunta": "Llegan mil encargos de golpe y la agencia atiende pocos por minuto. No hace falta responder al instante. ¿Qué haces?",
+      "opciones": {"A": "Mandar los mil a la vez", "B": "Ponerlos en una fila y atenderlos a su ritmo", "C": "Tirar los que sobren"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: los encargos esperan en un buzón y se sacan de a pocos.\n✅ Respuesta: esa fila es una cola, como Amazon SQS."
+    },
+    {
+      "id": "ia-ml-c2",
+      "pregunta": "El cliente mira la pantalla mientras el intérprete traduce un discurso largo. ¿Qué le gusta más?",
+      "opciones": {"A": "Ver todo junto al final", "B": "No ver nada", "C": "Ir leyendo cada parte apenas sale"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: el intérprete entrega hoja por hoja.\n✅ Respuesta: se llama streaming y reduce la espera que siente el usuario."
+    },
+    {
+      "id": "ia-ml-c3",
+      "pregunta": "La agencia te devuelve un formulario porque falta un campo obligatorio. ¿Sirve mandarlo igual otra vez?",
+      "opciones": {"A": "No, primero hay que corregirlo", "B": "Sí, insistiendo sin parar", "C": "Sí, pero más rápido"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la ventanilla rechaza el mismo formulario todas las veces.\n✅ Respuesta: los errores de validación se corrigen, no se reintentan."
+    },
+    {
+      "id": "ia-ml-c4",
+      "pregunta": "Todos los clientes reintentan al mismo segundo cuando la agencia dice «espera». ¿Qué ayuda?",
+      "opciones": {"A": "Reintentar todos juntos cada segundo", "B": "Esperar cada vez más y en momentos distintos", "C": "Reintentar sin ninguna pausa"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: cada cliente vuelve a una hora distinta y la fila se deshace.\n✅ Respuesta: es la espera exponencial con azar (jitter)."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "ia-ml-t1",
+      "titulo": "Repaso: el mostrador de encargos",
+      "analogia": "🏠 Imagínalo: la agencia tiene un mostrador para encargos reales y un gafete que dice qué especialista puedes pedir.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tu código pide una respuesta → usa bedrock-runtime, el punto de entrada de las inferencias.\n2. Si quieres un formato común → Converse; si quieres el formato propio del modelo → InvokeModel.\n3. Si hay reglas permanentes → van en el system prompt.\n4. Si recibes acceso denegado → al rol le falta permiso como bedrock:InvokeModel sobre ese modelo.\n✅ En corto: mostrador correcto, formato correcto y gafete correcto.",
+      "clave_examen": "Si el enunciado dice \"AccessDenied al invocar\" → revisar los permisos del rol.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/inference-api.html"
+    },
+    {
+      "id": "ia-ml-t2",
+      "titulo": "Respuesta ahora o más tarde",
+      "analogia": "🏠 Imagínalo: unos encargos se esperan en el mostrador, otros van a un buzón y otros llegan como una pila que se recoge después.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un usuario espera frente a la pantalla → llamada síncrona con Converse o InvokeModel.\n2. Si llegan ráfagas y puede tardar → pones los pedidos en Amazon SQS y una función Lambda los procesa.\n3. Si un mensaje falla varias veces → va a una cola de descartes (DLQ) para revisarlo.\n4. Si son miles de registros sin urgencia → inferencia por lotes, con entrada y salida en Amazon S3.\n✅ En corto: síncrono para esperar, cola para absorber picos y lotes para volumen.",
+      "clave_examen": "Si el enunciado dice \"picos de peticiones\" y \"sin perder ninguna\" → cola de SQS.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html"
+    },
+    {
+      "id": "ia-ml-t3",
+      "titulo": "Una puerta propia que valida antes",
+      "analogia": "🏠 Imagínalo: antes de la agencia hay una recepción que revisa el formulario y devuelve los que vienen mal.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tus clientes no deben llamar a Bedrock directamente → pones Amazon API Gateway delante de tu función.\n2. Si defines un modelo de la petición → API Gateway rechaza los campos que faltan antes de gastar tokens.\n3. Si quieres limitar a cada cliente → usas planes de uso y límites de peticiones.\n4. Si la petición es válida → Lambda arma el encargo y llama al modelo con su propio rol.\n✅ En corto: la recepción valida, limita y esconde la agencia.",
+      "clave_examen": "Si el enunciado dice \"rechazar peticiones mal formadas antes de invocar\" → validación en API Gateway.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-method-request-validation.html"
+    },
+    {
+      "id": "ia-ml-t4",
+      "titulo": "Entregar la respuesta por partes",
+      "analogia": "🏠 Imagínalo: el intérprete entrega cada hoja apenas la termina y la recepción la pasa de inmediato al cliente.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres los trozos a medida que se generan → ConverseStream o InvokeModelWithResponseStream.\n2. Si el rol debe permitirlo → necesita bedrock:InvokeModelWithResponseStream.\n3. Si el navegador necesita recibirlos → API Gateway WebSocket o respuesta en streaming de una API REST.\n4. Si mides la espera inicial → miras TimeToFirstToken en CloudWatch.\n✅ En corto: el streaming no acelera al modelo, pero muestra el texto antes.",
+      "clave_examen": "Si el enunciado dice \"mostrar el texto mientras se genera\" → APIs de streaming.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/response-transfer-mode.html"
+    },
+    {
+      "id": "ia-ml-t5",
+      "titulo": "Motivo de parada: por qué dejó de hablar",
+      "analogia": "🏠 Imagínalo: al terminar, el intérprete dice si acabó, llegó al tope, lo frenó el reglamento o necesita una herramienta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si stopReason es end_turn → terminó normalmente.\n2. Si es max_tokens → se cortó por el tope; si es stop_sequence → halló tu marca.\n3. Si es tool_use → pide ejecutar una herramienta y tu código debe devolver el resultado.\n4. Si es guardrail_intervened o content_filtered → un filtro actuó.\n✅ En corto: revisa siempre stopReason antes de dar la respuesta por buena.",
+      "clave_examen": "Si el enunciado dice \"la aplicación trata textos cortados como completos\" → revisar stopReason.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html"
+    },
+    {
+      "id": "ia-ml-t6",
+      "titulo": "Errores: cuál se corrige y cuál se reintenta",
+      "analogia": "🏠 Imagínalo: la agencia devuelve formularios mal llenados, pide esperar cuando hay fila o avisa que está saturada.",
+      "concepto": "⚙️ Paso a paso:\n1. Si recibes ValidationException (400) → el formulario está mal; corriges la petición.\n2. Si recibes ThrottlingException (429) → superaste una cuota; reintentas con espera.\n3. Si recibes ServiceUnavailableException (503) → falta capacidad; reintentas con espera y preparas un plan B.\n4. Si es AccessDeniedException (403) → faltan permisos; reintentar no sirve.\n✅ En corto: reintenta lo pasajero y corrige lo que siempre fallará.",
+      "clave_examen": "Si el enunciado dice \"errores 400 reintentados sin éxito\" → validar y corregir la petición.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/troubleshooting-api-error-codes.html"
+    },
+    {
+      "id": "ia-ml-t7",
+      "titulo": "Reintentos que no empeoran la fila",
+      "analogia": "🏠 Imagínalo: cada cliente vuelve más tarde, a una hora distinta, y se rinde tras unos pocos intentos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas un SDK de AWS → el modo standard ya reintenta con espera exponencial y azar.\n2. Si ajustas el máximo de intentos → pones un límite que respete lo que puede esperar el usuario.\n3. Si tu cuota de tokens se agota pronto → baja maxTokens, porque se descuenta al inicio de cada llamada.\n4. Si los 503 no paran → limita la concurrencia y usa otra opción, porque reintentar más empeora todo.\n✅ En corto: pocos intentos, espaciados y con azar.",
+      "clave_examen": "Si el enunciado dice \"ThrottlingException en ráfagas\" → espera exponencial con jitter.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/scaling-throughput-best-practices.html"
+    },
+    {
+      "id": "ia-ml-t8",
+      "titulo": "Plan B cuando el especialista no contesta",
+      "analogia": "🏠 Imagínalo: si el intérprete no puede, la agencia ofrece otro, una versión corta o un aviso claro, y anota dónde falló.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el modelo principal falla → cambias a un modelo de reserva ya probado.\n2. Si todo falla → devuelves una respuesta guardada o un mensaje claro, sin colgar la pantalla.\n3. Si quieres proteger al modelo de demasiadas peticiones → limitas en API Gateway.\n4. Si buscas en qué salto se pierde el tiempo → AWS X-Ray traza la petición entre servicios.\n✅ En corto: degradar con elegancia y saber dónde se rompió.",
+      "clave_examen": "Si el enunciado dice \"seguir respondiendo durante una falla\" → modelo de reserva o respuesta alternativa.",
+      "fuente": "https://docs.aws.amazon.com/xray/latest/devguide/aws-xray.html"
+    },
+    {
+      "id": "ia-ml-t9",
+      "titulo": "Limpiar la entrada antes del especialista",
+      "analogia": "🏠 Imagínalo: un asistente ordena el encargo: corrige el formato, marca nombres y fechas, y quita ruido.",
+      "concepto": "⚙️ Paso a paso:\n1. Si las fechas, unidades o mayúsculas vienen mezcladas → una función Lambda las normaliza.\n2. Si necesitas sacar personas, lugares o fechas del texto → Amazon Comprehend extrae entidades.\n3. Si el texto está desordenado → pides a un modelo en Bedrock que lo reescriba antes del paso principal.\n4. Si la entrada no pasa las reglas → la rechazas y explicas qué falta.\n✅ En corto: entrada limpia, respuestas más consistentes.",
+      "clave_examen": "Si el enunciado dice \"datos inconsistentes producen respuestas variables\" → normalizar antes de invocar.",
+      "fuente": "https://docs.aws.amazon.com/comprehend/latest/dg/how-entities.html"
+    },
+    {
+      "id": "ia-ml-t10",
+      "titulo": "Diagnosticar la integración",
+      "analogia": "🏠 Imagínalo: la agencia lleva un libro con cada encargo y unos medidores de fila, rechazos y páginas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si necesitas ver lo que se envió y se respondió → activas el registro de invocaciones (viene apagado).\n2. Si quieres tendencias → miras InvocationClientErrors, InvocationThrottles e InvocationLatency.\n3. Si necesitas saber quién llamó → CloudTrail guarda Converse e InvokeModel como eventos de gestión.\n4. Si el error es de formato → comparas la petición registrada con el esquema que pide el modelo.\n✅ En corto: el libro dice qué pasó, los medidores cuánto y CloudTrail quién.",
+      "clave_examen": "Si el enunciado dice \"ver los prompts que fallaron\" → registro de invocaciones de modelos.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "ia-ml-p1",
+      "despues_de": "ia-ml-t2",
+      "pregunta_libre": "Una oficina manda miles de resúmenes a la agencia cada tarde y a veces se rechazan. Nadie mira la pantalla. ¿Cómo lo diseñas?",
+      "respuesta": "Buzón en vez de mostrador: los pedidos van a una cola de SQS, Lambda los procesa a un ritmo limitado y los fallidos van a una DLQ. Si todo puede esperar, también sirve la inferencia por lotes.",
+      "nucleo": "Cola SQS con DLQ, o lotes"
+    },
+    {
+      "id": "ia-ml-p2",
+      "despues_de": "ia-ml-t5",
+      "pregunta_libre": "El intérprete te pide una herramienta y tu aplicación muestra un texto vacío. ¿Qué olvidaste revisar?",
+      "respuesta": "No miraste por qué dejó de hablar: stopReason era tool_use. Tu código debe ejecutar la herramienta y devolver el resultado en otro turno.",
+      "nucleo": "Revisar stopReason tool_use"
+    },
+    {
+      "id": "ia-ml-p3",
+      "despues_de": "ia-ml-t7",
+      "pregunta_libre": "Tienes 429 frecuentes aunque las respuestas son cortas y maxTokens está al máximo. ¿Qué cambias primero?",
+      "respuesta": "La cuota descuenta las hojas que reservas al entrar. Baja maxTokens cerca del largo real y reintenta con espera y azar.",
+      "nucleo": "Bajar maxTokens y backoff con jitter"
+    },
+    {
+      "id": "ia-ml-p4",
+      "despues_de": "ia-ml-t10",
+      "pregunta_libre": "Un cliente dice que ayer recibió una respuesta absurda. Quieres ver exactamente qué se envió. ¿Qué debías tener activado?",
+      "respuesta": "El libro de la agencia: el registro de invocaciones de Bedrock, con destino en CloudWatch Logs o S3. Viene apagado y no recupera lo anterior.",
+      "nucleo": "Registro de invocaciones activado de antemano"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Error de validación",
+      "b": "ThrottlingException",
+      "a_es": "El formulario mal llenado que la agencia devuelve",
+      "b_es": "La fila llena: te piden esperar",
+      "como_distinguir": "Si es 400 y la petición está mal → corregir; si es 429 por cuota → esperar y reintentar."
+    },
+    {
+      "a": "Streaming",
+      "b": "Cola asíncrona",
+      "a_es": "Hojas que llegan una a una mientras miras",
+      "b_es": "El buzón que se atiende después",
+      "como_distinguir": "Si el usuario espera viendo la pantalla → streaming; si nadie espera y hay picos → cola."
+    },
+    {
+      "a": "Registro de invocaciones",
+      "b": "CloudTrail",
+      "a_es": "El libro con lo preguntado y lo respondido",
+      "b_es": "El libro de actas de quién llamó y cuándo",
+      "como_distinguir": "Si pide el contenido del prompt y la respuesta → registro de invocaciones; si pide quién hizo la llamada → CloudTrail."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "ia-ml-m1",
+      "dominio": "AIP-1",
+      "seleccion": 1,
+      "enunciado": "A company sends customer complaint forms to a foundation model to draft replies. Forms arrive from several systems, so dates, product codes, and capitalization vary, and the drafts are inconsistent. The team wants consistent input with the least added infrastructure to manage, using rules it can test and change quickly. The request path already passes through an AWS Lambda function. What should the developer do?",
+      "enunciado_es": "Una empresa envía formularios de reclamos a un modelo fundacional para redactar respuestas. Llegan de varios sistemas, así que fechas, códigos de producto y mayúsculas varían y los borradores salen disparejos. El equipo quiere entradas consistentes, con la menor infraestructura nueva que administrar y reglas que pueda probar y cambiar rápido. La petición ya pasa por una función de AWS Lambda. ¿Qué debe hacer el desarrollador?",
+      "opciones": {
+        "A": "Fine-tune the model with examples of every date and code format that each system produces",
+        "B": "Deploy a container cluster that runs a data cleaning service between the systems and the model",
+        "C": "Normalize the fields in the existing Lambda function before it builds the model request",
+        "D": "Raise the temperature so the model adapts its drafts to the different input formats"
+      },
+      "opciones_es": {
+        "A": "Ajustar el modelo con ejemplos de cada formato de fecha y código que produce cada sistema",
+        "B": "Desplegar un clúster de contenedores con un servicio de limpieza entre los sistemas y el modelo",
+        "C": "Normalizar los campos en la función Lambda que ya existe antes de armar la petición al modelo",
+        "D": "Subir la temperatura para que el modelo adapte sus borradores a los distintos formatos de entrada"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "consistent input, least infrastructure, testable rules",
+      "explicacion": "🏠 Imagínalo: el asistente que ya recibe los formularios los ordena antes de pasarlos al intérprete.\n⚙️ Paso a paso:\n1. Si las diferencias son de formato → se arreglan con reglas en código.\n2. Si las reglas van en la función que ya existe → no hay servicio nuevo que cuidar.\n3. Si cambian los formatos → actualizas y pruebas la función.\n4. Resultado → el modelo recibe siempre los mismos campos y redacta de forma pareja.\n✅ Por eso gana: C limpia la entrada en el punto que ya está en el camino.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → entrenarías al modelo con ruido → no cumple porque es caro y no se cambia rápido.",
+        "B": "Si eliges esto → tendrías una limpieza completa → no cumple porque agrega un clúster que administrar.",
+        "D": "Si eliges esto → los borradores variarían aún más → no cumple porque la temperatura no corrige datos."
+      },
+      "regla": "Formatos de entrada disparejos y Lambda en el camino → normalizar ahí antes de invocar.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/inference-api.html"
+    },
+    {
+      "id": "ia-ml-m2",
+      "dominio": "AIP-2",
+      "seleccion": 1,
+      "enunciado": "A publisher asks Amazon Bedrock to write product descriptions for items uploaded by sellers. Uploads arrive in large bursts, and during those bursts many calls fail with throttling errors. Sellers check the descriptions the next morning, so a delay of several hours is acceptable. No upload may be lost, and failed items must be reviewable. Which design meets these requirements?",
+      "enunciado_es": "Una editorial pide a Amazon Bedrock descripciones de los productos que suben los vendedores. Las cargas llegan en ráfagas grandes y entonces muchas llamadas fallan por límite de peticiones. Los vendedores revisan las descripciones a la mañana siguiente, así que varias horas de demora son aceptables. No se puede perder ninguna carga y las fallidas deben poder revisarse. ¿Qué diseño cumple?",
+      "opciones": {
+        "A": "Queue each upload in Amazon SQS, process it with a Lambda function at limited concurrency, and use a dead-letter queue",
+        "B": "Call Amazon Bedrock synchronously inside the upload request and show the throttling error to the seller so that the upload can be tried again",
+        "C": "Start one Lambda function for every upload at once, with immediate retries until each model call succeeds",
+        "D": "Stream each description with ConverseStream so the calls finish sooner and stop being throttled by the quota"
+      },
+      "opciones_es": {
+        "A": "Encolar cada carga en Amazon SQS, procesarla con una función Lambda de concurrencia limitada y usar una cola de descartes",
+        "B": "Llamar a Amazon Bedrock dentro de la petición de carga y mostrar el error de límite al vendedor para que pueda intentar otra vez",
+        "C": "Lanzar una función Lambda por cada carga a la vez, con reintentos inmediatos hasta que cada llamada funcione",
+        "D": "Entregar cada descripción con ConverseStream para que las llamadas terminen antes y la cuota deje de frenarlas"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "bursts, hours acceptable, none lost",
+      "explicacion": "🏠 Imagínalo: los encargos van a un buzón y la agencia los atiende a un ritmo que aguanta.\n⚙️ Paso a paso:\n1. Si cada carga entra a una cola → queda guardada aunque el modelo esté ocupado (SQS).\n2. Si Lambda procesa con concurrencia limitada → las llamadas no superan la cuota de golpe.\n3. Si un elemento falla varias veces → pasa a la cola de descartes y alguien lo revisa.\n4. Resultado → no se pierde nada y todo sale antes de la mañana.\n✅ Por eso gana: A absorbe las ráfagas y conserva los fallos.",
+      "distractores": {
+        "B": "Si eliges esto → el vendedor vería el error → no cumple porque la carga se perdería si no reintenta.",
+        "C": "⚠️ Trampa: Si eliges esto → insistirías hasta lograrlo → no cumple porque los reintentos inmediatos agravan el límite y no guardan fallos.",
+        "D": "Si eliges esto → verías texto antes → no cumple porque el streaming no reduce la cantidad de llamadas ni la cuota."
+      },
+      "regla": "Ráfagas que pueden esperar y sin pérdidas → SQS, concurrencia limitada y DLQ.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html"
+    },
+    {
+      "id": "ia-ml-m3",
+      "dominio": "AIP-2",
+      "seleccion": 2,
+      "enunciado": "A company is building a web assistant whose answers can take more than a minute to generate. Users must see text appear as the model produces it, and the browser must not receive a timeout while waiting. The team wants to keep Amazon API Gateway in front of its Lambda code for authentication and throttling. Which TWO actions should the developer take? (Select TWO.)",
+      "enunciado_es": "Una empresa crea un asistente web cuyas respuestas pueden tardar más de un minuto en generarse. El usuario debe ver el texto mientras el modelo lo produce, sin que el navegador reciba un tiempo agotado. El equipo quiere mantener Amazon API Gateway delante de su código Lambda para autenticar y limitar peticiones. ¿Qué DOS acciones debe tomar el desarrollador? (Elige DOS.)",
+      "opciones": {
+        "A": "Raise the Lambda function timeout and return the full answer in one buffered API response",
+        "B": "Call ConverseStream from the function and grant bedrock:InvokeModelWithResponseStream to its role",
+        "C": "Deliver the chunks through API Gateway with response streaming or a WebSocket connection",
+        "D": "Store the finished answer in Amazon S3 and have the browser poll until the object appears",
+        "E": "Call Converse with a smaller maxTokens so that every answer finishes within a few seconds"
+      },
+      "opciones_es": {
+        "A": "Subir el tiempo límite de la función Lambda y devolver la respuesta completa en una sola respuesta de la API",
+        "B": "Llamar a ConverseStream desde la función y dar a su rol bedrock:InvokeModelWithResponseStream",
+        "C": "Entregar los trozos por API Gateway con respuesta en streaming o una conexión WebSocket",
+        "D": "Guardar la respuesta terminada en Amazon S3 y que el navegador consulte hasta que aparezca el objeto",
+        "E": "Llamar a Converse con un maxTokens menor para que toda respuesta termine en pocos segundos"
+      },
+      "correctas": ["B", "C"],
+      "palabra_decisiva": "text as it is produced, keep API Gateway",
+      "explicacion": "🏠 Imagínalo: el intérprete entrega hoja por hoja y la recepción las pasa al cliente sin esperar el final.\n⚙️ Paso a paso:\n1. Si la función usa ConverseStream → recibe los trozos a medida que salen.\n2. Si el rol permite el streaming → la llamada no se rechaza.\n3. Si API Gateway los pasa con streaming o WebSocket → el navegador los ve enseguida.\n4. Resultado → texto progresivo, sin tiempo agotado y con la misma puerta de entrada.\n✅ Por eso gana: B y C cubren el tramo modelo-función y el tramo función-navegador.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → la función esperaría más → no cumple porque el texto llegaría junto al final.",
+        "D": "Si eliges esto → el navegador preguntaría una y otra vez → no cumple porque solo ve la respuesta ya terminada.",
+        "E": "Si eliges esto → las respuestas serían más cortas → no cumple porque siguen llegando completas al final y truncan el contenido."
+      },
+      "regla": "Ver el texto mientras se genera → API de streaming del modelo y canal de streaming hasta el navegador.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/response-transfer-mode.html"
+    },
+    {
+      "id": "ia-ml-m4",
+      "dominio": "AIP-2",
+      "seleccion": 1,
+      "enunciado": "A travel company's booking assistant depends on one foundation model in Amazon Bedrock. During traffic peaks, some requests receive service unavailable errors. The assistant must keep answering customers, even with a simpler answer, and must not overload the service with repeated attempts. The team already calls the model through an AWS SDK from AWS Lambda functions. What should the developer implement?",
+      "enunciado_es": "El asistente de reservas de una agencia de viajes depende de un modelo fundacional de Amazon Bedrock. En picos de tráfico algunas peticiones reciben errores de servicio no disponible. El asistente debe seguir respondiendo, aunque sea con algo más simple, sin sobrecargar el servicio con intentos repetidos. El equipo ya usa un SDK de AWS en AWS Lambda. ¿Qué debe implementar el desarrollador?",
+      "opciones": {
+        "A": "A loop that retries the same model without pause until a response arrives or the function ends",
+        "B": "A larger Lambda memory setting, so that each invocation finishes before the service rejects it",
+        "C": "A quota increase request for the model, so that the errors stop appearing during peaks",
+        "D": "Bounded retries with backoff and jitter, then a tested fallback model or a safe canned reply"
+      },
+      "opciones_es": {
+        "A": "Un ciclo que reintenta el mismo modelo sin pausa hasta que llegue la respuesta o termine la función",
+        "B": "Más memoria para la función Lambda, de modo que cada ejecución termine antes de que el servicio la rechace",
+        "C": "Pedir un aumento de cuota para el modelo, de modo que los errores dejen de aparecer en los picos",
+        "D": "Reintentos limitados con espera y azar, y luego un modelo de reserva probado o una respuesta segura"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "keep answering without overloading",
+      "explicacion": "🏠 Imagínalo: la agencia saturada pide esperar; vuelves más tarde pocas veces y, si no, llamas al suplente.\n⚙️ Paso a paso:\n1. Si el error es de capacidad → esperas más en cada intento, con azar (backoff y jitter).\n2. Si el número de intentos es limitado → no multiplicas la carga.\n3. Si aun así falla → respondes con el modelo de reserva o un mensaje preparado.\n4. Resultado → el cliente siempre recibe algo y el servicio no se ahoga.\n✅ Por eso gana: D cumple las dos exigencias, continuidad y moderación.",
+      "distractores": {
+        "A": "Si eliges esto → insistirías sin descanso → no cumple porque multiplica la carga y agota la función.",
+        "B": "Si eliges esto → tu código iría más rápido → no cumple porque el error viene de la capacidad del modelo, no de tu función.",
+        "C": "⚠️ Trampa: Si eliges esto → subirías el límite → no cumple porque una cuota no garantiza capacidad y no quita los 503."
+      },
+      "regla": "Errores de capacidad y seguir atendiendo → reintentos limitados con jitter y plan de reserva.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/scaling-throughput-best-practices.html"
+    },
+    {
+      "id": "ia-ml-m5",
+      "dominio": "AIP-5",
+      "seleccion": 2,
+      "enunciado": "After a release, an internal tool that calls Amazon Bedrock through InvokeModel returns errors for about ten percent of requests. The developer suspects that some request bodies are malformed, but the application logs only the status code. The developer must see which request content fails and watch whether the error rate changes after a fix. Which TWO actions should the developer take? (Select TWO.)",
+      "enunciado_es": "Tras un cambio, una herramienta interna que llama a Amazon Bedrock con InvokeModel devuelve errores en un diez por ciento de las peticiones. El desarrollador sospecha que algunos cuerpos vienen mal armados, pero la aplicación solo registra el código de estado. Necesita ver qué contenido falla y vigilar si la tasa de errores cambia tras el arreglo. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Log the request body and error message in the application for failed calls, with sensitive data masked",
+        "B": "Enable AWS CloudTrail data events for Amazon Bedrock so that each request body is stored",
+        "C": "Add automatic retries for all errors so that the failed requests eventually succeed",
+        "D": "Switch from InvokeModel to ConverseStream so that the malformed bodies are accepted",
+        "E": "Create a CloudWatch alarm and graph on the InvocationClientErrors metric for the model"
+      },
+      "opciones_es": {
+        "A": "Registrar en la aplicación el cuerpo y el mensaje de error de las llamadas fallidas, ocultando datos sensibles",
+        "B": "Activar eventos de datos de AWS CloudTrail para Amazon Bedrock y así guardar el cuerpo de cada petición",
+        "C": "Agregar reintentos automáticos para todos los errores, para que las peticiones fallidas terminen funcionando",
+        "D": "Cambiar InvokeModel por ConverseStream para que se acepten los cuerpos mal armados",
+        "E": "Crear una alarma y una gráfica en CloudWatch sobre la métrica InvocationClientErrors del modelo"
+      },
+      "correctas": ["A", "E"],
+      "palabra_decisiva": "see failing content and track error rate",
+      "explicacion": "🏠 Imagínalo: el asistente anota los formularios rechazados y un medidor en la pared cuenta los rechazos.\n⚙️ Paso a paso:\n1. Si registras el cuerpo y el mensaje de las llamadas fallidas → ves qué campo está mal.\n2. Si ocultas los datos sensibles → depuras sin exponer a los clientes.\n3. Si vigilas InvocationClientErrors → cuentas los errores del lado del cliente antes y después.\n4. Resultado → encuentras la causa y confirmas el arreglo.\n✅ Por eso gana: A y E dan el detalle de cada fallo y la tendencia.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → verías quién llamó y cuándo → no cumple porque CloudTrail no guarda el contenido de las peticiones.",
+        "C": "Si eliges esto → repetirías peticiones mal armadas → no cumple porque un error de validación falla siempre.",
+        "D": "Si eliges esto → cambiarías de API → no cumple porque un cuerpo mal armado no se arregla por recibirlo por partes."
+      },
+      "regla": "Depurar peticiones fallidas → registrar el error con su contenido protegido y vigilar InvocationClientErrors.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "seleccion-modelos",
+    "pregunta": "Ya sabes llamar al intérprete. ¿Cómo eliges cuál contratar y cómo lo cambias sin reescribir tu aplicación?"
+  },
+  "reglas": [
+    "Usuario esperando → llamada síncrona; ráfagas sin prisa → cola de SQS con DLQ.",
+    "Texto visible mientras se genera → API de streaming y canal de streaming hasta el navegador.",
+    "Error 400 → corregir; 429 o 503 → esperar con backoff y jitter.",
+    "Revisar stopReason → distingue respuesta completa, cortada, filtrada o pedido de herramienta.",
+    "Falla del modelo → reintentos limitados y después reserva probada o respuesta segura.",
+    "Contenido enviado → registro de invocaciones; quién llamó → CloudTrail; cuánto falla → CloudWatch."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/inference-api.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-method-request-validation.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/response-transfer-mode.html",
+    "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/troubleshooting-api-error-codes.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/scaling-throughput-best-practices.html",
+    "https://docs.aws.amazon.com/xray/latest/devguide/aws-xray.html",
+    "https://docs.aws.amazon.com/comprehend/latest/dg/how-entities.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html"
+  ]
+}

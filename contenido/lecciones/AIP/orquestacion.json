@@ -1,0 +1,370 @@
+{
+  "modulo": "orquestacion",
+  "examen": "AIP",
+  "orden": 10,
+  "titulo": "Step Functions para IA: razonar por pasos, frenar a tiempo y pedir firma",
+  "imagen": "Maestro de obra con el cronograma",
+  "dominios": ["AIP-1", "AIP-2"],
+  "objetivo": "Usar Step Functions para que un modelo trabaje por pasos con topes claros, plan B cuando algo falla, revisión humana y procesos de documentos.",
+  "tareas_guia": [
+    "Task 1.2 Seleccionar y configurar modelos fundacionales (habilidad 1.2.3)",
+    "Task 2.1 Implementar soluciones de IA agéntica e integraciones de herramientas (habilidades 2.1.2, 2.1.3 y 2.1.5)",
+    "Task 2.5 Implementar patrones de integración y herramientas de desarrollo (habilidad 2.5.3)"
+  ],
+  "calentamiento": [
+    {
+      "id": "orquestacion-c1",
+      "pregunta": "El ayudante pregunta, mira el resultado y vuelve a preguntar sin parar. ¿Qué le pone el maestro de obra?",
+      "opciones": {
+        "A": "Un tope de vueltas en el cronograma",
+        "B": "Una silla más cómoda",
+        "C": "Más preguntas"
+      },
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: sin tope, la obra nunca termina.\n✅ Respuesta: eso es una condición de parada."
+    },
+    {
+      "id": "orquestacion-c2",
+      "pregunta": "El proveedor principal de cemento lleva una hora sin responder. ¿Qué hace un buen maestro?",
+      "opciones": {
+        "A": "Llamarlo cada segundo",
+        "B": "Dejar de llamarlo un rato y usar el de reserva",
+        "C": "Parar la obra para siempre"
+      },
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: insistir solo gasta tiempo y dinero.\n✅ Respuesta: en software se llama circuit breaker (cortacircuitos)."
+    },
+    {
+      "id": "orquestacion-c3",
+      "pregunta": "Antes de pintar, el ingeniero debe firmar y tarda tres días. ¿Qué hacen los obreros?",
+      "opciones": {
+        "A": "Esperar de pie cobrando cada minuto",
+        "B": "Irse y volver cuando llegue la firma",
+        "C": "Pintar sin firma"
+      },
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la obra queda en pausa sin gastar cuadrillas.\n✅ Respuesta: Step Functions espera con una ficha (task token)."
+    },
+    {
+      "id": "orquestacion-c4",
+      "pregunta": "Un obrero solo debe tocar la bodega de pintura. ¿Cómo lo aseguras?",
+      "opciones": {
+        "A": "Pidiéndoselo por favor",
+        "B": "Dándole solo la llave de esa bodega",
+        "C": "Dándole todas las llaves"
+      },
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la llave limita de verdad, el pedido no.\n✅ Respuesta: en AWS esas llaves son los permisos de IAM."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "orquestacion-t1",
+      "titulo": "Repaso: el maestro ahora encarga trabajo a modelos",
+      "analogia": "🏠 Imagínalo: el cronograma del maestro tiene un obrero nuevo, muy hablador: el modelo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un paso llama a un modelo → usas la integración directa, sin Lambda en medio (bedrock:invokeModel).\n2. Si la entrada o salida es grande → la integración la lee o escribe en Amazon S3.\n3. Si necesitas un agente completo como un paso → llamas a AgentCore (InvokeHarness, con un máximo de 15 minutos).\n4. Si el flujo espera a una persona → necesitas un flujo Standard, no Express.\n✅ En corto: el modelo es un paso más del cronograma, con reintentos y errores como cualquier otro.",
+      "clave_examen": "Si el enunciado dice \"orchestrate model calls with minimal code\" → Step Functions con integración de Bedrock.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-bedrock.html"
+    },
+    {
+      "id": "orquestacion-t2",
+      "titulo": "ReAct: pensar, actuar, mirar y repetir",
+      "analogia": "🏠 Imagínalo: el ayudante piensa qué hacer, va, mira lo que pasó y decide el siguiente paso.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un estado pide al modelo que razone → responde con el siguiente paso o con la respuesta final (Task).\n2. Si pide una herramienta → un Choice lo manda a la función correspondiente (Lambda).\n3. Si la herramienta responde → su resultado vuelve al modelo para la siguiente vuelta.\n4. Si ya tiene la respuesta → el flujo sale del bucle y termina.\n✅ En corto: ReAct con Step Functions es un bucle visible y auditable.",
+      "clave_examen": "Si el enunciado dice \"ReAct\" con pasos auditables → bucle en Step Functions con Choice.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-amazon-states-language.html"
+    },
+    {
+      "id": "orquestacion-t3",
+      "titulo": "Condiciones de parada: nada de bucles eternos",
+      "analogia": "🏠 Imagínalo: el maestro anota cuántas vueltas lleva y, al llegar al tope, cierra con lo que tiene.",
+      "concepto": "⚙️ Paso a paso:\n1. Si guardas un contador en los datos del flujo → un Choice sale del bucle al llegar al máximo.\n2. Si sales por el tope → devuelves una respuesta parcial y explicas por qué (no un fallo seco).\n3. Si un paso se cuelga → TimeoutSeconds lo corta y lanza States.Timeout; en Lambda también hay tiempo máximo.\n4. Si nadie frena → el historial de Standard se acaba a los 25,000 eventos y la ejecución falla.\n✅ En corto: tope de vueltas y tope de tiempo, siempre los dos.",
+      "clave_examen": "Si el enunciado dice \"agent loops indefinitely\" → contador con Choice y límites de tiempo.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+    },
+    {
+      "id": "orquestacion-t4",
+      "titulo": "Límites de recursos con IAM",
+      "analogia": "🏠 Imagínalo: cada obrero recibe solo las llaves de su tarea, aunque el modelo pida otra cosa.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el rol del flujo solo permite ciertos modelos y funciones → nada más se puede invocar (IAM).\n2. Si la herramienta usa su propio rol con permisos mínimos → un pedido raro del modelo no llega lejos.\n3. Si quieres un techo para los roles que crean los equipos → usas un permissions boundary.\n✅ En corto: el prompt sugiere; los permisos obligan.",
+      "clave_examen": "Si el enunciado dice \"enforce resource boundaries\" → políticas de IAM, no instrucciones en el prompt.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html"
+    },
+    {
+      "id": "orquestacion-t5",
+      "titulo": "Circuit breaker y modelo de reserva",
+      "analogia": "🏠 Imagínalo: si el proveedor falla una y otra vez, el maestro deja de llamarlo y usa el de reserva por un rato.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los errores del modelo principal se repiten → se marca el circuito como abierto, con vencimiento (DynamoDB).\n2. Si el circuito está abierto → el flujo va directo al modelo de reserva o a una respuesta reducida (graceful degradation).\n3. Si vence el plazo → se prueba otra vez el principal y, si responde, se cierra el circuito.\n4. Si el problema es capacidad de una Región → un perfil de inferencia entre Regiones reparte las peticiones.\n✅ En corto: no insistir, degradar con gracia y volver solo.",
+      "clave_examen": "Si el enunciado dice \"continue operating during model disruptions\" → circuit breaker más fallback o inferencia entre Regiones.",
+      "fuente": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html"
+    },
+    {
+      "id": "orquestacion-t6",
+      "titulo": "Reintentos ante límites del modelo",
+      "analogia": "🏠 Imagínalo: si el proveedor dice «estoy lleno», esperas cada vez más antes de volver, y no todos a la vez.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el modelo responde que hay demasiadas peticiones (throttling) → Retry con espera creciente (BackoffRate).\n2. Si muchas ejecuciones fallan juntas → agregas azar en la espera (JitterStrategy FULL) y un tope (MaxDelaySeconds).\n3. Si se agotan los intentos → Catch envía al plan B.\n✅ En corto: reintentar sirve para fallos cortos; para caídas largas, cortacircuitos.",
+      "clave_examen": "Si el enunciado dice \"occasional throttling\" → Retry con backoff y jitter.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+    },
+    {
+      "id": "orquestacion-t7",
+      "titulo": "Aprobación humana: callback con task token",
+      "analogia": "🏠 Imagínalo: el maestro entrega una ficha al responsable y deja la obra en pausa hasta que la devuelva.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un paso usa .waitForTaskToken → el flujo se pausa y entrega la ficha a quien revisa.\n2. Si la persona decide → tu sistema llama SendTaskSuccess o SendTaskFailure con la ficha.\n3. Si nadie contesta → un tiempo máximo evita que espere para siempre.\n4. Si la pregunta menciona Amazon A2I → puede salir en el examen; hoy, para clientes nuevos, se usa Step Functions.\n✅ En corto: aprobación humana = flujo Standard con task token.",
+      "clave_examen": "Si el enunciado dice \"human review before publishing\" → Step Functions Standard con task token.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+    },
+    {
+      "id": "orquestacion-t8",
+      "titulo": "Juntar la opinión de las personas",
+      "analogia": "🏠 Imagínalo: hay un buzón donde quien revisa anota qué estuvo mal, y esas notas mejoran la siguiente obra.",
+      "concepto": "⚙️ Paso a paso:\n1. Si las personas deben calificar respuestas → expones un endpoint que recibe su opinión (Amazon API Gateway).\n2. Si la confianza de la respuesta es baja → solo esos casos pasan a revisión, no todos.\n3. Si guardas opinión, pregunta y respuesta juntas → puedes ajustar prompts y medir mejoras.\n✅ En corto: la persona revisa lo dudoso y su respuesta vuelve al sistema.",
+      "clave_examen": "Si el enunciado dice \"collect user feedback\" → API Gateway más almacenamiento de las calificaciones.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/welcome.html"
+    },
+    {
+      "id": "orquestacion-t9",
+      "titulo": "Procesar documentos en serie",
+      "analogia": "🏠 Imagínalo: llega una pila de planos. El maestro reparte uno por cuadrilla y guarda lo grande en la bodega.",
+      "concepto": "⚙️ Paso a paso:\n1. Si hay muchos archivos → un Map procesa uno por uno o en paralelo.\n2. Si la extracción tarda → lanzas un trabajo asíncrono de Bedrock Data Automation y sigues cuando avisa (EventBridge) o consultas su estado.\n3. Si el resultado supera 256 KiB → guardas en Amazon S3 y pasas solo la referencia.\n4. Si hace falta resumir o clasificar → el siguiente paso llama al modelo con ese texto.\n✅ En corto: repartir, esperar sin gastar y pasar referencias.",
+      "clave_examen": "Si el enunciado dice \"orchestrate document processing\" → Step Functions con BDA y modelos.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/bda-using-api.html"
+    },
+    {
+      "id": "orquestacion-t10",
+      "titulo": "¿Cronograma o mayordomo?",
+      "analogia": "🏠 Imagínalo: el maestro sigue un plano fijo; el mayordomo decide por su cuenta. Cada obra pide uno.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los pasos son conocidos, auditables y con aprobaciones → Step Functions.\n2. Si el camino depende de lo que el modelo va descubriendo → un agente (Strands en AgentCore).\n3. Si necesitas ambos → Step Functions controla el proceso y llama a un agente en un paso.\n✅ En corto: control fijo → cronograma; decisiones abiertas → agente.",
+      "clave_examen": "Si el enunciado dice \"deterministic, auditable workflow\" → Step Functions antes que un agente libre.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-bedrockagentcore.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "orquestacion-p1",
+      "despues_de": "orquestacion-t3",
+      "pregunta_libre": "Tu agente da vueltas con preguntas ambiguas y gasta de más. ¿Qué dos frenos le pones?",
+      "respuesta": "El maestro cuenta las vueltas y pone reloj: un contador con Choice que sale al llegar al máximo, y tiempos máximos por paso y para toda la obra.",
+      "nucleo": "Tope de vueltas y de tiempo"
+    },
+    {
+      "id": "orquestacion-p2",
+      "despues_de": "orquestacion-t5",
+      "pregunta_libre": "Explica con tus palabras en qué se diferencia un Retry de un cortacircuitos.",
+      "respuesta": "Retry es volver a llamar al proveedor tras una espera. El cortacircuitos es anotar que está caído y dejar de llamarlo un rato, usando la reserva.",
+      "nucleo": "Insistir frente a dejar de llamar"
+    },
+    {
+      "id": "orquestacion-p3",
+      "despues_de": "orquestacion-t7",
+      "pregunta_libre": "¿Por qué una aprobación de varios días no encaja en un flujo Express?",
+      "respuesta": "La obra Express es corta, de máximo cinco minutos, y no sabe esperar fichas. Para firmar en días necesitas Standard con task token.",
+      "nucleo": "Express no usa task token"
+    },
+    {
+      "id": "orquestacion-p4",
+      "despues_de": "orquestacion-t9",
+      "pregunta_libre": "Un documento produce 2 MB de texto extraído. ¿Cómo lo pasas al siguiente paso?",
+      "respuesta": "No cabe en el cuaderno del maestro. Lo guardas en S3 y el siguiente paso recibe solo la dirección.",
+      "nucleo": "Referencia en S3"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Retry",
+      "b": "Circuit breaker",
+      "a_es": "Volver a llamar al proveedor tras esperar",
+      "b_es": "Dejar de llamarlo un tiempo y usar la reserva",
+      "como_distinguir": "Si el fallo es breve y raro → Retry; si el servicio está caído y los reintentos se acumulan → circuit breaker."
+    },
+    {
+      "a": "Condición de parada",
+      "b": "TimeoutSeconds",
+      "a_es": "Tope de vueltas del bucle",
+      "b_es": "Tope de reloj de un paso o de toda la obra",
+      "como_distinguir": "Si el problema es dar demasiadas vueltas → contador con Choice; si es un paso colgado → tiempo máximo."
+    },
+    {
+      "a": "Step Functions",
+      "b": "Agente en AgentCore",
+      "a_es": "Maestro que sigue un plano escrito",
+      "b_es": "Mayordomo que decide el siguiente paso",
+      "como_distinguir": "Si los pasos deben ser fijos y auditables → Step Functions; si el camino se descubre sobre la marcha → agente."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "orquestacion-m1",
+      "dominio": "AIP-1",
+      "seleccion": 1,
+      "enunciado": "A Step Functions workflow answers insurance questions by calling a primary model in Amazon Bedrock. During an incident the model returns errors for many minutes, and every new execution spends its whole retry budget before failing. The company wants new requests to use a smaller fallback model right away while the problem lasts, and to return to the primary model without manual work. What should the developer do?",
+      "enunciado_es": "Un flujo de Step Functions responde preguntas de seguros llamando a un modelo principal en Amazon Bedrock. Durante un incidente el modelo devuelve errores muchos minutos y cada ejecución nueva gasta todos sus reintentos antes de fallar. Quieren que las peticiones nuevas usen de inmediato un modelo de reserva más pequeño mientras dure el problema y volver al principal sin trabajo manual. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Increase MaxAttempts and BackoffRate so that each execution waits longer",
+        "B": "Buy provisioned throughput for the primary model to guarantee capacity",
+        "C": "Add a Wait state of ten minutes before every call to the primary model",
+        "D": "Track an open circuit with an expiry in DynamoDB and branch to the fallback"
+      },
+      "opciones_es": {
+        "A": "Subir MaxAttempts y BackoffRate para que cada ejecución espere más",
+        "B": "Comprar provisioned throughput para el modelo principal y asegurar capacidad",
+        "C": "Agregar un estado Wait de diez minutos antes de cada llamada al modelo principal",
+        "D": "Registrar en DynamoDB un circuito abierto con vencimiento y desviar al modelo de reserva"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "use the fallback right away and return without manual work",
+      "explicacion": "🏠 Imagínalo: el maestro anota «proveedor caído hasta las 3», manda al de reserva y después vuelve a probar.\n⚙️ Paso a paso:\n1. Si los errores se repiten → el flujo registra el circuito abierto con hora de vencimiento (DynamoDB).\n2. Si una ejecución nueva lo ve abierto → va directo al modelo de reserva (Choice).\n3. Si el plazo vence → se prueba de nuevo el principal y se cierra si responde.\n4. Resultado → respuestas inmediatas durante la caída y regreso automático.\n✅ Por eso gana: D evita insistir y vuelve solo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → soportarías fallos cortos → no cumple porque en una caída larga cada ejecución espera más y no usa la reserva.",
+        "B": "Si eliges esto → reservarías capacidad → no cumple porque pagas aunque no haya incidente y no desvía a otro modelo cuando falla.",
+        "C": "Si eliges esto → darías tiempo al proveedor → no cumple porque toda petición se demora diez minutos, incluso en días normales."
+      },
+      "regla": "Caída larga del modelo con plan B inmediato → circuit breaker con modelo de reserva.",
+      "fuente": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html"
+    },
+    {
+      "id": "orquestacion-m2",
+      "dominio": "AIP-2",
+      "seleccion": 1,
+      "enunciado": "A Standard state machine implements a research loop: a model picks a tool, a Lambda function runs it, and the result returns to the model. For vague requests the loop sometimes continues dozens of times and costs rise sharply. The team wants every run to stop after eight tool rounds and still give the user an explained partial answer instead of an error. What should the team do?",
+      "enunciado_es": "Una state machine Standard implementa un bucle de investigación: el modelo elige una herramienta, Lambda la ejecuta y el resultado vuelve al modelo. Con pedidos vagos el bucle sigue decenas de veces y sube el costo. Quieren que cada corrida pare tras ocho vueltas y aun así entregue al usuario una respuesta parcial explicada en vez de un error. ¿Qué deben hacer?",
+      "opciones": {
+        "A": "Set TimeoutSeconds on the whole state machine to stop executions after one hour",
+        "B": "Keep a round counter in the state and use a Choice to exit to a final answer",
+        "C": "Lower the model's maximum output tokens so that each round costs much less",
+        "D": "Rely on the history size quota of Standard workflows to end very long runs"
+      },
+      "opciones_es": {
+        "A": "Fijar TimeoutSeconds en toda la state machine para detener las ejecuciones a la hora",
+        "B": "Guardar un contador de vueltas en el estado y usar un Choice que salga a una respuesta final",
+        "C": "Bajar el máximo de tokens de salida del modelo para que cada vuelta cueste mucho menos",
+        "D": "Confiar en la cuota de tamaño del historial de Standard para terminar las corridas muy largas"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "stop after eight rounds with an explained partial answer",
+      "explicacion": "🏠 Imagínalo: el maestro marca cada vuelta y a la octava cierra la obra con lo que tiene.\n⚙️ Paso a paso:\n1. Si cada vuelta suma uno a un contador → el flujo sabe cuántas lleva.\n2. Si un Choice compara con ocho → sale del bucle en el momento exacto.\n3. Si la salida va a un paso final de respuesta → el modelo resume lo hallado y explica el corte.\n4. Resultado → tope de costo y respuesta útil, sin error.\n✅ Por eso gana: B es la única que cuenta vueltas y termina con orden.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → las corridas tendrían fin → no cumple porque corta por reloj, no por vueltas, y termina en error.",
+        "C": "Si eliges esto → cada vuelta sería más barata → no cumple porque el bucle puede seguir igual decenas de veces.",
+        "D": "Si eliges esto → algún día se detendrían → no cumple porque ocurre tras miles de eventos y la ejecución falla."
+      },
+      "regla": "Tope exacto de vueltas con salida ordenada → contador más Choice.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-amazon-states-language.html"
+    },
+    {
+      "id": "orquestacion-m3",
+      "dominio": "AIP-2",
+      "seleccion": 2,
+      "enunciado": "A Step Functions workflow lets a model choose among several Lambda tools. A security review requires that the workflow can reach only one approved model and the listed tool functions, whatever text the model produces. It also requires that a tool that hangs must not hold an execution for more than 30 seconds, and that the workflow then continue on an error path. Which changes meet these requirements? (Select TWO.)",
+      "enunciado_es": "Un flujo de Step Functions deja que un modelo elija entre varias herramientas Lambda. Seguridad exige que el flujo solo pueda llegar a un modelo aprobado y a las funciones de herramientas listadas, diga lo que diga el modelo. Además, una herramienta colgada no debe retener una ejecución más de 30 segundos y el flujo debe seguir por una ruta de error. ¿Qué cambios cumplen? (Elige DOS.)",
+      "opciones": {
+        "A": "Limit the state machine role to the approved model and tool function ARNs",
+        "B": "Set TimeoutSeconds to 30 on each tool Task and catch States.Timeout",
+        "C": "Tell the model in its prompt to use only approved tools and to answer quickly",
+        "D": "Give each tool function more memory so it ends sooner",
+        "E": "Set TimeoutSeconds to 30 on the whole state machine for each execution"
+      },
+      "opciones_es": {
+        "A": "Limitar el rol de la state machine a los ARN del modelo aprobado y de las funciones",
+        "B": "Fijar TimeoutSeconds en 30 en cada Task de herramienta y capturar States.Timeout",
+        "C": "Indicar al modelo en su prompt que use solo herramientas aprobadas y que responda rápido",
+        "D": "Dar más memoria a cada función para que termine antes",
+        "E": "Fijar TimeoutSeconds en 30 en toda la state machine para cada ejecución"
+      },
+      "correctas": ["A", "B"],
+      "palabra_decisiva": "only approved model and tools and continue on an error path",
+      "explicacion": "🏠 Imagínalo: el obrero solo tiene las llaves permitidas, y cada encargo tiene su propio reloj.\n⚙️ Paso a paso:\n1. Si el rol solo nombra ese modelo y esas funciones → cualquier otra llamada se deniega (IAM).\n2. Si cada Task tiene TimeoutSeconds 30 → la herramienta colgada se corta.\n3. Si un Catch toma States.Timeout → el flujo sigue por la ruta de error.\n4. Resultado → alcance limitado de verdad y sin esperas largas.\n✅ Por eso gana: A y B imponen los límites fuera del modelo.",
+      "distractores": {
+        "C": "⚠️ Trampa: Si eliges esto → el modelo se portaría mejor → no cumple porque una instrucción no impide ninguna llamada ni corta una espera.",
+        "D": "Si eliges esto → las funciones irían más rápido → no cumple porque una herramienta colgada en una espera sigue colgada.",
+        "E": "Si eliges esto → habría un límite de 30 segundos → no cumple porque toda la ejecución falla y no sigue por la ruta de error."
+      },
+      "regla": "Frenar lo que el modelo puede tocar y cuánto espera → IAM mínimo y timeout por Task.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+    },
+    {
+      "id": "orquestacion-m4",
+      "dominio": "AIP-2",
+      "seleccion": 1,
+      "enunciado": "A publisher generates marketing text with a model, and an editor must approve it before release. Reviews can take up to five days, no compute should be billed while waiting, and when the editor rejects a draft their comments must feed a new version. The company has never used Amazon Augmented AI and wants an auditable workflow. Which design should the developer choose?",
+      "enunciado_es": "Una editorial genera textos de marketing con un modelo y un editor debe aprobarlos antes de publicar. La revisión puede tardar hasta cinco días, no se debe pagar cómputo mientras se espera y, si el editor rechaza, sus comentarios deben alimentar una nueva versión. La empresa nunca usó Amazon Augmented AI y quiere un flujo auditable. ¿Qué diseño debe elegir?",
+      "opciones": {
+        "A": "Use an Express workflow that pauses on a task token until the editor replies",
+        "B": "Run a Lambda function that sleeps and checks a table for the editor's verdict",
+        "C": "Use a Standard workflow with a task token and loop back with the comments",
+        "D": "Set up an Amazon A2I human review loop to collect the editor's decisions"
+      },
+      "opciones_es": {
+        "A": "Usar un flujo Express que se pause con un task token hasta que el editor responda",
+        "B": "Ejecutar una función Lambda que duerma y revise una tabla con el veredicto del editor",
+        "C": "Usar un flujo Standard con task token y volver a generar con los comentarios",
+        "D": "Armar un ciclo de revisión humana de Amazon A2I que recoja las decisiones del editor"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "up to five days with no compute billed and comments feed a new version",
+      "explicacion": "🏠 Imagínalo: el maestro da una ficha al editor, deja la obra en pausa y retoma con sus notas.\n⚙️ Paso a paso:\n1. Si el paso de revisión usa .waitForTaskToken → el flujo espera sin cómputo.\n2. Si el editor responde → un endpoint llama SendTaskSuccess con su decisión y comentarios.\n3. Si rechaza → un Choice vuelve al paso de generación con esos comentarios.\n4. Resultado → aprobación auditable, sin pagar por esperar.\n✅ Por eso gana: solo un flujo Standard espera días y vuelve atrás con datos.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el diseño parecería igual → no cumple porque Express dura como máximo cinco minutos y no admite task token.",
+        "B": "Si eliges esto → revisarías el veredicto → no cumple porque Lambda se corta a los 15 minutos y cobra mientras duerme.",
+        "D": "Si eliges esto → tendrías revisores humanos → no cumple porque A2I no acepta clientes nuevos."
+      },
+      "regla": "Revisión humana de días con comentarios → Standard con task token.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+    },
+    {
+      "id": "orquestacion-m5",
+      "dominio": "AIP-2",
+      "seleccion": 2,
+      "enunciado": "A logistics firm processes thousands of PDFs and images daily. Fields must be extracted with a managed service before a model writes a summary, and extraction can take several minutes. No function should sit idle waiting or polling. The extracted text is often larger than the data a Step Functions state can carry. Which design choices meet these requirements? (Select TWO.)",
+      "enunciado_es": "Una empresa de logística procesa miles de PDF e imágenes al día. Un servicio administrado debe extraer los campos antes de que un modelo escriba un resumen, y la extracción puede tardar varios minutos. Ninguna función debe quedar ociosa esperando o consultando. El texto extraído suele ser mayor que los datos que un estado de Step Functions puede llevar. ¿Qué decisiones de diseño cumplen? (Elige DOS.)",
+      "opciones": {
+        "A": "Call every service from one function that waits for all",
+        "B": "Use an Express workflow that pauses with a task token during extraction",
+        "C": "Start Data Automation jobs asynchronously and continue on their events",
+        "D": "Keep outputs in Amazon S3 and pass only their locations between steps",
+        "E": "Put the full extracted text into the state input of every following step"
+      },
+      "opciones_es": {
+        "A": "Llamar a todo desde una sola función Lambda que espere",
+        "B": "Usar un flujo Express que se pause con un task token durante la extracción",
+        "C": "Lanzar los trabajos de Data Automation de forma asíncrona y seguir con sus eventos",
+        "D": "Guardar las salidas en Amazon S3 y pasar solo sus ubicaciones entre pasos",
+        "E": "Poner el texto extraído completo en la entrada de estado de cada paso siguiente"
+      },
+      "correctas": ["C", "D"],
+      "palabra_decisiva": "nothing idle waiting and text larger than a state can carry",
+      "explicacion": "🏠 Imagínalo: la cuadrilla avisa cuando termina, y los planos grandes se quedan en la bodega.\n⚙️ Paso a paso:\n1. Si lanzas el trabajo asíncrono con avisos a EventBridge → nadie espera encendido (Bedrock Data Automation).\n2. Si el evento de fin inicia el siguiente paso → el resumen arranca solo.\n3. Si las salidas viven en S3 → cada paso recibe solo la ubicación, dentro del límite.\n4. Resultado → se procesa sin esperas pagadas ni errores de tamaño.\n✅ Por eso gana: C y D eliminan la espera y el problema de tamaño, en ese orden.",
+      "distractores": {
+        "A": "Si eliges esto → todo estaría en una función → no cumple porque queda esperando encendida y puede pasar los 15 minutos.",
+        "B": "⚠️ Trampa: Si eliges esto → pausarías sin esperar activo → no cumple porque Express no admite task token y dura máximo cinco minutos.",
+        "E": "Si eliges esto → cada paso tendría el texto → no cumple porque supera el límite de 256 KiB y la ejecución falla."
+      },
+      "regla": "Extracción lenta y salidas grandes → eventos de fin y referencias en S3.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/bda-using-api.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "lambda",
+    "pregunta": "El maestro encarga pasos. ¿Quién hace el recado corto, como publicar una herramienta o revisar lo que entra al modelo?"
+  },
+  "reglas": [
+    "Bucle de agente → contador con Choice y tiempos máximos.",
+    "Caída larga del modelo → circuit breaker y modelo de reserva.",
+    "Límites de lo que se puede tocar → IAM mínimo, no el prompt.",
+    "Aprobación humana de horas o días → Standard con task token.",
+    "Salida grande entre pasos → S3 y pasar la referencia."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/step-functions/latest/dg/connect-bedrock.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-amazon-states-language.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
+    "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/welcome.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/bda-using-api.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/connect-bedrockagentcore.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html"
+  ]
+}
