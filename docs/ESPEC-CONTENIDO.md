@@ -563,3 +563,12 @@ Extra solo si se pide: soportar ordenar y relacionar en la app 250-400k mas.
 4. **Banco:** preguntas ORIGINALES escritas desde la guia (130), con el estandar facil. Si Hector luego pasa simulaciones AIF, se agregan con el flujo de bancos SCS (con deteccion de repetidas).
 5. **Orden:** X2 integrar -> X3 lecciones -> X4 banco -> X5 app -> X6 medicion en frio -> X7 cierre. Primero se aprende el tema (lecciones), luego se practica (banco), y la medicion en frio va al final para medir sin haber visto esas preguntas.
 6. **Amazon Q** no se usa como respuesta correcta (no esta en la guia AIF-C01 rev 1.2).
+
+## Tarjetas: `tecnico` (lo que va si o si, lo opcional y el detalle)
+
+Campo opcional de cada tarjeta. Si existe, la app lo muestra en lugar del parrafo `concepto`, que se conserva. Todo se estudia; la division es sobre el servicio, no sobre que tan importante es.
+
+- `orden`: lo que siempre va o ya viene por defecto, en el orden en que ocurre o se configura. Si no hay un orden real, usar `base` en su lugar (uno de los dos, nunca ambos).
+- `opcional`: lo que tu activas o eliges. Decir si se cobra aparte. Si no hay nada que elegir, no se pone.
+- `detalle`: datos finos (limites, algoritmos, vigencia).
+- Cada punto: "Nombre → explicacion corta", con tildes y palabras faciles. No perder ningun dato de `concepto` y no agregar datos sin comprobarlos en docs.aws.amazon.com.

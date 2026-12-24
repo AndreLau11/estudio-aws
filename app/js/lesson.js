@@ -101,6 +101,12 @@ function cal(S) {
     } });
 }
 
+// Parte tecnica: con `tecnico` va separada en lo que va si o si, lo opcional y los detalles; sin el, el parrafo `concepto`
+const TEC = [['orden', 'ol', '🔒 Va sí o sí, en este orden'], ['base', 'ul', '🔒 Va sí o sí'], ['opcional', 'ul', '➕ Opcional: tú decides'], ['detalle', 'ul', '🔎 Detalle']];
+const punto = s => { const i = s.indexOf(' → '); return '<li>' + (i > 0 ? '<b>' + esc(s.slice(0, i)) + '</b> → ' + esc(s.slice(i + 3)) : esc(s)) + '</li>'; };
+const tecnico = tj => !tj.tecnico ? '<div class="concepto"><b>Ahora lo tecnico</b><br>' + t(tj.concepto) + '</div>'
+  : TEC.filter(x => (tj.tecnico[x[0]] || []).length).map(([k, tag, tit]) => '<div class="concepto tec-' + k + '"><b>' + tit + '</b><' + tag + '>' + tj.tecnico[k].map(punto).join('') + '</' + tag + '></div>').join('');
+
 // ---------- 2. Tarjetas y practica libre ----------
 function tarj(S) {
   const ms = S.ms, seq = S.seq;
@@ -118,8 +124,8 @@ function tarj(S) {
   main().innerHTML = '<div class="card">' + cabecera(S, 'tarj') + '<div class="chips"><span class="chip">Tarjeta ' + iT + '/' + nT + '</span></div>' +
     '<h2>' + esc(tj.titulo) + '</h2>' +
     '<div class="analog"><h4>🏙️ Primero, la ciudad: ' + esc(L.imagen) + '</h4>' + t(tj.analogia) + '</div>' +
-    '<div id="conc"' + (leida ? '' : ' hidden') + '><div class="concepto"><b>Ahora lo tecnico</b><br>' + t(tj.concepto) + '</div>' +
-    (tj.clave_examen ? '<div class="key">Senal de examen: ' + esc(tj.clave_examen) + '</div>' : '') +
+    '<div id="conc"' + (leida ? '' : ' hidden') + '>' + tecnico(tj) +
+    (tj.clave_examen ? '<div class="key">' + (tj.tecnico ? '🎯 Señal de examen: ' : 'Senal de examen: ') + esc(tj.clave_examen) + '</div>' : '') +
     (tj.fuente && /^https?:/.test(tj.fuente) ? '<div class="hint small">Fuente: <a href="' + esc(tj.fuente) + '" target="_blank" rel="noopener">' + esc(tj.fuente) + '</a></div>' : '') + '</div>' +
     '<div class="row"><button class="btn ghost" id="ant"' + (ms.pos === 0 ? ' disabled' : '') + '>← Anterior</button>' +
     '<button class="btn ghost" id="ver"' + (leida ? ' hidden' : '') + '>Ver el concepto tecnico</button>' +

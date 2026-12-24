@@ -309,6 +309,12 @@ function procesarExamen(ex, generado) {
         if (!isStr(t.analogia)) err(ctx, 'sin analogia');
         if (!isStr(t.concepto)) err(ctx, 'sin concepto');
         if (!isStr(t.fuente) || !/^https?:\/\//.test(t.fuente)) warn(ctx, 'sin fuente (URL)');
+        // tecnico (opcional): { orden | base, opcional, detalle }, listas de textos "Nombre → explicacion"
+        if (t.tecnico !== undefined) {
+          const c = t.tecnico || {}, ks = Object.keys(c);
+          if (ks.some(k => !['orden', 'base', 'opcional', 'detalle'].includes(k) || !isArr(c[k]) || !c[k].length || !c[k].every(isStr))) err(ctx, 'tecnico mal formado');
+          if (!c.orden === !c.base) err(ctx, 'tecnico debe llevar orden o base (uno de los dos)');
+        }
       });
     }
     // practica
