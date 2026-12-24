@@ -91,11 +91,9 @@ function htmlListo(r) {
     '<li>Puede salir más baja que la nota de Estadísticas, que solo mira aciertos. Para decidir si agendas, manda la medición en frío.</li>' +
     '<li>AWS califica de 100 a 1000 con otro método: esto solo te orienta.</li></ul></details></div>';
 }
-G.inicio = async el => {
+G.inicio = el => { // solo cuenta: le basta el indice liviano, no espera a la red
   if (!el || !EA.P) return;
   const id = EA.Rutina.examenBase();
-  if (EA.cargarExamen) await EA.cargarExamen(id); // sin await de más: sin carga diferida pinta al momento
-  if (!el.isConnected || !EA.P) return;
   const r = G.listo(id); if (!r) return;
   el.innerHTML = htmlListo(r);
   const t = EA.$('#goatTema', el), c = EA.$('#goat5', el);
@@ -130,10 +128,10 @@ G.elegir = (exId, n) => {
     return sel;
   });
 };
-G.cinco = async () => {
+G.cinco = () => EA.P && EA.conDatos(EA.Rutina.examenBase(), cinco); // con «Cargando…» y Reintentar si hace falta
+function cinco() {
   if (!EA.P) return;
   const id = EA.Rutina.examenBase();
-  if (EA.cargarExamen) await EA.cargarExamen(id); // sin await de más: sin carga diferida pinta al momento
   if (!EA.P || !EA.setExamen(id)) return;
   const items = G.elegir(id), volver = () => EA.ir('inicio');
   if (items.length < G.N) return pocas(items.length, volver);
@@ -144,7 +142,7 @@ G.cinco = async () => {
     EA.$('#goatOtra').onclick = () => G.cinco();
     EA.$('#goatVv').onclick = volver;
   } });
-};
+}
 function pocas(hay, volver) {
   const est = EA.estados(), m = EA.disponibles.find(x => est[x.id] === 'curso' || est[x.id] === 'disp');
   EA.limpiar(); window.scrollTo(0, 0);
