@@ -513,30 +513,8 @@ function modalMod(id) {
 // Mapa de la ciudad por barrios: un barrio por zona del examen; cada modulo en su sitio fijo (orden de EA.D.modulos)
 function tabMapa(body) {
   const est = EA.estados(), nb = EA.niebla(est);
-  if (EA.Mapa && EA.Mapa.tiene(EA.exId)) { // examen con mapa ilustrado (js/mapa.js)
-    body.innerHTML = EA.Mapa.html(est, nb.ids, zonaDe);
-    return EA.Mapa.wire(body, modalMod, () => { EA.ui.mapa = false; window.scrollTo(0, 0); tabRecorrido(body); });
-  }
-  const actual = EA.D.modulos.find(m => est[m.id] === 'curso' || est[m.id] === 'disp');
-  const bld = m => {
-    const e = est[m.id], nom = m.nombre.split(':')[0];
-    if (e === 'bloq' && !nb.ids.includes(m.id)) return '<div class="bld niebla" role="img" aria-label="Edificio oculto por la niebla"><span class="em">☁️</span>&nbsp;<b>&nbsp;</b></div>';
-    const txt = { dom: 'encendido', curso: 'en obras', disp: 'en obras', bloq: 'apagado', prep: 'en preparación' }[e];
-    const cls = e === 'dom' ? 'on' : e === 'curso' || e === 'disp' ? 'curso' : e === 'prep' ? 'prep' : '';
-    const ico = e === 'prep' ? '🚧' : e === 'bloq' ? '🔒' : emo(m.id);
-    return '<button class="bld ' + cls + (actual && actual.id === m.id ? ' actual' : '') + '" data-m="' + m.id + '" aria-label="' + esc(nom) + ', ' + txt + '"><span class="em" aria-hidden="true">' + ico + '</span>' + esc(nom) + '<b>' + (e === 'dom' ? '✅ ' : e === 'curso' || e === 'disp' ? '🔨 ' : '') + txt + '</b></button>';
-  };
-  const barrio = (nombre, ms) => {
-    const nd = ms.filter(m => est[m.id] === 'dom').length;
-    return '<section class="card barrio" aria-label="Barrio ' + esc(nombre) + ', ' + nd + ' de ' + ms.length + '"><div class="row sp" style="margin-top:0"><h3>' + esc(nombre) + '</h3><span class="chip' + (nd === ms.length ? ' ok' : '') + '">' + nd + '/' + ms.length + '</span></div><div class="city">' + ms.map(bld).join('') + '</div></section>';
-  };
-  const bs = (EA.D.examen.dominios || []).map(d => ({ d, ms: EA.D.modulos.filter(m => m.tiene_leccion && zonaDe(m.id) === d.id) })).filter(x => x.ms.length).map(x => barrio(x.d.nombre, x.ms));
-  const prep = EA.D.modulos.filter(m => !m.tiene_leccion);
-  if (prep.length) bs.push(barrio('En preparación', prep));
-  body.innerHTML = '<div class="row sp" style="margin-top:0"><h2 style="margin:0">🏙️ Mapa de la ciudad</h2><button class="btn ghost sm" id="bVolverMapa">← Volver</button></div>' +
-    '<p class="hint">Un barrio por zona del examen. Cada edificio siempre está en el mismo sitio: usa el lugar como pista para recordarlo. Se enciende al dominar su módulo.</p><div class="barrios">' + bs.join('') + '</div>';
-  EA.$('#bVolverMapa', body).onclick = () => { SND.tap(); EA.ui.mapa = false; window.scrollTo(0, 0); tabRecorrido(body); };
-  EA.$$('button[data-m]', body).forEach(b => b.onclick = () => { SND.tap(); modalMod(b.dataset.m); });
+  body.innerHTML = EA.Mapa.html(est, nb.ids, zonaDe);
+  EA.Mapa.wire(body, modalMod, () => { EA.ui.mapa = false; window.scrollTo(0, 0); tabRecorrido(body); });
 }
 // Zona (barrio) de un modulo: la primera de sus dominios. Asi cada modulo cae en un solo barrio.
 const zonaDe = id => (((EA.D.lecciones[id] || {}).dominios) || [])[0];
