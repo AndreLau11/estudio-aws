@@ -21,7 +21,7 @@
         "C": "Un bucket de S3"
       },
       "correctas": ["A"],
-      "explicacion": "Kinesis Data Streams es la cinta continua con carriles (shards): varios consumidores pueden leer los mismos registros y se puede releer dentro de la retención."
+      "explicacion": "🏠 Imagínalo: una cinta con carriles donde varios operarios miran la misma pieza y se puede rebobinar.\n⚙️ Paso a paso:\n1. Si los datos llegan sin parar → entran a los shards, los carriles (Kinesis Data Streams).\n2. Si varios consumidores leen → todos pueden ver los mismos registros.\n3. Si quieres rebobinar → relees dentro de la retención (el tiempo que se guardan).\n✅ Por eso gana: Kinesis Data Streams tiene carriles, varios lectores y permite releer."
     },
     {
       "id": "ana-c2",
@@ -32,7 +32,7 @@
         "C": "TTL"
       },
       "correctas": ["A"],
-      "explicacion": "La partition key determina a qué shard pertenece cada registro."
+      "explicacion": "🏠 Imagínalo: cada pieza lleva una etiqueta que decide en qué carril cae.\n⚙️ Paso a paso:\n1. Si envías un registro → le pones una partition key (la etiqueta).\n2. Kinesis mira la partition key → elige el shard. El sequence number solo marca la posición dentro del shard.\n✅ Por eso gana: la etiqueta que decide el carril es la partition key."
     },
     {
       "id": "ana-c3",
@@ -43,7 +43,7 @@
         "C": "Una cola SQS FIFO"
       },
       "correctas": ["A"],
-      "explicacion": "Firehose entrega los datos a su destino (por ejemplo S3) sin que programes consumidores."
+      "explicacion": "🏠 Imagínalo: una tolva que descarga sola en la bodega, sin operarios.\n⚙️ Paso a paso:\n1. Si usas Amazon Data Firehose → recibe los datos y los junta.\n2. Firehose los entrega a su destino (por ejemplo S3) → tú no programas consumidores.\n✅ Por eso gana: Firehose entrega solo, sin que escribas código."
     },
     {
       "id": "ana-c4",
@@ -54,7 +54,7 @@
         "C": "Un shard"
       },
       "correctas": ["A"],
-      "explicacion": "Athena es la lupa: consulta con SQL los datos en S3 donde están."
+      "explicacion": "🏠 Imagínalo: una lupa que mira las cajas de la bodega sin moverlas.\n⚙️ Paso a paso:\n1. Si los datos ya están en S3 → no hace falta copiarlos a otro lado.\n2. Escribes una consulta SQL → Athena lee los datos donde están.\n✅ Por eso gana: Athena es la lupa que consulta S3 con SQL."
     }
   ],
   "tarjetas": [
@@ -63,6 +63,21 @@
       "titulo": "Anatomía de un registro de Kinesis",
       "analogia": "Cada pieza de la cinta lleva un número de orden, una etiqueta de carril y la carga.",
       "concepto": "Un data stream de Kinesis es un conjunto de shards (los carriles); cada shard tiene una secuencia de registros. Cada registro tiene un sequence number asignado por Kinesis, una partition key y un data blob, una secuencia inmutable de bytes que Kinesis no inspecciona ni modifica. El blob puede pesar hasta 1 MB y se puede subir el máximo por registro a 10 MiB. El número de secuencia identifica la posición del registro dentro de su shard.",
+      "tecnico": {
+        "orden": [
+          "Data stream → el flujo de datos de Kinesis. Es un conjunto de shards (los carriles).",
+          "Shard → cada carril guarda su propia secuencia de registros.",
+          "Partition key → la etiqueta que trae cada registro.",
+          "Data blob → los datos en bytes. No cambian, y Kinesis no los mira ni los modifica.",
+          "Sequence number → lo asigna Kinesis. Dice la posición del registro dentro de su shard."
+        ],
+        "opcional": [
+          "Registro más grande → puedes subir el máximo por registro hasta 10 MiB."
+        ],
+        "detalle": [
+          "El data blob puede pesar hasta 1 MB si no subes ese máximo."
+        ]
+      },
       "clave_examen": "El orden solo se conserva dentro de un shard: registros que deben ir en orden deben compartir la partition key.",
       "fuente": "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html"
     },
@@ -71,6 +86,20 @@
       "titulo": "Partition key y capacidad por shard",
       "analogia": "La etiqueta reparte las piezas en carriles; cada carril aguanta una cantidad fija por segundo.",
       "concepto": "Kinesis usa la partition key de cada registro para decidir a qué shard pertenece. Cada shard admite hasta 1 MB/s o 1,000 registros/s de escritura y hasta 2 MB/s de lectura vía GetRecords. La capacidad total del stream es la suma de la de sus shards. PutRecords acepta hasta 500 registros por solicitud (hasta 10 MiB en total). Con suficientes claves de partición distintas, los datos se reparten uniformemente entre los shards.",
+      "tecnico": {
+        "orden": [
+          "El registro llega con su partition key → Kinesis la usa para elegir el shard.",
+          "Escritura por shard → hasta 1 MB/s o 1,000 registros/s.",
+          "Lectura por shard → hasta 2 MB/s con GetRecords (la API para leer).",
+          "Capacidad del stream → es la suma de la capacidad de todos sus shards."
+        ],
+        "opcional": [
+          "PutRecords → envía varios en una solicitud: hasta 500 registros y 10 MiB en total."
+        ],
+        "detalle": [
+          "Si usas muchas claves distintas, los datos se reparten parejo entre los shards."
+        ]
+      },
       "clave_examen": "Una clave con pocos valores distintos o con un valor dominante crea un hot shard aunque haya otros shards vacíos.",
       "fuente": "https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html"
     },
@@ -79,6 +108,20 @@
       "titulo": "ProvisionedThroughputExceededException al escribir",
       "analogia": "Un carril saturado porque casi todas las piezas llevan la misma etiqueta, mientras los otros van vacíos.",
       "concepto": "Si un productor recibe ProvisionedThroughputExceededException, revisa que la partition key reparta las escrituras uniformemente entre todos los shards y que una clave particular no esté chocando con los límites mientras el resto no. Hay que medir el rendimiento pico y considerar el número de shards. Los SDK de AWS clasifican este error como throttling y lo reintentan con backoff exponencial; para reducir el problema de fondo se mejora la clave, se agregan shards o se agrupan registros.",
+      "tecnico": {
+        "base": [
+          "ProvisionedThroughputExceededException → error al escribir: pasaste el límite de un shard.",
+          "Qué revisar primero → que la partition key reparta las escrituras parejo entre todos los shards.",
+          "Clave caliente → una sola clave puede chocar con el límite mientras las demás no.",
+          "Qué medir → el rendimiento en la hora pico y cuántos shards hacen falta.",
+          "Reintento automático → el SDK lo trata como throttling (freno) y reintenta con backoff exponencial (esperas cada vez más largas)."
+        ],
+        "opcional": [
+          "Mejorar la partition key → reparte mejor la carga.",
+          "Agregar shards → suma capacidad.",
+          "Agrupar registros → se hacen menos solicitudes."
+        ]
+      },
       "clave_examen": "Throttling en un solo shard -> mala distribución de la partition key; agregar shards sin cambiar la clave no ayuda al shard caliente.",
       "fuente": "https://docs.aws.amazon.com/streams/latest/dev/troubleshooting-producers.html"
     },
@@ -87,6 +130,22 @@
       "titulo": "Escribir en el stream: SDK, KPL y Kinesis Agent",
       "analogia": "Las piezas llegan a la cinta por varias puertas: el operario con herramientas del SDK, la tolva automática del KPL o el agente que vigila archivos.",
       "concepto": "Puedes construir productores con el AWS SDK, con Kinesis Producer Library (KPL) o con Kinesis Agent, y escribir desde otros servicios de AWS. PutRecord envía un registro y PutRecords hasta 500 en una llamada, lo que reduce las llamadas.\n```python\nkinesis.put_record(StreamName='clicks',\n    Data=json.dumps(evt).encode(), PartitionKey=evt['user_id'])\n```",
+      "tecnico": {
+        "base": [
+          "PutRecord → envía un registro por llamada.",
+          "PutRecords → envía hasta 500 registros en una llamada; así haces menos llamadas.",
+          "Parámetros de put_record → StreamName (el stream), Data (los datos en bytes) y PartitionKey (la clave)."
+        ],
+        "opcional": [
+          "AWS SDK → escribes el productor con las librerías de tu lenguaje.",
+          "Kinesis Producer Library (KPL) → librería hecha para escribir productores.",
+          "Kinesis Agent → programa que envía los datos al stream.",
+          "Otros servicios de AWS → también pueden escribir en el stream."
+        ],
+        "detalle": [
+          "Ejemplo en Python: kinesis.put_record con StreamName clicks. Los datos van con json.dumps y la PartitionKey es el user_id."
+        ]
+      },
       "clave_examen": "Muchos registros pequeños -> PutRecords (lotes) o KPL, en lugar de una llamada por registro.",
       "fuente": "https://docs.aws.amazon.com/streams/latest/dev/building-producers.html"
     },
@@ -95,6 +154,21 @@
       "titulo": "Consumidores: capacidad compartida y enhanced fan-out",
       "analogia": "Con capacidad compartida todos los operarios se reparten la revisión del carril; con enhanced fan-out cada operario tiene su carril de lectura exclusivo.",
       "concepto": "En un consumidor de capacidad compartida, las lecturas de un shard (2 MB/s) se reparten entre todos los consumidores de ese shard. Con enhanced fan-out un consumidor registrado recibe hasta 2 MB/s por shard de capacidad dedicada, sin competir con otros, y Kinesis empuja los registros hacia él por HTTP/2 sin que tenga que sondear. Para consumidores propios se usa la Kinesis Client Library (KCL); la guía indica que KCL 1.x y 2.x están desactualizadas y KCL 1.x llegó a fin de soporte el 30 de enero de 2026, así que se recomienda KCL 3.x.",
+      "tecnico": {
+        "base": [
+          "Capacidad compartida → los 2 MB/s de cada shard se reparten entre todos sus consumidores.",
+          "Consumidor → la aplicación que lee el stream."
+        ],
+        "opcional": [
+          "Enhanced fan-out → cada consumidor registrado recibe hasta 2 MB/s por shard, solo para él.",
+          "Con enhanced fan-out → Kinesis empuja los registros por HTTP/2. El consumidor no tiene que sondear (preguntar).",
+          "Kinesis Client Library (KCL) → librería para programar tus propios consumidores."
+        ],
+        "detalle": [
+          "La guía marca KCL 1.x y 2.x como desactualizadas. Se recomienda KCL 3.x.",
+          "KCL 1.x llegó a fin de soporte el 30 de enero de 2026."
+        ]
+      },
       "clave_examen": "'Several applications read the same stream and get throttled on reads' -> enhanced fan-out (consumidor registrado, capacidad dedicada).",
       "fuente": "https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html"
     },
@@ -103,6 +177,22 @@
       "titulo": "Retención y releer la cinta",
       "analogia": "La cinta guarda las piezas un tiempo para poder rebobinar y volver a revisarlas.",
       "concepto": "El período de retención de un stream es de 24 horas como mínimo y se puede aumentar hasta 8,760 horas (365 días). Al consumir se elige dónde empezar: TRIM_HORIZON (lo más antiguo disponible), LATEST (lo nuevo) o AT_TIMESTAMP (desde una fecha); así se puede reprocesar datos dentro de la retención. Los datos se leen en el orden en que se escribieron en cada shard.",
+      "tecnico": {
+        "orden": [
+          "El registro entra al stream → se guarda 24 horas como mínimo.",
+          "Al consumir → eliges desde dónde empezar a leer.",
+          "Lectura → cada shard entrega los datos en el orden en que se escribieron."
+        ],
+        "opcional": [
+          "Subir la retención (tiempo que se guardan los datos) → hasta 8,760 horas (365 días).",
+          "TRIM_HORIZON → empieza en lo más antiguo que quede.",
+          "LATEST → empieza en lo nuevo.",
+          "AT_TIMESTAMP → empieza en una fecha y hora."
+        ],
+        "detalle": [
+          "Puedes reprocesar (volver a leer) solo lo que siga dentro de la retención."
+        ]
+      },
       "clave_examen": "'Reprocess the last 3 days' -> retención de al menos 3 días y empezar desde un timestamp o TRIM_HORIZON.",
       "fuente": "https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html"
     },
@@ -111,6 +201,22 @@
       "titulo": "Lambda como consumidor de Kinesis",
       "analogia": "Un despachador manda un taxi por cada lote de piezas de un carril, de a un lote por carril; si una pieza defectuosa hace fallar el viaje, el carril queda atascado.",
       "concepto": "Lambda lee registros en lotes y invoca la función de forma síncrona; cada lote contiene registros de un solo shard, y la función procesa un lote a la vez por shard (así se conserva el orden). Parámetros: BatchSize (por defecto 100, máximo 10,000), ParallelizationFactor (por defecto 1, máximo 10), MaximumRetryAttempts y MaximumRecordAgeInSeconds (ambos por defecto -1, es decir, infinito), BisectBatchOnFunctionError (por defecto false) y un destino para registros descartados (SQS o SNS). Con los valores por defecto, un registro que siempre falla se reintenta hasta que expire en el stream y bloquea el avance de ese shard.",
+      "tecnico": {
+        "orden": [
+          "Lambda lee registros en lotes → cada lote trae registros de un solo shard.",
+          "Lambda invoca tu función → de forma síncrona (espera la respuesta).",
+          "Un lote a la vez por shard → así se conserva el orden.",
+          "Si siempre falla → con valores por defecto reintenta hasta que el registro expire, y ese shard se atasca."
+        ],
+        "opcional": [
+          "BatchSize → registros por lote. Por defecto 100, máximo 10,000.",
+          "ParallelizationFactor → lotes en paralelo por shard. Por defecto 1, máximo 10.",
+          "MaximumRetryAttempts → tope de reintentos. Por defecto -1 (infinito).",
+          "MaximumRecordAgeInSeconds → edad máxima del registro. Por defecto -1 (infinito).",
+          "BisectBatchOnFunctionError → parte en dos el lote que falla. Por defecto false (apagado).",
+          "Destino de descartados → SQS o SNS recibe el aviso de los registros que se descartan."
+        ]
+      },
       "clave_examen": "'One bad record blocks the shard' -> limitar MaximumRetryAttempts y la edad, activar BisectBatchOnFunctionError y configurar un destino para los registros fallidos.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-parameters.html"
     },
@@ -119,6 +225,21 @@
       "titulo": "Amazon Data Firehose: la cinta que descarga sola",
       "analogia": "La tolva al final de la cinta junta piezas y las descarga en la bodega sin operarios.",
       "concepto": "Amazon Data Firehose entrega los datos que recibe a un destino. Para Amazon S3, concatena varios registros según la configuración de buffering de la entrega y los entrega como un objeto de S3 (sin delimitadores salvo que habilites saltos de línea). Para OpenSearch, acumula registros según el buffering y genera una solicitud bulk para indexarlos. La entrega es at-least-once: un reintento tras un timeout puede introducir duplicados. No requiere código de consumidor.",
+      "tecnico": {
+        "orden": [
+          "Llegan los datos a Amazon Data Firehose → él los recibe.",
+          "Junta registros → según el buffering (cuánto acumula antes de enviar).",
+          "Entrega al destino → tú no escribes código de consumidor."
+        ],
+        "opcional": [
+          "Destino Amazon S3 → une varios registros y los entrega como un objeto.",
+          "Saltos de línea → si los activas, separan los registros dentro del objeto; si no, van sin separador.",
+          "Destino OpenSearch → arma una solicitud bulk (muchos a la vez) para indexarlos."
+        ],
+        "detalle": [
+          "Entrega at-least-once (al menos una vez): un reintento tras un timeout puede crear duplicados."
+        ]
+      },
       "clave_examen": "'Deliver streaming data to S3 or OpenSearch with no consumer code' -> Firehose. Si hace falta releer o varios consumidores propios -> Kinesis Data Streams.",
       "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/basic-deliver.html"
     },
@@ -127,6 +248,17 @@
       "titulo": "Athena: la lupa sobre S3",
       "analogia": "Una lupa para revisar las cajas de la bodega con SQL sin moverlas.",
       "concepto": "Amazon Athena es un servicio de consultas interactivas que analiza datos directamente en Amazon S3 con SQL estándar. Es serverless: no hay infraestructura que administrar y pagas por las consultas que ejecutas. Para mejorar el rendimiento y reducir lo que se lee, la guía de optimización recomienda formatos de almacenamiento columnares y particionar los datos (por ejemplo por fecha).",
+      "tecnico": {
+        "base": [
+          "Amazon Athena → consulta con SQL estándar los datos directamente en Amazon S3.",
+          "Serverless → no administras servidores ni infraestructura.",
+          "Cobro → pagas por las consultas que ejecutas."
+        ],
+        "opcional": [
+          "Formato columnar (guardado por columnas) → mejora la velocidad y reduce lo que se lee.",
+          "Particionar los datos (por ejemplo, por fecha) → la consulta lee menos."
+        ]
+      },
       "clave_examen": "'Query logs stored in S3 with SQL, no servers' -> Athena. Consultas lentas y caras sobre JSON/CSV -> convertir a un formato columnar y particionar.",
       "fuente": "https://docs.aws.amazon.com/athena/latest/ug/what-is.html"
     },
@@ -135,6 +267,20 @@
       "titulo": "OpenSearch Service: el buscador de la planta",
       "analogia": "El buscador que indexa registros y piezas para encontrar cualquiera al instante.",
       "concepto": "Amazon OpenSearch Service es un servicio administrado para desplegar, operar y escalar clústeres de OpenSearch; un dominio es un clúster con los ajustes, tipos y número de instancias y almacenamiento que especificas. OpenSearch es un motor de búsqueda y analítica de código abierto para casos como el análisis de logs. Los datos llegan indexados, por ejemplo mediante Firehose, que genera solicitudes bulk al dominio.",
+      "tecnico": {
+        "orden": [
+          "Creas un dominio → es un clúster de OpenSearch administrado por AWS.",
+          "Eliges ajustes → tipos y número de instancias, y el almacenamiento.",
+          "Los datos llegan indexados (ordenados para buscar) → luego puedes buscarlos y analizarlos."
+        ],
+        "opcional": [
+          "Firehose → puede llevar los datos al dominio con solicitudes bulk (muchos a la vez)."
+        ],
+        "detalle": [
+          "OpenSearch Service sirve para desplegar, operar y escalar esos clústeres.",
+          "OpenSearch es un motor de búsqueda y analítica de código abierto. Sirve, por ejemplo, para analizar logs."
+        ]
+      },
       "clave_examen": "'Full-text search or log analytics with dashboards' -> OpenSearch Service; 'SQL over S3' -> Athena.",
       "fuente": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html"
     }
@@ -144,28 +290,28 @@
       "id": "ana-p1",
       "despues_de": "ana-t2",
       "pregunta_libre": "Tu productor escribe 5 MB por segundo. ¿Cuántos shards necesitas como mínimo y qué ocurre si una sola clave concentra el tráfico?",
-      "respuesta": "Al menos 5 shards (1 MB/s de escritura cada uno). Si una clave concentra el tráfico, su shard se satura y da ProvisionedThroughputExceededException aunque los demás estén libres: hay que mejorar la partition key.",
+      "respuesta": "✅ Respuesta corta: mínimo 5 shards. Si una clave concentra el tráfico, su shard se satura y da error; hay que mejorar la partition key.\n⚙️ Paso a paso:\n1. Cada shard admite 1 MB/s de escritura → 5 MB/s necesitan al menos 5 shards.\n2. Si una sola clave concentra el tráfico → todo cae en un shard caliente (hot shard).\n3. Ese shard se satura → ProvisionedThroughputExceededException, aunque los otros estén libres.\n4. Arreglo → mejorar la partition key para repartir la carga.",
       "nucleo": "5 shards; hot shard por mala partition key"
     },
     {
       "id": "ana-p2",
       "despues_de": "ana-t5",
       "pregunta_libre": "Tres aplicaciones leen el mismo stream y se estorban entre sí. ¿Qué consumidor usas?",
-      "respuesta": "Enhanced fan-out: cada consumidor registrado recibe hasta 2 MB/s por shard de capacidad dedicada, sin competir con los demás.",
+      "respuesta": "✅ Respuesta corta: usa enhanced fan-out: cada consumidor registrado recibe su propia capacidad de lectura.\n⚙️ Paso a paso:\n1. Con capacidad compartida → las tres aplicaciones se reparten los 2 MB/s de cada shard.\n2. Registras cada una con enhanced fan-out → cada una recibe hasta 2 MB/s por shard, dedicados.\n3. Ya no compiten → dejan de estorbarse.",
       "nucleo": "Enhanced fan-out"
     },
     {
       "id": "ana-p3",
       "despues_de": "ana-t7",
       "pregunta_libre": "Una función Lambda procesa un stream de Kinesis y un registro malformado la hace fallar siempre. ¿Qué pasa con los valores por defecto y qué configuras?",
-      "respuesta": "Los reintentos y la edad máxima son infinitos por defecto, así que el lote se reintenta hasta que el registro expire y ese shard queda atascado. Se configura MaximumRetryAttempts, MaximumRecordAgeInSeconds, BisectBatchOnFunctionError y un destino para los registros fallidos.",
+      "respuesta": "✅ Respuesta corta: el lote se reintenta sin fin y el shard se atasca. Limita reintentos y edad, parte el lote y define un destino de fallas.\n⚙️ Paso a paso:\n1. Por defecto MaximumRetryAttempts y MaximumRecordAgeInSeconds son -1 (infinito) → reintenta hasta que el registro expire.\n2. Mientras tanto → ese shard no avanza.\n3. Configuras MaximumRetryAttempts y MaximumRecordAgeInSeconds → los reintentos tienen un final.\n4. Activas BisectBatchOnFunctionError → parte el lote y aísla el registro malo.\n5. Pones un destino de fallas (SQS o SNS) → los registros descartados no pasan sin aviso.",
       "nucleo": "Limitar reintentos, bisect y destino de fallas"
     },
     {
       "id": "ana-p4",
       "despues_de": "ana-t6",
       "pregunta_libre": "Quieres reprocesar los datos de los últimos tres días. ¿Qué necesitas?",
-      "respuesta": "Una retención del stream de al menos tres días (por defecto 24 horas) y empezar a leer desde un timestamp (AT_TIMESTAMP) o desde TRIM_HORIZON.",
+      "respuesta": "✅ Respuesta corta: una retención de al menos tres días y empezar a leer con AT_TIMESTAMP o TRIM_HORIZON.\n⚙️ Paso a paso:\n1. La retención por defecto es 24 horas → súbela a 3 días o más antes de que los datos expiren.\n2. Para empezar en una fecha → AT_TIMESTAMP.\n3. Para empezar en lo más antiguo disponible → TRIM_HORIZON.",
       "nucleo": "Retención suficiente y posición de inicio"
     }
   ],
@@ -213,13 +359,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "most shards idle, one customer dominates",
-      "explicacion": "Casi todas las piezas llevan la misma etiqueta y caen en un solo carril. Se cambia la etiqueta para repartirlas.",
+      "explicacion": "🏠 Imagínalo: casi todas las piezas llevan la misma etiqueta y caen en un solo carril.\n⚙️ Paso a paso:\n1. Si la clave es el customer ID y un cliente enorme domina → su único shard se llena.\n2. Si cambias la clave (por ejemplo, ID más un sufijo) → ese cliente se reparte en varios shards (Kinesis).\n3. Resultado → se usan los shards libres y baja el error ProvisionedThroughputExceededException.\n✅ Por eso gana: el problema es una clave que no reparte, y esta opción la cambia.",
       "distractores": {
-        "B": "Con la misma clave, el cliente grande sigue cayendo en un único shard.",
-        "C": "La retención no cambia la capacidad de escritura de un shard.",
-        "D": "El short polling es de SQS y no aplica a este problema."
+        "B": "⚠️ Trampa: Si eliges esto → el cliente grande seguiría cayendo en un solo shard → no cumple porque más shards no parten una misma clave.",
+        "C": "Si eliges esto → guardarías los datos más tiempo → no cumple porque la retención no cambia cuánto puede escribir un shard.",
+        "D": "Si eliges esto → cambiarías cómo se sondea → no cumple porque el short polling es de SQS y no aplica a este problema."
       },
-      "regla": "Throttling de escritura en un shard con otros libres -> partition key con mejor distribución (hot shard).",
+      "regla": "Un shard frenado y los demás libres (hot shard) → partition key que reparta mejor.",
       "fuente": "https://docs.aws.amazon.com/streams/latest/dev/troubleshooting-producers.html"
     },
     {
@@ -242,13 +388,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "three applications, shared 2 MB/s per shard",
-      "explicacion": "Cada operario recibe su propio carril de lectura exclusivo, de modo que ya no se reparten los 2 MB/s.",
+      "explicacion": "🏠 Imagínalo: cada operario recibe su propio carril de lectura y ya no se pelean.\n⚙️ Paso a paso:\n1. Si tres aplicaciones comparten lectura → se reparten los 2 MB/s de cada shard.\n2. Si registras cada una como consumidor enhanced fan-out → cada una recibe 2 MB/s dedicados por shard (Kinesis).\n3. Resultado → desaparecen los errores de throttling (freno) al leer.\n✅ Por eso gana: da capacidad de lectura propia a cada aplicación.",
       "distractores": {
-        "B": "La retención no cambia el rendimiento de lectura.",
-        "C": "Los productores no determinan el límite de lectura de los consumidores.",
-        "D": "Juntar las aplicaciones no aumenta la capacidad de lectura por shard."
+        "B": "Si eliges esto → guardarías los datos menos tiempo → no cumple porque la retención no cambia la velocidad de lectura.",
+        "C": "⚠️ Trampa: Si eliges esto → cambiarías cómo escriben los productores → no cumple porque ellos no determinan el límite de lectura de los consumidores.",
+        "D": "Si eliges esto → juntarías las aplicaciones en un proceso → no cumple porque la capacidad de lectura por shard sigue igual."
       },
-      "regla": "Varios consumidores que se estorban en lecturas -> enhanced fan-out (2 MB/s dedicados por consumidor y shard).",
+      "regla": "Varios consumidores que se estorban al leer → enhanced fan-out (2 MB/s por consumidor y shard).",
       "fuente": "https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html"
     },
     {
@@ -271,13 +417,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "default settings, malformed record, shard stops",
-      "explicacion": "Por defecto el despachador insiste sin fin; limitando los reintentos y separando el lote, la pieza defectuosa se aparta y el carril sigue.",
+      "explicacion": "🏠 Imagínalo: el despachador insiste sin fin con la pieza rota y el carril no avanza.\n⚙️ Paso a paso:\n1. Si limitas MaximumRetryAttempts y MaximumRecordAgeInSeconds → Lambda deja de insistir.\n2. Si activas BisectBatchOnFunctionError → parte el lote y aísla el registro malo.\n3. Si pones un destino de fallas (on-failure) → queda aviso del registro descartado.\n4. Resultado → el shard vuelve a avanzar.\n✅ Por eso gana: corta los reintentos infinitos, que es lo que traen los valores por defecto.",
       "distractores": {
-        "B": "Más timeout no cambia que el registro falle siempre.",
-        "C": "Un lote mayor hace que más registros sanos fallen junto con el malo.",
-        "D": "Procesar a mano no resuelve el problema ni escala."
+        "B": "⚠️ Trampa: Si eliges esto → la función tendría más tiempo → no cumple porque el registro malo seguiría fallando siempre.",
+        "C": "Si eliges esto → meterías hasta 10,000 registros por lote → no cumple porque más registros sanos fallarían junto con el malo.",
+        "D": "Si eliges esto → apagarías el event source mapping (la conexión con el stream) → no cumple porque procesar a mano no resuelve ni escala."
       },
-      "regla": "Registro venenoso en Kinesis + Lambda -> limitar reintentos y edad, bisect del lote y destino de fallas.",
+      "regla": "Registro venenoso en Kinesis con Lambda → limitar reintentos y edad, partir el lote y destino de fallas.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-parameters.html"
     },
     {
@@ -302,13 +448,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "no consumer code + SQL on S3 without servers",
-      "explicacion": "La tolva descarga sola en la bodega (Firehose) y la lupa consulta con SQL lo que ya está guardado (Athena).",
+      "explicacion": "🏠 Imagínalo: la tolva descarga sola en la bodega y la lupa consulta lo guardado.\n⚙️ Paso a paso:\n1. Si usas Amazon Data Firehose → los clics llegan a S3 sin escribir consumidores.\n2. Si usas Amazon Athena → consultas esos archivos con SQL estándar.\n3. Resultado → no administras ningún servidor.\n✅ Por eso ganan: Firehose entrega sin código y Athena consulta S3 sin servidores.",
       "distractores": {
-        "C": "Exige escribir y operar código de consumidor y servidores.",
-        "D": "OpenSearch es un buscador con clústeres, no SQL sobre S3 sin servidores.",
-        "E": "SQS no entrega a S3 por sí sola ni sirve para consultas SQL."
+        "C": "⚠️ Trampa: Si eliges esto → tendrías que programar y operar una aplicación KCL en EC2 → no cumple porque se pedía no escribir consumidores.",
+        "D": "Si eliges esto → tendrías un buscador con clústeres → no cumple porque OpenSearch no es SQL sobre S3 sin servidores.",
+        "E": "Si eliges esto → tendrías una cola de mensajes → no cumple porque SQS no entrega a S3 sola ni sirve para consultas SQL."
       },
-      "regla": "Streaming a S3 sin consumidores propios -> Firehose; SQL serverless sobre S3 -> Athena.",
+      "regla": "Streaming a S3 sin consumidores propios → Firehose; SQL serverless sobre S3 → Athena.",
       "fuente": "https://docs.aws.amazon.com/firehose/latest/dev/basic-deliver.html"
     },
     {
@@ -331,13 +477,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "reduce the amount of data each query reads",
-      "explicacion": "Cajas empacadas por columnas y ordenadas en pasillos por fecha: la lupa solo abre lo que necesita.",
+      "explicacion": "🏠 Imagínalo: cajas empacadas por columnas y en pasillos por fecha: la lupa abre solo lo que necesita.\n⚙️ Paso a paso:\n1. Si pasas los JSON a formato columnar → la consulta lee solo las columnas que pide (Athena).\n2. Si particionas, por ejemplo por fecha → lee solo las particiones de esas fechas.\n3. Resultado → cada consulta lee menos datos y va más rápido.\n✅ Por eso gana: columnar y particiones es lo que la guía de optimización recomienda para leer menos.",
       "distractores": {
-        "B": "Athena consulta datos en S3, no en volúmenes EBS.",
-        "C": "La retención no cambia cuánto lee una consulta.",
-        "D": "Una consulta por fila multiplica el trabajo."
+        "B": "Si eliges esto → moverías los logs a un disco de EC2 (EBS) → no cumple porque Athena consulta datos en S3, no en volúmenes EBS.",
+        "C": "⚠️ Trampa: Si eliges esto → guardarías los objetos más tiempo → no cumple porque la retención no cambia cuánto lee una consulta.",
+        "D": "Si eliges esto → harías una consulta por cada fila → no cumple porque eso multiplica el trabajo."
       },
-      "regla": "Athena lento o caro -> formato columnar y particionamiento para leer menos datos.",
+      "regla": "Athena lento o caro → formato columnar y particiones para leer menos datos.",
       "fuente": "https://docs.aws.amazon.com/athena/latest/ug/performance-tuning.html"
     }
   ],

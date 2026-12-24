@@ -21,7 +21,7 @@
         "C": "Los dos hacen las dos cosas"
       },
       "correctas": ["A"],
-      "explicacion": "CodeBuild es el taller que arma el mueble (con su instructivo buildspec.yml); CodeDeploy es la cuadrilla que lo instala (con su instructivo appspec.yml)."
+      "explicacion": "🏠 Imagínalo: Un taller arma el mueble; una cuadrilla lo lleva a la casa del cliente y lo instala.\n⚙️ Paso a paso:\n1. CodeBuild (el taller) → arma y prueba siguiendo su instructivo buildspec.yml.\n2. CodeDeploy (la cuadrilla) → instala lo armado siguiendo su instructivo appspec.yml.\n✅ Por eso gana: el taller arma (CodeBuild) y la cuadrilla instala (CodeDeploy), cada uno con su instructivo."
     },
     {
       "id": "ci-c2",
@@ -32,7 +32,7 @@
         "C": "No entregarlo nunca"
       },
       "correctas": ["B"],
-      "explicacion": "Canary es probar el mueble nuevo con unos pocos antes que con todos; linear lo reparte por tandas iguales cada cierto tiempo."
+      "explicacion": "🏠 Imagínalo: Antes de cambiar todos los muebles, unos pocos clientes prueban el nuevo.\n⚙️ Paso a paso:\n1. Mandas un porcentaje pequeño al mueble nuevo → si falla, afecta a pocos.\n2. Si va bien → el resto pasa después: eso es Canary.\n✅ Por eso gana: Canary prueba con pocos antes que con todos; linear lo reparte por tandas iguales cada cierto tiempo."
     },
     {
       "id": "ci-c3",
@@ -43,7 +43,7 @@
         "C": "Alias"
       },
       "correctas": ["A"],
-      "explicacion": "CodePipeline es la línea de producción: mueve el mueble por etapas, cada etapa con sus tareas."
+      "explicacion": "🏠 Imagínalo: El mueble pasa solo del diseño al taller y del taller a la instalación.\n⚙️ Paso a paso:\n1. Cambia el código → el pipeline lo recoge en la primera etapa.\n2. Lo pasa por cada etapa y sus tareas → nadie lo carga a mano.\n✅ Por eso gana: CodePipeline es la línea de producción (pipeline); un bucket guarda archivos y un alias apunta a una versión."
     },
     {
       "id": "ci-c4",
@@ -54,7 +54,7 @@
         "C": "Instalar más muebles nuevos"
       },
       "correctas": ["A"],
-      "explicacion": "El rollback vuelve a poner los muebles anteriores si el cambio sale mal; CodeDeploy puede hacerlo solo cuando suena una alarma."
+      "explicacion": "🏠 Imagínalo: Instalas muebles nuevos, suena la alarma y vuelves a poner los de antes.\n⚙️ Paso a paso:\n1. Suena la alarma de fallos → algo del cambio salió mal.\n2. Haces rollback (volver atrás) → regresan los muebles anteriores; CodeDeploy puede hacerlo solo.\n✅ Por eso gana: el rollback vuelve a poner los muebles anteriores y protege a los clientes si el cambio sale mal."
     }
   ],
   "tarjetas": [
@@ -63,6 +63,26 @@
       "titulo": "CodeBuild: estructura y fases del buildspec",
       "analogia": "El buildspec.yml es el instructivo del taller: dice en qué orden se arma el mueble (preparar, compilar, probar, empaquetar) y qué sale por la puerta al final.",
       "concepto": "Si el buildspec va en el código fuente, por defecto debe llamarse buildspec.yml y estar en la raíz del directorio fuente; se puede usar otro nombre o ubicación (por ejemplo buildspec_release.yml) configurándolo en el proyecto o con buildspecOverride en start-build. La versión recomendada es 0.2. El bloque phases es obligatorio y admite install, pre_build, build y post_build, cada una con commands y un bloque finally opcional que se ejecuta aunque falle un comando del bloque commands. En una fase, on-failure puede ser ABORT, CONTINUE o RETRY (solo con imágenes EC2 de CodeBuild).\n```yaml\nversion: 0.2\nphases:\n  install:\n    runtime-versions: {python: 3.12}\n  build:\n    commands:\n      - pytest\n      - zip -r app.zip src/\nartifacts:\n  files: [app.zip]\n```",
+      "tecnico": {
+        "orden": [
+          "buildspec.yml → las instrucciones del build; por defecto va en la raíz del directorio fuente.",
+          "install → primera fase: instala lo que el build necesita.",
+          "pre_build → prepara todo justo antes de compilar.",
+          "build → compila y prueba el código.",
+          "post_build → pasos finales, como empaquetar."
+        ],
+        "opcional": [
+          "Otro nombre o lugar (ej. buildspec_release.yml) → en el proyecto o con buildspecOverride en start-build.",
+          "finally → bloque que se ejecuta aunque falle un comando del bloque commands.",
+          "on-failure → qué hacer si la fase falla: ABORT, CONTINUE o RETRY (solo con imágenes EC2 de CodeBuild)."
+        ],
+        "detalle": [
+          "Versión recomendada del archivo → 0.2.",
+          "El bloque phases (fases) es obligatorio; cada fase lleva commands, la lista de comandos.",
+          "Ejemplo → install usa runtime-versions con python 3.12; build corre pytest y zip -r app.zip src/.",
+          "En el ejemplo, artifacts (lo que sale del build) entrega app.zip."
+        ]
+      },
       "clave_examen": "'CodeBuild cannot find the build instructions' -> buildspec.yml en la raíz (o la ruta configurada). 'Cleanup commands must always run' -> bloque finally.",
       "fuente": "https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html"
     },
@@ -71,6 +91,24 @@
       "titulo": "buildspec: variables, secretos, artefactos y caché",
       "analogia": "Las etiquetas del instructivo traen datos al taller sin escribirlos a la vista: algunas son notas normales, otras se sacan de la caja fuerte (Secrets Manager) o del archivo de parámetros en el momento de armar. Lo que sale por la puerta es el artefacto; el caché es material que se deja en el taller para el próximo mueble.",
       "concepto": "El bloque env del buildspec acepta variables (texto plano), parameter-store (valores de AWS Systems Manager Parameter Store) y secrets-manager (clave, secret-id, json-key, version-stage, version-id), además de exported-variables. Nunca pongas un secreto en variables de texto plano ni en el repositorio. El bloque artifacts define qué archivos entregar (files, base-directory, discard-paths) y cache define las rutas que se guardan o restauran entre builds. La función de CodeBuild necesita un rol de servicio con permiso para leer ese secreto o parámetro.\n```yaml\nenv:\n  secrets-manager:\n    TOKEN: prod/api:token\n  parameter-store:\n    ENDPOINT: /prod/endpoint\n```",
+      "tecnico": {
+        "base": [
+          "env → bloque del buildspec con las variables que usa el build.",
+          "artifacts → qué archivos entregar: files, base-directory y discard-paths.",
+          "cache → rutas que se guardan y se recuperan entre un build y otro.",
+          "Rol de servicio de CodeBuild → necesita permiso para leer el secreto o el parámetro."
+        ],
+        "opcional": [
+          "variables → texto plano, solo para datos que no son secretos.",
+          "parameter-store → valores de AWS Systems Manager Parameter Store (almacén de parámetros).",
+          "secrets-manager → secretos de Secrets Manager: clave, secret-id, json-key, version-stage, version-id.",
+          "exported-variables → variables que el build deja disponibles hacia afuera."
+        ],
+        "detalle": [
+          "Nunca pongas un secreto en variables de texto plano ni en el repositorio.",
+          "Ejemplo → secrets-manager: TOKEN: prod/api:token; parameter-store: ENDPOINT: /prod/endpoint."
+        ]
+      },
       "clave_examen": "'Build needs a database password, do not hard-code it' -> env: secrets-manager (o parameter-store) y el rol de servicio con permiso de lectura.",
       "fuente": "https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html"
     },
@@ -79,6 +117,23 @@
       "titulo": "appspec.yml en EC2 y sus hooks",
       "analogia": "El appspec.yml es el instructivo de instalación de la cuadrilla: dónde poner cada pieza y qué hacer antes, durante y después. Hooks de appspec: pasos de la instalación, como antes de sacar el viejo y después de poner el nuevo.",
       "concepto": "En la plataforma EC2/On-Premises, el AppSpec debe ser un archivo YAML llamado appspec.yml colocado en la raíz del directorio de código de la aplicación; si no, el despliegue falla. Define los archivos a instalar y los hooks que ejecutan scripts. Orden de los eventos: ApplicationStop (se ejecuta antes de descargar la revisión, con el AppSpec de la revisión anterior, y no corre en el primer despliegue a una instancia), DownloadBundle, BeforeInstall, Install, AfterInstall, ApplicationStart y ValidateService (el último, para verificar que el despliegue salió bien). DownloadBundle e Install los hace el agente y no admiten scripts.\n```yaml\nversion: 0.0\nos: linux\nfiles:\n  - source: /\n    destination: /var/www/app\nhooks:\n  ApplicationStop:\n    - location: scripts/stop.sh\n  ValidateService:\n    - location: scripts/check.sh\n```",
+      "tecnico": {
+        "orden": [
+          "appspec.yml → archivo YAML en la raíz del código; en EC2/On-Premises (servidores de AWS o tuyos).",
+          "ApplicationStop → corre antes de descargar, con el AppSpec de la revisión anterior.",
+          "DownloadBundle → el agente descarga la revisión nueva; no admite scripts.",
+          "BeforeInstall, Install, AfterInstall → prepara, el agente copia los archivos y luego ajustas.",
+          "ApplicationStart → arranca la aplicación.",
+          "ValidateService → el último: verifica que el despliegue salió bien."
+        ],
+        "detalle": [
+          "Si no se llama appspec.yml o no está en la raíz → el despliegue falla.",
+          "El AppSpec define qué archivos instalar y los hooks (momentos donde corren tus scripts).",
+          "ApplicationStop no corre en el primer despliegue a una instancia.",
+          "Install lo hace el agente de CodeDeploy y tampoco admite scripts.",
+          "Ejemplo → version: 0.0, os: linux, copia / a /var/www/app; hooks scripts/stop.sh y scripts/check.sh."
+        ]
+      },
       "clave_examen": "'Deployment fails: appspec not found' -> el archivo debe llamarse appspec.yml y estar en la raíz del paquete. 'Verify the app responds after install' -> hook ValidateService.",
       "fuente": "https://docs.aws.amazon.com/codedeploy/latest/userguide/reference-appspec-file.html"
     },
@@ -87,6 +142,18 @@
       "titulo": "Hooks de appspec en Lambda y ECS: funciones de validación",
       "analogia": "En Lambda y ECS la cuadrilla no corre scripts en una casa: manda a un inspector (una función Lambda) a revisar justo antes y justo después de abrir la puerta al tráfico nuevo.",
       "concepto": "En un despliegue de Lambda o ECS, la sección hooks especifica funciones Lambda de validación. Para una versión de función Lambda hay dos eventos: BeforeAllowTraffic (antes de mover tráfico a la versión nueva) y AfterAllowTraffic (después de que todo el tráfico se movió). Para ECS hay cinco: BeforeInstall, AfterInstall, AfterAllowTestTraffic, BeforeAllowTraffic y AfterAllowTraffic. El resultado de varios hooks puede disparar un rollback. La función de validación debe informar a CodeDeploy su resultado con la API PutLifecycleEventHookExecutionStatus (Succeeded o Failed).",
+      "tecnico": {
+        "base": [
+          "hooks → en Lambda y ECS (contenedores) son funciones Lambda que validan, no scripts.",
+          "Lambda: BeforeAllowTraffic → antes de mover tráfico a la versión nueva.",
+          "Lambda: AfterAllowTraffic → después de que todo el tráfico ya se movió.",
+          "ECS: cinco eventos → BeforeInstall, AfterInstall, AfterAllowTestTraffic, BeforeAllowTraffic, AfterAllowTraffic.",
+          "Avisar el resultado → la función llama a la API PutLifecycleEventHookExecutionStatus: Succeeded o Failed."
+        ],
+        "detalle": [
+          "El resultado de varios hooks puede disparar un rollback (volver a la versión anterior)."
+        ]
+      },
       "clave_examen": "'Run a smoke test with a Lambda function before shifting traffic to the new Lambda version' -> hook BeforeAllowTraffic; ApplicationStop/ValidateService son de EC2.",
       "fuente": "https://docs.aws.amazon.com/codedeploy/latest/userguide/reference-appspec-file-structure-hooks.html"
     },
@@ -95,6 +162,20 @@
       "titulo": "Estrategias de CodeDeploy: in-place, blue/green, canary y linear",
       "analogia": "Cambiar todos los muebles a la vez (all-at-once), cuarto por cuarto (in-place por lotes), amueblar una casa gemela y mudarse de golpe (blue/green), o probar el mueble nuevo con unos pocos antes que con todos (canary y linear).",
       "concepto": "En EC2/On-Premises, un despliegue in-place hace una actualización por lotes sobre las instancias existentes (configuraciones como CodeDeployDefault.AllAtOnce, HalfAtATime y OneAtATime); uno blue/green instala la última revisión en instancias de reemplazo y redirige el tráfico a ellas. En Lambda y ECS el tráfico se mueve con Canary (un porcentaje en el primer incremento y el resto después, por ejemplo CodeDeployDefault.LambdaCanary10Percent5Minutes), Linear (incrementos iguales cada cierto tiempo) o AllAtOnce. Al crear una configuración canary propia, el porcentaje del primer incremento va de 1 a 99.",
+      "tecnico": {
+        "base": [
+          "In-place (EC2/On-Premises) → actualiza por lotes las mismas instancias.",
+          "Blue/green (EC2/On-Premises) → instala en instancias de reemplazo y redirige el tráfico a ellas.",
+          "Canary (Lambda y ECS) → un porcentaje en el primer incremento y el resto después.",
+          "Linear (Lambda y ECS) → incrementos iguales cada cierto tiempo.",
+          "AllAtOnce (Lambda y ECS) → todo el tráfico de una sola vez."
+        ],
+        "detalle": [
+          "Configuraciones in-place → CodeDeployDefault.AllAtOnce, HalfAtATime (la mitad) y OneAtATime (una a una).",
+          "Ejemplo canary → CodeDeployDefault.LambdaCanary10Percent5Minutes: 10 % y, 5 minutos después, el resto.",
+          "En una configuración canary propia, el primer porcentaje va de 1 a 99."
+        ]
+      },
       "clave_examen": "'Shift 10% of traffic first, the remaining 90% five minutes later' -> Canary10Percent5Minutes. 'Equal increments every N minutes' -> Linear.",
       "fuente": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html"
     },
@@ -103,6 +184,20 @@
       "titulo": "Rollback de CodeDeploy: automático o manual",
       "analogia": "Si suena la alarma o la instalación falla, la cuadrilla vuelve a poner los muebles anteriores; pero lo hace como un trabajo nuevo, no como si nunca hubiera pasado nada.",
       "concepto": "CodeDeploy revierte un despliegue volviendo a desplegar una revisión anterior como un despliegue nuevo (con un ID nuevo). Se puede configurar el rollback automático en el grupo de despliegue o en el despliegue, para cuando un despliegue falla o cuando se cumple un umbral de monitoreo (por ejemplo, una alarma). Entonces se despliega la última versión buena conocida. Si no hay rollback automático, se hace manual creando un despliegue con una revisión anterior. Con Amazon SNS puedes recibir una notificación cuando ocurre un rollback automático.",
+      "tecnico": {
+        "orden": [
+          "Algo sale mal → un despliegue falla o se cumple un umbral de monitoreo (ej. una alarma).",
+          "CodeDeploy revierte (vuelve atrás) → despliega otra vez la última versión buena conocida.",
+          "Queda como un despliegue nuevo → tiene un ID nuevo."
+        ],
+        "opcional": [
+          "Rollback automático → se configura en el grupo de despliegue o en el despliegue.",
+          "Amazon SNS (servicio de avisos) → te notifica cuando ocurre un rollback automático."
+        ],
+        "detalle": [
+          "Sin rollback automático → se hace a mano: creas un despliegue con una revisión anterior."
+        ]
+      },
       "clave_examen": "'Automatically revert when error alarm fires during a Lambda canary' -> rollback automático por alarma en el grupo de despliegue.",
       "fuente": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployments-rollback-and-redeploy.html"
     },
@@ -111,6 +206,21 @@
       "titulo": "CodePipeline: etapas, acciones y aprobación manual",
       "analogia": "La línea de producción tiene estaciones (etapas) y en cada una se hacen tareas concretas (acciones); el mueble terminado que pasa de una a otra es el artefacto. En una estación puedes poner a un supervisor que firma antes de que el mueble siga.",
       "concepto": "Un pipeline es un flujo que describe cómo los cambios de software pasan por un proceso de liberación; se compone de etapas (stages) y cada etapa de acciones. Una acción de aprobación manual detiene la ejecución hasta que alguien con los permisos IAM necesarios la apruebe o rechace; si se aprueba, continúa. Si se rechaza, o si nadie responde en siete días, equivale a que la acción falló y la ejecución no sigue. Se usa, por ejemplo, para pedir revisión de código o una compuerta antes de producción.",
+      "tecnico": {
+        "orden": [
+          "Pipeline → el flujo por donde pasan los cambios de software hasta publicarse.",
+          "Etapas (stages) → las estaciones del pipeline, una tras otra.",
+          "Acciones → las tareas concretas dentro de cada etapa."
+        ],
+        "opcional": [
+          "Aprobación manual → detiene la ejecución hasta que alguien con permisos IAM apruebe o rechace.",
+          "Para qué sirve → revisar código o poner una compuerta antes de producción."
+        ],
+        "detalle": [
+          "Si se aprueba → la ejecución continúa.",
+          "Si se rechaza o nadie responde en siete días → cuenta como acción fallida y no sigue."
+        ]
+      },
       "clave_examen": "'Pause the pipeline for a human sign-off before the production stage' -> acción de aprobación manual entre etapas.",
       "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/approvals.html"
     },
@@ -119,6 +229,19 @@
       "titulo": "CodeArtifact: paquetes aprobados y login",
       "analogia": "CodeArtifact es el almacén de piezas y herrajes ya aprobados: el taller pide las piezas ahí y no a proveedores sueltos.",
       "concepto": "AWS CodeArtifact es un servicio gestionado de repositorios de artefactos para almacenar y compartir paquetes de software; se usa con gestores y herramientas como npm, Maven, Gradle, pip y NuGet. Para autenticarte se obtiene un token con GetAuthorizationToken (el usuario root no puede llamarlo) y el comando aws codeartifact login configura el gestor de paquetes con el token y el endpoint correcto del repositorio. Con npm 10.x o posterior hace falta AWS CLI 2.9.5 o posterior.\n```bash\naws codeartifact login --tool npm \\\n  --domain my_domain --domain-owner 111122223333 \\\n  --repository my_repo\n```",
+      "tecnico": {
+        "orden": [
+          "CodeArtifact → repositorio administrado por AWS para guardar y compartir paquetes de software.",
+          "Token (gafete temporal) → se obtiene con GetAuthorizationToken.",
+          "aws codeartifact login → configura tu gestor de paquetes con el token y el endpoint (dirección)."
+        ],
+        "detalle": [
+          "Se usa con npm, Maven, Gradle, pip y NuGet.",
+          "El usuario root no puede llamar a GetAuthorizationToken.",
+          "Con npm 10.x o posterior hace falta AWS CLI 2.9.5 o posterior.",
+          "Ejemplo → aws codeartifact login --tool npm --domain my_domain --domain-owner 111122223333 --repository my_repo"
+        ]
+      },
       "clave_examen": "'Build must install npm/pip packages from a private approved repository' -> CodeArtifact + aws codeartifact login (el rol de CodeBuild necesita permisos).",
       "fuente": "https://docs.aws.amazon.com/codeartifact/latest/ug/tokens-authentication.html"
     },
@@ -127,6 +250,21 @@
       "titulo": "AppConfig: configuración por ambiente con despliegue gradual",
       "analogia": "Cambiar la etiqueta de configuración del mueble (no el mueble) también se hace con cuidado: primero se revisa que esté bien escrita, luego se reparte poco a poco y, si suena la alarma, se vuelve a la etiqueta anterior.",
       "concepto": "AWS AppConfig ayuda a evitar que un cambio de configuración cause fallos: los validators comprueban que los datos sean correctos sintáctica y semánticamente antes de desplegar; las estrategias de despliegue distribuyen el cambio gradualmente en un período definido (tipos Linear y Exponential); y se integra con Amazon CloudWatch y otras herramientas para vigilar la salud y revertir automáticamente si un cambio dispara una alarma. La configuración se organiza por aplicación, ambiente y perfil de configuración.",
+      "tecnico": {
+        "orden": [
+          "Organizar → la configuración va por aplicación, ambiente y perfil de configuración.",
+          "Desplegar con una estrategia → el cambio se reparte poco a poco en un período definido."
+        ],
+        "opcional": [
+          "Tipo de estrategia → Linear (pasos iguales) o Exponential (pasos que crecen).",
+          "Validators → antes de desplegar, comprueban que los datos estén bien escritos y tengan sentido.",
+          "Alarmas de Amazon CloudWatch y otras herramientas → si el cambio dispara una alarma, revierte solo."
+        ],
+        "detalle": [
+          "AWS AppConfig sirve para que un cambio de configuración no cause fallos.",
+          "Los validators revisan la sintaxis (forma) y la semántica (sentido) de los datos."
+        ]
+      },
       "clave_examen": "'Roll out a configuration/feature flag change gradually and revert automatically on an alarm without redeploying code' -> AppConfig con estrategia de despliegue y alarma.",
       "fuente": "https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-appconfig.html"
     },
@@ -135,6 +273,20 @@
       "titulo": "Diagnosticar un despliegue fallido con logs",
       "analogia": "Cuando la instalación falla, no se adivina: se abre el libro de bitácora de la cuadrilla y el del taller para ver en qué paso se detuvo.",
       "concepto": "En instancias Amazon Linux, RHEL y Ubuntu Server, el registro de los despliegues del agente de CodeDeploy está en /opt/codedeploy-agent/deployment-root/deployment-logs/codedeploy-agent-deployments.log, y el log del agente en /var/log/aws/codedeploy-agent/codedeploy-agent.log. El primero se revisa para ver qué script o evento del ciclo falló (por ejemplo ApplicationStop o ValidateService). Para un build fallido, los detalles del build en CodeBuild muestran las fases y su transición; un bloque finally se ejecuta aunque falle un comando de la fase.\n```bash\nless /opt/codedeploy-agent/deployment-root/deployment-logs/codedeploy-agent-deployments.log\n```",
+      "tecnico": {
+        "base": [
+          "Log de despliegues del agente → muestra qué script o evento falló (ej. ApplicationStop o ValidateService).",
+          "Log del agente → registra lo que hace el propio agente de CodeDeploy.",
+          "Detalles del build en CodeBuild → muestran las fases de un build fallido y sus cambios de una a otra."
+        ],
+        "detalle": [
+          "Despliegues → /opt/codedeploy-agent/deployment-root/deployment-logs/codedeploy-agent-deployments.log",
+          "Agente → /var/log/aws/codedeploy-agent/codedeploy-agent.log",
+          "Esas rutas son para Amazon Linux, RHEL y Ubuntu Server.",
+          "Para leerlo → less seguido de la ruta del archivo.",
+          "Un bloque finally se ejecuta aunque falle un comando de la fase."
+        ]
+      },
       "clave_examen": "'Deployment failed at a lifecycle event on EC2; where do you look?' -> deployment log del agente de CodeDeploy en la instancia (y el detalle del despliegue en la consola).",
       "fuente": "https://docs.aws.amazon.com/codedeploy/latest/userguide/deployments-view-logs.html"
     }
@@ -144,28 +296,28 @@
       "id": "ci-p1",
       "despues_de": "ci-t2",
       "pregunta_libre": "Tu build necesita un token que está en Secrets Manager. ¿Cómo lo traes al build sin escribirlo en el repositorio?",
-      "respuesta": "En el buildspec, en el bloque env con secrets-manager (clave: secret-id:json-key), y el rol de servicio de CodeBuild con permiso para leer ese secreto. No va en variables de texto plano.",
+      "respuesta": "✅ Respuesta corta: En el buildspec, en env con secrets-manager (clave: secret-id:json-key), y con permiso en el rol de servicio de CodeBuild.\n⚙️ Paso a paso:\n1. Guardas el token en Secrets Manager → queda fuera del repositorio.\n2. En el buildspec, bloque env, parte secrets-manager → escribes clave: secret-id:json-key.\n3. Das al rol de servicio de CodeBuild permiso para leer ese secreto → el build puede abrirlo.\n4. Corre el build → recibe el token sin que aparezca en variables de texto plano.",
       "nucleo": "env: secrets-manager + permiso del rol de servicio"
     },
     {
       "id": "ci-p2",
       "despues_de": "ci-t3",
       "pregunta_libre": "Un despliegue en EC2 falla porque no encuentra las instrucciones. ¿Cómo debe llamarse el archivo, dónde va y cuál es el último hook que verifica el resultado?",
-      "respuesta": "appspec.yml, en la raíz del directorio del código de la aplicación. El último evento, para verificar que el despliegue salió bien, es ValidateService.",
+      "respuesta": "✅ Respuesta corta: Se llama appspec.yml, va en la raíz del directorio del código y el último evento es ValidateService.\n⚙️ Paso a paso:\n1. Nombras el archivo appspec.yml → CodeDeploy reconoce sus instrucciones.\n2. Lo pones en la raíz del directorio del código de la aplicación → si no, el despliegue falla.\n3. Pones tu comprobación en ValidateService → es el último paso y verifica que salió bien.",
       "nucleo": "appspec.yml en la raíz; ValidateService"
     },
     {
       "id": "ci-p3",
       "despues_de": "ci-t5",
       "pregunta_libre": "Quieres mover el 10 % del tráfico de Lambda a la versión nueva y el resto cinco minutos después. ¿Qué configuración de CodeDeploy usas y qué hook corre antes del cambio?",
-      "respuesta": "CodeDeployDefault.LambdaCanary10Percent5Minutes; el hook BeforeAllowTraffic (una función Lambda de validación) corre antes de mover el tráfico.",
+      "respuesta": "✅ Respuesta corta: Usas CodeDeployDefault.LambdaCanary10Percent5Minutes, y antes del cambio corre el hook BeforeAllowTraffic.\n⚙️ Paso a paso:\n1. Eliges CodeDeployDefault.LambdaCanary10Percent5Minutes → 10 % irá a la versión nueva.\n2. Antes de mover tráfico → BeforeAllowTraffic (una función Lambda de validación) revisa la versión.\n3. Pasan 5 minutos con el 10 % → el resto del tráfico pasa a la versión nueva.",
       "nucleo": "LambdaCanary10Percent5Minutes; BeforeAllowTraffic"
     },
     {
       "id": "ci-p4",
       "despues_de": "ci-t10",
       "pregunta_libre": "Un despliegue en una instancia Linux falla en ApplicationStop. ¿Dónde revisas el detalle?",
-      "respuesta": "En el log de despliegues del agente de CodeDeploy en la instancia: /opt/codedeploy-agent/deployment-root/deployment-logs/codedeploy-agent-deployments.log (y el log del agente en /var/log/aws/codedeploy-agent/).",
+      "respuesta": "✅ Respuesta corta: En la instancia, en el log de despliegues del agente de CodeDeploy (y en el log del agente).\n⚙️ Paso a paso:\n1. Entras a la instancia → abres codedeploy-agent-deployments.log.\n2. Lo buscas aquí → /opt/codedeploy-agent/deployment-root/deployment-logs/codedeploy-agent-deployments.log.\n3. Miras el evento ApplicationStop → ves qué script falló.\n4. Si falta detalle → revisas el log del agente en /var/log/aws/codedeploy-agent/.",
       "nucleo": "codedeploy-agent-deployments.log en la instancia"
     }
   ],
@@ -213,13 +365,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "token stored in Secrets Manager, not in plaintext",
-      "explicacion": "Las etiquetas del instructivo se llenan sacando el dato de la caja fuerte en el momento de armar; la fábrica necesita el permiso para abrirla.",
+      "explicacion": "🏠 Imagínalo: El instructivo pide el dato a la caja fuerte justo en el momento de armar el mueble.\n⚙️ Paso a paso:\n1. Pones en el buildspec la referencia en env/secrets-manager → el token no se escribe en el archivo.\n2. Das permiso de lectura al rol de servicio de CodeBuild → puede abrir ese secreto.\n3. Corre el build → toma el token de AWS Secrets Manager en ese momento.\n4. Resultado → el token no aparece en el repositorio ni en texto plano.\n✅ Por eso gana: el token vive en Secrets Manager y env/secrets-manager es la sección que lo lee.",
       "distractores": {
-        "B": "variables es texto plano dentro del buildspec: justo lo que se debe evitar.",
-        "C": "Un archivo en el repositorio, aunque esté cifrado, sigue en el repositorio y exige gestionar la clave.",
-        "D": "parameter-store lee de Parameter Store; el token vive en Secrets Manager."
+        "B": "⚠️ Trampa: Si eliges esto → escribirías el token en env/variables → no cumple porque variables es texto plano dentro del buildspec.",
+        "C": "Si eliges esto → subirías un archivo .env cifrado al repositorio → no cumple porque sigue dentro del repositorio y además debes cuidar la clave.",
+        "D": "Si eliges esto → el build buscaría el dato en Parameter Store → no cumple porque parameter-store lee de Parameter Store y el token vive en Secrets Manager."
       },
-      "regla": "Secreto en un build -> env: secrets-manager (o parameter-store si vive ahí) + permiso en el rol de servicio; nunca en variables de texto plano.",
+      "regla": "Secreto en un build → env: secrets-manager (o parameter-store si vive ahí) + permiso en el rol de servicio; nunca en variables de texto plano.",
       "fuente": "https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html"
     },
     {
@@ -244,13 +396,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "cannot find the application specification",
-      "explicacion": "El instructivo de instalación de la cuadrilla debe llamarse appspec.yml y estar en la raíz del paquete; si no, el despliegue falla.",
+      "explicacion": "🏠 Imagínalo: La cuadrilla solo obedece un instructivo con el nombre correcto y puesto a la entrada del paquete.\n⚙️ Paso a paso:\n1. Renombras el archivo a appspec.yml → CodeDeploy lo reconoce.\n2. Lo mueves a la raíz del directorio del código → CodeDeploy lo encuentra.\n3. Resultado → el despliegue ya no falla por falta de instrucciones.\n✅ Por eso ganan: en EC2 el AppSpec debe llamarse appspec.yml y estar en la raíz: había que corregir las dos cosas.",
       "distractores": {
-        "C": "buildspec.yml es el instructivo del taller (CodeBuild), no el de CodeDeploy.",
-        "D": "CodeDeploy lee el AppSpec dentro de la revisión; no se referencia un archivo aparte.",
-        "E": "Cambiar de plataforma no corrige el nombre ni la ubicación, y la aplicación corre en EC2."
+        "C": "⚠️ Trampa: Si eliges esto → lo llamarías buildspec.yml → no cumple porque ese es el instructivo de CodeBuild, no el de CodeDeploy.",
+        "D": "Si eliges esto → subirías el archivo a otro bucket de S3 → no cumple porque CodeDeploy lee el AppSpec dentro de la revisión, no un archivo aparte.",
+        "E": "Si eliges esto → cambiarías la plataforma a AWS Lambda → no cumple porque no corrige nombre ni lugar, y la aplicación corre en EC2."
       },
-      "regla": "AppSpec en EC2/On-Premises -> archivo YAML llamado appspec.yml en la raíz del directorio de código; si no, el despliegue falla.",
+      "regla": "AppSpec en EC2/On-Premises → archivo YAML appspec.yml en la raíz del directorio de código; si no, el despliegue falla.",
       "fuente": "https://docs.aws.amazon.com/codedeploy/latest/userguide/reference-appspec-file.html"
     },
     {
@@ -273,13 +425,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "before any production traffic is shifted",
-      "explicacion": "El inspector revisa justo antes de abrir la puerta al tráfico nuevo: BeforeAllowTraffic corre antes de mover tráfico a la versión nueva.",
+      "explicacion": "🏠 Imagínalo: El inspector revisa justo antes de abrir la puerta al tráfico nuevo.\n⚙️ Paso a paso:\n1. Pones tu función de pruebas en el hook BeforeAllowTraffic → corre antes de mover tráfico.\n2. La prueba falla → la función responde Failed a CodeDeploy.\n3. CodeDeploy detiene el despliegue → el tráfico de producción no llega a la versión nueva.\n✅ Por eso gana: BeforeAllowTraffic corre antes de mover cualquier tráfico a la versión nueva de Lambda.",
       "distractores": {
-        "B": "AfterAllowTraffic corre cuando ya se movió todo el tráfico: tarde para evitar el impacto.",
-        "C": "ValidateService es un hook de despliegues en EC2/On-Premises, no de Lambda.",
-        "D": "ApplicationStop es un hook de EC2/On-Premises que ocurre antes de descargar la revisión."
+        "B": "⚠️ Trampa: Si eliges esto → la prueba correría cuando todo el tráfico ya se movió → no cumple porque AfterAllowTraffic es tarde para evitar el impacto.",
+        "C": "Si eliges esto → buscarías un evento que Lambda no tiene → no cumple porque ValidateService es de despliegues en EC2/On-Premises.",
+        "D": "Si eliges esto → usarías el paso que detiene una app en un servidor → no cumple porque ApplicationStop es de EC2/On-Premises y ocurre antes de descargar la revisión."
       },
-      "regla": "Validar antes de mover tráfico en Lambda -> hook BeforeAllowTraffic; verificar después de instalar en EC2 -> ValidateService.",
+      "regla": "Validar antes de mover tráfico en Lambda → hook BeforeAllowTraffic; verificar después de instalar en EC2 → ValidateService.",
       "fuente": "https://docs.aws.amazon.com/codedeploy/latest/userguide/reference-appspec-file-structure-hooks.html"
     },
     {
@@ -302,13 +454,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "explicitly approves; if nobody responds, must not continue",
-      "explicacion": "Es el supervisor que firma en una estación de la línea: si se rechaza, o nadie responde en siete días, cuenta como falla y el pipeline no sigue.",
+      "explicacion": "🏠 Imagínalo: En una estación de la línea hay un supervisor que firma antes de que el mueble siga.\n⚙️ Paso a paso:\n1. Agregas una acción de aprobación manual antes de Production → el pipeline se detiene ahí.\n2. El release manager (quien autoriza) revisa Staging y aprueba → sigue a producción.\n3. Rechaza, o nadie responde en siete días → la acción falla y no se despliega.\n✅ Por eso gana: pide una firma humana explícita y, sin respuesta, la versión no avanza.",
       "distractores": {
-        "B": "Dormir un build consume tiempo de cómputo y no es un mecanismo de aprobación con permisos IAM.",
-        "C": "AllAtOnce define cómo se reparte el despliegue, no pide aprobación humana.",
-        "D": "Otra fuente no detiene la ejecución a la espera de una persona."
+        "B": "⚠️ Trampa: Si eliges esto → dormirías un build hasta que editen un archivo → no cumple porque gasta cómputo y no es una aprobación con permisos IAM.",
+        "C": "Si eliges esto → cambiarías cómo se reparte el despliegue → no cumple porque AllAtOnce no pide ninguna aprobación humana.",
+        "D": "Si eliges esto → agregarías otra fuente de código → no cumple porque no detiene el pipeline a esperar a una persona."
       },
-      "regla": "Compuerta humana en un pipeline -> acción de aprobación manual; sin respuesta en siete días equivale a falla.",
+      "regla": "Compuerta humana en un pipeline → acción de aprobación manual; sin respuesta en siete días equivale a falla.",
       "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/approvals.html"
     },
     {
@@ -331,13 +483,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "gradually, validate, automatically revert on alarm, without redeploying",
-      "explicacion": "Cambiar la etiqueta de configuración se hace con cuidado: validar, repartir poco a poco y volver a la anterior si suena la alarma.",
+      "explicacion": "🏠 Imagínalo: La etiqueta de configuración se revisa, se cambia poco a poco y se puede volver a la anterior.\n⚙️ Paso a paso:\n1. Guardas la configuración en AWS AppConfig con un validator → revisa el formato antes de entregarla.\n2. Usas una estrategia de despliegue gradual → el cambio llega poco a poco durante varios minutos.\n3. Conectas una alarma de Amazon CloudWatch → si suena, AppConfig revierte solo.\n4. Resultado → cambias la configuración sin volver a desplegar el código.\n✅ Por eso gana: AppConfig hace las tres cosas pedidas: validar, repartir poco a poco y revertir por alarma.",
       "distractores": {
-        "B": "Parameter Store guarda valores, pero no reparte gradualmente ni revierte por alarma.",
-        "C": "Secrets Manager rota secretos; no gestiona despliegues graduales de configuración.",
-        "D": "CodeArtifact guarda paquetes de software; empaquetar la configuración obliga a redesplegar."
+        "B": "⚠️ Trampa: Si eliges esto → reiniciarías la app después de cada cambio en Parameter Store → no cumple porque no reparte gradualmente ni revierte por alarma.",
+        "C": "Si eliges esto → Secrets Manager cambiaría secretos solo → no cumple porque rotar secretos no es desplegar configuración poco a poco.",
+        "D": "Si eliges esto → publicarías un paquete nuevo por cada configuración → no cumple porque CodeArtifact guarda paquetes y eso obliga a redesplegar."
       },
-      "regla": "Configuración o feature flags con validación, despliegue gradual y rollback por alarma -> AppConfig; Parameter Store/Secrets Manager solo guardan valores.",
+      "regla": "Configuración o feature flags (interruptores) con validación, despliegue gradual y rollback por alarma → AppConfig; Parameter Store/Secrets Manager solo guardan valores.",
       "fuente": "https://docs.aws.amazon.com/appconfig/latest/userguide/what-is-appconfig.html"
     }
   ],

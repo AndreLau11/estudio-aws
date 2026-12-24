@@ -26,7 +26,7 @@
    "correctas": [
     "B"
    ],
-   "explicacion": "🏠 Imagínalo: la política del holding pone el techo, pero no entrega llaves.\n✅ Respuesta: una SCP limita; los permisos los da IAM."
+   "explicacion": "🏠 Imagínalo: la política del holding pone el techo, pero no entrega llaves.\n⚙️ Paso a paso:\n1. Si la matriz adjunta una SCP → marca lo máximo que las cuentas miembro pueden hacer.\n2. Si nadie da un permiso de IAM → la acción sigue denegada.\n✅ Por eso gana: el tope solo limita; los permisos los da IAM, también para los administradores."
   },
   {
    "id": "organizations-c2",
@@ -39,7 +39,7 @@
    "correctas": [
     "A"
    ],
-   "explicacion": "🏠 Imagínalo: el holding reparte la misma plantilla a cada empresa nueva.\n✅ Respuesta: CloudFormation StackSets tiene despliegue automático."
+   "explicacion": "🏠 Imagínalo: el holding reparte la misma plantilla a cada empresa nueva.\n⚙️ Paso a paso:\n1. Si apuntas un StackSet de CloudFormation a la división (OU) → sus cuentas reciben la plantilla.\n2. Si activas el despliegue automático → las cuentas nuevas la reciben solas.\n✅ Por eso gana: la instalación automática evita hacerlo a mano o esperar a que la pidan."
   },
   {
    "id": "organizations-c3",
@@ -52,7 +52,7 @@
    "correctas": [
     "C"
    ],
-   "explicacion": "🏠 Imagínalo: un bien del grupo se comparte sin duplicarlo.\n✅ Respuesta: eso hace AWS RAM."
+   "explicacion": "🏠 Imagínalo: un bien del grupo se comparte sin duplicarlo.\n⚙️ Paso a paso:\n1. Si una cuenta crea un recurso compartido en AWS RAM → las otras pueden usarlo.\n2. Si lo usan → no compran ni crean una copia.\n✅ Por eso gana: compartir deja que todas lo usen como propio, sin gastar de más ni pasarlo por turnos."
   },
   {
    "id": "organizations-c4",
@@ -65,7 +65,7 @@
    "correctas": [
     "B"
    ],
-   "explicacion": "🏠 Imagínalo: se prueba en una división pequeña antes de extender la regla.\n✅ Respuesta: en Organizations se usa una OU de prueba."
+   "explicacion": "🏠 Imagínalo: se prueba en una división pequeña antes de extender la regla.\n⚙️ Paso a paso:\n1. Si creas una OU de prueba con pocas cuentas → la regla solo afecta a esas.\n2. Si algo falla → lo corriges sin paralizar al resto.\n✅ Por eso gana: una división de prueba limita el daño; la raíz o la matriz afectarían demasiado."
   }
  ],
  "tarjetas": [
@@ -74,6 +74,17 @@
    "titulo": "SCP: el techo que no reparte permisos",
    "analogia": "🏠 Imagínalo: la política corporativa pone el límite máximo. Dentro del límite, cada empresa aún debe dar sus propias llaves.",
    "concepto": "⚙️ Paso a paso:\n1. Si una SCP permite algo y la identidad no lo permite → sigue denegado.\n2. Si una SCP niega algo → ni el administrador ni el root de esa cuenta miembro pueden hacerlo.\n3. Si la cuenta es la de administración → las SCP no la afectan.\n4. Si la acción la hace un rol vinculado a un servicio (service-linked role) → la SCP no lo restringe.\n✅ En corto: la SCP recorta a las cuentas miembro y no otorga nada.",
+   "tecnico": {
+    "base": [
+     "SCP (service control policy) → pone el máximo de lo que puede hacer una cuenta miembro; no otorga nada.",
+     "Permisos → los da la identidad; si la SCP permite pero la identidad no, sigue denegado.",
+     "Deny en una SCP → ni el administrador ni el root de esa cuenta miembro pueden hacerlo."
+    ],
+    "detalle": [
+     "La cuenta de administración → las SCP no la afectan.",
+     "Un rol vinculado a un servicio (service-linked role) → la SCP no lo restringe."
+    ]
+   },
    "clave_examen": "Si el enunciado dice «ni el administrador de la cuenta miembro puede» → una SCP con Deny.",
    "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
   },
@@ -82,6 +93,16 @@
    "titulo": "Cómo se hereda una SCP",
    "analogia": "🏠 Imagínalo: para que una puerta abra, cada nivel del holding debe dejarla abierta. Basta un nivel que la tapie.",
    "concepto": "⚙️ Paso a paso:\n1. Si falta un Allow en algún nivel, desde la raíz hasta la cuenta → se niega.\n2. Si hay un Deny en cualquier nivel → se niega, sin importar los Allow.\n3. Si quitas FullAWSAccess sin poner otra lista → esa rama se queda sin poder hacer nada.\n4. Si un error dice «explicit deny in a service control policy» → buscas la SCP en la rama de la cuenta.\n✅ En corto: Allow en todos los niveles y ningún Deny en el camino.",
+   "tecnico": {
+    "orden": [
+     "Allow en cada nivel, desde la raíz, pasando por cada OU (grupo de cuentas), hasta la cuenta → si falta uno, se niega.",
+     "Deny en cualquier nivel → se niega, sin importar los Allow."
+    ],
+    "detalle": [
+     "Quitar FullAWSAccess sin poner otra lista → esa rama se queda sin poder hacer nada.",
+     "Error «explicit deny in a service control policy» → busca la SCP en la rama de la cuenta."
+    ]
+   },
    "clave_examen": "Si el enunciado dice «explicit deny in a service control policy» → revisar las SCP de la raíz, las OU y la cuenta.",
    "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html"
   },
@@ -90,6 +111,18 @@
    "titulo": "Limitar Regiones sin romper lo global",
    "analogia": "🏠 Imagínalo: «solo se puede operar en estas dos ciudades». Pero la oficina de identidades y la de direcciones atienden a todo el país.",
    "concepto": "⚙️ Paso a paso:\n1. Si niegas todo con aws:RequestedRegion fuera de tus Regiones → las cargas nuevas quedan encerradas.\n2. Si el servicio es global (IAM, Route 53, CloudFront) → sus llamadas van por una sola Región.\n3. Si no los exceptúas con NotAction → dejas de poder administrarlos.\n4. Si usas Control Tower → existe un control listo para denegar Regiones.\n✅ En corto: negar por Región y exceptuar los servicios globales.",
+   "tecnico": {
+    "orden": [
+     "Deny con aws:RequestedRegion fuera de tus Regiones → las cargas nuevas quedan encerradas.",
+     "Excepción con NotAction → deja fuera los servicios globales (IAM, Route 53, CloudFront)."
+    ],
+    "opcional": [
+     "AWS Control Tower → trae un control listo para denegar Regiones."
+    ],
+    "detalle": [
+     "Los servicios globales → sus llamadas van por una sola Región; sin la excepción no podrías administrarlos."
+    ]
+   },
    "clave_examen": "Si el enunciado dice «tras limitar Regiones fallan IAM y Route 53» → exceptuar servicios globales con NotAction.",
    "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_examples_aws_deny-requested-region.html"
   },
@@ -98,6 +131,14 @@
    "titulo": "Probar una SCP antes de aplicarla",
    "analogia": "🏠 Imagínalo: antes de cerrar puertas en todo el grupo, pruebas en una división pequeña y miras qué puertas usaban de verdad.",
    "concepto": "⚙️ Paso a paso:\n1. Si creas una OU de prueba con cuentas de ensayo → la SCP solo afecta esa rama.\n2. Si miras la información de último acceso → sabes qué servicios usa cada cuenta u OU.\n3. Si algo falla en la prueba → ajustas la política antes de subirla de nivel.\n4. Si la prueba sale bien → la adjuntas a las OU reales, no directo a la raíz.\n✅ En corto: datos de uso, OU de prueba y luego el resto.",
+   "tecnico": {
+    "orden": [
+     "Información de último acceso → mira qué servicios usa cada cuenta u OU.",
+     "OU de prueba con cuentas de ensayo → la SCP solo afecta esa rama.",
+     "Ajustar → si algo falla, corrige la política antes de subirla de nivel.",
+     "Extender → adjúntala a las OU reales, no directo a la raíz."
+    ]
+   },
    "clave_examen": "Si el enunciado dice «evitar que una SCP nueva interrumpa producción» → probarla en una OU de prueba.",
    "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_last-accessed-view-data-orgs.html"
   },
@@ -106,6 +147,16 @@
    "titulo": "Control Tower: tres tipos de control",
    "analogia": "🏠 Imagínalo: una regla tapia la puerta, otra la vigila y avisa, y otra revisa el plano antes de construir.",
    "concepto": "⚙️ Paso a paso:\n1. Si el control es preventivo → impide la acción (usa SCP, RCP o políticas declarativas).\n2. Si es detectivo → vigila y marca el incumplimiento (usa reglas de AWS Config).\n3. Si es proactivo → revisa antes de crear y rechaza (usa hooks de CloudFormation).\n4. Si lo activas en una OU → se aplica a sus cuentas inscritas.\n✅ En corto: impedir, detectar o revisar antes.",
+   "tecnico": {
+    "base": [
+     "Control preventivo → impide la acción; usa SCP, RCP o políticas declarativas.",
+     "Control detectivo → vigila y marca el incumplimiento; usa reglas de AWS Config.",
+     "Control proactivo → revisa antes de crear y rechaza; usa hooks de CloudFormation."
+    ],
+    "detalle": [
+     "Control activado en una OU → se aplica a sus cuentas inscritas."
+    ]
+   },
    "clave_examen": "Si el enunciado dice «rechazar antes de que CloudFormation cree el recurso» → control proactivo.",
    "fuente": "https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html"
   },
@@ -114,6 +165,14 @@
    "titulo": "Cuentas nuevas y desviaciones en Control Tower",
    "analogia": "🏠 Imagínalo: la ventanilla del holding abre empresas con plantilla. Si alguien la muda de división por fuera, el plano ya no coincide.",
    "concepto": "⚙️ Paso a paso:\n1. Si pides una cuenta por Account Factory → nace con la línea base y los controles.\n2. Si la cuenta ya existía → la inscribes (enroll) en una OU registrada.\n3. Si alguien la mueve de OU fuera de Control Tower → aparece una desviación (drift).\n4. Si aparece drift → vuelves a registrar la OU o actualizas la cuenta en Account Factory.\n✅ En corto: entrar por la ventanilla y corregir el drift.",
+   "tecnico": {
+    "orden": [
+     "Account Factory → las cuentas nuevas nacen con la línea base y los controles.",
+     "Cuenta que ya existía → la inscribes (enroll) en una OU registrada.",
+     "Drift (desviación) → aparece si alguien la mueve de OU fuera de Control Tower.",
+     "Corregir → vuelve a registrar la OU o actualiza la cuenta en Account Factory."
+    ]
+   },
    "clave_examen": "Si el enunciado dice «cuenta movida de OU fuera de Control Tower» → volver a registrar la OU.",
    "fuente": "https://docs.aws.amazon.com/controltower/latest/userguide/governance-drift.html"
   },
@@ -122,6 +181,19 @@
    "titulo": "StackSets: la misma plantilla en muchas cuentas",
    "analogia": "🏠 Imagínalo: la constructora levanta la misma caseta de vigilancia en cada empresa del grupo, incluidas las que nacen después.",
    "concepto": "⚙️ Paso a paso:\n1. Si usas permisos service-managed → activas el acceso de confianza de StackSets en Organizations.\n2. Si activas el despliegue automático → las cuentas nuevas de la OU reciben el stack solas.\n3. Si esperas verlo en la cuenta de administración → StackSets no despliega allí.\n4. Si una instancia queda OUTDATED → lees el motivo en los eventos del stack y reintentas.\n✅ En corto: confianza activada, destino por OU y despliegue automático.",
+   "tecnico": {
+    "orden": [
+     "Acceso de confianza de StackSets en Organizations → se activa para usar permisos service-managed.",
+     "Destino → eliges las OU y la plantilla llega a sus cuentas.",
+     "OUTDATED → si una instancia queda así, lee el motivo en los eventos del stack y reintenta."
+    ],
+    "opcional": [
+     "Despliegue automático → las cuentas nuevas de la OU reciben el stack solas."
+    ],
+    "detalle": [
+     "Con permisos service-managed → StackSets no despliega en la cuenta de administración."
+    ]
+   },
    "clave_examen": "Si el enunciado dice «las cuentas nuevas deben recibir la plantilla sin intervención» → StackSets con despliegue automático.",
    "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html"
   },
@@ -130,6 +202,19 @@
    "titulo": "AWS RAM: compartir sin duplicar",
    "analogia": "🏠 Imagínalo: la empresa de redes compra las calles y las demás las usan como suyas, sin construir otras.",
    "concepto": "⚙️ Paso a paso:\n1. Si quieres compartir una subred o un Transit Gateway → creas un recurso compartido en AWS RAM.\n2. Si activas compartir con Organizations → las cuentas del grupo acceden sin aceptar invitaciones.\n3. Si compartes con una OU → las cuentas que entren a ella también lo reciben.\n4. Si una cuenta sale de la organización → pierde el acceso al recurso compartido.\n✅ En corto: un solo recurso, muchos consumidores del grupo.",
+   "tecnico": {
+    "orden": [
+     "AWS RAM → creas un recurso compartido, por ejemplo una subred o un Transit Gateway.",
+     "Consumidores → usan ese único recurso, sin duplicarlo."
+    ],
+    "opcional": [
+     "Compartir con Organizations activado → las cuentas del grupo acceden sin aceptar invitaciones.",
+     "Compartir con una OU → las cuentas que entren a ella también lo reciben."
+    ],
+    "detalle": [
+     "Cuenta que sale de la organización → pierde el acceso al recurso compartido."
+    ]
+   },
    "clave_examen": "Si el enunciado dice «varias cuentas usan las mismas subredes de una cuenta central» → AWS RAM.",
    "fuente": "https://docs.aws.amazon.com/ram/latest/userguide/getting-started-sharing.html"
   },
@@ -138,6 +223,16 @@
    "titulo": "Administrador delegado y trail de la organización",
    "analogia": "🏠 Imagínalo: la matriz encarga a una empresa de seguridad la vigilancia, y deja un libro de actas que las demás no pueden borrar.",
    "concepto": "⚙️ Paso a paso:\n1. Si registras un administrador delegado → una cuenta miembro opera ese servicio para todo el grupo.\n2. Si creas un trail de organización → se registran la cuenta de administración y todas las miembro.\n3. Si entra una cuenta nueva → el trail se le aplica solo.\n4. Si un administrador de una cuenta miembro intenta borrarlo → no puede; solo lo ve.\n✅ En corto: operar desde una cuenta delegada y registrar desde arriba.",
+   "tecnico": {
+    "base": [
+     "Administrador delegado → una cuenta miembro opera un servicio para todo el grupo.",
+     "Trail de organización → registra la cuenta de administración y todas las miembro.",
+     "Cuentas miembro → ven el trail, pero no pueden borrarlo."
+    ],
+    "detalle": [
+     "Cuenta nueva que entra → el trail se le aplica solo."
+    ]
+   },
    "clave_examen": "Si el enunciado dice «registrar todas las cuentas sin que ellas puedan apagarlo» → trail de organización.",
    "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/services-that-can-integrate-cloudtrail.html"
   },
@@ -146,6 +241,16 @@
    "titulo": "Un solo acceso para todas las cuentas",
    "analogia": "🏠 Imagínalo: un torniquete único para todas las empresas del grupo, con un paquete de permisos por puesto.",
    "concepto": "⚙️ Paso a paso:\n1. Si la empresa usa Organizations → IAM Identity Center asigna accesos a sus cuentas.\n2. Si asignas un permission set a un grupo → en cada cuenta elegida aparece un rol con esas políticas.\n3. Si cambias el permission set → Identity Center actualiza los roles de las cuentas.\n4. Si prefieres no usar la cuenta de administración → delegas Identity Center a otra cuenta.\n✅ En corto: permisos por puesto, repartidos desde un solo lugar.",
+   "tecnico": {
+    "orden": [
+     "IAM Identity Center → asigna accesos a las cuentas de la organización.",
+     "Permission set (paquete de permisos) a un grupo → en cada cuenta elegida aparece un rol con esas políticas.",
+     "Cambio en el permission set → Identity Center actualiza los roles de las cuentas."
+    ],
+    "opcional": [
+     "Delegar Identity Center a otra cuenta → para no usar la de administración."
+    ]
+   },
    "clave_examen": "Si el enunciado dice «dar el mismo acceso en muchas cuentas» → permission sets de IAM Identity Center.",
    "fuente": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html"
   }
@@ -155,28 +260,28 @@
    "id": "organizations-p1",
    "despues_de": "organizations-t2",
    "pregunta_libre": "Un administrador con todos los permisos no puede crear una base de datos y el error menciona una SCP. ¿Qué revisas?",
-   "respuesta": "La puerta está tapiada más arriba. Revisas las SCP de la raíz, de cada OU del camino y de la cuenta: basta un Deny o que falte un Allow.",
+   "respuesta": "✅ Respuesta corta: Las SCP de la raíz, de cada OU del camino y de la cuenta. Basta un Deny o que falte un Allow en algún nivel.\n⚙️ Paso a paso:\n1. El error menciona una SCP → el permiso del administrador no alcanza, porque el techo está más arriba.\n2. Recorres la rama: raíz, cada OU y la cuenta → buscas un Deny sobre crear la base de datos.\n3. Si no hay Deny → buscas el nivel donde falta el Allow.",
    "nucleo": "Revisar SCP de toda la rama"
   },
   {
    "id": "organizations-p2",
    "despues_de": "organizations-t4",
    "pregunta_libre": "Quieres prohibir servicios que nadie debería usar. ¿Cómo lo haces sin romper nada?",
-   "respuesta": "Como probar la regla en una división pequeña. Miras el último acceso de los servicios, aplicas la SCP en una OU de prueba y luego la extiendes.",
+   "respuesta": "✅ Respuesta corta: Miras el último acceso de los servicios, pruebas la SCP en una OU de prueba y luego la extiendes.\n⚙️ Paso a paso:\n1. Revisas la información de último acceso → ves qué servicios se usan de verdad.\n2. Aplicas la SCP en una OU de prueba → solo afecta cuentas de ensayo.\n3. Corriges lo que falle → la política queda ajustada.\n4. La adjuntas a las OU reales, no directo a la raíz → nada se paraliza.",
    "nucleo": "Datos de uso y OU de prueba"
   },
   {
    "id": "organizations-p3",
    "despues_de": "organizations-t7",
    "pregunta_libre": "Creaste el StackSet, pero las cuentas que se abren después no reciben nada. ¿Qué te faltó?",
-   "respuesta": "La constructora no sabe que debe seguir construyendo. Activa el despliegue automático y apunta a la OU, con permisos service-managed.",
+   "respuesta": "✅ Respuesta corta: Activar el despliegue automático y apuntar a la OU, con permisos service-managed.\n⚙️ Paso a paso:\n1. Usas permisos service-managed con acceso de confianza → StackSets puede trabajar en la organización.\n2. Apuntas el StackSet a la OU → cubre sus cuentas actuales.\n3. Activas el despliegue automático → las cuentas nuevas de la OU reciben el stack solas.",
    "nucleo": "Despliegue automático por OU"
   },
   {
    "id": "organizations-p4",
    "despues_de": "organizations-t9",
    "pregunta_libre": "¿Cómo evitas que el administrador de una cuenta borre el registro de actividad que pide el auditor?",
-   "respuesta": "El libro de actas lo lleva la matriz. Un trail de organización registra todas las cuentas y las cuentas miembro solo pueden verlo.",
+   "respuesta": "✅ Respuesta corta: Con un trail de organización: registra todas las cuentas y las cuentas miembro solo pueden verlo.\n⚙️ Paso a paso:\n1. Creas un trail de organización desde la cuenta de administración o la delegada → cubre todas las cuentas.\n2. Un administrador de cuenta miembro intenta borrarlo → no puede.\n3. Entra una cuenta nueva → queda registrada sola.",
    "nucleo": "Trail de organización"
   }
  ],
