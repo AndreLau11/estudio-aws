@@ -32,13 +32,19 @@
         "B"
       ],
       "palabra_decisiva": "without long-term credentials",
-      "explicacion": "En el edificio de oficinas, el rol es un gafete temporal que la administración entrega al visitante y que se renueva solo; un usuario con access key es un gafete permanente que alguien puede copiar. El instance profile le entrega ese gafete temporal a cada carro de la flota.",
+      "explicacion": "🏠 Imagínalo: un edificio de oficinas entrega gafetes temporales que se renuevan solos. Una llave fija copiada en cada escritorio se puede robar.\n⚙️ Paso a paso:\n1. Si creas un rol de IAM (identidad con permisos y sin contraseña fija) con permiso de S3 → existe el gafete para subir reportes (IAM).\n2. Si lo pegas a cada EC2 (servidor virtual) con un instance profile (la funda del gafete) → la instancia recibe credenciales temporales (IAM).\n3. Si las credenciales están por vencer → AWS entrega otras nuevas sin que nadie haga nada (Amazon EC2).\n4. Resultado → las instancias suben al bucket (carpeta de S3) sin llaves guardadas y con rotación automática.\n✅ Por eso gana: es la única que no guarda credenciales de largo plazo y además las cambia sola.",
       "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → guardas una access key (llave fija) en una variable de entorno → no cumple porque queda en la instancia y no rota sola.",
+        "C": "Si eliges esto → cifras la llave en el user data (texto de arranque) → no cumple porque sigue siendo fija y la rotas a mano.",
+        "D": "Si eliges esto → usas las llaves del usuario raíz (dueño total de la cuenta) → no cumple porque son de largo plazo y dan acceso a todo."
+      },
+      "regla": "App en EC2 que usa servicios de AWS sin llaves guardadas → rol de IAM con instance profile.",
+      "explicacion_detalle": "En el edificio de oficinas, el rol es un gafete temporal que la administración entrega al visitante y que se renueva solo; un usuario con access key es un gafete permanente que alguien puede copiar. El instance profile le entrega ese gafete temporal a cada carro de la flota.",
+      "distractores_detalle": {
         "A": "La access key es un gafete permanente guardado en la oficina: es justo la credencial de largo plazo que se prohíbe y no rota sola.",
         "C": "Cifrar la llave no la vuelve temporal: sigue siendo un gafete permanente y hay que rotarla a mano.",
         "D": "El usuario raíz es la llave maestra del edificio: nunca se reparte ni se guarda para una tarea rutinaria."
       },
-      "regla": "Aplicaciones en EC2 que necesitan acceso a servicios AWS -> rol de IAM con instance profile (credenciales temporales); nunca access keys en la instancia.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-ec2.html"
@@ -70,13 +76,19 @@
         "A"
       ],
       "palabra_decisiva": "least privilege and no long-term secrets",
-      "explicacion": "Es un gafete de visitante que la empresa B emite para la empresa A: B decide qué puertas abre (permiso mínimo) y la credencial caduca sola. Un usuario con keys es un gafete permanente que viaja por correo.",
+      "explicacion": "🏠 Imagínalo: la empresa B entrega a la empresa A un gafete de visitante. B decide qué puertas abre, y el gafete caduca solo.\n⚙️ Paso a paso:\n1. Si en la cuenta B creas un rol de IAM (identidad con permisos) que solo lee esa tabla → das el mínimo privilegio (lo justo) (IAM).\n2. Si el rol confía en el rol de ejecución de la función (su identidad en la cuenta A) → solo ella puede pedirlo (política de confianza).\n3. Si la función Lambda (código sin servidores) asume el rol → recibe credenciales temporales (AWS STS, el servicio que las emite).\n4. Resultado → lee la tabla de DynamoDB (base de datos de clave y valor) de la cuenta B sin guardar ningún secreto.\n✅ Por eso gana: da acceso entre cuentas solo a lo necesario y sin secretos de largo plazo.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → creas un usuario en B y pones sus access keys (llaves fijas) en Lambda → no cumple porque son un secreto de largo plazo.",
+        "C": "Si eliges esto → das AdministratorAccess (permiso para todo) al rol de la función → no cumple porque rompe el mínimo privilegio y solo cambia la cuenta A.",
+        "D": "Si eliges esto → copias la tabla a la cuenta A cada noche → no cumple porque los datos quedan atrasados y no resuelve el acceso a la tabla de B."
+      },
+      "regla": "Acceso entre cuentas sin secretos fijos → rol en la cuenta destino y la cuenta origen lo asume.",
+      "explicacion_detalle": "Es un gafete de visitante que la empresa B emite para la empresa A: B decide qué puertas abre (permiso mínimo) y la credencial caduca sola. Un usuario con keys es un gafete permanente que viaja por correo.",
+      "distractores_detalle": {
         "B": "Las access keys son un gafete permanente dentro de una variable de entorno: justo el secreto de largo plazo que se prohíbe.",
         "C": "AdministratorAccess abre todas las puertas del edificio de A: viola el mínimo privilegio y ni siquiera da acceso a B.",
         "D": "Una copia nocturna agrega costo, datos desactualizados y trabajo; no resuelve el acceso con mínimo privilegio."
       },
-      "regla": "Acceso entre cuentas con mínimo privilegio y sin secretos fijos -> rol en la cuenta destino con política de confianza hacia el rol origen (sts:AssumeRole).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/IAM/latest/UserGuide/tutorial_cross-account-with-roles.html"
@@ -108,13 +120,19 @@
         "A"
       ],
       "palabra_decisiva": "sign in once ... without creating IAM users",
-      "explicacion": "IAM Identity Center es la recepción única del grupo corporativo: el empleado se identifica una vez y recibe el gafete de la empresa y el rol que le toca. Cognito es el club de socios para clientes de una aplicación, no para el personal.",
+      "explicacion": "🏠 Imagínalo: el grupo de empresas tiene una sola recepción. El empleado se identifica una vez y elige a qué oficina entra y con qué gafete.\n⚙️ Paso a paso:\n1. Si activas IAM Identity Center (el inicio de sesión único de AWS) en la organización → las 40 cuentas tienen una sola puerta.\n2. Si lo conectas al proveedor de identidad de la empresa con SAML (estándar para iniciar sesión) → entran con su usuario de siempre.\n3. Si activas SCIM (estándar que copia usuarios y grupos) → las altas y bajas se sincronizan solas (IAM Identity Center).\n4. Si asignas permission sets (paquetes de permisos) por cuenta → cada persona ve las cuentas y roles que puede elegir.\n5. Resultado → un solo inicio de sesión sin crear usuarios de IAM en ninguna cuenta.\n✅ Por eso gana: es el servicio hecho para que el personal entre a muchas cuentas con la identidad de la empresa.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas user pools de Amazon Cognito (registro de usuarios de tu app) → no cumple porque es para clientes de una app, no para el personal.",
+        "C": "Si eliges esto → pones Simple AD (un directorio pequeño) en cada cuenta → no cumple porque son 40 directorios y ningún inicio de sesión único con tu proveedor.",
+        "D": "Si eliges esto → creas usuarios de IAM con CloudFormation StackSets (plantillas en muchas cuentas) → no cumple porque piden no crear usuarios de IAM."
+      },
+      "regla": "Personal que entra a muchas cuentas con el proveedor de la empresa → IAM Identity Center.",
+      "explicacion_detalle": "IAM Identity Center es la recepción única del grupo corporativo: el empleado se identifica una vez y recibe el gafete de la empresa y el rol que le toca. Cognito es el club de socios para clientes de una aplicación, no para el personal.",
+      "distractores_detalle": {
         "B": "Cognito es el club de socios para los clientes de una app, no el acceso del personal a las cuentas AWS.",
         "C": "Simple AD en cada cuenta multiplica directorios y no da inicio de sesión único hacia las 40 cuentas.",
         "D": "Crear usuarios IAM en cada cuenta es justo lo que se quiere evitar: 40 listas de gafetes permanentes."
       },
-      "regla": "Personal con SSO a muchas cuentas usando un IdP externo -> IAM Identity Center; clientes de una aplicación -> Cognito.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html"
@@ -146,13 +164,19 @@
         "A"
       ],
       "palabra_decisiva": "even if an account administrator grants broad IAM permissions",
-      "explicacion": "En el grupo corporativo, la SCP es el reglamento de la casa matriz: fija el techo de lo que cualquier empresa filial puede hacer, y ningún administrador local puede saltarlo. Las políticas por cuenta las puede cambiar el propio administrador.",
+      "explicacion": "🏠 Imagínalo: la casa matriz pone un reglamento que ninguna empresa filial puede saltar, ni siquiera su gerente local.\n⚙️ Paso a paso:\n1. Si escribes una SCP (regla de AWS Organizations que pone el techo de permisos) → puedes negar lo que no quieres.\n2. Si la SCP niega cuando aws:RequestedRegion (la Región pedida) no es una de las dos → ahí no se crea nada (AWS Organizations).\n3. Si la asocias a la OU Workloads (carpeta de cuentas) → aplica a todas las cuentas que estén dentro.\n4. Resultado → aunque un administrador dé permisos amplios de IAM (permisos de la cuenta), la negación sigue mandando.\n✅ Por eso gana: la SCP es un tope que el administrador de la cuenta no puede quitar.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → pones una política de IAM en cada cuenta → no cumple porque el administrador de esa cuenta puede cambiarla o quitarla.",
+        "C": "Si eliges esto → activas AWS Config (revisa cómo están tus recursos) y miras cada semana → no cumple porque avisa después y no impide crear.",
+        "D": "Si eliges esto → pones una alerta de presupuesto (aviso por gasto) → no cumple porque solo avisa y no bloquea nada."
+      },
+      "regla": "Límite que ni el administrador de la cuenta pueda saltar → SCP en la OU.",
+      "explicacion_detalle": "En el grupo corporativo, la SCP es el reglamento de la casa matriz: fija el techo de lo que cualquier empresa filial puede hacer, y ningún administrador local puede saltarlo. Las políticas por cuenta las puede cambiar el propio administrador.",
+      "distractores_detalle": {
         "B": "Una política IAM por cuenta la puede quitar o cambiar el administrador local; no es un techo obligatorio.",
         "C": "Config detecta y avisa después; no impide crear el recurso.",
         "D": "Una alerta de presupuesto avisa tarde y no bloquea nada."
       },
-      "regla": "Limitar lo que pueden hacer las cuentas miembro aunque tengan permisos amplios -> SCP en la OU (techo de permisos); detectar -> Config/alertas.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html"
@@ -188,13 +212,19 @@
         "B"
       ],
       "palabra_decisiva": "cannot turn that logging off",
-      "explicacion": "La sala de control de la ciudad registra todo lo que pasa en cada empresa del grupo (trail de la organización), y el reglamento de la casa matriz (SCP) impide que una filial apague la cámara. Con solo uno de los dos, o falta el registro central o se puede apagar.",
+      "explicacion": "🏠 Imagínalo: una sala de control graba lo que pasa en todas las empresas del grupo. El reglamento de la casa matriz prohíbe apagar la cámara.\n⚙️ Paso a paso:\n1. Si creas un trail de la organización (grabación de CloudTrail para todas las cuentas) → la actividad de API (llamadas a AWS) queda junta.\n2. Si lo creas desde la cuenta de administración o un administrador delegado, hacia un bucket central (carpeta de S3) → todo llega allí.\n3. Si una SCP (regla que limita a las cuentas miembro) niega cloudtrail:StopLogging y DeleteTrail → no pueden apagar ni borrar trails.\n4. Resultado → registro central con candado. AWS, además, ya impide que las cuentas miembro cambien un trail de la organización.\n✅ Por eso ganan: el trail junta los registros de todas las cuentas y la SCP impide apagarlos.",
       "distractores": {
+        "C": "⚠️ Trampa: Si eliges esto → cada dueño crea su propio trail → no cumple porque no queda garantizado y cada dueño podría apagarlo.",
+        "D": "Si eliges esto → usas Amazon Inspector (busca fallas de seguridad en tus recursos) → no cumple porque no registra las llamadas a la API.",
+        "E": "Si eliges esto → das una política de IAM de solo lectura de CloudTrail → no cumple porque dar lectura no niega nada; otros permisos seguirían permitiendo apagarlo."
+      },
+      "regla": "Registro de API central que no se pueda apagar → trail de la organización + SCP que niega StopLogging y DeleteTrail.",
+      "explicacion_detalle": "La sala de control de la ciudad registra todo lo que pasa en cada empresa del grupo (trail de la organización), y el reglamento de la casa matriz (SCP) impide que una filial apague la cámara. Con solo uno de los dos, o falta el registro central o se puede apagar.",
+      "distractores_detalle": {
         "C": "Trails individuales dependen de la buena voluntad de cada dueño y cualquiera puede borrarlos.",
         "D": "Inspector busca vulnerabilidades en cargas de trabajo; no registra llamadas a la API.",
         "E": "Una política que da solo lectura no impide que un administrador local con otros permisos apague el trail."
       },
-      "regla": "Registro de API central + que no lo puedan apagar -> trail de la organización + SCP que niega StopLogging/DeleteTrail.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html"
@@ -227,13 +257,19 @@
         "A"
       ],
       "palabra_decisiva": "stay on the AWS network and limit which buckets",
-      "explicacion": "En el condominio cerrado, el gateway endpoint es un pasillo privado directo a la bodega (S3) que no pasa por la garita de salida; su política es la lista de casilleros a los que se puede entrar. Un NAT sigue sacando los paquetes a la calle.",
+      "explicacion": "🏠 Imagínalo: en un condominio cerrado, un pasillo privado lleva a la bodega sin salir a la calle. En la puerta está la lista de casilleros permitidos.\n⚙️ Paso a paso:\n1. Si creas un gateway VPC endpoint para S3 (acceso privado desde tu red virtual, la VPC) → no hace falta salir a internet.\n2. Si agregas sus rutas a las tablas de las subredes privadas → el tráfico a S3 ya no pasa por el NAT gateway (salida a internet).\n3. Si le pones una política de endpoint (lista de lo permitido) → solo se llega a los buckets (carpetas de S3) indicados.\n4. Resultado → las descargas se quedan en la red de AWS y están limitadas a esos buckets.\n✅ Por eso gana: cumple las dos cosas pedidas, camino privado y control de buckets.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → pones otro NAT gateway con security group (firewall) → no cumple porque sigue la salida a internet, y un NAT gateway no admite security group.",
+        "C": "Si eliges esto → das un internet gateway (puerta a internet) a las subredes privadas → no cumple porque las vuelve públicas y no limita buckets.",
+        "D": "Si eliges esto → creas un interface endpoint de Amazon EC2 → no cumple porque sirve para la API de EC2, no para llegar a S3."
+      },
+      "regla": "Subred privada hacia S3 sin internet y con control de buckets → gateway endpoint con política.",
+      "explicacion_detalle": "En el condominio cerrado, el gateway endpoint es un pasillo privado directo a la bodega (S3) que no pasa por la garita de salida; su política es la lista de casilleros a los que se puede entrar. Un NAT sigue sacando los paquetes a la calle.",
+      "distractores_detalle": {
         "B": "Más NATs siguen sacando el tráfico por la salida a internet y no limitan buckets.",
         "C": "Poner un internet gateway a una subred privada la vuelve pública y expone los servidores.",
         "D": "Un endpoint de EC2 sirve para llamar a la API de EC2, no para llegar a S3."
       },
-      "regla": "Tráfico de subredes privadas a S3 o DynamoDB sin internet y con control de qué recursos -> gateway endpoint + política de endpoint.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html"
@@ -265,13 +301,19 @@
         "A"
       ],
       "palabra_decisiva": "explicitly blocks",
-      "explicacion": "La garita de la calle (NACL) puede dejar pasar o negar por rango; el portero de cada casa (security group) solo sabe permitir. Para vetar a un grupo concreto de visitantes se pone la negación en la garita.",
+      "explicacion": "🏠 Imagínalo: la garita de la calle puede negar el paso a un grupo concreto. El portero de cada casa solo tiene una lista de invitados.\n⚙️ Paso a paso:\n1. Si usas el network ACL (lista de reglas en el borde de la subred) → puedes escribir reglas de permitir y de negar.\n2. Si agregas una regla de denegación para el rango de IP (grupo de direcciones) malo, antes de la que permite → ese tráfico se bloquea (Amazon VPC).\n3. Si las demás reglas siguen igual → el resto de internet llega a los servidores web.\n4. Resultado → el rango malicioso queda fuera justo en el límite de la subred.\n✅ Por eso gana: el network ACL actúa en la subred y sí permite negar de forma explícita.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → buscas una regla de negar en el security group (firewall de la instancia) → no cumple porque solo tiene reglas de permitir.",
+        "C": "Si eliges esto → quitas la ruta al internet gateway (puerta a internet) → no cumple porque dejas fuera también a los visitantes legítimos.",
+        "D": "Si eliges esto → creas un VPC peering (unión entre dos redes virtuales) a una cuarentena → no cumple porque conecta redes y no bloquea direcciones."
+      },
+      "regla": "Negar un rango de IP en el borde de la subred → network ACL.",
+      "explicacion_detalle": "La garita de la calle (NACL) puede dejar pasar o negar por rango; el portero de cada casa (security group) solo sabe permitir. Para vetar a un grupo concreto de visitantes se pone la negación en la garita.",
+      "distractores_detalle": {
         "B": "Los security groups solo tienen reglas de permiso: no existe una regla de denegación.",
         "C": "Sin la ruta al internet gateway nadie del internet podría llegar, ni los clientes legítimos.",
         "D": "El peering conecta VPCs; no filtra ni bloquea direcciones de origen."
       },
-      "regla": "Negar explícitamente un rango de IP -> network ACL (stateless, permite y niega); security group solo permite.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html"
@@ -306,13 +348,19 @@
         "B"
       ],
       "palabra_decisiva": "least privilege between the tiers",
-      "explicacion": "En el condominio, cada portero abre solo a quien viene de la casa de la capa anterior: la base de datos le abre al portero de la app y la app le abre al del balanceador. Referenciar un security group es como decir 'solo los residentes con este gafete'.",
+      "explicacion": "🏠 Imagínalo: en el condominio, cada portero abre solo a quien viene de la casa anterior. La cocina recibe al mesero, no a la gente de la calle.\n⚙️ Paso a paso:\n1. Si la base de datos abre TCP 3306 (puerto de MySQL) solo al security group (firewall) de la app → solo la app le habla.\n2. Si los servidores de aplicación abren su puerto solo al security group del balanceador (reparte visitas) → nadie más entra.\n3. Si la regla nombra un security group y no un rango de IP → sigue valiendo aunque cambien las instancias (Amazon VPC).\n4. Resultado → cada capa solo recibe tráfico de la capa anterior, que es el mínimo privilegio.\n✅ Por eso ganan: encadenan balanceador, aplicación y base de datos sin abrir nada de más.",
       "distractores": {
+        "C": "Si eliges esto → abres 3306 a 0.0.0.0/0 (cualquier dirección) → no cumple porque deja entrar de más, aunque la subred sea privada.",
+        "D": "⚠️ Trampa: Si eliges esto → permites todo desde el CIDR (rango de direcciones) de la VPC → no cumple porque cualquier recurso de la red entraría por cualquier puerto.",
+        "E": "Si eliges esto → el balanceador no permite nada entrante → no cumple porque los clientes de internet no podrían llegar a la aplicación."
+      },
+      "regla": "Capas de una aplicación → cada security group permite solo desde el security group de la capa anterior.",
+      "explicacion_detalle": "En el condominio, cada portero abre solo a quien viene de la casa de la capa anterior: la base de datos le abre al portero de la app y la app le abre al del balanceador. Referenciar un security group es como decir 'solo los residentes con este gafete'.",
+      "distractores_detalle": {
         "C": "Abrir 3306 a todo el mundo anula el control aunque la subred sea privada.",
         "D": "Permitir todo el CIDR de la VPC deja pasar a cualquier recurso de la red, no solo al balanceador.",
         "E": "Un balanceador expuesto necesita permitir entrada del tráfico de clientes; sin entrada no recibe nada."
       },
-      "regla": "Capas de una aplicación -> cada security group permite solo desde el security group de la capa anterior (referencia entre grupos), no por rangos amplios.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
@@ -344,13 +392,19 @@
         "A"
       ],
       "palabra_decisiva": "never over the public internet",
-      "explicacion": "Las bodegas de casilleros tienen su propio reglamento en la puerta: la bucket policy dice 'solo se entra por este pasillo privado'. Un Deny explícito gana sobre cualquier permiso amplio de los usuarios.",
+      "explicacion": "🏠 Imagínalo: la bodega tiene un reglamento en su puerta: solo se entra por el pasillo privado. Ese «no» gana a cualquier pase.\n⚙️ Paso a paso:\n1. Si pones una bucket policy (reglas escritas en la carpeta de S3) → las reglas valen para todos los que la llamen.\n2. Si tiene un Deny (negación) cuando aws:SourceVpce no es tu endpoint (pasillo privado de la VPC) → todo lo demás se rechaza.\n3. Si un usuario con permisos amplios de IAM intenta leer desde internet → el Deny explícito gana sobre su permiso (Amazon S3).\n4. Resultado → los reportes solo se leen desde la VPC (tu red virtual) a través de su endpoint.\n✅ Por eso gana: el Deny en el propio bucket frena incluso a quien tiene permisos amplios.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → permites en cada usuario el rango de la VPC → no cumple porque dar un permiso no frena los demás permisos.",
+        "C": "Si eliges esto → usas una ACL del bucket (lista antigua de permisos) → no cumple porque no sirve para dar acceso a una VPC.",
+        "D": "Si eliges esto → activas S3 Transfer Acceleration (acelera envíos por internet) → no cumple porque piden no usar internet y no restringe nada."
+      },
+      "regla": "Bucket accesible solo desde una VPC → bucket policy con Deny según aws:SourceVpce.",
+      "explicacion_detalle": "Las bodegas de casilleros tienen su propio reglamento en la puerta: la bucket policy dice 'solo se entra por este pasillo privado'. Un Deny explícito gana sobre cualquier permiso amplio de los usuarios.",
+      "distractores_detalle": {
         "B": "Las políticas por usuario se pueden cambiar y el origen no se evalúa por CIDR de la VPC cuando el tráfico va por un endpoint.",
         "C": "Las ACL no conceden acceso a una VPC; además son un mecanismo heredado.",
         "D": "Transfer Acceleration acelera cargas por internet: es lo contrario de lo pedido."
       },
-      "regla": "Restringir un bucket a un VPC endpoint -> bucket policy con Deny por aws:SourceVpce; un Deny explícito vence a cualquier Allow.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies-vpc-endpoint.html"
@@ -382,13 +436,19 @@
         "A"
       ],
       "palabra_decisiva": "including the account root user",
-      "explicacion": "El casillero con sello de compliance no lo abre nadie hasta que venza el plazo, ni el dueño del edificio. En modo governance, alguien con permiso especial puede romper el sello.",
+      "explicacion": "🏠 Imagínalo: un casillero con sello que nadie puede abrir hasta que venza el plazo, ni siquiera el dueño del edificio.\n⚙️ Paso a paso:\n1. Si activas S3 Object Lock (candado que impide borrar), que trabaja con versiones del objeto → cada versión puede quedar protegida.\n2. Si eliges el modo compliance (cumplimiento estricto) → nadie puede quitar ni acortar el candado, tampoco el usuario raíz (dueño de la cuenta).\n3. Si la retención es de cinco años → durante ese tiempo esa versión no se borra ni se sobrescribe (Amazon S3).\n4. Resultado → los estados de cuenta quedan intactos como piden los auditores.\n✅ Por eso gana: compliance es el único modo que ni el usuario raíz puede saltar.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas modo governance (candado que se puede saltar con permiso) → no cumple porque alguien con ese permiso podría borrar.",
+        "C": "Si eliges esto → usas versiones y MFA (segundo paso de verificación) → no cumple porque quien tenga permisos y el código todavía puede borrar.",
+        "D": "Si eliges esto → mueves los objetos a S3 Glacier Deep Archive (archivo barato) → no cumple porque cambiar de clase no impide borrar."
+      },
+      "regla": "Nadie, ni root, puede borrar durante años → S3 Object Lock en modo compliance.",
+      "explicacion_detalle": "El casillero con sello de compliance no lo abre nadie hasta que venza el plazo, ni el dueño del edificio. En modo governance, alguien con permiso especial puede romper el sello.",
+      "distractores_detalle": {
         "B": "Governance permite saltarse la retención con un permiso especial: no cubre 'ni siquiera root' ni administradores.",
         "C": "Versioning conserva versiones pero quien tenga permisos puede borrarlas; MFA no es inmutabilidad.",
         "D": "Cambiar de clase de almacenamiento no impide borrar ni sobrescribir."
       },
-      "regla": "Nadie puede borrar ni siquiera root durante X años (WORM) -> Object Lock en modo compliance; governance admite bypass con permiso.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html"
@@ -420,13 +480,19 @@
         "A"
       ],
       "palabra_decisiva": "same key identity ... without re-encrypting",
-      "explicacion": "La cerrajería entrega una llave maestra con copias autorizadas en cada ciudad: la misma identidad y el mismo material, así el cerrojo de la ciudad B abre lo que cerró la ciudad A. Dos llaves distintas obligarían a volver a cifrar.",
+      "explicacion": "🏠 Imagínalo: la cerrajería hace una copia autorizada de la llave para otra ciudad. Así allá abren lo que aquí se cerró.\n⚙️ Paso a paso:\n1. Si usas una llave multi-Región de AWS KMS (servicio de llaves de cifrado) → nace pensada para tener copias en otras Regiones.\n2. Si creas su réplica en eu-west-1 → tiene el mismo ID de llave y el mismo material (el secreto interno).\n3. Si la copia en espera pide descifrar a KMS en eu-west-1 → la réplica abre los datos sin llamar a us-east-1.\n4. Resultado → los datos replicados se descifran allá sin volver a cifrarlos.\n✅ Por eso gana: solo las llaves multi-Región dan la misma identidad de llave en dos Regiones.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → creas otra llave distinta en eu-west-1 → no cumple porque tiene otro material y no abre lo cifrado con la primera.",
+        "C": "Si eliges esto → usas la llave aws/s3 (llave que AWS maneja en cada Región) → no cumple porque son llaves distintas y no se replican.",
+        "D": "Si eliges esto → exportas e importas el material a mano cada mes → no cumple porque KMS no deja sacar el material de una llave que él generó."
+      },
+      "regla": "Descifrar en otra Región sin volver a cifrar → llave multi-Región de KMS con réplica.",
+      "explicacion_detalle": "La cerrajería entrega una llave maestra con copias autorizadas en cada ciudad: la misma identidad y el mismo material, así el cerrojo de la ciudad B abre lo que cerró la ciudad A. Dos llaves distintas obligarían a volver a cifrar.",
+      "distractores_detalle": {
         "B": "Una llave distinta en otra Región tiene otro ID y otro material: habría que volver a cifrar.",
         "C": "Las llaves administradas por AWS son regionales y no se pueden replicar.",
         "D": "Exportar material a mano es frágil y va contra el modelo de llaves de KMS; no mantiene la misma identidad."
       },
-      "regla": "Mismo ID y material de llave en varias Regiones sin recifrar -> llave multi-Región de KMS con réplicas.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html"
@@ -459,13 +525,19 @@
         "A"
       ],
       "palabra_decisiva": "fully managed",
-      "explicacion": "La cerrajería tiene un servicio que cambia la combinación de la caja fuerte cada 30 días y avisa a quien la consulta (Secrets Manager). Rotar la llave de KMS cambia el material con que se cifra, no la contraseña de la base de datos.",
+      "explicacion": "🏠 Imagínalo: la cerrajería cambia la combinación de la caja fuerte cada 30 días. Quien la necesita la pregunta en ese momento.\n⚙️ Paso a paso:\n1. Si la contraseña maestra (la del administrador) vive en AWS Secrets Manager (caja fuerte de secretos) → está en un solo lugar.\n2. Si activas la rotación automática cada 30 días → Secrets Manager la cambia en el secreto y en Amazon RDS (base de datos administrada).\n3. Si la app sigue pidiendo el secreto al ejecutarse → recibe la nueva sin tocar el código.\n4. Resultado → la contraseña rota sola, de forma totalmente administrada.\n✅ Por eso gana: Secrets Manager trae la rotación de contraseñas de base de datos ya incluida.",
       "distractores": {
+        "B": "Si eliges esto → usas Parameter Store de Systems Manager (almacén de valores) → no cumple porque no rota contraseñas por sí solo.",
+        "C": "⚠️ Trampa: Si eliges esto → rotas la llave de KMS (llave de cifrado) → no cumple porque cambia con qué se cifra, no la contraseña de la base.",
+        "D": "Si eliges esto → cambias variables de entorno con un cron (tarea programada) → no cumple porque es trabajo propio y no está totalmente administrado."
+      },
+      "regla": "Contraseña de base de datos que rota sola → AWS Secrets Manager.",
+      "explicacion_detalle": "La cerrajería tiene un servicio que cambia la combinación de la caja fuerte cada 30 días y avisa a quien la consulta (Secrets Manager). Rotar la llave de KMS cambia el material con que se cifra, no la contraseña de la base de datos.",
+      "distractores_detalle": {
         "B": "Parameter Store guarda valores pero no rota credenciales de base de datos por sí solo.",
         "C": "La rotación de una llave KMS no cambia la contraseña de la base de datos.",
         "D": "Un cron en cada instancia es trabajo manual, frágil y deja la contraseña repartida."
       },
-      "regla": "Rotar credenciales de base de datos automáticamente -> Secrets Manager; rotación de llave KMS cambia el material de cifrado, no la contraseña.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html"
@@ -500,13 +572,19 @@
         "B"
       ],
       "palabra_decisiva": "without changing applications ... partner account",
-      "explicacion": "La cerrajería cambia el material interno del cerrojo cada año sin cambiar el número de llave (rotación automática), y la política de llave es la lista de quién más puede pedir copias; una llave administrada por AWS no se puede compartir con otra cuenta.",
+      "explicacion": "🏠 Imagínalo: la cerrajería renueva por dentro el cerrojo cada año sin cambiar el número de llave. Además anota al socio en la lista autorizada.\n⚙️ Paso a paso:\n1. Si activas la rotación automática de tu llave de KMS (servicio de llaves de cifrado) → cambia el material cada año, por defecto.\n2. Si el ID de la llave sigue igual → las aplicaciones no cambian y lo viejo se sigue descifrando (AWS KMS).\n3. Si la política de llave (reglas de quién la usa) permite descifrar a la cuenta socia → ella puede abrir los objetos (AWS KMS).\n4. Si la cuenta socia da a sus usuarios permiso de IAM para esa llave → completan el acceso entre cuentas.\n✅ Por eso ganan: la rotación no toca las aplicaciones y la política de llave abre el acceso al socio.",
       "distractores": {
+        "C": "⚠️ Trampa: Si eliges esto → usas la llave aws/s3 (la que AWS administra) → no cumple porque no puedes editar su política para compartirla con el socio.",
+        "D": "Si eliges esto → creas una llave nueva cada año → no cumple porque hay que cambiar el ID en todas las aplicaciones.",
+        "E": "Si eliges esto → usas SSE-S3 (cifrado con llaves propias de S3) y una ACL → no cumple porque no tienes una llave tuya que rotar ni compartir."
+      },
+      "regla": "Rotación anual sin cambiar apps y uso desde otra cuenta → llave propia de KMS con rotación y política de llave.",
+      "explicacion_detalle": "La cerrajería cambia el material interno del cerrojo cada año sin cambiar el número de llave (rotación automática), y la política de llave es la lista de quién más puede pedir copias; una llave administrada por AWS no se puede compartir con otra cuenta.",
+      "distractores_detalle": {
         "C": "Las llaves administradas por AWS no permiten editar su política ni compartirlas entre cuentas.",
         "D": "Cambiar de llave cada año obliga a tocar las aplicaciones: justo lo que se quería evitar.",
         "E": "SSE-S3 no da control de llave ni acceso cruzado granular por KMS."
       },
-      "regla": "Rotación anual transparente + uso entre cuentas -> customer managed key con rotación automática y política de llave que autoriza a la otra cuenta.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html"
@@ -538,13 +616,19 @@
         "A"
       ],
       "palabra_decisiva": "throttle abusive clients automatically",
-      "explicacion": "El cuerpo de seguridad de la ciudad pone un retén en la entrada que limita cuántas visitas por minuto puede hacer cada visitante (regla de tasa de WAF). Perseguir IPs una por una en la garita no alcanza porque cambian todo el tiempo.",
+      "explicacion": "🏠 Imagínalo: un retén en la entrada cuenta cuántas visitas hace cada quien por minuto. Al que se pasa, lo frena.\n⚙️ Paso a paso:\n1. Si asocias una web ACL (lista de reglas) de AWS WAF (filtro de peticiones web) al balanceador → revisa cada petición antes de los servidores.\n2. Si agregas una regla basada en tasa (rate-based) → cuenta las peticiones de cada dirección IP en un periodo (AWS WAF).\n3. Si una IP pasa el límite → se frena sola, y vuelve a entrar cuando baja su ritmo.\n4. Resultado → los clientes abusivos quedan limitados y los usuarios normales siguen entrando, aunque las IP cambien.\n✅ Por eso gana: limita por ritmo y de forma automática, sin anotar direcciones a mano.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → niegas cada IP en el network ACL (reglas de la subred) → no cumple porque las IP cambian, es manual y caben pocas reglas.",
+        "C": "Si eliges esto → activas Amazon GuardDuty (detector de amenazas) → no cumple porque detecta y avisa, pero no frena las peticiones.",
+        "D": "Si eliges esto → agrandas las instancias (servidores) → no cumple porque no distingue abusivos de legítimos ni limita a nadie."
+      },
+      "regla": "Demasiadas peticiones HTTP por cliente → AWS WAF con regla basada en tasa.",
+      "explicacion_detalle": "El cuerpo de seguridad de la ciudad pone un retén en la entrada que limita cuántas visitas por minuto puede hacer cada visitante (regla de tasa de WAF). Perseguir IPs una por una en la garita no alcanza porque cambian todo el tiempo.",
+      "distractores_detalle": {
         "B": "Los NACL tienen un número limitado de reglas y las IP cambian; es un trabajo manual interminable.",
         "C": "GuardDuty es un detective: detecta amenazas y avisa, no bloquea solicitudes.",
         "D": "Más tamaño solo hace más caro absorber el ataque y no distingue a los abusivos de los legítimos."
       },
-      "regla": "Inundación HTTP o limitar solicitudes por cliente en ALB/CloudFront/API Gateway -> AWS WAF con regla basada en tasa; GuardDuty solo detecta.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html"
@@ -576,13 +660,19 @@
         "A"
       ],
       "palabra_decisiva": "without agents ... analyzes existing AWS logs",
-      "explicacion": "GuardDuty es el vigilante que revisa las cámaras y bitácoras que la ciudad ya tiene (CloudTrail, flow logs de VPC, DNS) y avisa de movimientos sospechosos. Macie busca datos sensibles en S3 e Inspector busca vulnerabilidades en el edificio.",
+      "explicacion": "🏠 Imagínalo: un vigilante revisa las bitácoras que la ciudad ya guarda, sin meter a nadie dentro de los edificios. Avisa de lo sospechoso.\n⚙️ Paso a paso:\n1. Si activas Amazon GuardDuty (detector de amenazas) → empieza a analizar sin instalar agentes (programas dentro de la instancia).\n2. Si lee CloudTrail (registro de llamadas a AWS), flow logs de la VPC (tráfico de red) y consultas DNS (nombres buscados) → busca señales.\n3. Si una EC2 (servidor virtual) pregunta por un dominio de minería, o hay actividad de API rara → crea un hallazgo (GuardDuty).\n4. Resultado → el equipo se entera de instancias comprometidas usando registros que AWS ya tiene.\n✅ Por eso gana: detecta amenazas sin agentes y a partir de los registros existentes.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas Amazon Macie (busca datos sensibles en S3, el almacén de archivos) → no cumple porque no vigila instancias comprometidas.",
+        "C": "Si eliges esto → usas Amazon Inspector (busca vulnerabilidades en el software) → no cumple porque no detecta conexiones a dominios de minería.",
+        "D": "Si eliges esto → usas AWS Artifact (archivo de informes de cumplimiento) → no cumple porque no detecta ninguna amenaza."
+      },
+      "regla": "Amenazas sin agentes a partir de registros → Amazon GuardDuty.",
+      "explicacion_detalle": "GuardDuty es el vigilante que revisa las cámaras y bitácoras que la ciudad ya tiene (CloudTrail, flow logs de VPC, DNS) y avisa de movimientos sospechosos. Macie busca datos sensibles en S3 e Inspector busca vulnerabilidades en el edificio.",
+      "distractores_detalle": {
         "B": "Macie descubre datos sensibles en S3, no detecta instancias comprometidas.",
         "C": "Inspector escanea vulnerabilidades de software; no detecta tráfico hacia dominios de minería.",
         "D": "Artifact es el archivo de informes de cumplimiento de AWS; no detecta amenazas."
       },
-      "regla": "Detección de amenazas sin agentes sobre CloudTrail, flow logs y DNS -> GuardDuty; datos sensibles en S3 -> Macie; vulnerabilidades -> Inspector.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html"
@@ -615,13 +705,19 @@
         "A"
       ],
       "palabra_decisiva": "personally identifiable information",
-      "explicacion": "Macie es el inspector que abre los casilleros de la bodega y reconoce datos personales usando aprendizaje automático. Los demás miembros del cuerpo de seguridad vigilan amenazas, ataques o investigan incidentes, no clasifican contenido.",
+      "explicacion": "🏠 Imagínalo: un inspector revisa los casilleros de la bodega y reconoce cuáles guardan papeles con datos de personas.\n⚙️ Paso a paso:\n1. Si activas Amazon Macie (servicio que descubre datos sensibles) → revisa tus buckets (carpetas) de Amazon S3 con poca configuración.\n2. Si activas el descubrimiento de datos → usa aprendizaje automático y patrones para reconocer PII (datos que identifican a una persona).\n3. Si encuentra PII → te muestra en qué buckets y objetos está (Amazon Macie).\n4. Resultado → sabes dónde poner controles más estrictos sin abrir millones de documentos a mano.\n✅ Por eso gana: es el servicio hecho para descubrir datos personales dentro de S3.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas Amazon GuardDuty (detector de amenazas) → no cumple porque avisa de actividad sospechosa y no clasifica el contenido.",
+        "C": "Si eliges esto → usas AWS Shield Advanced (protege de ataques de saturación) → no cumple porque no revisa los documentos.",
+        "D": "Si eliges esto → usas Amazon Detective (ayuda a investigar incidentes) → no cumple porque no descubre datos personales."
+      },
+      "regla": "Encontrar datos personales en S3 → Amazon Macie.",
+      "explicacion_detalle": "Macie es el inspector que abre los casilleros de la bodega y reconoce datos personales usando aprendizaje automático. Los demás miembros del cuerpo de seguridad vigilan amenazas, ataques o investigan incidentes, no clasifican contenido.",
+      "distractores_detalle": {
         "B": "GuardDuty detecta actividad sospechosa, no clasifica el contenido de los objetos.",
         "C": "Shield Advanced protege contra ataques DDoS; no inspecciona datos.",
         "D": "Detective ayuda a investigar el origen de un incidente, no descubre datos personales."
       },
-      "regla": "Descubrir y clasificar datos sensibles o PII en S3 -> Macie.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html"
@@ -653,13 +749,19 @@
         "A"
       ],
       "palabra_decisiva": "sign up and sign in ... temporary credentials",
-      "explicacion": "El club de socios tiene dos mostradores: uno inscribe y reconoce a los socios (user pool) y otro cambia el carnet por un pase temporal para entrar a la bodega solo en su casillero (identity pool).",
+      "explicacion": "🏠 Imagínalo: un club de socios tiene dos mostradores. Uno reconoce al socio y el otro le da un pase temporal para su casillero.\n⚙️ Paso a paso:\n1. Si usas un user pool de Amazon Cognito (registro de usuarios de tu app) → el cliente se inscribe con correo o red social.\n2. Si inicia sesión → el user pool le entrega un token (comprobante firmado de quién es) (Amazon Cognito).\n3. Si un identity pool (canje de comprobantes) recibe el token → devuelve credenciales temporales de AWS.\n4. Si el rol de IAM (permisos) limita a su prefijo (su carpeta) → cada quien sube fotos solo a la suya en Amazon S3.\n✅ Por eso gana: cubre el registro de clientes y las credenciales temporales limitadas por usuario.",
       "distractores": {
+        "B": "Si eliges esto → creas un usuario de IAM por cliente con la llave dentro de la app → no cumple porque no escala y la llave no es temporal.",
+        "C": "⚠️ Trampa: Si eliges esto → usas IAM Identity Center (acceso del personal a la empresa) → no cumple porque no es para registrar clientes de una app.",
+        "D": "Si eliges esto → escribes las credenciales de un rol dentro de la app → no cumple porque se pueden extraer y no separan a cada usuario."
+      },
+      "regla": "Clientes de una app que se registran y suben a S3 → user pool + identity pool de Cognito.",
+      "explicacion_detalle": "El club de socios tiene dos mostradores: uno inscribe y reconoce a los socios (user pool) y otro cambia el carnet por un pase temporal para entrar a la bodega solo en su casillero (identity pool).",
+      "distractores_detalle": {
         "B": "Crear usuarios IAM por cliente no escala y deja una llave permanente dentro de la app.",
         "C": "IAM Identity Center es para el personal de la empresa, no para clientes de una aplicación.",
         "D": "Credenciales fijas dentro de la app se pueden extraer y no están limitadas por usuario."
       },
-      "regla": "Clientes de una app con registro/login y acceso temporal a servicios AWS -> Cognito user pool (autentica) + identity pool (credenciales temporales).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-scenarios.html"
@@ -692,13 +794,19 @@
         "A"
       ],
       "palabra_decisiva": "before any request reaches the application servers",
-      "explicacion": "La ventanilla del club de socios puede estar en la puerta del restaurante: el anfitrión (ALB) pide el carnet al comensal antes de dejarlo pasar a las mesas, sin que los meseros cambien nada.",
+      "explicacion": "🏠 Imagínalo: el anfitrión del restaurante pide el carnet en la puerta. Nadie llega a las mesas sin mostrarlo, y los meseros no cambian nada.\n⚙️ Paso a paso:\n1. Si en el listener (puerta de entrada) HTTPS del ALB (Application Load Balancer, balanceador web) pones la acción authenticate-oidc → pide iniciar sesión.\n2. Si el empleado no tiene sesión → el ALB lo manda al proveedor OpenID Connect (estándar de inicio de sesión) de la empresa.\n3. Si se identifica bien → el ALB reenvía la petición a los servidores con los datos del usuario.\n4. Resultado → solo llegan usuarios autenticados y la aplicación no cambia su código.\n✅ Por eso gana: el balanceador hace el inicio de sesión antes de los servidores.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → validas tokens con Lambda en cada servidor → no cumple porque obliga a escribir y mantener código.",
+        "C": "Si eliges esto → permites solo las IP del proveedor en un network ACL (reglas de la subred) → no cumple porque filtra direcciones, no identifica personas.",
+        "D": "Si eliges esto → usas AWS WAF (filtro web) para revisar un encabezado → no cumple porque no hace el inicio de sesión con el proveedor."
+      },
+      "regla": "Autenticar en el balanceador sin tocar el código → ALB con authenticate-oidc.",
+      "explicacion_detalle": "La ventanilla del club de socios puede estar en la puerta del restaurante: el anfitrión (ALB) pide el carnet al comensal antes de dejarlo pasar a las mesas, sin que los meseros cambien nada.",
+      "distractores_detalle": {
         "B": "Validar tokens en cada servidor obliga a cambiar y mantener código en toda la flota.",
         "C": "Un NACL filtra por IP, no autentica personas.",
         "D": "WAF filtra solicitudes por reglas; no hace el flujo de inicio de sesión con el proveedor."
       },
-      "regla": "Autenticar usuarios en el balanceador sin tocar la aplicación -> ALB con acción authenticate-oidc o authenticate-cognito.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html"
@@ -733,13 +841,19 @@
         "B"
       ],
       "palabra_decisiva": "regulated workload",
-      "explicacion": "En el mapa de la ciudad, cada barrio (Región) tiene sus propias leyes sobre dónde se pueden guardar los datos y no todos tienen las mismas tiendas (servicios). Esos dos factores van antes que cualquier otro, junto con latencia y precio.",
+      "explicacion": "🏠 Imagínalo: cada barrio de la ciudad tiene sus leyes sobre dónde guardar papeles, y no todos tienen las mismas tiendas.\n⚙️ Paso a paso:\n1. Si una ley dice dónde deben quedar los datos (residencia de datos) → solo sirven las Regiones que la cumplen.\n2. Si la arquitectura usa ciertos servicios → la Región elegida debe ofrecerlos, porque no todas tienen todo (infraestructura de AWS).\n3. Si quedan varias Regiones posibles → después se comparan la latencia (demora) y el precio.\n4. Resultado → la Región cumple la regulación y permite construir lo diseñado.\n✅ Por eso ganan: cumplimiento y servicios disponibles deciden si la Región sirve para una carga regulada.",
       "distractores": {
+        "C": "⚠️ Trampa: Si eliges esto → tomas la Región con más zonas de disponibilidad (grupos de centros de datos) → no cumple porque ignora la ley y los servicios.",
+        "D": "Si eliges esto → buscas la Región donde vive IAM (servicio de identidades) → no cumple porque IAM es global y no condiciona la elección.",
+        "E": "Si eliges esto → miras dónde creaste los usuarios de IAM → no cumple porque esos usuarios no están atados a una Región."
+      },
+      "regla": "Elegir Región → cumplimiento de datos y servicios disponibles; luego latencia y precio.",
+      "explicacion_detalle": "En el mapa de la ciudad, cada barrio (Región) tiene sus propias leyes sobre dónde se pueden guardar los datos y no todos tienen las mismas tiendas (servicios). Esos dos factores van antes que cualquier otro, junto con latencia y precio.",
+      "distractores_detalle": {
         "C": "Más zonas no es un requisito: lo que importa es cumplir la regulación y tener los servicios necesarios.",
         "D": "IAM es un servicio global, no se aloja en una Región que condicione la elección.",
         "E": "Los usuarios de IAM no están atados a una Región; no es un factor de elección."
       },
-      "regla": "Elegir Región -> cumplimiento y residencia de datos, disponibilidad de servicios, latencia y precio; no el número de AZ ni dónde se creó IAM.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regions.html"
@@ -771,13 +885,19 @@
         "A"
       ],
       "palabra_decisiva": "survive the loss of one Availability Zone",
-      "explicacion": "El restaurante abre comedores en varios edificios del barrio: si uno se inunda, el anfitrión manda a los clientes a los otros. Más grande o con monitoreo mejor sigue dejando todos los meseros en el mismo edificio.",
+      "explicacion": "🏠 Imagínalo: el restaurante abre comedores en varios edificios del barrio. Si uno se inunda, el anfitrión manda a la gente a los otros.\n⚙️ Paso a paso:\n1. Si agregas al Auto Scaling group (grupo que crea y quita servidores) subredes de más zonas → las instancias se reparten.\n2. Si agregas esas zonas al balanceador (repartidor de visitas) → puede enviar tráfico a todas (Application Load Balancer).\n3. Si la capacidad mínima aguanta perder una zona de disponibilidad (grupo de centros de datos) → lo que queda alcanza.\n4. Resultado → una zona puede caer y el sitio sigue funcionando.\n✅ Por eso gana: reparte la capa web en varias zonas cambiando solo la configuración.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → agrandas instancias y activas monitoreo detallado → no cumple porque todo sigue en la misma zona.",
+        "C": "Si eliges esto → usas un cluster placement group (junta servidores muy cerca) → no cumple porque los concentra en una zona y sube el riesgo.",
+        "D": "Si eliges esto → creas otro Auto Scaling group en la misma zona → no cumple porque cae junto con el primero."
+      },
+      "regla": "Sobrevivir la caída de una zona → Auto Scaling group y balanceador en varias zonas.",
+      "explicacion_detalle": "El restaurante abre comedores en varios edificios del barrio: si uno se inunda, el anfitrión manda a los clientes a los otros. Más grande o con monitoreo mejor sigue dejando todos los meseros en el mismo edificio.",
+      "distractores_detalle": {
         "B": "Instancias más grandes o más monitoreo no cambian que todo esté en una sola zona.",
         "C": "Un cluster placement group junta las instancias en una zona para baja latencia: aumenta el riesgo, no lo baja.",
         "D": "Otro grupo en la misma zona sigue cayendo junto con ella."
       },
-      "regla": "Sobrevivir a la caída de una AZ -> repartir el Auto Scaling group y el balanceador en varias AZ con capacidad suficiente para perder una.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/auto-scaling-benefits.html"
@@ -812,13 +932,19 @@
         "B"
       ],
       "palabra_decisiva": "predictable ... unpredictable",
-      "explicacion": "El restaurante prepara más meseros antes de la hora pico conocida (escalado programado) y, para lo imprevisto, ajusta solo según cuántos pedidos atiende cada mesero (solicitudes por destino). La métrica de pedidos totales no baja al agregar meseros, por eso no sirve para esto.",
+      "explicacion": "🏠 Imagínalo: el restaurante llama meseros antes de la hora pico conocida. Para lo imprevisto, ajusta según los pedidos de cada mesero.\n⚙️ Paso a paso:\n1. Si programas una acción poco antes de las 9:00 → las instancias (servidores) ya están listas cuando llega la gente (Auto Scaling).\n2. Si usas target tracking (mantener una métrica en una meta) → el grupo crece o baja solo en las promociones.\n3. Si la métrica es ALBRequestCountPerTarget (peticiones por cada servidor) → baja al agregar servidores y guía bien el ajuste.\n4. Resultado → el pico conocido llega con capacidad lista y el imprevisto se atiende automáticamente.\n✅ Por eso ganan: una cubre lo predecible y la otra lo impredecible.",
       "distractores": {
+        "C": "⚠️ Trampa: Si eliges esto → sigues RequestCount (peticiones totales del balanceador) → no cumple porque no baja al agregar servidores y no guía el ajuste.",
+        "D": "Si eliges esto → usas escalado simple con una hora de enfriamiento (espera) → no cumple porque reacciona todavía más lento.",
+        "E": "Si eliges esto → el equipo cambia la capacidad a mano → no cumple porque es lento y no cubre picos imprevistos."
+      },
+      "regla": "Pico conocido → escalado programado; pico imprevisto → target tracking por servidor.",
+      "explicacion_detalle": "El restaurante prepara más meseros antes de la hora pico conocida (escalado programado) y, para lo imprevisto, ajusta solo según cuántos pedidos atiende cada mesero (solicitudes por destino). La métrica de pedidos totales no baja al agregar meseros, por eso no sirve para esto.",
+      "distractores_detalle": {
         "C": "RequestCount total no cambia en proporción al tamaño del grupo, así que no funciona bien con target tracking.",
         "D": "Un enfriamiento de una hora frena justo la reacción rápida que se necesita.",
         "E": "Depender de personas es lento, propenso a olvidos y no cubre picos imprevistos."
       },
-      "regla": "Pico conocido -> escalado programado; carga variable -> target tracking con una métrica que cambie en proporción a la capacidad (ALBRequestCountPerTarget o CPU).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html"
@@ -850,13 +976,19 @@
         "A"
       ],
       "palabra_decisiva": "let in-flight requests finish",
-      "explicacion": "Cuando un mesero se va, el anfitrión deja de mandarle comensales nuevos pero le da unos minutos para terminar las mesas que ya atiende. Ese tiempo de gracia es el deregistration delay.",
+      "explicacion": "🏠 Imagínalo: antes de irse, un mesero ya no recibe clientes nuevos, pero termina las mesas que tiene.\n⚙️ Paso a paso:\n1. Si el Auto Scaling group reduce capacidad (scale-in) → primero saca la instancia (servidor) del target group (lista de destinos del balanceador).\n2. Si hay un retraso de anulación del registro (deregistration delay) → el balanceador deja de mandarle peticiones nuevas.\n3. Si quedan peticiones en curso → tienen ese tiempo para terminar antes de que la instancia se apague (Elastic Load Balancing).\n4. Resultado → los clientes ya no ven solicitudes cortadas al reducir servidores.\n✅ Por eso gana: da tiempo de gracia justo a las peticiones que ya estaban en curso.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → acortas el intervalo de la verificación de salud → no cumple porque no da tiempo de terminar lo que está en curso.",
+        "C": "Si eliges esto → activas sesiones persistentes (cliente pegado a un servidor) → no cumple porque no protege las peticiones al apagar la instancia.",
+        "D": "Si eliges esto → usas instancias más grandes → no cumple porque se terminan igual, sin esperar."
+      },
+      "regla": "Peticiones cortadas al reducir servidores → deregistration delay del target group.",
+      "explicacion_detalle": "Cuando un mesero se va, el anfitrión deja de mandarle comensales nuevos pero le da unos minutos para terminar las mesas que ya atiende. Ese tiempo de gracia es el deregistration delay.",
+      "distractores_detalle": {
         "B": "Revisar la salud más seguido no da tiempo de terminar las solicitudes en curso.",
         "C": "Las sesiones persistentes ligan a un cliente con un destino; no protegen las solicitudes en curso al terminar la instancia.",
         "D": "Instancias más grandes no cambian el comportamiento de terminación."
       },
-      "regla": "Solicitudes cortadas durante scale-in o despliegues -> deregistration delay (connection draining) del target group.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html"
@@ -888,13 +1020,19 @@
         "A"
       ],
       "palabra_decisiva": "automatic failover within the Region",
-      "explicacion": "El archivero con secretaria tiene una secretaria suplente en otro edificio que copia cada cambio al instante y toma el puesto sola si la titular falta; no atiende público mientras tanto. Una réplica de lectura es otra oficina que hay que promover a mano.",
+      "explicacion": "🏠 Imagínalo: el archivero tiene una secretaria suplente en otro edificio. Copia cada cambio al momento y toma el puesto sola.\n⚙️ Paso a paso:\n1. Si cambias tu Amazon RDS (base de datos administrada) a Multi-AZ → AWS crea una copia en espera en otra zona.\n2. Si la base principal escribe algo → se copia de forma síncrona (al mismo tiempo) a la copia en espera.\n3. Si falla la instancia o su zona de disponibilidad (grupo de centros de datos) → RDS cambia solo a la copia.\n4. Resultado → la aplicación solo reconecta al mismo endpoint (dirección de la base).\n✅ Por eso gana: es la conmutación automática dentro de la Región sin cambiar la aplicación.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → creas una réplica de lectura (copia para consultas) y la promueves a mano → no cumple porque piden cambio automático.",
+        "C": "Si eliges esto → guardas un snapshot (respaldo) cada hora → no cumple porque restaurar tarda y no es automático.",
+        "D": "Si eliges esto → creas una réplica en otra Región → no cumple porque hay que promoverla y cambiar la dirección en la aplicación."
+      },
+      "regla": "Failover automático de RDS dentro de la Región → Multi-AZ.",
+      "explicacion_detalle": "El archivero con secretaria tiene una secretaria suplente en otro edificio que copia cada cambio al instante y toma el puesto sola si la titular falta; no atiende público mientras tanto. Una réplica de lectura es otra oficina que hay que promover a mano.",
+      "distractores_detalle": {
         "B": "Una réplica de lectura requiere promoción manual y replica de forma asíncrona; no es failover automático.",
         "C": "Restaurar desde snapshots tarda y pierde los datos posteriores al último respaldo.",
         "D": "Una réplica entre Regiones exige promoción manual y cambio de endpoint."
       },
-      "regla": "Failover automático dentro de la Región en RDS -> Multi-AZ (standby síncrono, no sirve lecturas en la instancia); lecturas escalables -> réplicas de lectura.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html"
@@ -926,13 +1064,19 @@
         "A"
       ],
       "palabra_decisiva": "isolate the reports ... promote another instance automatically",
-      "explicacion": "Las réplicas de Aurora son más secretarias que leen del mismo archivero compartido: atienden las consultas largas sin molestar a la escritora y, si esta falta, una de ellas toma su lugar según su prioridad.",
+      "explicacion": "🏠 Imagínalo: varias secretarias leen el mismo archivero. Unas atienden los reportes largos y, si falta la titular, una la reemplaza.\n⚙️ Paso a paso:\n1. Si agregas réplicas de Aurora (copias de lectura que comparten el almacenamiento) al clúster → hay quién lea aparte.\n2. Si los reportes usan el reader endpoint (dirección de solo lectura) → dejan de cargar a la escritora (Amazon Aurora).\n3. Si la escritora (la instancia que guarda cambios) falla → Aurora promueve una réplica automáticamente.\n4. Resultado → los pedidos ya no esperan por los reportes y hay reemplazo listo.\n✅ Por eso gana: una misma réplica aísla las lecturas y sirve de relevo.",
       "distractores": {
+        "B": "Si eliges esto → copias los datos cada noche con un script → no cumple porque los datos quedan viejos y no promueve ninguna instancia.",
+        "C": "⚠️ Trampa: Si eliges esto → aumentas el almacenamiento → no cumple porque en Aurora crece solo y no quita las consultas de la escritora.",
+        "D": "Si eliges esto → montas otra base RDS y copias con AWS DMS (servicio de migración) → no cumple porque no releva a la escritora de Aurora."
+      },
+      "regla": "Aislar lecturas en Aurora y tener relevo → réplicas de Aurora con reader endpoint.",
+      "explicacion_detalle": "Las réplicas de Aurora son más secretarias que leen del mismo archivero compartido: atienden las consultas largas sin molestar a la escritora y, si esta falta, una de ellas toma su lugar según su prioridad.",
+      "distractores_detalle": {
         "B": "Una copia nocturna da datos viejos y agrega trabajo manual; no ayuda al failover.",
         "C": "El almacenamiento de Aurora crece solo y no es la causa de la lentitud.",
         "D": "Montar otra base y replicar con DMS agrega costo y complejidad que las réplicas de Aurora ya resuelven."
       },
-      "regla": "Aislar lecturas pesadas en Aurora y tener candidatos a failover -> Aurora Replicas con reader endpoint.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Replication.html"
@@ -965,13 +1109,19 @@
         "A"
       ],
       "palabra_decisiva": "recovery point objective of seconds",
-      "explicacion": "Aurora Global Database es el archivero espejo en otra ciudad: el almacenamiento se copia casi al instante y, si la ciudad principal queda fuera, el archivero espejo pasa a ser el principal en poco tiempo. Los respaldos periódicos dejan horas de datos sin copiar.",
+      "explicacion": "🏠 Imagínalo: un archivero espejo en otra ciudad copia cada papel casi al instante. Si la ciudad principal cae, el espejo toma el mando.\n⚙️ Paso a paso:\n1. Si conviertes el clúster en Aurora Global Database (una base en varias Regiones) con secundario en eu-west-1 → hay copia remota.\n2. Si se escribe en us-east-1 → el almacenamiento replica a eu-west-1, normalmente en menos de un segundo (Amazon Aurora).\n3. Si cae la Región principal y promueves el secundario → puede aceptar escrituras en cerca de un minuto.\n4. Resultado → RPO (datos que podrías perder) de segundos y recuperación regional rápida.\n✅ Por eso gana: es la única con copia casi al instante y promoción rápida en otra Región.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → copias snapshots (respaldos) cada seis horas → no cumple porque puedes perder hasta seis horas de datos.",
+        "C": "Si eliges esto → armas una réplica en RDS con AWS DMS (servicio de migración) → no cumple porque son más piezas y no da esa recuperación administrada.",
+        "D": "Si eliges esto → usas AWS Backup (respaldos centralizados) con copia diaria → no cumple porque puedes perder hasta un día de datos."
+      },
+      "regla": "RPO de segundos entre Regiones en Aurora → Aurora Global Database.",
+      "explicacion_detalle": "Aurora Global Database es el archivero espejo en otra ciudad: el almacenamiento se copia casi al instante y, si la ciudad principal queda fuera, el archivero espejo pasa a ser el principal en poco tiempo. Los respaldos periódicos dejan horas de datos sin copiar.",
+      "distractores_detalle": {
         "B": "Copiar snapshots cada seis horas implica perder hasta seis horas de datos: no es un RPO de segundos.",
         "C": "Armar la réplica con DMS agrega piezas manuales y no ofrece el failover regional administrado de Aurora.",
         "D": "Una copia diaria tiene un RPO de un día."
       },
-      "regla": "RPO de segundos y recuperación regional rápida en Aurora -> Aurora Global Database; respaldos por snapshot -> RPO de horas.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html"
@@ -1003,13 +1153,19 @@
         "A"
       ],
       "palabra_decisiva": "low-latency reads and writes in their own Region",
-      "explicacion": "La pared de casilleros numerados se replica en varias ciudades y cada ciudad atiende escrituras y lecturas locales; los cambios viajan solos entre paredes. Mantener copias con un taxi (Lambda) es trabajo extra y frágil.",
+      "explicacion": "🏠 Imagínalo: la pared de casilleros numerados se repite en varias ciudades. Cada ciudad atiende a los suyos y los cambios viajan solos.\n⚙️ Paso a paso:\n1. Si conviertes la tabla en tabla global de DynamoDB (base de datos de clave y valor) → aparecen réplicas en las Regiones que elijas.\n2. Si un jugador escribe o lee en su Región → lo atiende la réplica cercana, con baja latencia (poca demora).\n3. Si cambia un dato → DynamoDB lo copia solo a las demás réplicas.\n4. Resultado → si cae una Región, la aplicación sigue en otra, sin que mantengas copias.\n✅ Por eso gana: da escrituras locales en varias Regiones con la menor carga de trabajo.",
       "distractores": {
+        "B": "Si eliges esto → copias cambios con Lambda (código sin servidores) → no cumple porque tú resuelves fallas y choques, y es más carga.",
+        "C": "⚠️ Trampa: Si eliges esto → pones DAX (caché en memoria de DynamoDB) en cada Región → no cumple porque las escrituras siguen dependiendo de la tabla original.",
+        "D": "Si eliges esto → usas recuperación a un punto en el tiempo y restauras → no cumple porque no da lecturas ni escrituras locales."
+      },
+      "regla": "Escribir y leer local en varias Regiones con DynamoDB → tablas globales.",
+      "explicacion_detalle": "La pared de casilleros numerados se replica en varias ciudades y cada ciudad atiende escrituras y lecturas locales; los cambios viajan solos entre paredes. Mantener copias con un taxi (Lambda) es trabajo extra y frágil.",
+      "distractores_detalle": {
         "B": "Copiar cambios con Lambda exige resolver conflictos y fallas a mano.",
         "C": "DAX es una caché de lectura delante de una sola tabla: no da escrituras locales ni sobrevive a la caída de la Región.",
         "D": "Restaurar copias bajo demanda no da latencia local ni continuidad inmediata."
       },
-      "regla": "Escrituras y lecturas locales en varias Regiones con DynamoDB y tolerancia a falla regional -> tablas globales; DAX solo acelera lecturas en una Región.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GlobalTables.html"
@@ -1041,13 +1197,19 @@
         "A"
       ],
       "palabra_decisiva": "after five failed attempts",
-      "explicacion": "En la oficina de correos, la carta que nadie logra entregar después de cinco intentos va a un buzón aparte de 'devueltas' para revisarla, en vez de dar vueltas eternamente en el reparto.",
+      "explicacion": "🏠 Imagínalo: en correos, la carta que falla cinco veces va a un buzón de devueltas. Así no estorba al resto del reparto.\n⚙️ Paso a paso:\n1. Si creas una dead-letter queue (cola aparte para mensajes que fallan) → tienes dónde guardar los mal formados (Amazon SQS).\n2. Si la cola de pedidos tiene una política de redrive (regla de desvío) con maxReceiveCount 5 → cuenta las veces que se recibe cada mensaje.\n3. Si un mensaje supera cinco recepciones sin borrarse → SQS lo mueve solo a la cola aparte.\n4. Resultado → los pedidos sanos avanzan y los malos quedan guardados para revisarlos después.\n✅ Por eso gana: es lo que aparta un mensaje tras un número fijo de intentos fallidos.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → alargas el tiempo de visibilidad (rato en que el mensaje queda oculto) → no cumple porque vuelve igual, solo más tarde.",
+        "C": "Si eliges esto → usas cola FIFO (en orden) sin duplicados → no cumple porque evitar repetidos no aparta los que fallan.",
+        "D": "Si eliges esto → usas long polling (esperar mensajes hasta 20 segundos) → no cumple porque solo reduce consultas vacías."
+      },
+      "regla": "Mensajes que fallan una y otra vez → dead-letter queue con maxReceiveCount.",
+      "explicacion_detalle": "En la oficina de correos, la carta que nadie logra entregar después de cinco intentos va a un buzón aparte de 'devueltas' para revisarla, en vez de dar vueltas eternamente en el reparto.",
+      "distractores_detalle": {
         "B": "Un tiempo de visibilidad más largo solo retrasa el reintento; el mensaje sigue volviendo.",
         "C": "La deduplicación evita mensajes repetidos, no aísla los que fallan.",
         "D": "Long polling reduce solicitudes vacías de lectura; no maneja mensajes fallidos."
       },
-      "regla": "Mensajes que fallan repetidamente -> dead-letter queue con maxReceiveCount; visibility timeout, long polling y FIFO no aíslan fallas.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html"
@@ -1079,13 +1241,19 @@
         "A"
       ],
       "palabra_decisiva": "each ... must not lose the event ... without changing the publisher",
-      "explicacion": "La oficina de correos envía una circular a varios buzones (SNS) y cada oficina tiene su propio buzón que guarda las cartas hasta que puede leerlas (SQS). Con una sola cola compartida, cada carta la tomaría solo un sistema.",
+      "explicacion": "🏠 Imagínalo: correos manda la misma circular a varios buzones. Cada oficina guarda su copia hasta que pueda leerla.\n⚙️ Paso a paso:\n1. Si publicas el pedido en un tema de Amazon SNS (avisos a muchos) → el publicador envía una sola vez.\n2. Si cada sistema tiene una cola de Amazon SQS suscrita al tema → cada uno recibe su propia copia.\n3. Si un sistema está caído → su cola guarda el evento hasta que vuelva, dentro del plazo de retención (Amazon SQS).\n4. Si llega un consumidor nuevo → agregas otra cola al tema y el publicador no cambia.\n✅ Por eso gana: reparte a todos, guarda el evento de cada uno y permite sumar consumidores sin tocar al publicador.",
       "distractores": {
+        "B": "Si eliges esto → el publicador llama a cada sistema uno tras otro → no cumple porque pierdes eventos si uno está caído y hay que cambiarlo.",
+        "C": "⚠️ Trampa: Si eliges esto → los tres leen una sola cola → no cumple porque cada mensaje lo procesa uno solo, no los tres.",
+        "D": "Si eliges esto → guardas en DynamoDB y cada uno pregunta cada rato → no cumple porque cada sistema debe programar su propio seguimiento."
+      },
+      "regla": "Un evento para varios consumidores que no deben perderlo → SNS con una cola SQS por consumidor.",
+      "explicacion_detalle": "La oficina de correos envía una circular a varios buzones (SNS) y cada oficina tiene su propio buzón que guarda las cartas hasta que puede leerlas (SQS). Con una sola cola compartida, cada carta la tomaría solo un sistema.",
+      "distractores_detalle": {
         "B": "Llamadas directas acoplan al publicador y pierden el evento si un sistema está caído.",
         "C": "En una cola compartida, cada mensaje lo procesa un solo consumidor; los otros no lo recibirían.",
         "D": "Consultar una tabla agrega polling y lógica propia y no entrega el evento a cada sistema de forma administrada."
       },
-      "regla": "Un evento para varios consumidores independientes y duraderos -> fan-out: SNS con una cola SQS por consumidor.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/sns/latest/dg/sns-sqs-as-subscriber.html"
@@ -1117,13 +1285,19 @@
         "A"
       ],
       "palabra_decisiva": "scaled-down but fully functional copy",
-      "explicacion": "En el plan de la familia ante un incendio, la casa de respaldo ya está amueblada y con las luces encendidas a medias: solo hay que subir la intensidad. El piloto es solo la llama (datos), y el respaldo es guardar planos en una caja.",
+      "explicacion": "🏠 Imagínalo: ante un incendio, la familia tiene otra casa amueblada con las luces a medias. Solo hay que subir la intensidad.\n⚙️ Paso a paso:\n1. Si usas warm standby (copia reducida ya encendida) en otra Región → todo el entorno funciona, pero pequeño.\n2. Si los datos se replican continuamente → el RPO (datos que podrías perder) es de segundos.\n3. Si cae la Región principal → llevas el tráfico a la copia y subes su capacidad, en minutos.\n4. Resultado → recuperación rápida pagando menos que dos entornos completos.\n✅ Por eso gana: es justo una copia reducida pero funcional, encendida todo el tiempo.",
       "distractores": {
+        "B": "Si eliges esto → guardas respaldos y restauras → no cumple porque tarda horas y puedes perder datos recientes.",
+        "C": "⚠️ Trampa: Si eliges esto → usas pilot light (solo lo básico, como los datos, encendido) → no cumple porque el resto está apagado y no funciona aún.",
+        "D": "Si eliges esto → usas activo-activo (dos Regiones completas atendiendo) → no cumple porque cuesta más que la copia reducida que aceptan pagar."
+      },
+      "regla": "Copia reducida pero completa siempre encendida → warm standby.",
+      "explicacion_detalle": "En el plan de la familia ante un incendio, la casa de respaldo ya está amueblada y con las luces encendidas a medias: solo hay que subir la intensidad. El piloto es solo la llama (datos), y el respaldo es guardar planos en una caja.",
+      "distractores_detalle": {
         "B": "Respaldo y restauración tarda horas y pierde datos recientes.",
         "C": "Pilot light deja el cómputo apagado y hay que encenderlo; tarda más que una copia ya funcionando.",
         "D": "Activo-activo con capacidad completa cuesta más de lo que la dirección aceptó."
       },
-      "regla": "RTO de minutos con costo moderado -> warm standby (copia reducida funcionando); pilot light -> núcleo apagado; active-active -> capacidad total costosa.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html"
@@ -1156,13 +1330,19 @@
         "A"
       ],
       "palabra_decisiva": "central, policy-based ... prevents anyone from deleting",
-      "explicacion": "La biblioteca tiene una bóveda de respaldos con un candado que ni el bibliotecario abre antes de la fecha, y una regla única que copia a otra sede. AWS Backup lo administra en todas las cuentas desde un lugar.",
+      "explicacion": "🏠 Imagínalo: la biblioteca tiene una bóveda de copias con candado, que ni el bibliotecario abre antes de la fecha.\n⚙️ Paso a paso:\n1. Si creas un plan de AWS Backup (respaldos centralizados) → una regla respalda discos EBS y bases RDS en tus cuentas.\n2. Si el plan tiene una regla de copia entre Regiones → cada punto de recuperación llega a una segunda Región.\n3. Si la bóveda usa Vault Lock (candado) en modo compliance → pasado el plazo de gracia, nadie borra antes de tiempo (AWS Backup).\n4. Resultado → respaldo central, con copia lejana y protegido contra borrado.\n✅ Por eso gana: junta políticas centrales, copia a otra Región y bóveda a prueba de borrado.",
       "distractores": {
+        "B": "Si eliges esto → escribes una Lambda en cada cuenta que crea snapshots (copias) → no cumple porque no es central ni trae bóveda con candado.",
+        "C": "⚠️ Trampa: Si eliges esto → usas solo Amazon Data Lifecycle Manager (agenda snapshots de discos) → no cumple porque no respalda bases RDS ni trae bóveda.",
+        "D": "Si eliges esto → usas reglas de AWS Config (revisa configuraciones) → no cumple porque avisa que faltan copias, pero no las crea ni protege."
+      },
+      "regla": "Respaldo central, copia a otra Región y que no se borre → AWS Backup con Vault Lock.",
+      "explicacion_detalle": "La biblioteca tiene una bóveda de respaldos con un candado que ni el bibliotecario abre antes de la fecha, y una regla única que copia a otra sede. AWS Backup lo administra en todas las cuentas desde un lugar.",
+      "distractores_detalle": {
         "B": "Scripts por cuenta son trabajo manual y no dan bóveda inmutable.",
         "C": "Data Lifecycle Manager gestiona snapshots de EBS/AMI, no bases RDS ni bóvedas con bloqueo.",
         "D": "Config solo detecta la falta de respaldos; no los crea ni los protege."
       },
-      "regla": "Respaldo centralizado multi-servicio y multi-cuenta con copia a otra Región y bóveda a prueba de borrado -> AWS Backup (cross-Region copy + Vault Lock).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html"
@@ -1195,13 +1375,19 @@
         "A"
       ],
       "palabra_decisiva": "automatically direct users to the standby Region",
-      "explicacion": "La guía telefónica tiene dos números para el mismo negocio: marca el principal y, si el que atiende no contesta (health check), pasa automáticamente al número de respaldo.",
+      "explicacion": "🏠 Imagínalo: la guía telefónica tiene un número principal y uno de respaldo. Si el principal no contesta, pasa al otro.\n⚙️ Paso a paso:\n1. Si creas registros failover (principal y secundario) en Amazon Route 53 (DNS, la guía de nombres) → hay un orden claro.\n2. Si agregas un health check (prueba de salud) al principal → Route 53 lo vigila.\n3. Si el principal deja de estar saludable → el DNS responde con la dirección de us-west-2.\n4. Resultado → los usuarios pasan solos a la Región en espera.\n✅ Por eso gana: failover con verificación de salud es el cambio automático de principal a respaldo.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas pesos iguales (ponderado) sin verificación → no cumple porque sigue mandando gente a la Región caída.",
+        "C": "Si eliges esto → repartes por geolocalización (según dónde está el usuario) → no cumple porque no decide por salud.",
+        "D": "Si eliges esto → usas enrutamiento simple con TTL (tiempo en caché) largo → no cumple porque no revisa la salud y tarda en cambiar."
+      },
+      "regla": "Principal y respaldo con cambio automático de DNS → Route 53 failover con health check.",
+      "explicacion_detalle": "La guía telefónica tiene dos números para el mismo negocio: marca el principal y, si el que atiende no contesta (health check), pasa automáticamente al número de respaldo.",
+      "distractores_detalle": {
         "B": "Pesos iguales reparten tráfico entre ambas Regiones aunque una esté caída, si no hay verificación de estado.",
         "C": "Geolocalización decide por ubicación del usuario, no por salud del endpoint.",
         "D": "Un TTL largo retrasa el cambio y el enrutamiento simple no verifica la salud."
       },
-      "regla": "Activo-pasivo entre Regiones con cambio automático -> Route 53 failover routing con health checks.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-types.html"
@@ -1236,13 +1422,19 @@
         "B"
       ],
       "palabra_decisiva": "predictable time target ... already holds millions of objects",
-      "explicacion": "La replicación en vivo copia lo nuevo entre bodegas de distintas ciudades (CRR con servicio urgente RTC y versioning en ambas), pero lo que ya estaba en los casilleros lo lleva la cuadrilla de Batch Replication.",
+      "explicacion": "🏠 Imagínalo: un servicio urgente copia lo nuevo a la bodega de otra ciudad. Lo que ya estaba lo lleva una cuadrilla aparte.\n⚙️ Paso a paso:\n1. Si activas versioning (guardar versiones) en ambos buckets (carpetas de S3) → se puede replicar.\n2. Si configuras CRR (copia entre Regiones) con S3 Replication Time Control (RTC, copia con plazo) → lo nuevo viaja solo.\n3. Si usas RTC → casi todo llega en segundos, el 99.9 % en 15 minutos, y hay métricas (Amazon S3).\n4. Si ejecutas S3 Batch Replication (copia por lotes) → se copian los millones que ya existían.\n✅ Por eso ganan: una cubre lo nuevo con plazo y métricas, y la otra lo que ya estaba.",
       "distractores": {
+        "C": "Si eliges esto → usas SRR (copia dentro de la misma Región) → no cumple porque piden copiar a eu-west-1.",
+        "D": "⚠️ Trampa: Si eliges esto → usas una regla de lifecycle (cambia de clase o borra) → no cumple porque no copia objetos a otro bucket.",
+        "E": "Si eliges esto → apagas el versioning en el destino → no cumple porque la replicación lo exige en origen y destino."
+      },
+      "regla": "Copiar a otra Región con plazo y también lo antiguo → CRR con RTC + S3 Batch Replication.",
+      "explicacion_detalle": "La replicación en vivo copia lo nuevo entre bodegas de distintas ciudades (CRR con servicio urgente RTC y versioning en ambas), pero lo que ya estaba en los casilleros lo lleva la cuadrilla de Batch Replication.",
+      "distractores_detalle": {
         "C": "SRR copia dentro de la misma Región; el requisito es otra Región.",
         "D": "Lifecycle mueve entre clases de almacenamiento, no copia a otro bucket.",
         "E": "La replicación exige versioning habilitado en origen y destino."
       },
-      "regla": "Replicación entre Regiones con SLA y métricas -> CRR + RTC (versioning en ambos); objetos existentes -> S3 Batch Replication.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-requirements.html"
@@ -1274,13 +1466,19 @@
         "A"
       ],
       "palabra_decisiva": "retry ... parallel ... manual approval ... several days",
-      "explicacion": "El maestro de obra con el cronograma sabe qué tarea sigue, repite la que falla con pausas crecientes, manda dos cuadrillas a la vez y espera la firma del dueño el tiempo que haga falta. Lambdas encadenadas tendrían que llevar esa cuenta ellas mismas.",
+      "explicacion": "🏠 Imagínalo: un maestro de obra con cronograma sabe qué sigue, repite lo que falla y espera la firma del dueño.\n⚙️ Paso a paso:\n1. Si dibujas el flujo en AWS Step Functions (coordinador de pasos) → las Lambda corren en orden y la lógica se ve.\n2. Si usas un estado Parallel y reglas Retry → hay dos verificaciones a la vez y reintentos con pausas crecientes.\n3. Si el paso de aprobación usa un task token (contraseña de espera) → el flujo se detiene hasta que alguien responda.\n4. Si es un flujo Standard → puede durar hasta un año, y el servicio guarda el estado por ti.\n✅ Por eso gana: trae orden, paralelo, reintentos y esperas largas sin programar el seguimiento.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → las Lambda se llaman unas a otras → no cumple porque no ves el estado y una Lambda dura máximo 15 minutos.",
+        "C": "Si eliges esto → usas colas SQS y un cron (tarea programada) → no cumple porque tú escribes reintentos, paralelo y seguimiento.",
+        "D": "Si eliges esto → usas EventBridge Scheduler (agenda de tareas) → no cumple porque dispara por horario y no coordina un flujo."
+      },
+      "regla": "Pasos en orden, paralelo, reintentos y aprobación larga → Step Functions Standard.",
+      "explicacion_detalle": "El maestro de obra con el cronograma sabe qué tarea sigue, repite la que falla con pausas crecientes, manda dos cuadrillas a la vez y espera la firma del dueño el tiempo que haga falta. Lambdas encadenadas tendrían que llevar esa cuenta ellas mismas.",
+      "distractores_detalle": {
         "B": "Una cadena directa acopla las funciones, no ve el estado global y Lambda tiene un tiempo máximo por ejecución que no cubre días de espera.",
         "C": "SQS más cron arma a mano lo que Step Functions ya trae: reintentos, paralelismo y espera por aprobación.",
         "D": "EventBridge Scheduler dispara tareas por horario; no coordina un flujo con ramas, reintentos y estados."
       },
-      "regla": "Flujo con pasos, paralelismo, reintentos y esperas largas con aprobación -> Step Functions (Standard, con task token); no encadenar Lambdas.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
@@ -1313,13 +1511,19 @@
         "A"
       ],
       "palabra_decisiva": "keeping its instance ID and private IP address",
-      "explicacion": "La sala de control de la ciudad vigila el carro alquilado y, si el estacionamiento falla, lo mueve a otro lugar con la misma placa (ID) y la misma dirección. Un grupo con reemplazo crea un carro nuevo con otro ID.",
+      "explicacion": "🏠 Imagínalo: la sala de control ve que falla el estacionamiento y mueve el carro a otro sitio, con la misma placa.\n⚙️ Paso a paso:\n1. Si creas una alarma de Amazon CloudWatch (métricas y alarmas) sobre StatusCheckFailed_System → vigila fallas del host (equipo físico).\n2. Si la alarma tiene la acción de recuperar EC2 → AWS mueve la instancia a hardware sano.\n3. Si la instancia se recupera → conserva su ID y su IP privada (Amazon EC2).\n4. Resultado → vuelve sola, sin esperar a que alguien note la caída.\n✅ Por eso gana: recupera la misma instancia, automáticamente y con la misma identidad.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas un Auto Scaling group de una instancia → no cumple porque crea otra nueva, con otro ID y normalmente otra IP.",
+        "C": "Si eliges esto → una Lambda detiene e inicia cada noche → no cumple porque no reacciona cuando falla el host.",
+        "D": "Si eliges esto → una verificación del balanceador termina la instancia → no cumple porque terminar la destruye y pierdes su identidad."
+      },
+      "regla": "Recuperar una instancia conservando ID e IP → alarma de CloudWatch con acción recover.",
+      "explicacion_detalle": "La sala de control de la ciudad vigila el carro alquilado y, si el estacionamiento falla, lo mueve a otro lugar con la misma placa (ID) y la misma dirección. Un grupo con reemplazo crea un carro nuevo con otro ID.",
+      "distractores_detalle": {
         "B": "Un Auto Scaling group reemplaza la instancia por una nueva con otro ID y otra IP privada.",
         "C": "Detener e iniciar cada noche no detecta la falla ni garantiza recuperación en el momento.",
         "D": "Terminar la instancia destruye el carro; no la recupera conservando su identidad."
       },
-      "regla": "Recuperar una sola instancia tras falla del host conservando ID e IP -> alarma de CloudWatch sobre StatusCheckFailed_System con acción recover.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-recover.html"
@@ -1351,13 +1555,19 @@
         "A"
       ],
       "palabra_decisiva": "onboard new accounts automatically",
-      "explicacion": "La constructora con planos entrega el mismo plano a varias empresas del grupo y ciudades a la vez, y cuando se suma una empresa nueva el plano se construye solo. Un script manual obliga a repetir el trabajo y no detecta cuentas nuevas.",
+      "explicacion": "🏠 Imagínalo: una constructora entrega el mismo plano a varias empresas y ciudades. Cuando llega una empresa nueva, se construye solo.\n⚙️ Paso a paso:\n1. Si usas CloudFormation StackSets (una plantilla en muchas cuentas y Regiones) → eliges las 3 Regiones de una vez.\n2. Si usas permisos administrados por el servicio, apuntando a las OU (carpetas de cuentas) → AWS crea los permisos necesarios.\n3. Si activas el despliegue automático → cada cuenta nueva de la OU recibe la plantilla (AWS Organizations).\n4. Si cambias la plantilla y actualizas el StackSet → todas las copias se actualizan igual.\n✅ Por eso gana: despliega, mantiene iguales las copias e incorpora cuentas nuevas con poco esfuerzo.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → un script corre create-stack en cada cuenta → no cumple porque no agrega cuentas nuevas ni asegura consistencia.",
+        "C": "Si eliges esto → usas stacks anidados (plantillas dentro de plantillas) → no cumple porque no reparten la plantilla a otras cuentas.",
+        "D": "Si eliges esto → usas conformance packs de AWS Config (paquetes de reglas) → no cumple porque revisan cumplimiento y no construyen la red."
+      },
+      "regla": "Misma plantilla en muchas cuentas y Regiones, con cuentas nuevas solas → CloudFormation StackSets.",
+      "explicacion_detalle": "La constructora con planos entrega el mismo plano a varias empresas del grupo y ciudades a la vez, y cuando se suma una empresa nueva el plano se construye solo. Un script manual obliga a repetir el trabajo y no detecta cuentas nuevas.",
+      "distractores_detalle": {
         "B": "Un script manual no mantiene la consistencia ni incorpora cuentas nuevas por sí solo.",
         "C": "Los stacks anidados organizan una plantilla dentro de una cuenta y Región; no la reparten a otras cuentas.",
         "D": "Los conformance packs evalúan cumplimiento de reglas, no despliegan la infraestructura."
       },
-      "regla": "Misma plantilla en muchas cuentas y Regiones con alta automática de cuentas -> CloudFormation StackSets (service-managed, auto-deployment).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/what-is-cfnstacksets.html"
@@ -1389,13 +1599,19 @@
         "A"
       ],
       "palabra_decisiva": "10 percent ... revert instantly by changing weights",
-      "explicacion": "En la fábrica de muebles, el canary pone el modelo nuevo en pocas tiendas y mueve el porcentaje con una perilla; para volver atrás basta girar la perilla, porque el modelo viejo sigue exhibido en otra vitrina.",
+      "explicacion": "🏠 Imagínalo: la fábrica pone el mueble nuevo en pocas tiendas y mueve el porcentaje con una perilla. El viejo sigue exhibido.\n⚙️ Paso a paso:\n1. Si la versión nueva va en un segundo target group (lista de destinos) → la anterior sigue intacta.\n2. Si el balanceador reparte 90 y 10 con pesos → solo cerca del 10 % llega a la nueva (Application Load Balancer).\n3. Si no hay errores → subes el peso poco a poco (despliegue canary, probar con pocos).\n4. Si aparecen errores → vuelves el peso a cero y todos regresan a la anterior al instante.\n✅ Por eso gana: controla el porcentaje y revierte solo cambiando los pesos.",
       "distractores": {
+        "B": "Si eliges esto → reemplazas todo de golpe (all-at-once) → no cumple porque el 100 % recibe la versión nueva a la vez.",
+        "C": "⚠️ Trampa: Si eliges esto → reemplazas instancias por tandas (rolling) → no cumple porque no controlas un porcentaje por peso ni vuelves al instante.",
+        "D": "Si eliges esto → terminas las viejas y creas otra pila → no cumple porque ya no queda a dónde regresar."
+      },
+      "regla": "Probar con un porcentaje y revertir al instante → canary con dos target groups y pesos.",
+      "explicacion_detalle": "En la fábrica de muebles, el canary pone el modelo nuevo en pocas tiendas y mueve el porcentaje con una perilla; para volver atrás basta girar la perilla, porque el modelo viejo sigue exhibido en otra vitrina.",
+      "distractores_detalle": {
         "B": "All-at-once cambia todo de golpe: si falla, falla para todos y revertir tarda.",
         "C": "Rolling reemplaza instancias en el lugar; revertir implica volver a reemplazarlas, no cambiar un peso.",
         "D": "Destruir lo antiguo elimina la opción de volver atrás al instante."
       },
-      "regla": "Exponer un porcentaje de usuarios y revertir moviendo pesos -> canary/blue-green con dos target groups ponderados; all-at-once y rolling no revierten al instante.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/whitepapers/latest/overview-deployment-options/deployment-strategies.html"
@@ -1427,13 +1643,19 @@
         "A"
       ],
       "palabra_decisiva": "lowest possible network latency",
-      "explicacion": "En la agencia de carros, un cluster placement group estaciona todos los carros del equipo en la misma fila, pegados, para que se hablen más rápido. Dispersarlos en otros edificios o ciudades ayuda a la tolerancia a fallas, pero agrega distancia.",
+      "explicacion": "🏠 Imagínalo: estacionas todos los carros del equipo en la misma fila, pegados, para que se hablen más rápido.\n⚙️ Paso a paso:\n1. Si usas un cluster placement group (instancias muy juntas) en una sola zona → los nodos (servidores) quedan cerca.\n2. Si eliges tipos con redes mejoradas (enhanced networking) → pasan más paquetes por segundo y con menos demora (Amazon EC2).\n3. Si los nodos se comunican todo el tiempo → tienen la latencia (demora) más baja posible.\n4. Resultado → el trabajo de cómputo de alto rendimiento fluye sin esperar a la red.\n✅ Por eso gana: juntar las instancias es lo que baja la latencia entre nodos.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas spread placement group (separa en hardware distinto) → no cumple porque sirve contra fallas y aleja los nodos.",
+        "C": "Si eliges esto → repartes en distintas Regiones → no cumple porque la distancia sube mucho la latencia.",
+        "D": "Si eliges esto → usas partition placement group (grupos aislados) → no cumple porque busca aislar fallas, no la menor latencia."
+      },
+      "regla": "Nodos que se hablan sin parar → cluster placement group.",
+      "explicacion_detalle": "En la agencia de carros, un cluster placement group estaciona todos los carros del equipo en la misma fila, pegados, para que se hablen más rápido. Dispersarlos en otros edificios o ciudades ayuda a la tolerancia a fallas, pero agrega distancia.",
+      "distractores_detalle": {
         "B": "Spread placement reparte las instancias en hardware distinto para tolerar fallas, no para minimizar latencia.",
         "C": "Distintas Regiones multiplican la latencia entre nodos.",
         "D": "Las particiones están pensadas para grandes cargas distribuidas con aislamiento de fallas, no para la menor latencia entre nodos."
       },
-      "regla": "Baja latencia y alta tasa de paquetes entre nodos -> cluster placement group (misma AZ); aislar fallas -> spread o partition.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-groups.html"
@@ -1466,13 +1688,19 @@
         "A"
       ],
       "palabra_decisiva": "consistently high IOPS ... highest durability",
-      "explicacion": "El maletero io2 es el de gama alta con rendimiento reservado para bases de datos críticas. Los maleteros de disco duro (st1, sc1) sirven para carga secuencial grande o datos que casi no se tocan, no para I/O aleatorio de baja latencia.",
+      "explicacion": "🏠 Imagínalo: el maletero de gama alta, con espacio de trabajo reservado, para la carga más delicada del viaje.\n⚙️ Paso a paso:\n1. Si usas un volumen EBS (disco de la instancia) tipo io2 → es SSD (disco rápido, sin piezas móviles) con IOPS (operaciones por segundo) que tú reservas.\n2. Si la base de datos hace muchas lecturas y escrituras pequeñas → recibe latencia estable de menos de un milisegundo.\n3. Si la durabilidad importa → io2 está diseñado para 99.999 %, la más alta de EBS.\n4. Resultado → la base crítica tiene rendimiento constante y el disco más durable.\n✅ Por eso gana: io2 junta IOPS altos constantes y la mayor durabilidad de bloques.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas gp3 (SSD de uso general) tal como viene → no cumple porque dura menos que io2 y trae pocos IOPS.",
+        "C": "Si eliges esto → usas st1 (disco duro para datos seguidos) → no cumple porque va mal con lecturas y escrituras al azar.",
+        "D": "Si eliges esto → usas sc1 (disco duro frío) → no cumple porque es para datos que casi no se usan y es lento."
+      },
+      "regla": "Base crítica con IOPS altos y máxima durabilidad → EBS io2.",
+      "explicacion_detalle": "El maletero io2 es el de gama alta con rendimiento reservado para bases de datos críticas. Los maleteros de disco duro (st1, sc1) sirven para carga secuencial grande o datos que casi no se tocan, no para I/O aleatorio de baja latencia.",
+      "distractores_detalle": {
         "B": "gp3 es muy bueno y más barato, pero no ofrece la durabilidad ni la latencia consistente que se piden para la carga más crítica.",
         "C": "st1 está pensado para flujos secuenciales grandes, no para I/O aleatorio de baja latencia.",
         "D": "sc1 es para datos de acceso poco frecuente y es el de menor rendimiento."
       },
-      "regla": "BD crítica con IOPS altos y consistentes y máxima durabilidad -> io2; propósito general -> gp3; HDD (st1/sc1) solo para secuencial o archivo.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html"
@@ -1504,13 +1732,19 @@
         "A"
       ],
       "palabra_decisiva": "SMB ... NTFS ... Active Directory",
-      "explicacion": "En la biblioteca, FSx para Windows es la sala de lectura con las mismas reglas de acceso del edificio corporativo (SMB, NTFS, Active Directory) y una sala gemela en otro piso. EFS atiende a Linux con NFS.",
+      "explicacion": "🏠 Imagínalo: una sala de lectura usa las mismas reglas de entrada que la oficina, y tiene una sala gemela en otro piso.\n⚙️ Paso a paso:\n1. Si usas Amazon FSx for Windows File Server (archivos Windows administrados) → ofrece SMB (protocolo de carpetas de Windows) y NTFS.\n2. Si lo unes al Active Directory (directorio de usuarios) → se usan las mismas cuentas y permisos.\n3. Si lo despliegas Multi-AZ (en dos zonas) → si una zona falla, cambia a la copia en la otra.\n4. Resultado → las aplicaciones siguen usando sus carpetas como antes, con alta disponibilidad.\n✅ Por eso gana: es el servicio que habla Windows y sobrevive a la caída de una zona.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas Amazon EFS (carpetas compartidas para Linux) → no cumple porque usa NFS, no SMB ni permisos NTFS.",
+        "C": "Si eliges esto → montas Amazon S3 con Mountpoint → no cumple porque S3 guarda objetos y no ofrece SMB ni NTFS.",
+        "D": "Si eliges esto → compartes un disco EBS con Multi-Attach → no cumple porque no cruza zonas y no es un servidor de archivos SMB."
+      },
+      "regla": "Archivos Windows con SMB, NTFS y Active Directory → FSx for Windows File Server Multi-AZ.",
+      "explicacion_detalle": "En la biblioteca, FSx para Windows es la sala de lectura con las mismas reglas de acceso del edificio corporativo (SMB, NTFS, Active Directory) y una sala gemela en otro piso. EFS atiende a Linux con NFS.",
+      "distractores_detalle": {
         "B": "EFS usa NFS y es para clientes Linux, no SMB/NTFS.",
         "C": "S3 es almacenamiento de objetos; no es un sistema de archivos SMB con permisos NTFS.",
         "D": "Multi-Attach de EBS es de bloques, no SMB, y no cruza zonas de disponibilidad."
       },
-      "regla": "Archivos Windows con SMB, NTFS y Active Directory con alta disponibilidad -> FSx for Windows File Server Multi-AZ; Linux/NFS compartido -> EFS.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/what-is.html"
@@ -1542,13 +1776,19 @@
         "A"
       ],
       "palabra_decisiva": "POSIX ... several Availability Zones ... no capacity in advance",
-      "explicacion": "EFS es la biblioteca elástica con estantes que crecen y se encogen solos, a la que entran carros de varios edificios al mismo tiempo. Un maletero EBS es de un solo carro y no se comparte entre zonas.",
+      "explicacion": "🏠 Imagínalo: una biblioteca cuyos estantes crecen y se encogen solos. Entran carros de varios edificios a la vez.\n⚙️ Paso a paso:\n1. Si creas un sistema de archivos en Amazon EFS (carpetas compartidas y elásticas) → no eliges tamaño por adelantado.\n2. Si montas EFS en las instancias Linux de varias zonas → todas ven los mismos archivos, con reglas POSIX (estándar de Linux).\n3. Si los datos o la demanda cambian → EFS crece, se encoge y puede ajustar su rendimiento (modo elástico).\n4. Resultado → un solo sistema de archivos compartido en varias zonas sin aprovisionar capacidad.\n✅ Por eso gana: es compartido entre zonas, compatible con Linux y sin capacidad reservada.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → pones un disco EBS gp3 (SSD) en cada instancia → no cumple porque cada una tiene sus datos en una sola zona.",
+        "C": "Si eliges esto → usas FSx for Windows (archivos para Windows) → no cumple porque es para Windows y debes elegir su capacidad.",
+        "D": "Si eliges esto → usas discos de instance store (temporales) copiados con rsync → no cumple porque es manual y los datos se pierden al terminar."
+      },
+      "regla": "Carpetas Linux compartidas, elásticas y entre zonas → Amazon EFS.",
+      "explicacion_detalle": "EFS es la biblioteca elástica con estantes que crecen y se encogen solos, a la que entran carros de varios edificios al mismo tiempo. Un maletero EBS es de un solo carro y no se comparte entre zonas.",
+      "distractores_detalle": {
         "B": "EBS se asocia a una instancia en una zona; no es un sistema de archivos compartido multi-AZ.",
         "C": "FSx for Windows usa SMB y es para Windows; además hay que dimensionar su capacidad.",
         "D": "Replicar con rsync es manual, frágil y el instance store se pierde al terminar la instancia."
       },
-      "regla": "Sistema de archivos POSIX compartido, elástico, entre varias AZ -> EFS; SMB/Windows -> FSx for Windows.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html"
@@ -1581,13 +1821,19 @@
         "A"
       ],
       "palabra_decisiva": "microseconds ... change as little application code as possible",
-      "explicacion": "DAX es el post-it pegado directo a la pared de casilleros: se usa con el mismo cliente de DynamoDB, casi sin cambiar código, y responde en microsegundos para lo que ya está anotado. ElastiCache es una caché de propósito general que exige escribir la lógica.",
+      "explicacion": "🏠 Imagínalo: un papelito pegado a la pared de casilleros con la respuesta más pedida. La lees sin abrir ningún casillero.\n⚙️ Paso a paso:\n1. Si pones DAX (DynamoDB Accelerator, caché en memoria) delante de la tabla → guarda lo que más se lee.\n2. Si la app usa el cliente de DAX, que habla la misma API de DynamoDB → cambias muy poco código.\n3. Si piden otra vez un artículo popular → DAX responde desde memoria en microsegundos (millonésimas de segundo).\n4. Resultado → millones de lecturas repetidas sin golpear la tabla y con poco cambio.\n✅ Por eso gana: da microsegundos con el mínimo cambio de código.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas ElastiCache for Redis (caché general) → no cumple porque tú programas cómo llenar y renovar la caché.",
+        "C": "Si eliges esto → subes la capacidad de lectura de la tabla → no cumple porque no llega a microsegundos y sigue leyendo la tabla.",
+        "D": "Si eliges esto → exportas a Amazon S3 cada minuto y lees ahí → no cumple porque los datos quedan atrasados y es más lento."
+      },
+      "regla": "Lecturas repetidas de DynamoDB en microsegundos → DAX.",
+      "explicacion_detalle": "DAX es el post-it pegado directo a la pared de casilleros: se usa con el mismo cliente de DynamoDB, casi sin cambiar código, y responde en microsegundos para lo que ya está anotado. ElastiCache es una caché de propósito general que exige escribir la lógica.",
+      "distractores_detalle": {
         "B": "ElastiCache sirve, pero exige escribir y mantener la lógica de llenado e invalidación en el código.",
         "C": "Más capacidad de lectura no baja la latencia a microsegundos ni evita el costo de lecturas repetidas.",
         "D": "Exportar cada minuto da datos desactualizados y mucha latencia."
       },
-      "regla": "Lecturas repetidas en DynamoDB con microsegundos y poco cambio de código -> DAX; caché general o de otras fuentes -> ElastiCache.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.html"
@@ -1623,13 +1869,19 @@
         "B"
       ],
       "palabra_decisiva": "refresh automatically ... only requested data cached",
-      "explicacion": "Los post-its se escriben solo cuando alguien pregunta algo que no estaba anotado (lazy loading) y llevan fecha de caducidad (TTL) para que se renueven solos. Precargar todo sin caducidad llena el escritorio de notas viejas.",
+      "explicacion": "🏠 Imagínalo: escribes un papelito solo cuando alguien pregunta algo nuevo, y cada papelito trae fecha de vencimiento.\n⚙️ Paso a paso:\n1. Si usas lazy loading (llenar solo al pedir) con Amazon ElastiCache (memoria rápida) → la app mira primero la caché.\n2. Si no está → consulta Amazon RDS (base de datos) y guarda el resultado, así solo se cachea lo pedido.\n3. Si cada entrada tiene TTL (tiempo de vida) → al vencer se borra sola.\n4. Si vuelven a pedirla → se trae fresca de la base y la caché se renueva.\n✅ Por eso ganan: una guarda solo lo pedido y la otra refresca lo viejo automáticamente.",
       "distractores": {
+        "C": "⚠️ Trampa: Si eliges esto → usas write-through (escribir en caché al guardar) y precargas todo sin vencer → no cumple porque guardas lo que nadie pide.",
+        "D": "Si eliges esto → quitas la caché y agregas réplicas de lectura → no cumple porque cada consulta costosa se repite igual.",
+        "E": "Si eliges esto → guardas en la memoria de cada servidor sin vencer → no cumple porque los datos quedan viejos y distintos."
+      },
+      "regla": "Cachear solo lo pedido y refrescarlo → lazy loading + TTL.",
+      "explicacion_detalle": "Los post-its se escriben solo cuando alguien pregunta algo que no estaba anotado (lazy loading) y llevan fecha de caducidad (TTL) para que se renueven solos. Precargar todo sin caducidad llena el escritorio de notas viejas.",
+      "distractores_detalle": {
         "C": "Precargar todo guarda datos que quizá nunca se piden y sin expiración quedan desactualizados.",
         "D": "Más réplicas siguen ejecutando cada consulta costosa; no evitan el trabajo repetido.",
         "E": "La memoria local sin expiración da datos viejos y distintos en cada servidor."
       },
-      "regla": "Caché de lecturas repetidas con datos frescos -> lazy loading (solo lo pedido) + TTL; write-through mantiene todo actualizado pero guarda datos que quizá no se leen.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html"
@@ -1665,13 +1917,19 @@
         "B"
       ],
       "palabra_decisiva": "link that expires after one hour ... never directly reachable",
-      "explicacion": "En la cadena de franquicias, solo la franquicia (CloudFront) puede pedir a la fábrica (el bucket, mediante OAC) y entrega un vale con hora de vencimiento (URL firmada) al cliente que pagó. Un bucket público o un vale de siete días rompe la regla.",
+      "explicacion": "🏠 Imagínalo: solo la franquicia puede pedir a la fábrica. Al cliente que pagó le da un vale con hora de vencimiento.\n⚙️ Paso a paso:\n1. Si sirves los videos con Amazon CloudFront (red de entrega cercana) → el cliente nunca habla con el bucket.\n2. Si usas OAC (origin access control, permiso solo para CloudFront) → el bucket (carpeta de S3) rechaza a los demás.\n3. Si creas una URL firmada (enlace con firma) que vence en una hora → solo sirve a quien pagó, durante ese tiempo.\n4. Resultado → cursos privados, enlace temporal y bucket cerrado a internet.\n✅ Por eso ganan: la URL firmada limita el tiempo y el OAC cierra el acceso directo al bucket.",
       "distractores": {
+        "C": "Si eliges esto → haces público el bucket con nombres difíciles → no cumple porque queda alcanzable desde internet.",
+        "D": "⚠️ Trampa: Si eliges esto → das una URL prefirmada de S3 de siete días por curso → no cumple porque no vence en una hora y va directo al bucket.",
+        "E": "Si eliges esto → creas un usuario de IAM por cliente → no cumple porque no escala y entrega llaves permanentes."
+      },
+      "regla": "Contenido privado con enlace temporal → CloudFront con URL firmada + OAC.",
+      "explicacion_detalle": "En la cadena de franquicias, solo la franquicia (CloudFront) puede pedir a la fábrica (el bucket, mediante OAC) y entrega un vale con hora de vencimiento (URL firmada) al cliente que pagó. Un bucket público o un vale de siete días rompe la regla.",
+      "distractores_detalle": {
         "C": "Un bucket público es alcanzable desde internet; los nombres difíciles no son seguridad.",
         "D": "Siete días no es una hora y compartir el mismo enlace entre clientes no distingue a quién pagó.",
         "E": "Un usuario IAM por cliente no escala y expone llaves permanentes."
       },
-      "regla": "Contenido privado con acceso temporal y origen cerrado -> CloudFront con URL o cookies firmadas + OAC al bucket S3.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/PrivateContent.html"
@@ -1703,13 +1961,19 @@
         "A"
       ],
       "palabra_decisiva": "static IP addresses ... closest edge location ... UDP and TCP",
-      "explicacion": "Global Accelerator es la autopista express: da dos direcciones fijas, mete el tráfico a la red de la ciudad en la entrada más cercana y lo desvía a la franquicia sana. CloudFront es para guardar y servir contenido HTTP en la cadena de franquicias.",
+      "explicacion": "🏠 Imagínalo: una autopista privada con dos direcciones fijas. Entras por la rampa más cercana y te lleva a la sucursal sana.\n⚙️ Paso a paso:\n1. Si usas AWS Global Accelerator (acelerador sobre la red de AWS) → obtienes IP estáticas (direcciones que no cambian).\n2. Si un jugador se conecta → entra por el punto de borde (de AWS) más cercano, con UDP o TCP (formas de enviar datos).\n3. Si el tráfico viaja por la red de AWS → la latencia es más estable que por internet público.\n4. Si una Región falla → el acelerador manda a los jugadores a la otra, que tiene su NLB (Network Load Balancer).\n✅ Por eso gana: junta IP fijas, entrada cercana, UDP y TCP y cambio automático de Región.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas Amazon CloudFront → no cumple porque es para contenido web y no lleva el tráfico UDP del juego.",
+        "C": "Si eliges esto → usas solo latencia en Route 53 (DNS, guía de nombres) → no cumple porque no da IP fijas y el tráfico va por internet.",
+        "D": "Si eliges esto → usas Direct Connect (línea privada) para cada jugador → no cumple porque es inviable para usuarios finales."
+      },
+      "regla": "UDP o TCP global con IP fijas y failover entre Regiones → Global Accelerator.",
+      "explicacion_detalle": "Global Accelerator es la autopista express: da dos direcciones fijas, mete el tráfico a la red de la ciudad en la entrada más cercana y lo desvía a la franquicia sana. CloudFront es para guardar y servir contenido HTTP en la cadena de franquicias.",
+      "distractores_detalle": {
         "B": "CloudFront está pensado para contenido web y no ofrece IP estáticas anycast para tráfico UDP/TCP de juego.",
         "C": "El DNS por latencia resuelve nombres, pero el tráfico sigue viajando por internet público y las IP pueden cambiar.",
         "D": "Direct Connect por jugador es inviable y no aplica a usuarios finales."
       },
-      "regla": "TCP/UDP global con IP estáticas y failover regional rápido -> Global Accelerator; contenido HTTP cacheable -> CloudFront; solo resolución de nombres -> Route 53.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html"
@@ -1741,13 +2005,19 @@
         "A"
       ],
       "palabra_decisiva": "two shards ... others are idle",
-      "explicacion": "En la planta procesadora, la cinta tiene varios carriles y el operario manda cada caja al carril según su etiqueta; si casi todas llevan la misma etiqueta, dos carriles se saturan mientras los otros están vacíos. Una etiqueta variada reparte la carga.",
+      "explicacion": "🏠 Imagínalo: la cinta tiene varios carriles y la etiqueta decide el carril. Si casi todas dicen lo mismo, dos carriles se tapan.\n⚙️ Paso a paso:\n1. Si el partition key (etiqueta que elige el shard) es el país → casi todo cae en dos shards (carriles del flujo de Kinesis).\n2. Si cambias a una clave de alta cardinalidad (muchos valores distintos), como el ID de sesión → cambia la etiqueta.\n3. Si las etiquetas son variadas → los registros se reparten parejo entre los shards (Amazon Kinesis Data Streams).\n4. Resultado → desaparece la limitación de escritura sin agregar shards.\n✅ Por eso gana: arregla la causa, una clave desbalanceada, sin crecer el flujo.",
       "distractores": {
+        "B": "Si eliges esto → guardas los datos más tiempo (retención) → no cumple porque no reparte la escritura.",
+        "C": "⚠️ Trampa: Si eliges esto → activas enhanced fan-out (lectura dedicada por consumidor) → no cumple porque mejora la lectura, no la escritura.",
+        "D": "Si eliges esto → envías lotes más grandes con la misma clave → no cumple porque siguen cayendo en los mismos dos shards."
+      },
+      "regla": "Shards calientes por clave sesgada → partition key de alta cardinalidad.",
+      "explicacion_detalle": "En la planta procesadora, la cinta tiene varios carriles y el operario manda cada caja al carril según su etiqueta; si casi todas llevan la misma etiqueta, dos carriles se saturan mientras los otros están vacíos. Una etiqueta variada reparte la carga.",
+      "distractores_detalle": {
         "B": "La retención solo define cuánto tiempo se guardan los datos; no reparte la escritura.",
         "C": "Enhanced fan-out mejora la lectura de varios consumidores, no el reparto de escritura.",
         "D": "Lotes con la misma llave siguen cayendo en los mismos dos carriles."
       },
-      "regla": "Shards calientes por una clave sesgada -> partition key de alta cardinalidad; retención y fan-out no corrigen la escritura desbalanceada.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html"
@@ -1779,13 +2049,19 @@
         "A"
       ],
       "palabra_decisiva": "scans the entire dataset",
-      "explicacion": "Athena cobra por lo que escanea: con la lupa sobre archivos por columnas y carpetas por fecha, la planta mira solo la caja del día y solo las columnas necesarias, en lugar de abrir todas las cajas.",
+      "explicacion": "🏠 Imagínalo: la planta guarda cajas por día y por columna. Así abre solo la caja del día, no todas.\n⚙️ Paso a paso:\n1. Si conviertes los CSV (texto separado por comas) a Parquet (formato por columnas, comprimido) → se leen solo las columnas pedidas.\n2. Si particionas por fecha (carpetas por día en S3) → filtrar un día lee solo esa carpeta.\n3. Si Amazon Athena (consultas SQL sobre S3) escanea menos → responde antes y cobra menos, porque cobra por datos escaneados.\n4. Resultado → cada consulta deja de recorrer todo el conjunto de datos.\n✅ Por eso gana: reduce los datos leídos, que es lo que hace lento y caro a Athena.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → mueves todo a S3 Glacier Flexible Retrieval (archivo) → no cumple porque Athena no lo consulta directo.",
+        "C": "Si eliges esto → juntas todo en un ZIP grande → no cumple porque no se puede filtrar por fecha ni dividir la lectura.",
+        "D": "Si eliges esto → subes las consultas simultáneas → no cumple porque cada una sigue leyendo todo."
+      },
+      "regla": "Athena lento y caro → formato Parquet + particiones.",
+      "explicacion_detalle": "Athena cobra por lo que escanea: con la lupa sobre archivos por columnas y carpetas por fecha, la planta mira solo la caja del día y solo las columnas necesarias, en lugar de abrir todas las cajas.",
+      "distractores_detalle": {
         "B": "Glacier no se consulta directamente con Athena y no reduce el volumen escaneado.",
         "C": "Un ZIP único no se puede dividir ni filtrar por fecha; la consulta sigue leyendo todo.",
         "D": "Más consultas concurrentes no reducen los datos escaneados por cada una."
       },
-      "regla": "Athena lento y caro por escanear todo -> formato columnar (Parquet) + particiones; se paga por datos escaneados.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/athena/latest/ug/performance-tuning.html"
@@ -1818,13 +2094,19 @@
         "A"
       ],
       "palabra_decisiva": "runs out of connections",
-      "explicacion": "Mil taxis (Lambda) llegando a la vez a la ventanilla del archivero lo saturan; RDS Proxy es la recepción que mantiene un grupo de secretarias abiertas y reparte los pedidos, así la base no se queda sin ventanillas.",
+      "explicacion": "🏠 Imagínalo: mil taxis llegan a la vez a la ventanilla. Una recepción mantiene pocas secretarias abiertas y reparte los pedidos.\n⚙️ Paso a paso:\n1. Si pones Amazon RDS Proxy (intermediario de conexiones) delante de la base → mantiene un grupo de conexiones abiertas.\n2. Si las Lambda (funciones sin servidores) usan el endpoint (dirección) del proxy → cambia casi solo la dirección.\n3. Si llegan miles a la vez → el proxy comparte y reutiliza esas conexiones (Amazon RDS Proxy).\n4. Resultado → la base MySQL deja de quedarse sin conexiones.\n✅ Por eso gana: agrupa conexiones y solo pide cambiar el punto de conexión.",
       "distractores": {
+        "B": "Si eliges esto → das más memoria a las funciones → no cumple porque no reduce las conexiones abiertas.",
+        "C": "⚠️ Trampa: Si eliges esto → pones la concurrencia reservada (tope de copias) al máximo → no cumple porque permite todavía más conexiones.",
+        "D": "Si eliges esto → cambias la base por S3 y Athena → no cumple porque es rediseñar y no sirve para transacciones."
+      },
+      "regla": "Lambda que agota conexiones de la base → Amazon RDS Proxy.",
+      "explicacion_detalle": "Mil taxis (Lambda) llegando a la vez a la ventanilla del archivero lo saturan; RDS Proxy es la recepción que mantiene un grupo de secretarias abiertas y reparte los pedidos, así la base no se queda sin ventanillas.",
+      "distractores_detalle": {
         "B": "Más memoria no reduce el número de conexiones abiertas.",
         "C": "Subir la concurrencia reservada permite aún más conexiones simultáneas y empeora el problema.",
         "D": "Cambiar a S3 y Athena rediseña la aplicación y no sirve para consultas transaccionales."
       },
-      "regla": "Lambda que agota conexiones de RDS/Aurora -> RDS Proxy (agrupa y reutiliza conexiones).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html"
@@ -1856,13 +2138,19 @@
         "A"
       ],
       "palabra_decisiva": "unpredictable ... avoid capacity planning",
-      "explicacion": "La pared de casilleros en modo bajo demanda abre tantas ventanillas como visitantes lleguen y cobra por uso, sin que alguien tenga que adivinar cuántas dejar abiertas.",
+      "explicacion": "🏠 Imagínalo: la pared de casilleros abre tantas ventanillas como gente llegue y cobra por lo usado. Nadie adivina cuántas dejar.\n⚙️ Paso a paso:\n1. Si cambias la tabla de DynamoDB al modo bajo demanda (on-demand) → ya no defines capacidad.\n2. Si llega un pico tras una campaña → DynamoDB sube la capacidad solo (Amazon DynamoDB).\n3. Si de noche casi no hay tráfico → pagas solo por las pocas peticiones.\n4. Resultado → menos limitaciones (throttling) en los picos y sin planear capacidad.\n✅ Por eso gana: es el modo hecho para tráfico impredecible sin planeación.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → reservas siempre la capacidad máxima → no cumple porque hay que adivinarla y pagas de más en las noches.",
+        "C": "Si eliges esto → agregas índices secundarios globales (otra forma de buscar) → no cumple porque no suben la capacidad en los picos.",
+        "D": "Si eliges esto → activas DynamoDB Streams (registro de cambios) → no cumple porque no cambia la capacidad."
+      },
+      "regla": "Tráfico impredecible en DynamoDB → modo bajo demanda.",
+      "explicacion_detalle": "La pared de casilleros en modo bajo demanda abre tantas ventanillas como visitantes lleguen y cobra por uso, sin que alguien tenga que adivinar cuántas dejar abiertas.",
+      "distractores_detalle": {
         "B": "Provisionar el máximo evita el throttling pero se paga todo el día, incluida la noche casi vacía.",
         "C": "Los índices ayudan a consultar por otros atributos, no a absorber picos de capacidad.",
         "D": "Streams captura cambios de la tabla; no cambia la capacidad."
       },
-      "regla": "Tráfico impredecible en DynamoDB y sin planear capacidad -> modo bajo demanda; carga estable y predecible -> aprovisionada con auto scaling.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html"
@@ -1894,13 +2182,19 @@
         "A"
       ],
       "palabra_decisiva": "geographically distributed clients",
-      "explicacion": "La ventanilla de atención al público optimizada para el borde atiende a la gente en una sucursal cercana (franquicia de CloudFront) y desde ahí lleva el pedido por la red de la ciudad. La regional es una sola ventanilla en un barrio.",
+      "explicacion": "🏠 Imagínalo: la ventanilla de atención recibe en una sucursal cercana y lleva el pedido por la red privada de la ciudad.\n⚙️ Paso a paso:\n1. Si el endpoint (puerta) de tu API en Amazon API Gateway es edge-optimized → usa la red de borde de CloudFront.\n2. Si un cliente lejano llama → entra por un punto de AWS cercano a él.\n3. Si la petición entra por ese punto → viaja hasta tu Región por la red de AWS.\n4. Resultado → menos demora para clientes de varios continentes, sin desplegar en más Regiones.\n✅ Por eso gana: acerca la entrada a los clientes y deja la API en una sola Región.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas endpoint regional → no cumple porque el cliente lejano cruza internet hasta tu Región.",
+        "C": "Si eliges esto → usas endpoint privado → no cumple porque solo se alcanza desde una VPC (red virtual).",
+        "D": "Si eliges esto → usas regional con política de VPC endpoint → no cumple porque no acerca la entrada a los clientes."
+      },
+      "regla": "API con clientes dispersos por el mundo en una Región → endpoint edge-optimized.",
+      "explicacion_detalle": "La ventanilla de atención al público optimizada para el borde atiende a la gente en una sucursal cercana (franquicia de CloudFront) y desde ahí lleva el pedido por la red de la ciudad. La regional es una sola ventanilla en un barrio.",
+      "distractores_detalle": {
         "B": "Regional atiende directamente en la Región; los clientes lejanos siguen viajando por internet público.",
         "C": "Privado solo se alcanza desde dentro de una VPC con un interface endpoint.",
         "D": "Regional con política de endpoint sigue sin acercar el punto de entrada a los clientes."
       },
-      "regla": "Clientes dispersos por el mundo -> endpoint edge-optimized; misma Región -> regional; solo desde la VPC -> privado.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-endpoint-types.html"
@@ -1932,13 +2226,19 @@
         "A"
       ],
       "palabra_decisiva": "convert each call to text ... sentiment ... without training",
-      "explicacion": "En la agencia de intérpretes, Transcribe es quien pasa el audio a texto y Comprehend es el analista que lee ese texto y dice si el cliente está contento o molesto; trabajan en cadena sin que nadie entrene nada.",
+      "explicacion": "🏠 Imagínalo: en la agencia de intérpretes, uno pasa el audio a texto y otro lee si el cliente está contento o molesto.\n⚙️ Paso a paso:\n1. Si envías el audio de S3 (almacén de archivos) a Amazon Transcribe (voz a texto) → sale la transcripción.\n2. Si pasas ese texto a Amazon Comprehend (análisis de lenguaje) → detecta el sentimiento general.\n3. Si ambos son servicios administrados → no entrenas ningún modelo.\n4. Resultado → cada llamada queda en texto con su sentimiento.\n✅ Por eso gana: una hace voz a texto y la otra sentimiento, sin entrenar nada.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas Amazon Polly y Translate → no cumple porque Polly convierte texto en voz, al revés de lo pedido.",
+        "C": "Si eliges esto → usas Rekognition (imágenes) y Textract (documentos) → no cumple porque ninguno transcribe audio.",
+        "D": "Si eliges esto → usas Amazon Lex (chatbots) y SageMaker (crear modelos) → no cumple porque piden no entrenar modelos."
+      },
+      "regla": "Audio a texto y sentimiento sin entrenar → Transcribe + Comprehend.",
+      "explicacion_detalle": "En la agencia de intérpretes, Transcribe es quien pasa el audio a texto y Comprehend es el analista que lee ese texto y dice si el cliente está contento o molesto; trabajan en cadena sin que nadie entrene nada.",
+      "distractores_detalle": {
         "B": "Polly convierte texto en voz y Translate cambia de idioma; es lo contrario de lo pedido.",
         "C": "Rekognition analiza imágenes y video; Textract extrae texto de documentos, no de audio.",
         "D": "Lex arma chatbots de conversación y SageMaker exige entrenar modelos, que se quiso evitar."
       },
-      "regla": "Audio -> texto -> sentimiento sin entrenar modelos -> Transcribe + Comprehend (servicios de IA administrados en cadena).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/comprehend/latest/dg/how-sentiment.html"
@@ -1970,13 +2270,19 @@
         "A"
       ],
       "palabra_decisiva": "scheduled ... verify data integrity ... bandwidth throttling",
-      "explicacion": "DataSync es el camión de mudanzas que lleva y acomoda archivos: sale según horario, verifica que cada caja llegó completa, conserva las etiquetas y respeta cuánto camino puede usar. DMS muda archiveros (bases de datos) y MGN muda carros completos.",
+      "explicacion": "🏠 Imagínalo: un camión de mudanzas sale a su hora, verifica cada caja, conserva las etiquetas y no tapa toda la calle.\n⚙️ Paso a paso:\n1. Si instalas un agente (programa) de AWS DataSync (copia de archivos) en tu local → lee el servidor NFS (carpetas en red).\n2. Si la tarea va por Direct Connect (línea privada) hacia Amazon S3 → usa tu enlace existente.\n3. Si programas la tarea y pones límite de ancho de banda → no estorba el horario laboral.\n4. Resultado → DataSync verifica la integridad y conserva los metadatos (datos sobre cada archivo).\n✅ Por eso gana: trae programación, verificación, metadatos y control de velocidad.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas AWS DMS (migración de bases de datos) → no cumple porque no mueve archivos de un servidor NFS.",
+        "C": "Si eliges esto → usas AWS Application Migration Service (hoy AWS Transform MGN) → no cumple porque mueve servidores completos.",
+        "D": "Si eliges esto → usas S3 Transfer Acceleration y un script → no cumple porque va por internet y tú programas verificación y horarios."
+      },
+      "regla": "Archivos NFS a S3 con horario, verificación y límite → AWS DataSync.",
+      "explicacion_detalle": "DataSync es el camión de mudanzas que lleva y acomoda archivos: sale según horario, verifica que cada caja llegó completa, conserva las etiquetas y respeta cuánto camino puede usar. DMS muda archiveros (bases de datos) y MGN muda carros completos.",
+      "distractores_detalle": {
         "B": "DMS migra bases de datos, no archivos de un servidor NFS.",
         "C": "Application Migration Service replica servidores completos, no archivos sueltos de un recurso compartido.",
         "D": "Transfer Acceleration acelera cargas por internet, y un script propio no da verificación, programación ni metadatos."
       },
-      "regla": "Mover archivos NFS/SMB a S3 con programación, verificación y control de ancho de banda -> DataSync; bases de datos -> DMS; servidores -> MGN.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html"
@@ -2011,13 +2317,19 @@
         "B"
       ],
       "palabra_decisiva": "application ... Fargate must pull the image",
-      "explicacion": "En el puerto de carga, el contenedor lleva dos gafetes: el del contenido (task role, lo que la aplicación puede tocar) y el del puerto (execution role, lo que el muelle necesita para bajar la carga y anotar en la bitácora).",
+      "explicacion": "🏠 Imagínalo: el contenedor lleva dos gafetes: uno para lo que hace la carga y otro para lo que hace el puerto.\n⚙️ Paso a paso:\n1. Si das a la tarea (grupo de contenedores) un task role → la aplicación puede leer la tabla de DynamoDB.\n2. Si das un task execution role (rol del agente que arranca) → Fargate (sin servidores) descarga la imagen de Amazon ECR (registro).\n3. Si ese rol permite escribir logs → los registros llegan a CloudWatch Logs.\n4. Resultado → cada quien tiene solo sus permisos, sin llaves guardadas.\n✅ Por eso ganan: un rol sirve a la aplicación y el otro a Fargate para bajar la imagen y enviar logs.",
       "distractores": {
+        "C": "⚠️ Trampa: Si eliges esto → pones un instance profile (rol de EC2) → no cumple porque en Fargate no administras instancias.",
+        "D": "Si eliges esto → metes access keys (llaves fijas) en la imagen → no cumple porque son de largo plazo y un riesgo.",
+        "E": "Si eliges esto → usas un rol vinculado a servicio de DynamoDB → no cumple porque no es la forma de dar permisos a tu aplicación."
+      },
+      "regla": "En Fargate: permisos de la app → task role; bajar imagen y logs → execution role.",
+      "explicacion_detalle": "En el puerto de carga, el contenedor lleva dos gafetes: el del contenido (task role, lo que la aplicación puede tocar) y el del puerto (execution role, lo que el muelle necesita para bajar la carga y anotar en la bitácora).",
+      "distractores_detalle": {
         "C": "Con Fargate no administras instancias, así que no hay instance profile que configurar.",
         "D": "Las access keys dentro de la imagen son una credencial de largo plazo y un riesgo.",
         "E": "Un rol vinculado a servicio lo gestiona el propio servicio y no se asocia a la definición de la tarea para dar permisos de la aplicación."
       },
-      "regla": "ECS/Fargate: permisos de la aplicación -> task role; descargar imagen de ECR y enviar logs -> task execution role.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html"
@@ -2050,13 +2362,19 @@
         "A"
       ],
       "palabra_decisiva": "staying on the c5 family in that Region",
-      "explicacion": "En las finanzas del hogar, la membresía atada a una marca de carro en una ciudad da el mayor descuento (hasta 72 %) si de verdad no vas a cambiar de marca ni de ciudad. La membresía flexible descuenta menos (hasta 66 %) porque permite cambiar.",
+      "explicacion": "🏠 Imagínalo: en las finanzas del hogar, la membresía atada a una marca de carro en una ciudad da la mayor rebaja.\n⚙️ Paso a paso:\n1. Si compras un Savings Plan (descuento a cambio de comprometer un gasto por hora) → pagas menos que On-Demand (precio normal).\n2. Si es un EC2 Instance Savings Plan para c5 en us-east-1 → queda atado a esa familia y Región, con hasta 72 % menos.\n3. Si el plazo es de tres años → descuenta más que con un año.\n4. Resultado → la flota fija de 24 horas paga el menor precio, porque no van a cambiar de familia ni de Región.\n✅ Por eso gana: atarte a c5 en una Región, por tres años, da el mayor descuento.",
       "distractores": {
+        "B": "Si eliges esto → pagas On-Demand y pones una alerta de presupuesto → no cumple porque no hay descuento y la alerta solo avisa.",
+        "C": "Si eliges esto → usas Spot (capacidad sobrante barata) para todo → no cumple porque AWS puede quitarla y la flota debe correr fija.",
+        "D": "⚠️ Trampa: Si eliges esto → compras un Compute Savings Plan de un año → no cumple porque por ser flexible y corto descuenta menos."
+      },
+      "regla": "Familia y Región fijas por tres años → EC2 Instance Savings Plan.",
+      "explicacion_detalle": "En las finanzas del hogar, la membresía atada a una marca de carro en una ciudad da el mayor descuento (hasta 72 %) si de verdad no vas a cambiar de marca ni de ciudad. La membresía flexible descuenta menos (hasta 66 %) porque permite cambiar.",
+      "distractores_detalle": {
         "B": "Pagar tarifa normal es lo más caro y la alerta solo avisa.",
         "C": "Spot es capacidad sobrante que puede interrumpirse: no es adecuado para una flota fija 24 horas.",
         "D": "Compute Savings Plans da menos descuento que un EC2 Instance Savings Plan cuando familia y Región no cambian, y un plazo de un año descuenta menos que tres."
       },
-      "regla": "Familia y Región estables a 3 años y máximo descuento -> EC2 Instance Savings Plan (hasta 72 %); libertad de cambiar -> Compute Savings Plans (hasta 66 %).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html"
@@ -2091,13 +2409,19 @@
         "B"
       ],
       "palabra_decisiva": "stateless ... can be restarted ... minimize compute cost",
-      "explicacion": "En la agencia de carros, el carro de remate sale muy barato y la agencia puede pedirlo de vuelta con dos minutos de aviso; por eso se piden carros de varios modelos y barrios, y se anota el avance cada tanto para poder seguir en otro carro.",
+      "explicacion": "🏠 Imagínalo: el carro de remate sale muy barato, pero la agencia puede pedirlo de vuelta con dos minutos de aviso.\n⚙️ Paso a paso:\n1. Si usas instancias Spot (capacidad sobrante con gran rebaja) → el cómputo sale mucho más barato.\n2. Si el Auto Scaling group (grupo de servidores) mezcla tipos y zonas → es más fácil conseguir capacidad si falta una.\n3. Si guardas el avance en Amazon S3 → un trabajo cortado se retoma desde el último cuadro guardado.\n4. Si llega el aviso de interrupción de dos minutos → guardas el cuadro actual antes de perder la instancia.\n✅ Por eso ganan: una baja el precio y la otra evita perder trabajo cuando AWS recupera la capacidad.",
       "distractores": {
+        "C": "⚠️ Trampa: Si eliges esto → compras un Compute Savings Plan para cubrir Spot → no cumple porque los Savings Plans no descuentan Spot.",
+        "D": "Si eliges esto → usas Dedicated Hosts (servidores físicos para ti) → no cumple porque es de lo más caro.",
+        "E": "Si eliges esto → usas un solo tipo grande On-Demand (precio normal) → no cumple porque pagas el precio completo."
+      },
+      "regla": "Lote reiniciable y sin apuro → Spot variado + guardar el avance.",
+      "explicacion_detalle": "En la agencia de carros, el carro de remate sale muy barato y la agencia puede pedirlo de vuelta con dos minutos de aviso; por eso se piden carros de varios modelos y barrios, y se anota el avance cada tanto para poder seguir en otro carro.",
+      "distractores_detalle": {
         "C": "Los Savings Plans no cubren Spot ni dan descuento adicional sobre él.",
         "D": "Dedicated Hosts es de las opciones más caras y no se ofrece como Spot.",
         "E": "Un solo tipo On-Demand es lo más caro y concentra el riesgo."
       },
-      "regla": "Trabajo por lotes tolerante a interrupciones -> Spot diversificado (varios tipos y AZ) + guardar progreso y atender el aviso de 2 minutos; Savings Plans no se aplican a Spot.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-spot-instances.html"
@@ -2131,13 +2455,19 @@
         "A"
       ],
       "palabra_decisiva": "keeps applying through these changes",
-      "explicacion": "Las finanzas del hogar tienen una membresía para las despensas (bases de datos): te comprometes a un gasto por hora y el descuento te sigue aunque cambies de despensa, de modelo, de ciudad o pases a la versión sin servidores.",
+      "explicacion": "🏠 Imagínalo: una membresía para las despensas. Te comprometes a un gasto fijo y la rebaja te sigue aunque cambies de despensa.\n⚙️ Paso a paso:\n1. Si compras Database Savings Plans (descuento por gasto por hora en bases de datos, un año) → tienes rebaja de hasta 35 %.\n2. Si mueves cargas a Aurora Serverless (Aurora que crece sola) o a DynamoDB → el descuento sigue aplicando.\n3. Si cambias familia de instancia o Región → también sigue, porque no se ata a una instancia.\n4. Ojo de hoy → cubre generaciones nuevas de instancias y, en ElastiCache (caché), solo el motor Valkey.\n✅ Por eso gana: es el único compromiso que sigue a tus bases de datos entre servicios, familias y Regiones.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → compras Compute Savings Plans → no cumple porque cubren EC2, Fargate y Lambda, no bases de datos.",
+        "C": "Si eliges esto → compras EC2 Instance Savings Plans → no cumple porque solo cubren instancias EC2 (servidores virtuales).",
+        "D": "Si eliges esto → reservas las clases actuales de Aurora (Reserved Instances) → no cumple porque no siguen a serverless ni a DynamoDB."
+      },
+      "regla": "Gasto estable en bases de datos que cambiará de servicio o Región → Database Savings Plans.",
+      "explicacion_detalle": "Las finanzas del hogar tienen una membresía para las despensas (bases de datos): te comprometes a un gasto por hora y el descuento te sigue aunque cambies de despensa, de modelo, de ciudad o pases a la versión sin servidores.",
+      "distractores_detalle": {
         "B": "Compute Savings Plans cubre EC2, Fargate y Lambda, no bases de datos.",
         "C": "Los EC2 Instance Savings Plans aplican a instancias EC2, no a servicios de base de datos administrados.",
         "D": "Las reservas se atan a una clase de instancia concreta y no cubren el cambio a serverless ni a DynamoDB."
       },
-      "regla": "Gasto por hora en bases de datos (Aurora, DynamoDB, ElastiCache...) que cambiará de servicio, familia o Región -> Database Savings Plans.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html"
@@ -2169,13 +2499,19 @@
         "A"
       ],
       "palabra_decisiva": "forecasted spend",
-      "explicacion": "Budgets es la alarma del presupuesto familiar: suena cuando el gasto del mes real o pronosticado pasa el umbral. No hace falta armar un proceso propio con el extracto bancario detallado (CUR).",
+      "explicacion": "🏠 Imagínalo: la alarma del presupuesto familiar suena cuando ve que, al ritmo actual, a fin de mes te vas a pasar.\n⚙️ Paso a paso:\n1. Si creas un presupuesto de costos en AWS Budgets (vigila el gasto) → fijas el monto mensual aprobado.\n2. Si agregas una alerta sobre gasto pronosticado (estimado a fin de mes) al 120 % → avisa antes de pasarte.\n3. Si la alerta notifica a un tema de Amazon SNS (avisos a muchos) → los ingenieros reciben el aviso.\n4. Resultado → reaccionan antes de que termine el mes, sin programar nada.\n✅ Por eso gana: Budgets ya trae alertas sobre el pronóstico, con el menor esfuerzo.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → programas una Lambda que lee el Cost and Usage Report (detalle de costos) → no cumple porque es trabajo propio de más.",
+        "C": "Si eliges esto → compartes una cotización de AWS Pricing Calculator → no cumple porque estima antes y no vigila el gasto real.",
+        "D": "Si eliges esto → pones alarmas de EstimatedCharges (cargos estimados) → no cumple porque no pronostica fin de mes ni mide por instancia."
+      },
+      "regla": "Aviso por gasto pronosticado → AWS Budgets.",
+      "explicacion_detalle": "Budgets es la alarma del presupuesto familiar: suena cuando el gasto del mes real o pronosticado pasa el umbral. No hace falta armar un proceso propio con el extracto bancario detallado (CUR).",
+      "distractores_detalle": {
         "B": "Una Lambda propia sobre el CUR es trabajo extra que Budgets ya hace sin código.",
         "C": "Pricing Calculator cotiza antes de comprar; no vigila el gasto real del mes.",
         "D": "EstimatedCharges mide cargos totales de la cuenta y no pronostica ni se asigna por instancia."
       },
-      "regla": "Avisar antes de pasarse del presupuesto (real o pronosticado) -> AWS Budgets con alerta; ver gastos -> Cost Explorer; cotizar -> Pricing Calculator.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html"
@@ -2210,13 +2546,19 @@
         "B"
       ],
       "palabra_decisiva": "does not appear as a grouping option",
-      "explicacion": "Pegar la etiqueta al recibo no basta: hay que registrarla en las finanzas (activarla) y esperar a que aparezca en el estado de cuenta, hasta 24 horas. Solo el administrador del grupo corporativo puede activarla.",
+      "explicacion": "🏠 Imagínalo: poner la etiqueta en el recibo no basta. Hay que registrarla en las finanzas y esperar el siguiente estado de cuenta.\n⚙️ Paso a paso:\n1. Si activas Department como etiqueta de asignación de costos (etiqueta que cuenta para la factura) → AWS empieza a usarla.\n2. Si lo haces en Billing and Cost Management desde la cuenta de administración → vale para toda la organización.\n3. Si esperas hasta 24 horas → la etiqueta aparece en Cost Explorer (gráficas de costos).\n4. Resultado → agrupas el reporte mensual por departamento.\n✅ Por eso ganan: sin activar la etiqueta no existe como grupo, y tarda en aparecer.",
       "distractores": {
+        "C": "⚠️ Trampa: Si eliges esto → niegas crear recursos sin etiqueta → no cumple porque no activa la etiqueta ni reagrupa lo pasado.",
+        "D": "Si eliges esto → renombras la etiqueta con el prefijo aws: → no cumple porque ese prefijo está reservado para AWS.",
+        "E": "Si eliges esto → usas AWS Trusted Advisor (recomendaciones) → no cumple porque no agrupa costos por etiqueta."
+      },
+      "regla": "Ver costos por etiqueta → activarla como etiqueta de asignación de costos y esperar.",
+      "explicacion_detalle": "Pegar la etiqueta al recibo no basta: hay que registrarla en las finanzas (activarla) y esperar a que aparezca en el estado de cuenta, hasta 24 horas. Solo el administrador del grupo corporativo puede activarla.",
+      "distractores_detalle": {
         "C": "Exigir la etiqueta ayuda a futuro, pero no activa la etiqueta ni corrige el pasado retroactivamente.",
         "D": "El prefijo aws: lo reservan las etiquetas generadas por AWS; no se usa para etiquetas propias.",
         "E": "Trusted Advisor da recomendaciones, no agrupa costos por etiqueta."
       },
-      "regla": "Costos por departamento o proyecto -> etiquetar y activar la etiqueta de asignación de costos (desde la cuenta de administración; puede tardar hasta 24 h).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-alloc-tags.html"
@@ -2249,13 +2591,19 @@
         "A"
       ],
       "palabra_decisiva": "one bill ... unused commitment discounts",
-      "explicacion": "En las finanzas de la familia, todas las casas pagan con una sola tarjeta de la cuenta de administración y comparten los descuentos por volumen y las membresías que sobran; no cuesta extra.",
+      "explicacion": "🏠 Imagínalo: todas las casas de la familia pagan con una sola tarjeta y comparten las membresías que sobran.\n⚙️ Paso a paso:\n1. Si unes las cuentas a una organización de AWS Organizations → hay una cuenta de administración que paga.\n2. Si usas facturación consolidada (una sola factura) → ves el gasto de las 12 cuentas junto.\n3. Si una cuenta no usa su Reserved Instance o Savings Plan (compromisos de descuento) → otra cuenta aprovecha la rebaja.\n4. Resultado → una factura, descuentos compartidos y sin cargo adicional.\n✅ Por eso gana: la facturación consolidada junta la factura y reparte los descuentos sin costo.",
       "distractores": {
+        "B": "Si eliges esto → pides a AWS Support juntar facturas cada mes → no cumple porque eso lo hace Organizations, no soporte.",
+        "C": "Si eliges esto → creas usuarios de IAM para compartir costos → no cumple porque un usuario no comparte descuentos.",
+        "D": "⚠️ Trampa: Si eliges esto → mueves todo a una sola cuenta → no cumple porque es un rediseño arriesgado e innecesario."
+      },
+      "regla": "Una factura y descuentos compartidos entre cuentas → facturación consolidada de Organizations.",
+      "explicacion_detalle": "En las finanzas de la familia, todas las casas pagan con una sola tarjeta de la cuenta de administración y comparten los descuentos por volumen y las membresías que sobran; no cuesta extra.",
+      "distractores_detalle": {
         "B": "Support no combina facturas manualmente; eso lo hace la facturación consolidada de Organizations.",
         "C": "Los usuarios IAM no comparten costos ni descuentos.",
         "D": "Consolidar cargas en una cuenta es un rediseño innecesario y arriesgado; la facturación consolidada logra el objetivo sin moverlas."
       },
-      "regla": "Una factura y descuentos (RI, Savings Plans, volumen) compartidos entre cuentas sin costo extra -> facturación consolidada de AWS Organizations.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html"
@@ -2287,13 +2635,19 @@
         "A"
       ],
       "palabra_decisiva": "lowest-cost ... under 30 minutes",
-      "explicacion": "En los seguros médicos de la ciudad, el intermedio con atención 24x7 es el mínimo recomendado para producción y promete respuesta en menos de 30 minutos si el sistema crítico cae. El premium y el integral ofrecen respuestas más rápidas, pero cuestan más de lo que se pidió.",
+      "explicacion": "🏠 Imagínalo: en los seguros médicos, el plan intermedio atiende a toda hora y responde en media hora si algo grave falla.\n⚙️ Paso a paso:\n1. Si compras Business Support+ (plan de soporte de pago) → tienes ayuda de ingenieros 24x7 (todo el día, todos los días).\n2. Si un sistema crítico para el negocio cae → la meta de respuesta inicial es de menos de 30 minutos (AWS Support).\n3. Si comparas precios → es el más barato de los planes que cumplen eso.\n4. Resultado → la producción queda cubierta sin pagar de más.\n✅ Por eso gana: cumple 24x7 y 30 minutos con el menor costo.",
       "distractores": {
+        "B": "Si eliges esto → te quedas con Basic Support (gratis) → no cumple porque no trae casos técnicos con tiempo de respuesta.",
+        "C": "⚠️ Trampa: Si eliges esto → compras Enterprise Support → no cumple porque responde en 15 minutos, pero cuesta más de lo necesario.",
+        "D": "Si eliges esto → compras Unified Operations (el plan más completo) → no cumple porque es el más caro y excede lo pedido."
+      },
+      "regla": "Respuesta menor de 30 minutos al menor costo → Business Support+.",
+      "explicacion_detalle": "En los seguros médicos de la ciudad, el intermedio con atención 24x7 es el mínimo recomendado para producción y promete respuesta en menos de 30 minutos si el sistema crítico cae. El premium y el integral ofrecen respuestas más rápidas, pero cuestan más de lo que se pidió.",
+      "distractores_detalle": {
         "B": "Basic no ofrece tiempos de respuesta comprometidos para casos técnicos.",
         "C": "Enterprise cumple con una meta más rápida (menos de 15 minutos) pero es más caro que lo que se necesita.",
         "D": "Unified Operations ofrece la respuesta más rápida (menos de 5 minutos) y es el más costoso; excede el requisito."
       },
-      "regla": "Producción con respuesta < 30 min en sistema crítico y menor costo -> Business Support+; < 15 min -> Enterprise; < 5 min -> Unified Operations; Basic sin tiempos de respuesta.",
       "estado": "vigente",
       "referencias": [
         "https://aws.amazon.com/premiumsupport/plans/"
@@ -2325,13 +2679,19 @@
         "A"
       ],
       "palabra_decisiva": "unknown and unpredictable ... without retrieval delays",
-      "explicacion": "Intelligent-Tiering es la bodega que observa quién abre cada casillero y lo cambia solo a un estante más barato cuando nadie lo toca, sin demoras al pedirlo de vuelta. Una regla fija a la bóveda lejana haría esperar horas a quien pida la imagen del mes siguiente.",
+      "explicacion": "🏠 Imagínalo: la bodega mira qué casilleros se abren y mueve solo lo olvidado a un estante barato, sin hacerte esperar.\n⚙️ Paso a paso:\n1. Si guardas las imágenes en S3 Intelligent-Tiering (clase que se ajusta sola) → AWS vigila cuánto se usa cada objeto.\n2. Si un objeto pasa 30 días sin uso → baja solo a un nivel más barato (Amazon S3).\n3. Si alguien lo pide después → se entrega al momento, en los niveles automáticos, y vuelve al nivel frecuente.\n4. Resultado → menos costo sin analizar patrones ni esperar recuperaciones.\n✅ Por eso gana: sirve para accesos desconocidos, ahorra solo y no demora la lectura.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → mandas todo a S3 Glacier Deep Archive a los siete días → no cumple porque recuperarlo tarda horas.",
+        "C": "Si eliges esto → dejas todo en S3 Standard → no cumple porque pagas de más por lo que nadie usa.",
+        "D": "Si eliges esto → usas S3 One Zone-IA (una sola zona) → no cumple porque cobra por recuperar y no se adapta al uso."
+      },
+      "regla": "Acceso desconocido y sin demoras → S3 Intelligent-Tiering.",
+      "explicacion_detalle": "Intelligent-Tiering es la bodega que observa quién abre cada casillero y lo cambia solo a un estante más barato cuando nadie lo toca, sin demoras al pedirlo de vuelta. Una regla fija a la bóveda lejana haría esperar horas a quien pida la imagen del mes siguiente.",
+      "distractores_detalle": {
         "B": "Deep Archive tiene recuperación en horas: rompe el requisito de no aceptar demoras.",
         "C": "Dejar todo en Standard paga de más por los objetos que nadie usa.",
         "D": "One Zone-IA guarda en una sola AZ, cobra por recuperación y no se adapta a objetos de acceso muy frecuente al inicio."
       },
-      "regla": "Patrón de acceso desconocido o cambiante sin demoras de recuperación -> S3 Intelligent-Tiering; patrón conocido -> lifecycle a clases más baratas.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering.html"
@@ -2366,13 +2726,19 @@
         "B"
       ],
       "palabra_decisiva": "old versions pile up ... abandoned multipart uploads",
-      "explicacion": "En la bodega de casilleros, las cajas viejas se tiran después de un plazo y las cajas a medio armar que nadie terminó también se retiran: así se libera espacio sin tocar la versión vigente.",
+      "explicacion": "🏠 Imagínalo: en la bodega tiras las cajas viejas pasado un plazo y las cajas a medio armar, sin tocar la vigente.\n⚙️ Paso a paso:\n1. Si creas una regla de S3 Lifecycle (limpieza automática) para versiones no actuales (antiguas) → vencen tras unos días.\n2. Si agregas la regla de cargas multipart (subida por partes) incompletas → S3 borra las partes abandonadas.\n3. Si ambas reglas solo tocan lo viejo y lo incompleto → la versión actual queda igual (Amazon S3).\n4. Resultado → dejas de pagar por versiones acumuladas y por partes perdidas.\n✅ Por eso ganan: atacan las dos causas del gasto sin afectar las versiones actuales.",
       "distractores": {
+        "C": "Si eliges esto → vences las versiones actuales al día → no cumple porque borra lo que se está usando.",
+        "D": "⚠️ Trampa: Si eliges esto → intentas apagar el versioning (guardar versiones) → no cumple porque solo se suspende y lo acumulado sigue.",
+        "E": "Si eliges esto → mueves lo actual a S3 One Zone-IA → no cumple porque afecta las versiones actuales y no limpia lo viejo."
+      },
+      "regla": "Versiones y subidas incompletas acumuladas → lifecycle que expira no actuales y aborta multipart.",
+      "explicacion_detalle": "En la bodega de casilleros, las cajas viejas se tiran después de un plazo y las cajas a medio armar que nadie terminó también se retiran: así se libera espacio sin tocar la versión vigente.",
+      "distractores_detalle": {
         "C": "Expirar versiones actuales borra lo que se está usando.",
         "D": "Suspender el versioning no elimina las versiones ya acumuladas y quita la protección de recuperación.",
         "E": "Mover versiones actuales a una clase con menor disponibilidad y cargos por recuperación puede aumentar costos o riesgo."
       },
-      "regla": "Versiones y cargas incompletas que se acumulan -> reglas de lifecycle para expirar versiones no actuales y abortar multipart incompletos.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-configuration-examples.html"
@@ -2406,13 +2772,19 @@
         "A"
       ],
       "palabra_decisiva": "data processing charges",
-      "explicacion": "El pasillo privado hacia la pared de casilleros (gateway endpoint) no cobra por paquete; el mensajero (NAT) cobra por hora y por cada paquete que carga. Con el pasillo, el tráfico a DynamoDB deja de pasar por el mensajero.",
+      "explicacion": "🏠 Imagínalo: el mensajero cobra por cada paquete que lleva. Un pasillo privado a la pared de casilleros no cobra.\n⚙️ Paso a paso:\n1. Si el tráfico a DynamoDB sale por el NAT gateway (salida a internet) → pagas por cada GB procesado.\n2. Si creas un gateway VPC endpoint (camino privado) para DynamoDB → no tiene cargo adicional.\n3. Si lo agregas a las tablas de rutas de las subredes privadas → las Lambda van por ese camino (Amazon VPC).\n4. Resultado → se quita el cargo de NAT por ese tráfico.\n✅ Por eso gana: saca el tráfico de DynamoDB del NAT sin pagar nada extra.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → agregas otro NAT gateway → no cumple porque sumas cargo por hora y sigue el cargo por GB.",
+        "C": "Si eliges esto → mueves las Lambda a una subred pública → no cumple porque una Lambda allí no recibe IP pública para salir.",
+        "D": "Si eliges esto → cambias la tabla por una base RDS → no cumple porque es rediseñar y RDS cuesta aparte."
+      },
+      "regla": "Mucho tráfico a DynamoDB o S3 por NAT → gateway VPC endpoint.",
+      "explicacion_detalle": "El pasillo privado hacia la pared de casilleros (gateway endpoint) no cobra por paquete; el mensajero (NAT) cobra por hora y por cada paquete que carga. Con el pasillo, el tráfico a DynamoDB deja de pasar por el mensajero.",
+      "distractores_detalle": {
         "B": "Otro NAT suma cargo por hora y no quita el cargo por GB procesado.",
         "C": "Una subred pública con IGW expone las funciones y deja de usar la ruta privada; no es la solución recomendada para el costo.",
         "D": "Cambiar de base de datos es un rediseño y RDS tiene su propio costo; no resuelve el cargo del NAT."
       },
-      "regla": "Tráfico alto de subredes privadas a DynamoDB o S3 por NAT con costo alto -> gateway endpoint (sin cargo por GB) en las tablas de rutas.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-ddb.html"
@@ -2444,13 +2816,19 @@
         "A"
       ],
       "palabra_decisiva": "only during business hours",
-      "explicacion": "Un archivero que solo se usa de día no necesita secretaria toda la noche: se apaga fuera de horario (los papeles quedan guardados) y se vuelve a encender por la mañana.",
+      "explicacion": "🏠 Imagínalo: el archivero que solo se usa de día se apaga de noche. Los papeles quedan guardados y vuelve en la mañana.\n⚙️ Paso a paso:\n1. Si programas una automatización que detiene las instancias de Amazon RDS (base de datos) al salir → dejas de pagar cómputo.\n2. Si detienes la instancia → los datos y el almacenamiento se conservan, aunque ese almacenamiento sí se cobra.\n3. Si la automatización las inicia en la mañana → los desarrolladores las encuentran listas.\n4. Resultado → pagas cómputo solo en horario laboral sin borrar datos.\n✅ Por eso gana: ahorra cómputo de noche y fines de semana sin perder nada.",
       "distractores": {
+        "B": "Si eliges esto → las pasas a Multi-AZ (copia en otra zona) → no cumple porque duplica el cómputo y sube el costo.",
+        "C": "⚠️ Trampa: Si eliges esto → compras reserva de tres años → no cumple porque pagas las 24 horas algo que usas poco.",
+        "D": "Si eliges esto → borras cada tarde y restauras de snapshots (respaldos) → no cumple porque borras, tardas y arriesgas datos."
+      },
+      "regla": "Base de pruebas usada solo en horario laboral → detener e iniciar con horario.",
+      "explicacion_detalle": "Un archivero que solo se usa de día no necesita secretaria toda la noche: se apaga fuera de horario (los papeles quedan guardados) y se vuelve a encender por la mañana.",
+      "distractores_detalle": {
         "B": "Multi-AZ duplica el costo de cómputo y no es necesario en desarrollo.",
         "C": "Una reserva de tres años paga por 24 horas algo que se usa un tercio del tiempo.",
         "D": "Borrar y restaurar cada día es lento, arriesgado y agrega trabajo que detener la instancia evita."
       },
-      "regla": "Bases de desarrollo o pruebas con uso solo en horario laboral -> detenerlas con una automatización programada; reservas son para cargas 24x7 estables.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_StopInstance.html"
@@ -2486,13 +2864,19 @@
         "B"
       ],
       "palabra_decisiva": "idempotent ... must never be interrupted",
-      "explicacion": "En el puerto de carga, los barcos de remate (Fargate Spot) llevan la carga que puede esperar o repetirse, y el servicio que atiende a clientes va en los barcos regulares que nadie puede pedir de vuelta.",
+      "explicacion": "🏠 Imagínalo: los barcos de remate llevan la carga que puede repetirse. El servicio a clientes va en barcos regulares.\n⚙️ Paso a paso:\n1. Si las tareas por lotes usan FARGATE_SPOT (capacidad sobrante barata) → cuestan mucho menos.\n2. Si las eliges con una estrategia de capacity provider (de dónde sale la capacidad) → Amazon ECS las ubica ahí.\n3. Si AWS interrumpe una → se reintenta sin daño, porque es idempotente (repetirla da el mismo resultado).\n4. Si el servicio de API (atiende a clientes) sigue en Fargate regular → no lo cortan por Spot.\n✅ Por eso ganan: abaratan los lotes que toleran cortes y protegen el servicio que no puede cortarse.",
       "distractores": {
+        "C": "⚠️ Trampa: Si eliges esto → pones la API en FARGATE_SPOT → no cumple porque puede interrumpirse y nunca debe cortarse.",
+        "D": "Si eliges esto → esperas que un Compute Savings Plan rebaje Spot → no cumple porque los Savings Plans no descuentan Spot.",
+        "E": "Si eliges esto → quitas los reintentos → no cumple porque lo interrumpido queda sin terminar."
+      },
+      "regla": "Lotes que toleran cortes → FARGATE_SPOT; servicio crítico → Fargate regular.",
+      "explicacion_detalle": "En el puerto de carga, los barcos de remate (Fargate Spot) llevan la carga que puede esperar o repetirse, y el servicio que atiende a clientes va en los barcos regulares que nadie puede pedir de vuelta.",
+      "distractores_detalle": {
         "C": "Spot puede interrumpirse con aviso: no es para el servicio que nunca debe cortarse.",
         "D": "Los Savings Plans no se suman al precio de Spot: Spot ya es su propio descuento.",
         "E": "Sin reintentos, una interrupción deja trabajo sin terminar."
       },
-      "regla": "Fargate: lotes tolerantes a interrupción -> FARGATE_SPOT; servicios críticos -> capacidad regular; Spot no se combina con Savings Plans.",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html"
@@ -2524,13 +2908,19 @@
         "A"
       ],
       "palabra_decisiva": "same file system path ... no application changes",
-      "explicacion": "En la biblioteca, los libros que nadie consulta pasan solos a un estante más barato del fondo pero siguen apareciendo en el mismo lugar del catálogo. Así no se cambia cómo los pide nadie.",
+      "explicacion": "🏠 Imagínalo: en la biblioteca, los libros que nadie pide pasan a un estante barato, pero siguen en el mismo catálogo.\n⚙️ Paso a paso:\n1. Si activas la administración de lifecycle de Amazon EFS (archivos compartidos) → mueve solo lo que no se usa.\n2. Si eliges un plazo, por ejemplo 30 días sin acceso → esos archivos pasan a Infrequent Access (acceso poco frecuente).\n3. Si alguien los necesita → los abre en la misma ruta, sin cambiar nada.\n4. Resultado → almacenamiento más barato y las aplicaciones siguen igual.\n✅ Por eso gana: baja el costo y conserva la misma ruta sin tocar las aplicaciones.",
       "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → un cron copia lo viejo a S3 y lo borra → no cumple porque cambia la ruta y las aplicaciones.",
+        "C": "Si eliges esto → reemplazas EFS por un disco EBS más grande → no cumple porque no se comparte igual y obliga a cambios.",
+        "D": "Si eliges esto → cambias el modo de rendimiento → no cumple porque afecta la velocidad, no el costo por GB guardado."
+      },
+      "regla": "Archivos EFS poco usados sin cambiar rutas → lifecycle a Infrequent Access.",
+      "explicacion_detalle": "En la biblioteca, los libros que nadie consulta pasan solos a un estante más barato del fondo pero siguen apareciendo en el mismo lugar del catálogo. Así no se cambia cómo los pide nadie.",
+      "distractores_detalle": {
         "B": "Mover a S3 con un cron cambia la ruta y obliga a modificar las aplicaciones.",
         "C": "EBS no se comparte entre instancias y no abarata el almacenamiento de archivos compartidos.",
         "D": "El modo de rendimiento cambia el comportamiento de E/S, no el costo del almacenamiento por GB."
       },
-      "regla": "Archivos EFS poco usados -> lifecycle management a clase Infrequent Access (misma ruta, sin cambios de aplicación).",
       "estado": "vigente",
       "referencias": [
         "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html"
