@@ -94,8 +94,8 @@ function iniciar() {
       if (nombre === 'inicio' && EA.P) {
         const c = document.createElement('div'); c.className = 'card';
         c.innerHTML = '<div class="row sp" style="margin-top:0"><div><h3 style="margin:0">👥 Avance del grupo</h3><div class="hint">Ranking en vivo de quienes estudian aquí.</div></div><button class="btn" id="bGrupo">Ver ranking</button></div>';
-        const fila = EA.main().querySelector('#datos'), donde = fila && fila.parentNode;
-        if (donde) donde.parentNode.insertBefore(c, donde); else EA.main().appendChild(c);
+        const sec = EA.main().querySelector('[data-sec="logros"]'), fila = EA.main().querySelector('#datos'), donde = fila && fila.parentNode;
+        if (sec) sec.appendChild(c); else if (donde) donde.parentNode.insertBefore(c, donde); else EA.main().appendChild(c);
         c.querySelector('#bGrupo').onclick = () => EA.ir('grupo');
         subir(false);
       }

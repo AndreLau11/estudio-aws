@@ -166,7 +166,7 @@ R.html = e => {
     '<div class="rut-t"><b>' + txt + '</b><span class="sr"> (' + (sr || (ok ? 'hecho' : 'pendiente')) + ')</span>' + (ayuda ? '<div class="hint">' + ayuda + '</div>' : '') + '</div>' + (btns ? '<div class="rut-b">' + btns + '</div>' : '') + '</li>';
   const b = (id, tx, cls, dis) => '<button class="btn sm' + (cls ? ' ' + cls : '') + '" data-rut="' + id + '"' + (dis ? ' disabled' : '') + '>' + tx + '</button>';
   // aviso arriba de la rutina: mas de 30 pendientes en la noche (solo informa, no bloquea nada)
-  let h = e.scs && e.cq.p + e.cq.r > EA.Cola.AVISO ? '<div class="aviso info" role="status" id="rut-pend">Tienes ' + (e.cq.p + e.cq.r) + ' pendientes en la noche: vacíalas antes de ver otra lección.</div>' : '';
+  let h = e.scs && e.cq.p + e.cq.r > EA.Cola.AVISO ? '<div class="aviso info" role="status" id="rut-pend">Tienes ' + (e.cq.p + e.cq.r) + ' repasos guardados para la noche. Salen solos, hasta ' + EA.Cola.NOCHE_MAX + ' por noche. Por hoy no sumes más lecciones.</div>' : '';
   h += '<div class="card rutina" id="rutina"><div class="row sp" style="margin-top:0"><h3 style="margin:0">📋 Tu rutina de hoy</h3><button class="btn ghost sm" data-rut="guia">❓ Cómo estudiar</button></div>';
   const plan = EA.Extra.Plan.partes(); // examen y fecha van en esta misma tarjeta
   h += plan.cab;
@@ -335,15 +335,40 @@ Seguir.calc = e => {
   }
   // todo hecho: felicita y ofrece algo opcional
   const luego = !e.noche && !e.nocheOk && (e.scs ? e.cq.p + e.cq.r > 0 : e.cheat.n > 0);
-  const fel = luego ? '¡Listo por ahora! 🎉' : '¡Todo hecho por hoy! 🎉', ay = luego ? 'Desde las ' + R.HORA_NOCHE + ':00 toca tu repaso nocturno.' : '';
-  if (e.venc) { const n = Math.min(10, EA.conExamen(e.repasoExamen, () => EA.SRS.vencidos().length)); return r('listo', 'Opcional: repasar más', pl(n, 'pregunta', 'preguntas') + ' · ~' + minPreg(n) + ' min', () => EA.Repaso.iniciar(10, e.repasoExamen), ay, fel); }
-  if (lec) return r('listo', 'Opcional: otra lección', lec.nombre + ' · ~' + lec.min + ' min', abrirLec, ay, fel);
+  const fel = luego ? '¡Listo por ahora! 🎉' : '¡Todo hecho por hoy! 🎉';
+  const ay = luego ? 'Ya puedes cerrar la app. Vuelve a las ' + R.HORA_NOCHE + ':00 para tu repaso nocturno.' : 'Ya puedes cerrar la app. Mañana seguimos.';
+  if (e.venc) { const n = Math.min(10, EA.conExamen(e.repasoExamen, () => EA.SRS.vencidos().length)); return r('listo', 'Opcional: terminar tu repaso', pl(n, 'pregunta', 'preguntas') + ' · ~' + minPreg(n) + ' min', () => EA.Repaso.iniciar(10, e.repasoExamen), ay, fel); }
+  const llena = e.scs && e.cq.p + e.cq.r > EA.Cola.AVISO;
+  if (EA.P.rut.flojos !== e.hoy && EA.conExamen(base, () => EA.Extra.Flojos.resumen())) return r('listo', 'Opcional: tus puntos débiles', '10 preguntas · ~8 min', () => EA.Extra.Flojos.iniciar(base), ay, fel);
+  if (lec && !llena) return r('listo', 'Opcional: otra lección', lec.nombre + ' · ~' + lec.min + ' min', abrirLec, ay, fel);
   const sim = EA.conExamen(base, () => EA.simDesbloqueado());
   return r('listo', sim ? 'Opcional: un simulacro' : 'Opcional: ver tu recorrido', cod(base), () => { EA.setExamen(base); EA.ui.tab = sim ? 'sim' : 'rec'; EA.ir('examen'); }, ay, fel);
 };
-Seguir.html = s => '<div class="seguir-caja">' + (s.felicita ? '<h3 class="seg-fel">' + s.felicita + '</h3>' : '') +
+// Tu día en pasos numerados (sin botones: la acción siempre es el botón grande de arriba)
+const Dia = EA.Dia = {};
+Dia.pasos = e => {
+  const plan = EA.Extra.Plan.examen() ? EA.Extra.Plan.calc() : null, lec = leccionDe(e.base), out = [];
+  const paso = (k, ok, t, d) => out.push({ k, ok: !!ok, t, d });
+  paso('repaso', e.repasoOk, 'Repaso de hoy', e.repasoOk ? '' : pl(Math.min(10, e.venc), 'pregunta', 'preguntas') + ' · ~' + minPreg(Math.min(10, e.venc)) + ' min');
+  const cuota = plan ? plan.cuota : 1, hechas = plan ? plan.hoyHechas : e.leccionOk ? 1 : 0;
+  if (lec || hechas) paso('leccion', hechas >= cuota, cuota > 1 ? 'Lecciones (' + Math.min(hechas, cuota) + ' de ' + cuota + ')' : 'Una lección', hechas >= cuota || !lec ? '' : lec.nombre + ' · ~' + lec.min + ' min');
+  const cuando = e.noche ? '' : 'Desde las ' + R.HORA_NOCHE + ':00 · ';
+  if (e.scs) { const n = e.cn.p + e.cn.r; paso('noche', e.nocheOk, 'Repaso nocturno', e.nocheOk ? '' : cuando + (n ? pl(n, 'repaso', 'repasos') + ' · ~' + minPreg(n) + ' min' : 'lo que falles hoy')); }
+  else paso('noche', e.nocheOk, 'Repaso nocturno', e.nocheOk ? '' : cuando + '~5 min');
+  if (e.domingo) paso('semanal', e.semanalOk, 'Repaso semanal', e.semanalOk ? '' : 'Solo los domingos');
+  return out;
+};
+Dia.html = e => {
+  const ps = Dia.pasos(e), n = ps.filter(x => x.ok).length, act = ps.findIndex(x => !x.ok);
+  return '<div class="card dia" id="dia"><div class="dia-top"><h3>Tu día</h3><span class="hint">' + n + ' de ' + ps.length + ' listo</span></div><ol>' +
+    ps.map((x, i) => '<li class="' + (x.ok ? 'ok' : i === act ? 'ahora' : '') + '" data-k="' + x.k + '"><span class="dia-n" aria-hidden="true">' + (x.ok ? '✓' : i + 1) + '</span><div><b>' + x.t + '</b><span class="sr"> (' + (x.ok ? 'hecho' : 'pendiente') + ')</span>' + (x.d ? '<div class="hint">' + esc(x.d) + '</div>' : '') + '</div></li>').join('') + '</ol>' +
+    (EA.P.plan ? '' : '<button class="btn ghost sm" id="diaFecha">📅 Poner la fecha de mi examen</button>') + '</div>';
+};
+// Todo lo que no hace falta para estudiar hoy va en secciones cerradas; se recuerda cuál dejaste abierta
+const seccion = (k, tit, dentro) => '<details class="sec" data-sec="' + k + '"' + ((EA.ui.sec || {})[k] ? ' open' : '') + '><summary>' + tit + '</summary>' + dentro + '</details>';
+Seguir.html = s => '<div class="seguir-caja">' + (s.felicita ? '<h3 class="seg-fel">' + s.felicita + '</h3>' + (s.ayuda ? '<div class="seg-a">' + esc(s.ayuda) + '</div>' : '') : '') +
   '<button class="btn seguir' + (s.k === 'listo' ? ' opc' : '') + '" id="bSeguir" data-k="' + s.k + '"><span class="seg-tx"><span class="seg-t">' + esc(s.titulo) + '</span><span class="seg-d">' + esc(s.det) + '</span></span><span class="seg-f" aria-hidden="true">→</span></button>' +
-  (s.ayuda ? '<div class="hint seg-a">' + esc(s.ayuda) + '</div>' : '') + '</div>';
+  (s.ayuda && !s.felicita ? '<div class="hint seg-a">' + esc(s.ayuda) + '</div>' : '') + '</div>';
 
 // Examenes del inicio: un grupo por nivel (color propio) y, dentro, un boton compacto por examen con sus estrellas de avance.
 const NIVELES = [['pra', 'Practitioner', /practitioner/i], ['aso', 'Associate', /associate/i], ['pro', 'Professional', /professional/i], ['esp', 'Specialty', /specialty/i], ['otr', 'Otros', /./]];
@@ -394,25 +419,30 @@ P0.inicio = () => {
   const est = R.estado(), seg = Seguir.calc(est), mio = R.miExamen();
   h += Seguir.html(seg);
   if (EA.rachaEnRiesgo()) h += '<div class="streakwarn">🔥 Tu racha de ' + rv + ' días se pierde hoy si no estudias algo. ' + (P.racha.congelador ? '(Tienes ❄️ un congelador por si falla un día)' : '') + '</div>';
-  h += mio ? miExamenHtml(mio) : examenesPorNivel(ex, mio);
-  h += R.html(est);
-  h += '<div id="goat-inicio"></div>';
-  if (EA.diaSemana(EA.hoy()) === 0) h += EA.Semana.html(R.examenBase()); // resumen: domingos aqui, cualquier dia en Estadisticas
-  h += EA.Buscar.tarjeta();
+  if (mio) h += Dia.html(est) + miExamenHtml(mio); else h += examenesPorNivel(ex, mio);
   if (EA.Repaso.relampagoPendiente()) h += '<div class="card" style="border-color:var(--gold)"><h3>⚡ Regreso relámpago</h3><p>Llevas ' + EA.diasEntre(P.ultimaVisita, EA.hoy()) + ' días sin entrar. Calienta con 3 preguntas que habías fallado.</p><div class="row"><button class="btn" id="rel">Empezar (2 min)</button></div></div>';
+  let x = '<div id="goat-inicio"></div>';
+  if (EA.diaSemana(EA.hoy()) === 0) x += EA.Semana.html(R.examenBase()); // resumen: domingos aqui, cualquier dia en Estadisticas
+  h += '<h3 class="mas-t">Cuando quieras</h3>' + seccion('listo', '🎯 ¿Estoy listo para el examen?', x);
+  x = R.html(est);
   const varios = EA.ids.length > 1;
   // Con pendientes en un solo examen basta la fila de la rutina; esta tarjeta sale cuando hay que elegir entre varios
   const conV = EA.ids.filter(id => venc[id]);
-  if (conV.length > 1) h += '<div class="card"><div class="row sp" style="margin-top:0"><div><h3 style="margin:0">🔁 Repaso de hoy (' + vencTotal + ')</h3><div class="hint">' + (vencTotal ? 'Preguntas que toca repasar hoy' + (varios ? ': ' + conV.map(id => esc(EA.EX[id].D.examen.codigo) + ' ' + venc[id]).join(' · ') : '') + '.' : 'Nada pendiente hoy. Lo que respondas hoy volverá más adelante.') + '</div></div><div class="row" style="margin-top:0">' +
+  if (conV.length > 1) x += '<div class="card"><div class="row sp" style="margin-top:0"><div><h3 style="margin:0">🔁 Repaso de hoy (' + vencTotal + ')</h3><div class="hint">' + (vencTotal ? 'Preguntas que toca repasar hoy' + (varios ? ': ' + conV.map(id => esc(EA.EX[id].D.examen.codigo) + ' ' + venc[id]).join(' · ') : '') + '.' : 'Nada pendiente hoy. Lo que respondas hoy volverá más adelante.') + '</div></div><div class="row" style="margin-top:0">' +
     conV.map(id => '<button class="btn" id="rep-' + id + '" data-rep="' + id + '"' + (venc[id] ? '' : ' disabled') + '>Repasar' + (varios ? ' ' + esc(EA.EX[id].D.examen.codigo) + ' (' + venc[id] + ')' : '') + '</button>').join('') + '</div></div></div>';
+  h += seccion('rutina', '📋 Detalle y fecha del examen', x) + seccion('buscar', '🔍 Buscar un servicio o tema', EA.Buscar.tarjeta());
   if (mio) h += examenesPorNivel(ex, mio);
-  h += '<div class="card"><h3>🎯 Meta del día</h3><div class="hint">Elige cuánto quieres estudiar cada día: <b>' + metaTxt(P.meta) + '</b>. Llevas ' + EA.metaProgreso().txt + '.</div>' + pillsMeta() + '</div>';
-  h += '<div class="card"><h3>🏅 Insignias</h3>' + EA.INSIGNIAS.map(i => '<span class="badge' + (P.insignias[i.id] ? '' : ' off') + '" title="' + esc(i.d) + '">' + i.ico + ' ' + esc(i.n) + '</span>').join('') + '</div>';
+  x = '';
+  x += '<div class="card"><h3>🎯 Meta del día</h3><div class="hint">Elige cuánto quieres estudiar cada día: <b>' + metaTxt(P.meta) + '</b>. Llevas ' + EA.metaProgreso().txt + '.</div>' + pillsMeta() + '</div>';
+  x += '<div class="card"><h3>🏅 Insignias</h3>' + EA.INSIGNIAS.map(i => '<span class="badge' + (P.insignias[i.id] ? '' : ' off') + '" title="' + esc(i.d) + '">' + i.ico + ' ' + esc(i.n) + '</span>').join('') + '</div>';
+  h += seccion('logros', '🏅 Meta, insignias y ranking', x);
   h += '<div class="row"><button class="btn ghost" id="datos">🙂 Perfil y datos</button><button class="btn ghost" id="cambiar">Cambiar de perfil</button></div>';
   main().innerHTML = h;
   if (EA.Goat) EA.Goat.inicio(EA.$('#goat-inicio'));
   EA.$('#bSeguir').onclick = () => { SND.tap(); seg.ir(); };
   const det = EA.$('#masex'); if (mio) det.addEventListener('toggle', () => { EA.ui.masex = det.open; }); // recuerda si la dejó abierta
+  EA.$$('details.sec').forEach(d => d.addEventListener('toggle', () => { (EA.ui.sec = EA.ui.sec || {})[d.dataset.sec] = d.open; }));
+  if (EA.$('#diaFecha')) EA.$('#diaFecha').onclick = () => { SND.tap(); const d = EA.$('[data-sec="rutina"]'), f = EA.$('#plForm'); d.open = true; if (f) f.hidden = false; EA.enfocar(d); };
   R.wire(EA.$('#rutina'));
   EA.Extra.Plan.wire();
   EA.Buscar.wire();
