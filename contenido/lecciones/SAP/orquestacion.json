@@ -1,0 +1,364 @@
+{
+  "modulo": "orquestacion",
+  "examen": "SAP",
+  "orden": 16,
+  "titulo": "Orquestación a nivel arquitecto: flujos duraderos, aprobaciones y fallas controladas",
+  "imagen": "Maestro de obra con el cronograma",
+  "dominios": ["SAP-1", "SAP-2", "SAP-5"],
+  "objetivo": "Elegir cómo orquestar flujos largos, pedir firma humana antes de una acción delicada y hacer que las fallas no tumben al resto del sistema.",
+  "tareas_guia": [
+    "Task 1.1 Diseñar flujos de varios pasos con ejecución duradera (Step Functions y funciones Lambda durables)",
+    "Task 2.5 Diseñar supervisión humana con aprobación para operaciones de IA",
+    "Task 5.4 Configurar remediación controlada: circuit breaker, reintentos con backoff y límites"
+  ],
+  "calentamiento": [
+    {
+      "id": "orquestacion-c1",
+      "pregunta": "El proveedor de cemento lleva media hora sin contestar. ¿Qué hace un buen maestro de obra?",
+      "opciones": {
+        "A": "Llamarlo sin parar hasta que conteste",
+        "B": "Dejar de llamar un rato y probar más tarde",
+        "C": "Cerrar toda la obra para siempre"
+      },
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el maestro descansa el teléfono un rato.\n✅ Respuesta: eso es un circuit breaker: dejar de llamar a lo que falla."
+    },
+    {
+      "id": "orquestacion-c2",
+      "pregunta": "Hay que romper una pared que no se puede volver a poner. ¿Qué pide el maestro antes?",
+      "opciones": {
+        "A": "La firma del ingeniero",
+        "B": "Una segunda cuadrilla",
+        "C": "Un martillo más grande"
+      },
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: sin firma no se golpea la pared.\n✅ Respuesta: en Step Functions se espera la aprobación con un task token."
+    },
+    {
+      "id": "orquestacion-c3",
+      "pregunta": "Un taxista debe esperar tres días a que su pasajero firme un papel. ¿Qué te conviene?",
+      "opciones": {
+        "A": "Que espere con el taxímetro corriendo",
+        "B": "Que anote dónde va, se vaya y luego retome el viaje",
+        "C": "Que empiece el viaje de cero cada día"
+      },
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el taxi anota, se va y vuelve sin cobrar la espera.\n✅ Respuesta: así trabaja una función Lambda durable."
+    },
+    {
+      "id": "orquestacion-c4",
+      "pregunta": "Falló el paso cinco de una obra de diez. ¿Qué es lo más sensato?",
+      "opciones": {
+        "A": "Derribar todo y empezar otra vez",
+        "B": "Ignorar la falla y seguir",
+        "C": "Retomar desde el paso cinco"
+      },
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: lo ya construido no se vuelve a construir.\n✅ Respuesta: en Step Functions Standard eso se llama redrive."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "orquestacion-t1",
+      "titulo": "Repaso: el cronograma Standard y el Express",
+      "analogia": "🏠 Imagínalo: el maestro de obra tiene un cronograma para obras largas con acta de cada paso, y otro para tareas cortas y repetidas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el flujo dura mucho (hasta 1 año), no debe repetir pasos y pide historial → Standard (AWS Step Functions).\n2. Si son muchísimas tareas cortas (máximo 5 minutos) que toleran repetirse → Express (AWS Step Functions).\n3. Si necesitas esperar una firma o a que termine un trabajo → solo Standard, porque Express no tiene callback ni .sync.\n✅ En corto: Standard para obra larga y auditada; Express para volumen corto y repetible.",
+      "clave_examen": "Si el enunciado dice \"wait days\" o \"audit history\" → Standard; si dice \"high volume, short, idempotent\" → Express.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html"
+    },
+    {
+      "id": "orquestacion-t2",
+      "titulo": "Flujos duraderos: cronograma dibujado o taxi que anota",
+      "analogia": "🏠 Imagínalo: puedes dar el cronograma al maestro de obra, o usar un taxi que anota por dónde va y retoma el viaje solo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la lógica es de tu aplicación, escrita en código dentro de Lambda → Lambda durable functions.\n2. Si coordinas muchos servicios de AWS y otros equipos quieren ver el dibujo → AWS Step Functions.\n3. Si el flujo espera horas o días → ambos pueden esperar; la función durable no cobra cómputo durante la espera (Lambda durable functions).\n✅ En corto: código dentro de Lambda, función durable; obra entre muchos servicios con dibujo visual, Step Functions.",
+      "clave_examen": "Si el enunciado dice \"keep the workflow logic in application code\" → Lambda durable functions; si dice \"visual workflow\" o \"many AWS services\" → Step Functions.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/durable-step-functions.html"
+    },
+    {
+      "id": "orquestacion-t3",
+      "titulo": "Cómo retoma una función durable",
+      "analogia": "🏠 Imagínalo: al volver, el taxista relee su libreta desde el principio. Las paradas ya hechas no las repite: copia lo que anotó.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la función vuelve tras una espera o una falla → ejecuta el código desde el inicio y salta los pasos ya guardados (checkpoint y replay).\n2. Si un dato cambia en cada corrida (fecha, número al azar) → lo calculas dentro de un paso, para que quede anotado (step).\n3. Si despliegas código nuevo con viajes en curso → invocas una versión o alias y no renombras pasos (Lambda versions).\n4. Si quieres activarlo → se configura al crear la función, con un tiempo máximo de ejecución de hasta 1 año (DurableConfig).\n✅ En corto: la libreta solo sirve si el código relee igual que la primera vez.",
+      "clave_examen": "Si el enunciado dice \"enable durable execution on an existing function\" → no se puede: se crea otra función.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/durable-configuration.html"
+    },
+    {
+      "id": "orquestacion-t4",
+      "titulo": "Aprobación humana antes de que la IA actúe",
+      "analogia": "🏠 Imagínalo: el obrero propone tumbar la pared, pero el maestro no sigue hasta tener la firma del ingeniero en la ficha numerada.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una acción de IA es delicada → el flujo se detiene y entrega una ficha (.waitForTaskToken).\n2. Si el ingeniero responde → tu aplicación devuelve la ficha y el flujo sigue o se rechaza (SendTaskSuccess o SendTaskFailure).\n3. Si nadie contesta → un tiempo límite manda al plan B (TimeoutSeconds con Catch).\n4. Si el aprobador está en otra cuenta → asume un rol en la cuenta del flujo, porque la ficha solo sirve desde esa cuenta (IAM role).\n✅ En corto: la IA propone, la persona firma y sin firma no se hace nada.",
+      "clave_examen": "Si el enunciado dice \"human approval before the agent executes\" → Step Functions Standard con task token.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+    },
+    {
+      "id": "orquestacion-t5",
+      "titulo": "Reintentar con calma: backoff, tope y azar",
+      "analogia": "🏠 Imagínalo: si cien cuadrillas vuelven a tocar la misma puerta en el mismo segundo, la puerta se cae. Cada una espera un tiempo distinto.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la falla es pasajera → reintentas esperando cada vez más (Retry con BackoffRate).\n2. Si la espera crece demasiado → le pones un techo (MaxDelaySeconds).\n3. Si muchas corridas fallan a la vez → añades azar para que no choquen (JitterStrategy FULL).\n4. Si se acaban los intentos → pasas al plan B (Catch).\n✅ En corto: más espera cada vez, con techo y con azar.",
+      "clave_examen": "Si el enunciado dice \"retries synchronize and overwhelm the service\" → backoff exponencial con jitter.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html"
+    },
+    {
+      "id": "orquestacion-t6",
+      "titulo": "Circuit breaker: dejar de llamar al proveedor",
+      "analogia": "🏠 Imagínalo: el maestro deja de llamar al proveedor que falla. Anota en la pizarra hasta cuándo esperar y vuelve a probar después.",
+      "concepto": "⚙️ Paso a paso:\n1. Si las llamadas fallan seguido → anotas el circuito como abierto con una hora de vencimiento (Amazon DynamoDB).\n2. Si una corrida nueva ve el circuito abierto → no llama al proveedor y toma otra ruta (AWS Step Functions con Choice).\n3. Si el plazo venció → se prueba de nuevo; si responde, se cierra el circuito.\n✅ En corto: reintentar ayuda con fallas breves; el circuit breaker protege cuando la falla dura.",
+      "clave_examen": "Si el enunciado dice \"stop calling a failing dependency\" o \"prevent cascading failures\" → circuit breaker.",
+      "fuente": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html"
+    },
+    {
+      "id": "orquestacion-t7",
+      "titulo": "Deshacer lo hecho: saga con compensación",
+      "analogia": "🏠 Imagínalo: si no llega el techo, el maestro devuelve las ventanas compradas y cancela al pintor. Cada paso tiene su paso contrario.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un pedido toca varias bases de datos → no hay un deshacer único para todas.\n2. Si un paso falla → el maestro ejecuta en orden inverso las compensaciones (saga con Catch en Step Functions).\n3. Si una compensación puede repetirse → la diseñas idempotente (repetirla no cambia el resultado).\n✅ En corto: entre varios servicios no hay rollback automático; se compensa paso por paso.",
+      "clave_examen": "Si el enunciado dice \"distributed transaction across microservices\" → saga orquestada.",
+      "fuente": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-orchestration.html"
+    },
+    {
+      "id": "orquestacion-t8",
+      "titulo": "Un maestro que encarga obras en otras cuentas",
+      "analogia": "🏠 Imagínalo: el maestro está en la oficina central y, para trabajar en el terreno de otra empresa, pide el gafete de visitante de ese terreno.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una tarea debe actuar en otra cuenta → creas un rol allí que confíe en la cuenta del flujo (target role).\n2. Si el paso usa ese rol → lo declaras en la tarea (campo Credentials con el ARN del rol).\n3. Si esperas un trabajo de otra cuenta con .sync → el maestro pregunta a cada rato y gasta cuota de llamadas (polling).\n✅ En corto: el flujo vive en una cuenta y actúa en otras asumiendo roles.",
+      "clave_examen": "Si el enunciado dice \"central workflow that acts in member accounts\" → Step Functions con rol en la cuenta destino.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-access-cross-acct-resources.html"
+    },
+    {
+      "id": "orquestacion-t9",
+      "titulo": "Cambiar el cronograma y recuperar obras fallidas",
+      "analogia": "🏠 Imagínalo: el maestro guarda cada edición del cronograma, manda pocas obras con la nueva y, si una falla, la retoma donde quedó.",
+      "concepto": "⚙️ Paso a paso:\n1. Si publicas una foto fija del cronograma → se vuelve una versión numerada (versions).\n2. Si quieres probar la nueva con poco tráfico → un alias reparte por porcentajes entre dos versiones (alias routing).\n3. Si una corrida Standard falló en los últimos 14 días → la reinicias desde el paso fallido (redrive).\n✅ En corto: versiones para cambiar con cuidado, redrive para no repetir lo que ya salió bien.",
+      "clave_examen": "Si el enunciado dice \"resume failed execution without rerunning successful steps\" → redrive.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/redrive-executions.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "orquestacion-p1",
+      "despues_de": "orquestacion-t2",
+      "pregunta_libre": "Tu equipo escribe un flujo en Python dentro de Lambda que espera días una respuesta. ¿Qué usas y por qué?",
+      "respuesta": "Es como el taxi que anota y se va: una función Lambda durable. La lógica queda en código, guarda cada paso y no cobra cómputo mientras espera.",
+      "nucleo": "Función durable: código, checkpoints y espera sin cómputo"
+    },
+    {
+      "id": "orquestacion-p2",
+      "despues_de": "orquestacion-t4",
+      "pregunta_libre": "Un portal de otra cuenta recibe la ficha de aprobación y su llamada falla. ¿Qué falta?",
+      "respuesta": "La ficha solo vale desde la cuenta del maestro. El portal debe asumir un rol en esa cuenta y devolver la ficha con esas credenciales temporales.",
+      "nucleo": "El token se devuelve desde la misma cuenta del flujo"
+    },
+    {
+      "id": "orquestacion-p3",
+      "despues_de": "orquestacion-t6",
+      "pregunta_libre": "¿En qué se diferencian reintentar con backoff y abrir un circuit breaker?",
+      "respuesta": "Reintentar es volver a tocar la puerta con más calma. El circuit breaker es dejar de tocarla un rato para todas las obras nuevas.",
+      "nucleo": "Retry actúa dentro de una corrida; el breaker frena las llamadas de todas"
+    },
+    {
+      "id": "orquestacion-p4",
+      "despues_de": "orquestacion-t7",
+      "pregunta_libre": "Cobraste, reservaste inventario y falla el envío. ¿Cómo lo resuelve el maestro?",
+      "respuesta": "Ejecuta los pasos contrarios: liberar inventario y devolver el cobro. Es una saga: cada paso tiene su compensación y el flujo las llama con Catch.",
+      "nucleo": "Saga: compensar en orden inverso"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Step Functions",
+      "b": "Lambda durable functions",
+      "a_es": "El maestro con el cronograma dibujado para muchos servicios",
+      "b_es": "El taxi que anota en su libreta y retoma, escrito en tu propio código",
+      "como_distinguir": "Si pide diagrama visual e integrar muchos servicios → Step Functions; si pide lógica de la aplicación en código dentro de Lambda → función durable."
+    },
+    {
+      "a": "Retry con backoff",
+      "b": "Circuit breaker",
+      "a_es": "Volver a tocar la puerta esperando cada vez más",
+      "b_es": "Dejar de tocarla un rato porque se sabe que está rota",
+      "como_distinguir": "Si la falla es pasajera → Retry; si la dependencia lleva rato caída y las llamadas empeoran todo → circuit breaker."
+    },
+    {
+      "a": "Redrive",
+      "b": "Ejecución nueva",
+      "a_es": "Retomar la obra desde el paso que falló",
+      "b_es": "Empezar otra obra desde el primer paso",
+      "como_distinguir": "Si hay pasos que no deben repetirse y la falla es reciente → redrive; si cambió la entrada o la definición → ejecución nueva."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "orquestacion-m1",
+      "dominio": "SAP-1",
+      "seleccion": 1,
+      "enunciado": "An insurer runs claim processing as Python code in AWS Lambda. The code calls two partner APIs and then must wait up to 30 days for an adjuster's decision. The team wants to keep the logic in application code, pay no compute charges while waiting, and resume after interruptions without repeating completed steps. Which solution meets these requirements with the LEAST operational overhead?",
+      "enunciado_es": "Una aseguradora procesa reclamos con código Python en AWS Lambda. El código llama a dos APIs de socios y luego debe esperar hasta 30 días la decisión de un ajustador. El equipo quiere mantener la lógica en el código, no pagar cómputo mientras espera y retomar tras interrupciones sin repetir pasos. ¿Qué solución lo logra con MENOS operación?",
+      "opciones": {
+        "A": "Use a Step Functions Express workflow with a callback task token for the wait",
+        "B": "Run the process on Amazon ECS tasks that poll a DynamoDB table until the decision arrives",
+        "C": "Create a Lambda durable function with checkpointed steps and a wait for a callback",
+        "D": "Raise the Lambda timeout to 15 minutes and have the function reinvoke itself"
+      },
+      "opciones_es": {
+        "A": "Usar un flujo Express de Step Functions con un task token para la espera",
+        "B": "Correr el proceso en Amazon ECS y consultar una tabla DynamoDB hasta que llegue la decisión",
+        "C": "Crear una función Lambda durable con pasos guardados y una espera de callback",
+        "D": "Subir el límite de Lambda a 15 minutos y que la función se invoque a sí misma"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "keep the logic in application code",
+      "explicacion": "🏠 Imagínalo: un taxi que anota por dónde va, se va a esperar sin cobrar y vuelve al mismo punto.\n⚙️ Paso a paso:\n1. Si creas la función con ejecución durable → cada paso queda guardado (Lambda durable functions).\n2. Si el flujo necesita la decisión → se suspende sin cobrar cómputo (callback).\n3. Si hay una interrupción → vuelve a leer el registro y salta lo hecho (replay).\n4. Resultado → código propio, sin servidores, sin pagar la espera.\n✅ Por eso gana: es la única que deja la lógica en el código y guarda el avance sin piezas propias.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el flujo moriría a los 5 minutos → no cumple porque Express no admite callback ni esperar 30 días.",
+        "B": "Si eliges esto → pagarías contenedores encendidos consultando → no cumple porque cobra la espera y tú guardas el avance.",
+        "D": "Si eliges esto → encadenarías invocaciones tú mismo → no cumple porque pagas mientras esperas y repites pasos si algo falla."
+      },
+      "regla": "Flujo largo escrito en código Lambda con esperas sin costo → Lambda durable functions.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html"
+    },
+    {
+      "id": "orquestacion-m2",
+      "dominio": "SAP-2",
+      "seleccion": 1,
+      "enunciado": "A retailer uses a generative AI agent that reads support tickets and proposes refunds to customers. Refunds above 5,000 USD must be approved by a manager before they execute. Approval can take up to three days, unanswered requests must be rejected automatically, and auditors need a history of every step. Which design meets these requirements with the LEAST operational overhead?",
+      "enunciado_es": "Un minorista usa un agente de IA generativa que lee tickets de soporte y propone reembolsos. Los reembolsos mayores de 5,000 USD requieren la aprobación de un gerente antes de ejecutarse. Puede tardar hasta tres días, lo no respondido debe rechazarse solo y auditoría necesita el historial de cada paso. ¿Qué diseño lo logra con MENOS operación?",
+      "opciones": {
+        "A": "A Step Functions Standard workflow with a task token, a three-day timeout, and a rejection path",
+        "B": "A Step Functions Express workflow with a task token that logs each step to CloudWatch Logs",
+        "C": "An Amazon Bedrock Guardrails denied topic that blocks refund requests above the limit",
+        "D": "An Amazon SQS queue that hides each request for three days while a Lambda function polls"
+      },
+      "opciones_es": {
+        "A": "Un flujo Standard de Step Functions con task token, límite de tres días y una ruta de rechazo",
+        "B": "Un flujo Express de Step Functions con task token que registra cada paso en CloudWatch Logs",
+        "C": "Un tema denegado de Amazon Bedrock Guardrails que bloquee los reembolsos sobre el límite",
+        "D": "Una cola de Amazon SQS que oculte cada solicitud tres días mientras una función Lambda consulta"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "approved by a manager before they execute",
+      "explicacion": "🏠 Imagínalo: el maestro no tumba la pared hasta que el ingeniero firme la ficha; si no firma a tiempo, cancela.\n⚙️ Paso a paso:\n1. Si el monto supera el límite → el flujo entrega una ficha y espera (.waitForTaskToken).\n2. Si el gerente responde → tu portal devuelve la ficha (SendTaskSuccess o SendTaskFailure).\n3. Si pasan tres días → el tiempo límite salta y un Catch rechaza (TimeoutSeconds).\n4. Resultado → nada se paga sin firma y queda el historial completo.\n✅ Por eso gana: Standard espera días, rechaza por tiempo y guarda cada paso sin código de control.",
+      "distractores": {
+        "B": "Si eliges esto → el flujo acabaría a los 5 minutos → no cumple porque Express no admite task token ni esperas de días.",
+        "C": "⚠️ Trampa: Si eliges esto → filtrarías texto del agente → no cumple porque bloquea en vez de pedir la firma de un gerente.",
+        "D": "Si eliges esto → construirías tú la espera → no cumple porque una cola oculta un mensaje 12 horas como máximo."
+      },
+      "regla": "Acción de IA que necesita firma humana con plazo → Step Functions Standard, task token, timeout y Catch.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+    },
+    {
+      "id": "orquestacion-m3",
+      "dominio": "SAP-2",
+      "seleccion": 1,
+      "enunciado": "A Standard state machine in a workload account pauses for approval of AI-generated infrastructure changes. An approval portal in a separate security account receives the task token and calls SendTaskSuccess with its own role, which allows that action, but the call fails. The state machine must stay in the workload account, and long-term credentials are forbidden. What should the architect do?",
+      "enunciado_es": "Un flujo Standard en una cuenta de cargas se detiene para aprobar cambios de infraestructura generados por IA. Un portal en otra cuenta de seguridad recibe el task token y llama SendTaskSuccess con su propio rol, que permite la acción, pero falla. El flujo debe quedarse en su cuenta y se prohíben credenciales de larga duración. ¿Qué debe hacer el arquitecto?",
+      "opciones": {
+        "A": "Attach a resource-based policy to the state machine that trusts the portal role",
+        "B": "Store access keys of a workload account IAM user in Secrets Manager for the portal",
+        "C": "Change the workflow to Express and have the portal start it synchronously",
+        "D": "Have the portal assume a role in the workload account before it returns the token"
+      },
+      "opciones_es": {
+        "A": "Poner una política basada en recurso en el flujo que confíe en el rol del portal",
+        "B": "Guardar en Secrets Manager las llaves de un usuario IAM de la cuenta de cargas para el portal",
+        "C": "Cambiar el flujo a Express y que el portal lo inicie de forma síncrona",
+        "D": "Que el portal asuma un rol en la cuenta de cargas antes de devolver el token"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "separate security account",
+      "explicacion": "🏠 Imagínalo: la ficha numerada solo la recibe el maestro si quien la entrega lleva gafete de su propia obra.\n⚙️ Paso a paso:\n1. Si el token sale de la cuenta de cargas → solo lo aceptan llamadas de esa cuenta (task token).\n2. Si el portal asume un rol allí → recibe credenciales temporales de esa cuenta (AWS STS).\n3. Si el rol permite devolver el token → la llamada funciona (states:SendTaskSuccess).\n4. Resultado → el flujo no se mueve y no hay llaves fijas.\n✅ Por eso gana: cumple la regla de la misma cuenta y usa solo credenciales temporales.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → buscarías una política que no existe → no cumple porque Step Functions no admite políticas basadas en recurso.",
+        "B": "Si eliges esto → el portal firmaría con llaves fijas → no cumple porque las credenciales de larga duración están prohibidas.",
+        "C": "Si eliges esto → perderías la pausa → no cumple porque Express no admite task token ni puede esperar la aprobación."
+      },
+      "regla": "Task token respondido desde otra cuenta → asumir un rol en la cuenta del flujo.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html"
+    },
+    {
+      "id": "orquestacion-m4",
+      "dominio": "SAP-5",
+      "seleccion": 1,
+      "enunciado": "An order system calls a partner API from a Step Functions workflow. When the partner is down for twenty minutes, thousands of executions keep retrying, which raises cost and delays the partner's recovery. The company wants new orders to stop calling the partner while it is failing, resume automatically after a cool-down period, and add no servers. Which solution meets these requirements?",
+      "enunciado_es": "Un sistema de pedidos llama a la API de un socio desde Step Functions. Cuando el socio cae veinte minutos, miles de ejecuciones siguen reintentando, sube el costo y se demora la recuperación. La empresa quiere que los pedidos nuevos dejen de llamar mientras falla, que se reanude solo tras un enfriamiento y sin servidores nuevos. ¿Qué solución lo cumple?",
+      "opciones": {
+        "A": "Raise the MaxAttempts and BackoffRate values in the Retry field of the partner task",
+        "B": "Record an open circuit with an expiry time in DynamoDB and check it before calling",
+        "C": "Add a Catch for States.ALL that ends the execution in a Fail state",
+        "D": "Change the workflow to Express so that failed executions finish sooner"
+      },
+      "opciones_es": {
+        "A": "Subir los valores de MaxAttempts y BackoffRate en el campo Retry de la tarea del socio",
+        "B": "Anotar en DynamoDB un circuito abierto con vencimiento y revisarlo antes de llamar",
+        "C": "Agregar un Catch de States.ALL que termine la ejecución en un estado Fail",
+        "D": "Cambiar el flujo a Express para que las ejecuciones fallidas terminen antes"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "stop calling the partner while it is failing",
+      "explicacion": "🏠 Imagínalo: el maestro escribe en la pizarra que el proveedor está caído y nadie lo llama hasta la hora anotada.\n⚙️ Paso a paso:\n1. Si las llamadas fallan seguido → se anota el circuito abierto con hora de vencimiento (DynamoDB).\n2. Si entra un pedido nuevo → el flujo lee la anotación y no llama (Choice).\n3. Si el plazo vence → vuelve a probar y cierra el circuito al responder.\n4. Resultado → el socio descansa y todo se reanuda solo.\n✅ Por eso gana: es la única que comparte el estado de la falla entre todas las ejecuciones.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → cada ejecución reintentaría más veces → no cumple porque los pedidos nuevos siguen llamando al socio caído.",
+        "C": "Si eliges esto → cada pedido fallaría tras intentarlo → no cumple porque sigue llamando y no hay pausa ni reanudación.",
+        "D": "Si eliges esto → las ejecuciones durarían menos → no cumple porque no frena las llamadas y limita cada corrida a 5 minutos."
+      },
+      "regla": "Dependencia caída y reintentos que empeoran todo → circuit breaker con estado compartido.",
+      "fuente": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html"
+    },
+    {
+      "id": "orquestacion-m5",
+      "dominio": "SAP-5",
+      "seleccion": 2,
+      "enunciado": "A nightly Standard state machine runs billing steps that are not idempotent. A downstream service sometimes throttles, and many parallel branches retry at the same instant. When an execution fails after hours of work, operators start it again and some customers are billed twice. The company wants fewer failures from synchronized retries and recovery without repeating successful steps. Which actions meet these requirements? (Select TWO.)",
+      "enunciado_es": "Un flujo Standard nocturno hace pasos de cobro que no son idempotentes. Un servicio posterior a veces limita las llamadas y muchas ramas reintentan en el mismo instante. Cuando falla tras horas, los operadores lo reinician y algunos clientes pagan doble. La empresa quiere menos fallas por reintentos sincronizados y recuperar sin repetir pasos exitosos. ¿Qué acciones lo cumplen? (Elige DOS.)",
+      "opciones": {
+        "A": "Convert the state machine to an asynchronous Express workflow for faster retries",
+        "B": "Retry throttled tasks with exponential backoff, a maximum delay, and full jitter",
+        "C": "Start a new execution from the first state with the original input after a failure",
+        "D": "Redrive the failed execution so that it resumes from the unsuccessful step",
+        "E": "Retry every second up to 100 times without increasing the wait interval"
+      },
+      "opciones_es": {
+        "A": "Convertir el flujo a Express asíncrono para reintentar más rápido",
+        "B": "Reintentar las tareas limitadas con backoff exponencial, espera máxima y jitter completo",
+        "C": "Tras una falla, iniciar una ejecución nueva desde el primer estado con la misma entrada original",
+        "D": "Hacer redrive de la ejecución fallida para que retome desde el paso que falló",
+        "E": "Reintentar cada segundo hasta 100 veces sin aumentar la espera"
+      },
+      "correctas": ["B", "D"],
+      "palabra_decisiva": "without repeating successful steps",
+      "explicacion": "🏠 Imagínalo: las cuadrillas esperan tiempos distintos y, si una obra falla, se retoma en ese punto sin rehacer lo pagado.\n⚙️ Paso a paso:\n1. Si el servicio limita → cada rama espera más en cada intento (BackoffRate).\n2. Si añades azar y un techo → las ramas dejan de chocar (JitterStrategy y MaxDelaySeconds).\n3. Si aun así falla → se reinicia en el paso caído, dentro de 14 días (redrive).\n4. Resultado → menos fallas y ningún cobro repetido.\n✅ Por eso gana: B y D: una evita el choque de reintentos y la otra conserva lo ya cobrado.",
+      "distractores": {
+        "A": "Si eliges esto → el flujo tendría 5 minutos como máximo → no cumple porque dura horas y Express puede repetir pasos.",
+        "C": "⚠️ Trampa: Si eliges esto → se ejecutaría todo otra vez → no cumple porque vuelve a cobrar los pasos que ya salieron bien.",
+        "E": "Si eliges esto → las ramas golpearían cada segundo → no cumple porque agrava la limitación y siguen sincronizadas."
+      },
+      "regla": "Reintentos en manada → backoff con jitter; falla a mitad de un flujo no idempotente → redrive.",
+      "fuente": "https://docs.aws.amazon.com/step-functions/latest/dg/redrive-executions.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "s3",
+    "pregunta": "El maestro ya sabe coordinar. ¿Dónde guarda millones de cajas la bodega y cómo evita que alguien las borre a propósito?"
+  },
+  "reglas": [
+    "Lógica en código Lambda con esperas largas → Lambda durable functions; muchos servicios y dibujo visual → Step Functions.",
+    "Firma humana antes de actuar → task token, timeout y Catch en un flujo Standard.",
+    "Token devuelto desde otra cuenta → asumir un rol en la cuenta del flujo.",
+    "Reintentos que chocan → backoff exponencial con techo y jitter.",
+    "Dependencia caída por largo rato → circuit breaker.",
+    "Flujo Standard fallido sin querer repetir lo hecho → redrive."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/durable-step-functions.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/durable-configuration.html",
+    "https://docs.aws.amazon.com/lambda/latest/dg/durable-basic-concepts.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-access-cross-acct-resources.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/security_iam_service-with-iam.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/redrive-executions.html",
+    "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-state-machine-alias.html",
+    "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html",
+    "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-orchestration.html"
+  ]
+}

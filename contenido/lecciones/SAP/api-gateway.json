@@ -1,0 +1,354 @@
+{
+  "modulo": "api-gateway",
+  "examen": "SAP",
+  "orden": 14,
+  "titulo": "API Gateway a escala: fachada de sistemas viejos, tiempo real, límites y versiones",
+  "imagen": "Ventanilla de atencion al publico",
+  "dominios": ["SAP-1", "SAP-5"],
+  "objetivo": "Usar la ventanilla para modernizar por partes, atender en tiempo real, proteger oficinas frágiles, publicar versiones sin riesgo y encontrar dónde se pierde el tiempo.",
+  "tareas_guia": [
+    "Task 1.1 Diseñar patrones de entrada y tiempo real con Amazon API Gateway y WebSocket APIs",
+    "Task 1.3 Modernizar sistemas heredados con transformaciones de datos en API Gateway y Lambda",
+    "Task 5.4 Aplicar remediación controlada con límites de tasa y reintentos con espera creciente"
+  ],
+  "calentamiento": [
+    {
+      "id": "api-gateway-c1",
+      "pregunta": "La oficina vieja sigue trabajando, pero quieres mover trámites uno por uno sin que el público note nada. ¿Qué haces?",
+      "opciones": {"A": "Cerrar la oficina vieja hoy", "B": "Poner una ventanilla delante que reparta cada trámite", "C": "Dar dos direcciones al público"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la ventanilla decide qué oficina atiende cada trámite.\n✅ Respuesta: es el patrón strangler fig con API Gateway como fachada."
+    },
+    {
+      "id": "api-gateway-c2",
+      "pregunta": "La oficina quiere avisar al cliente apenas haya novedad, sin que él pregunte cada rato. ¿Qué ventanilla usas?",
+      "opciones": {"A": "La de una línea que queda abierta", "B": "La que responde una vez y cuelga", "C": "La de formularios por correo"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la línea queda abierta y la oficina llama.\n✅ Respuesta: es una WebSocket API."
+    },
+    {
+      "id": "api-gateway-c3",
+      "pregunta": "Un solo trámite muy pesado está dejando sin atención a todos los demás. ¿Qué pones?",
+      "opciones": {"A": "Cerrar toda la ventanilla", "B": "Más gente en la calle", "C": "Un límite de turnos solo para ese trámite"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: ese trámite tiene su propio tope de turnos.\n✅ Respuesta: es throttling a nivel de método en el stage."
+    },
+    {
+      "id": "api-gateway-c4",
+      "pregunta": "Quieres que solo tus probadores vean la ventanilla nueva, en la misma dirección. ¿Cómo los distingues?",
+      "opciones": {"A": "Al azar", "B": "Con una marca en el formulario", "C": "Por la hora"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: una marca en el formulario decide la ventanilla.\n✅ Respuesta: es una routing rule por encabezado en el dominio propio."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "api-gateway-t1",
+      "titulo": "Repaso: tres ventanillas, funciones distintas",
+      "analogia": "🏠 Imagínalo: hay una ventanilla completa, una express económica y una línea abierta donde la conversación no se corta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si necesitas claves por cliente, caché, AWS WAF o API privada → REST API.\n2. Si basta con un proxy barato y JWT → HTTP API.\n3. Si el servidor debe iniciar mensajes → WebSocket API.\n4. Si eliges HTTP API → no tienes usage plans ni caché del stage.\n✅ En corto: la función que pide el enunciado decide el tipo.",
+      "clave_examen": "Si el enunciado dice \"cuotas por cliente\", \"WAF\" o \"caché\" → REST API; si dice \"más barato y simple\" → HTTP API.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html"
+    },
+    {
+      "id": "api-gateway-t2",
+      "titulo": "Fachada para modernizar por partes (strangler fig)",
+      "analogia": "🏠 Imagínalo: la ventanilla queda igual para el público, pero cada trámite pasa poco a poco a oficinas nuevas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si pones la API delante del sistema viejo → los clientes usan una sola dirección.\n2. Si la ruta aún no está migrada → la envías al sistema viejo (HTTP_PROXY o integración privada).\n3. Si construyes una parte nueva → cambias solo esa ruta a Lambda o contenedores.\n4. Si algo sale mal → devuelves la ruta al sistema viejo.\n✅ En corto: migras sin cambiar la dirección que ve el cliente.",
+      "clave_examen": "Si el enunciado dice \"migrar un monolito poco a poco sin afectar clientes\" → fachada con API Gateway y rutas por partes.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/private-integration.html"
+    },
+    {
+      "id": "api-gateway-t3",
+      "titulo": "Traducir formularios de un sistema viejo",
+      "analogia": "🏠 Imagínalo: la ventanilla reescribe el formulario. Si la traducción es complicada, llama a un traductor aparte.",
+      "concepto": "⚙️ Paso a paso:\n1. Si solo renombras o reordenas campos → usas plantillas de mapeo en la integración no proxy (VTL).\n2. Si hay lógica, varias llamadas o XML complejo → lo resuelve una función Lambda.\n3. Si el viejo habla colas con un protocolo estándar → la puerta es Amazon MQ, no la API.\n4. Si usas integración proxy → el formulario pasa sin reescribirse.\n✅ En corto: mapeo simple en la ventanilla; lo complejo, en Lambda.",
+      "clave_examen": "Si el enunciado dice \"cliente REST, sistema SOAP, lógica de transformación\" → API Gateway con Lambda.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/models-mappings.html"
+    },
+    {
+      "id": "api-gateway-t4",
+      "titulo": "Túnel privado hasta las oficinas de adentro",
+      "analogia": "🏠 Imagínalo: la ventanilla tiene un pasillo privado hacia el condominio, sin salir a la calle.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el servicio está en subredes privadas → creas un VPC link.\n2. Si usas VPC link V2 en REST API → puedes llegar a un Application Load Balancer sin un NLB intermedio.\n3. Si el balanceador es de otra cuenta → la integración privada no sirve; todo va en la misma cuenta.\n4. Si quieres que la API no sea pública → eso es otra cosa: una API privada con endpoint en la VPC.\n✅ En corto: VPC link es hacia atrás; API privada es hacia adelante.",
+      "clave_examen": "Si el enunciado dice \"API pública hacia un ALB privado\" → VPC link V2.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/private-integration.html"
+    },
+    {
+      "id": "api-gateway-t5",
+      "titulo": "WebSocket en serio: quién está conectado",
+      "analogia": "🏠 Imagínalo: la ventanilla anota el número de cada línea abierta y la oficina llama a ese número.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un cliente se conecta → la ruta $connect guarda su connectionId, por ejemplo en DynamoDB.\n2. Si la oficina quiere avisarle → usa la API @connections con ese número.\n3. Si la línea lleva 10 minutos sin tráfico o 2 horas abierta → se cierra.\n4. Si el cliente debe seguir → la aplicación envía señales y se reconecta.\n✅ En corto: tú guardas las líneas; la ventanilla las mantiene.",
+      "clave_examen": "Si el enunciado dice \"el servidor empuja datos a clientes concretos\" → WebSocket API, tabla de connectionId y @connections.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-execution-service-websocket-limits-table.html"
+    },
+    {
+      "id": "api-gateway-t6",
+      "titulo": "Límites de turnos en capas",
+      "analogia": "🏠 Imagínalo: hay un tope para toda la ciudad, otro por trámite y otro por ficha de cliente.",
+      "concepto": "⚙️ Paso a paso:\n1. Si no configuras nada → rige el tope de la cuenta por Región, 10 000 peticiones por segundo por defecto.\n2. Si un método delicado necesita tope propio → throttling por método en el stage.\n3. Si cada cliente debe tener cupo → usage plan con API key.\n4. Si una IP abusa → regla por tasa en AWS WAF.\n✅ En corto: son metas de mejor esfuerzo; el exceso recibe un 429.",
+      "clave_examen": "Si el enunciado dice \"proteger un backend frágil\" → throttling en el método; si dice \"cupo por socio\" → usage plan.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html"
+    },
+    {
+      "id": "api-gateway-t7",
+      "titulo": "Reintentos que no empeoran la falla",
+      "analogia": "🏠 Imagínalo: si todos los rechazados vuelven al mismo segundo, la fila explota otra vez. Cada quien espera distinto y cada vez más.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el cliente recibe 429 o un error temporal → reintenta con espera cada vez mayor (exponential backoff).\n2. Si muchos fallan a la vez → se agrega azar a la espera (jitter).\n3. Si el reintento puede duplicar una operación → la petición lleva una clave de idempotencia.\n4. Si la falla persiste → se deja de insistir tras un máximo.\n✅ En corto: límites en la ventanilla y paciencia en el cliente.",
+      "clave_examen": "Si el enunciado dice \"los reintentos inmediatos agravan la caída\" → backoff exponencial con jitter.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html"
+    },
+    {
+      "id": "api-gateway-t8",
+      "titulo": "Trámites que tardan más de 29 segundos",
+      "analogia": "🏠 Imagínalo: la ventanilla no espera para siempre. Pides más tiempo, respondes por partes o entregas un número y avisas luego.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la API es REST regional o privada → puedes pedir subir el límite de 29 segundos, quizá con menos tope de la cuenta.\n2. Si el resultado sale de a poco → usas response streaming en integraciones proxy.\n3. Si el trabajo dura minutos u horas → aceptas, encolas y el cliente consulta después.\n4. Si la API es edge-optimized → ese límite no se sube.\n✅ En corto: primero mira si de verdad debe responder al momento.",
+      "clave_examen": "Si el enunciado dice \"respuesta síncrona de 40 segundos\" → pedir más timeout en REST regional; si dura minutos → patrón asíncrono.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-execution-service-limits-table.html"
+    },
+    {
+      "id": "api-gateway-t9",
+      "titulo": "Publicar versiones: canary o reglas de ruteo",
+      "analogia": "🏠 Imagínalo: unos clientes al azar van a la ventanilla nueva, o solo los que traen cierta marca.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres probar con un porcentaje al azar en el mismo stage → canary release.\n2. Si quieres elegir por encabezado o ruta → routing rules en tu dominio propio, hacia otro stage.\n3. Si algo falla en la prueba → quitas el canary o la regla.\n4. Si todo va bien → promueves la versión a todos.\n✅ En corto: azar es canary; criterio es routing rule.",
+      "clave_examen": "Si el enunciado dice \"solo usuarios con cierto encabezado\" → routing rules; si dice \"5 % del tráfico\" → canary.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-routing-rules.html"
+    },
+    {
+      "id": "api-gateway-t10",
+      "titulo": "Encontrar dónde se va el tiempo",
+      "analogia": "🏠 Imagínalo: cronometras el trámite completo y aparte cuánto tardó la oficina de atrás.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres el tiempo total → miras la métrica Latency.\n2. Si quieres el tiempo del backend → miras IntegrationLatency.\n3. Si la diferencia es grande → el peso está en la ventanilla (autorizador, mapeo).\n4. Si necesitas seguir cada petición → activas trazas de AWS X-Ray en la REST API.\n✅ En corto: compara las dos métricas antes de tocar nada.",
+      "clave_examen": "Si el enunciado dice \"saber si la demora es de la API o del backend\" → Latency contra IntegrationLatency.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-metrics-and-dimensions.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "api-gateway-p1",
+      "despues_de": "api-gateway-t2",
+      "pregunta_libre": "Un sistema de pedidos de 15 años debe pasar a la nube sin cambiar a los clientes. ¿Cómo lo haces con la ventanilla?",
+      "respuesta": "Pongo la ventanilla delante. Todas las rutas van al sistema viejo y muevo una a una a oficinas nuevas. Si una falla, la regreso.",
+      "nucleo": "Fachada y migración ruta por ruta"
+    },
+    {
+      "id": "api-gateway-p2",
+      "despues_de": "api-gateway-t5",
+      "pregunta_libre": "Un tablero debe recibir alertas en vivo. ¿Cómo sabes a quién enviar cada una?",
+      "respuesta": "Cada línea abierta tiene un número. Al conectar lo anoto en una tabla y para avisar llamo a ese número con la API @connections.",
+      "nucleo": "Guardar connectionId y usar @connections"
+    },
+    {
+      "id": "api-gateway-p3",
+      "despues_de": "api-gateway-t7",
+      "pregunta_libre": "Tu oficina se cayó un minuto y al volver miles reintentan juntos y la vuelven a tumbar. ¿Qué cambias?",
+      "respuesta": "Cada cliente espera cada vez más y con un poco de azar antes de reintentar. Además, la ventanilla limita los turnos.",
+      "nucleo": "Backoff exponencial con jitter y throttling"
+    },
+    {
+      "id": "api-gateway-p4",
+      "despues_de": "api-gateway-t9",
+      "pregunta_libre": "Quieres que solo tu equipo pruebe la versión nueva, con la misma dirección. ¿Canary o reglas?",
+      "respuesta": "Reglas de ruteo: mi equipo manda una marca en el formulario y la ventanilla los envía al stage nuevo. El canary elige al azar.",
+      "nucleo": "Routing rules por encabezado"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Canary release",
+      "b": "Routing rules",
+      "a_es": "Un porcentaje al azar va a la ventanilla nueva",
+      "b_es": "Solo quien trae cierta marca va a la ventanilla nueva",
+      "como_distinguir": "Si pide porcentaje del tráfico → canary; si pide elegir por encabezado o ruta → routing rules."
+    },
+    {
+      "a": "VPC link",
+      "b": "API privada",
+      "a_es": "El pasillo de la ventanilla hacia oficinas internas",
+      "b_es": "La ventanilla que solo atiende a empleados",
+      "como_distinguir": "Si pide llegar a un backend privado → VPC link; si pide que solo se llame desde la VPC → API privada."
+    },
+    {
+      "a": "Plantilla de mapeo",
+      "b": "Función Lambda de transformación",
+      "a_es": "La ventanilla reescribe el formulario",
+      "b_es": "Un traductor aparte que piensa y consulta",
+      "como_distinguir": "Si solo cambian nombres o formato simple → mapeo; si hay lógica o varias llamadas → Lambda."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "api-gateway-m1",
+      "dominio": "SAP-1",
+      "seleccion": 1,
+      "enunciado": "An insurer's policy system runs on premises and only offers SOAP services with XML messages. A new mobile application needs a REST API that returns JSON. Each mobile request must call two SOAP operations, combine the results and apply business rules. The data center is connected to a VPC with AWS Direct Connect. The legacy system cannot be changed, and the company wants the least infrastructure to operate. Which design should the solutions architect choose?",
+      "enunciado_es": "El sistema de pólizas de una aseguradora corre en sitio y solo ofrece servicios SOAP con mensajes XML. Una app móvil nueva necesita una API REST que devuelva JSON. Cada petición móvil debe llamar dos operaciones SOAP, combinar los resultados y aplicar reglas de negocio. El centro de datos está unido a una VPC con AWS Direct Connect. El sistema viejo no se puede cambiar y se quiere la menor infraestructura que operar. ¿Qué diseño debe elegir?",
+      "opciones": {
+        "A": "Expose the SOAP endpoint through an HTTP API with an HTTP proxy integration for the mobile app",
+        "B": "Put an Amazon MQ broker between the mobile app and the policy system to exchange messages",
+        "C": "Run a custom transformation server on an EC2 Auto Scaling group placed behind an Application Load Balancer",
+        "D": "Use an API Gateway REST API that invokes a VPC-attached Lambda function to call and transform SOAP"
+      },
+      "opciones_es": {
+        "A": "Exponer el endpoint SOAP con una HTTP API e integración proxy HTTP para la app móvil",
+        "B": "Poner un broker de Amazon MQ entre la app móvil y el sistema de pólizas para intercambiar mensajes",
+        "C": "Correr un servidor de transformación en un Auto Scaling group de EC2 detrás de un Application Load Balancer",
+        "D": "Usar una REST API de API Gateway que invoque una Lambda en la VPC para llamar y transformar SOAP"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "combine the results and apply business rules",
+      "explicacion": "🏠 Imagínalo: la ventanilla recibe el formulario nuevo y un traductor habla con la oficina antigua.\n⚙️ Paso a paso:\n1. Si la app llama a la REST API → recibe y entrega JSON.\n2. Si la API invoca una Lambda en la VPC → llega al sistema en sitio por Direct Connect.\n3. Si la Lambda hace las dos llamadas → combina, aplica reglas y convierte el XML.\n4. Resultado → API moderna sin tocar el sistema viejo ni cuidar servidores.\n✅ Por eso gana: D permite la lógica de negocio y no deja servidores que operar.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → la app llegaría al sistema → no cumple porque el proxy no convierte XML ni combina dos llamadas.",
+        "B": "Si eliges esto → intercambiarías mensajes → no cumple porque la app pide REST con JSON y nadie transforma.",
+        "C": "Si eliges esto → podrías transformar → no cumple porque agrega servidores que escalar y parchar."
+      },
+      "regla": "REST y JSON delante de SOAP con lógica propia → API Gateway más Lambda.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/models-mappings.html"
+    },
+    {
+      "id": "api-gateway-m2",
+      "dominio": "SAP-1",
+      "seleccion": 2,
+      "enunciado": "A logistics company is building a dispatch console on an Amazon API Gateway WebSocket API with Lambda backends. Dispatchers stay connected for a shift of eight hours. Backend processes must push an update only to the dispatchers assigned to a specific truck, and any Lambda execution environment may handle the update. The company wants a serverless design. Which TWO actions are required? (Select TWO.)",
+      "enunciado_es": "Una empresa de logística arma una consola de despacho sobre una WebSocket API de Amazon API Gateway con Lambda. Los despachadores permanecen conectados un turno de ocho horas. Los procesos deben empujar una actualización solo a los despachadores de un camión específico y cualquier entorno de Lambda puede atenderla. Quiere un diseño serverless. ¿Qué DOS acciones se necesitan? (Elige DOS.)",
+      "opciones": {
+        "A": "Keep the list of open connections in a global variable inside the connect function",
+        "B": "Save each connection ID with its truck assignments in DynamoDB and post with the @connections API",
+        "C": "Request a quota increase to keep connections open for eight hours",
+        "D": "Turn on sticky sessions so that every dispatcher is always served by the same Lambda execution environment",
+        "E": "Build reconnection logic in the client that registers the new connection ID"
+      },
+      "opciones_es": {
+        "A": "Guardar la lista de conexiones abiertas en una variable global de la función de conexión",
+        "B": "Guardar cada connection ID con sus camiones en DynamoDB y enviar con la API @connections",
+        "C": "Pedir aumento de cuota para que cada conexión dure ocho horas",
+        "D": "Activar sticky sessions para que cada despachador sea atendido siempre por el mismo entorno de ejecución de Lambda",
+        "E": "Programar reconexión en el cliente, que registre el nuevo connection ID"
+      },
+      "correctas": ["B", "E"],
+      "palabra_decisiva": "stay connected for a shift of eight hours",
+      "explicacion": "🏠 Imagínalo: una libreta compartida con el número de cada línea y, cuando se corta, el cliente vuelve a llamar.\n⚙️ Paso a paso:\n1. Si guardas cada connectionId con sus camiones en DynamoDB → cualquier función sabe a quién avisar.\n2. Si envías con @connections → el aviso llega solo a esas líneas.\n3. Si la conexión se cierra a las 2 horas → el cliente reconecta y se registra de nuevo.\n4. Resultado → actualizaciones dirigidas durante todo el turno, sin servidores.\n✅ Por eso gana: B y E: B dirige el mensaje y E cubre el límite de duración.",
+      "distractores": {
+        "A": "Si eliges esto → guardarías estado en memoria → no cumple porque otro entorno de Lambda no ve esa variable.",
+        "C": "⚠️ Trampa: Si eliges esto → evitarías reconectar → no cumple porque las 2 horas de duración no se pueden aumentar.",
+        "D": "Si eliges esto → buscarías afinidad → no cumple porque Lambda no ofrece sesiones fijas a un entorno."
+      },
+      "regla": "Empujar a clientes concretos en turnos largos → tabla de connectionId y reconexión.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-execution-service-websocket-limits-table.html"
+    },
+    {
+      "id": "api-gateway-m3",
+      "dominio": "SAP-5",
+      "seleccion": 1,
+      "enunciado": "A company has a REST API in Amazon API Gateway with many methods. One method, which generates PDF reports, calls a legacy server that fails above 20 requests per second. All clients use that method, and together they sometimes send far more, which takes the server down. The other methods must keep their current capacity. The company wants to apply a controlled limit without writing code. What should the solutions architect do?",
+      "enunciado_es": "Una empresa tiene una REST API en API Gateway con muchos métodos. Uno, que genera reportes PDF, llama a un servidor viejo que falla sobre 20 peticiones por segundo. Todos los clientes usan ese método y juntos a veces envían mucho más, lo que tumba el servidor. Los demás métodos deben conservar su capacidad. Quiere un límite controlado sin escribir código. ¿Qué debe hacer el arquitecto?",
+      "opciones": {
+        "A": "Give every client an API key on a usage plan limited to 20 requests per second",
+        "B": "Add an AWS WAF rate-based rule that blocks abusive IP addresses",
+        "C": "Set method-level throttling of 20 requests per second on that method in the stage",
+        "D": "Request a lower account-level throttle quota of 20 requests per second in the Region"
+      },
+      "opciones_es": {
+        "A": "Dar a cada cliente una API key en un usage plan limitado a 20 peticiones por segundo",
+        "B": "Agregar una regla por tasa de WAF que bloquee la IP que abuse",
+        "C": "Poner throttling de 20 peticiones por segundo en ese método, a nivel de stage",
+        "D": "Pedir que la cuota de throttling de la cuenta baje a 20 peticiones por segundo en la Región"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "other methods must keep their current capacity",
+      "explicacion": "🏠 Imagínalo: el trámite pesado tiene su propio tope y los demás siguen igual.\n⚙️ Paso a paso:\n1. Si pones throttling al método de reportes → todos juntos quedan en 20 por segundo.\n2. Si llega más → la API responde 429 y el servidor no recibe el exceso.\n3. Si los otros métodos no cambian → conservan su capacidad.\n4. Resultado → el backend frágil protegido sin código.\n✅ Por eso gana: C limita el total justo donde está el riesgo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → cada cliente quedaría topado → no cumple porque muchos clientes sumados superan 20 en el servidor.",
+        "B": "Si eliges esto → frenarías IP abusivas → no cumple porque el límite es por IP, no el total que recibe el servidor.",
+        "D": "Si eliges esto → bajarías el tope de todo → no cumple porque afecta a los demás métodos y APIs de la Región."
+      },
+      "regla": "Backend frágil detrás de un solo método → throttling por método en el stage.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html"
+    },
+    {
+      "id": "api-gateway-m4",
+      "dominio": "SAP-5",
+      "seleccion": 1,
+      "enunciado": "A company publishes a REST API on a custom domain name. It has a new API version deployed to a separate stage. Before releasing it, only the internal test team must reach the new version, using the same domain name and paths as customers. The testers' tools can add a custom HTTP header. Customers must not reach the new version by chance, and the team wants to turn the test off quickly. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa publica una REST API en un dominio propio. Tiene una versión nueva desplegada en otro stage. Antes de liberarla, solo el equipo interno de pruebas debe llegar a ella, con el mismo dominio y rutas que los clientes. Las herramientas de los probadores pueden agregar un encabezado HTTP propio. Ningún cliente debe llegar por azar y quieren apagar la prueba rápido. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Create a routing rule on the custom domain that sends requests with the header to the new stage",
+        "B": "Enable a canary release on the production stage so that five percent of all incoming requests reach the new version",
+        "C": "Use Route 53 weighted records that send a small share of the domain's lookups to a second API",
+        "D": "Add a stage variable on production that testers change to select the new backend version"
+      },
+      "opciones_es": {
+        "A": "Crear una routing rule en el dominio propio que envíe al stage nuevo las peticiones con el encabezado",
+        "B": "Activar un canary release en el stage de producción para que el cinco por ciento de todas las peticiones llegue a la versión nueva",
+        "C": "Usar registros ponderados de Route 53 que envíen una parte de las consultas a una segunda API",
+        "D": "Agregar una stage variable en producción que los probadores cambien para elegir la versión nueva"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "Customers must not reach",
+      "explicacion": "🏠 Imagínalo: la ventanilla mira una marca en el formulario y solo esos pasan a la nueva.\n⚙️ Paso a paso:\n1. Si creas una regla que exige el encabezado → solo los probadores van al stage nuevo.\n2. Si la petición no lo trae → sigue al stage de producción.\n3. Si quieres terminar la prueba → borras la regla.\n4. Resultado → mismo dominio, sin clientes por azar.\n✅ Por eso gana: A elige por criterio y no al azar.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → probarías con poco tráfico → no cumple porque el canary elige al azar y alcanza a clientes.",
+        "C": "Si eliges esto → repartirías por DNS → no cumple porque también es al azar y no mira encabezados.",
+        "D": "Si eliges esto → intentarías cambiar el destino → no cumple porque la variable es fija para todo el stage."
+      },
+      "regla": "Solo ciertos usuarios a la versión nueva en el mismo dominio → routing rule por encabezado.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-routing-rules.html"
+    },
+    {
+      "id": "api-gateway-m5",
+      "dominio": "SAP-5",
+      "seleccion": 1,
+      "enunciado": "Customers report slow responses from an Amazon API Gateway REST API that uses a Lambda authorizer and a private integration to services in a VPC. The operations team disagrees about whether the delay comes from the API layer or from the backend services. They want evidence for each request path with the least setup and without installing agents on a new monitoring server. What should the solutions architect recommend first?",
+      "enunciado_es": "Los clientes reportan respuestas lentas de una REST API de API Gateway que usa un Lambda authorizer e integración privada a servicios en una VPC. Operaciones discute si la demora viene de la capa de la API o de los servicios de atrás. Quieren evidencia por ruta con la menor configuración y sin instalar agentes en un servidor de monitoreo nuevo. ¿Qué debe recomendar primero el arquitecto?",
+      "opciones": {
+        "A": "Enable VPC Flow Logs on the subnets and measure the time between network packets",
+        "B": "Compare the CloudWatch Latency and IntegrationLatency metrics and enable X-Ray tracing on the stage",
+        "C": "Turn on API caching for the stage and check whether customer complaints decrease",
+        "D": "Raise the integration timeout and the Lambda memory and observe whether latency changes"
+      },
+      "opciones_es": {
+        "A": "Activar VPC Flow Logs en las subredes y medir el tiempo entre paquetes de red",
+        "B": "Comparar las métricas Latency e IntegrationLatency de CloudWatch y activar trazas X-Ray en el stage",
+        "C": "Activar caché en el stage y ver si bajan las quejas de los clientes",
+        "D": "Subir el timeout de integración y la memoria de Lambda y observar si cambia la latencia"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "whether the delay comes from the API layer or from the backend",
+      "explicacion": "🏠 Imagínalo: cronometras el trámite completo y aparte el de la oficina de atrás.\n⚙️ Paso a paso:\n1. Si Latency es mucho mayor que IntegrationLatency → el tiempo está en la ventanilla, como el authorizer.\n2. Si ambas son casi iguales → el tiempo está en el backend.\n3. Si activas trazas → ves cada petición por sus tramos (AWS X-Ray).\n4. Resultado → evidencia por ruta antes de cambiar nada.\n✅ Por eso gana: B separa la demora de la API y la del backend sin instalar nada.",
+      "distractores": {
+        "A": "Si eliges esto → verías conexiones → no cumple porque los flow logs no miden el tiempo de cada petición.",
+        "C": "Si eliges esto → ocultarías parte de la demora → no cumple porque no dice de dónde viene.",
+        "D": "⚠️ Trampa: Si eliges esto → cambiarías ajustes a ciegas → no cumple porque no entrega evidencia del origen."
+      },
+      "regla": "¿Demora de la API o del backend? → Latency contra IntegrationLatency y X-Ray.",
+      "fuente": "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-metrics-and-dimensions.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "mensajeria",
+    "pregunta": "No todo puede esperar en la ventanilla. ¿Cómo haces que la oficina de correos entregue en orden, sin duplicar y sin que un cliente tape a los demás?"
+  },
+  "reglas": [
+    "Modernizar por partes sin cambiar la dirección → fachada con API Gateway.",
+    "Transformación con lógica o varias llamadas → Lambda; renombrar campos → plantilla de mapeo.",
+    "Empujar a clientes concretos → WebSocket API, connectionId guardado y @connections.",
+    "Backend frágil → throttling por método; cupo por socio → usage plan.",
+    "Elegir usuarios por encabezado → routing rules; porcentaje al azar → canary.",
+    "Dónde se va el tiempo → Latency contra IntegrationLatency."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/private-integration.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/models-mappings.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-execution-service-websocket-limits-table.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-how-to-call-websocket-api-connections.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-execution-service-limits-table.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/response-transfer-mode.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/rest-api-routing-rules.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-metrics-and-dimensions.html",
+    "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-xray.html"
+  ]
+}

@@ -1,0 +1,346 @@
+{
+  "modulo": "cognito",
+  "examen": "SAP",
+  "orden": 3,
+  "titulo": "Identidad de la aplicación: OAuth, permisos finos y muchos inquilinos",
+  "imagen": "Club de socios",
+  "dominios": ["SAP-1", "SAP-2"],
+  "objetivo": "Diseñar cómo entran clientes, máquinas y cargas a tu aplicación, y cómo separar a cada empresa cliente sin que una vea lo de otra.",
+  "tareas_guia": [
+    "Task 1.1 Diseñar arquitecturas multi-tenant con patrones de aislamiento (silo o pool, contexto de tenant de Cognito, seguridad por fila, cifrado por tenant)",
+    "Task 2.1 Diseñar autenticación y autorización de aplicaciones (Cognito user pools, identity pools, OAuth 2.0, Amazon EKS Pod Identity)"
+  ],
+  "calentamiento": [
+    {
+      "id": "cognito-c1",
+      "pregunta": "Un club atiende a empleados de muchas empresas en un salón común. ¿Qué dato necesita cada carnet?",
+      "opciones": {"A": "La empresa a la que pertenece el socio", "B": "El color favorito del socio", "C": "Ninguno, todos son iguales"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el gafete de empresa separa a cada socio.\n✅ Respuesta: ese dato es el contexto de tenant (tenant: empresa cliente)."
+    },
+    {
+      "id": "cognito-c2",
+      "pregunta": "Una máquina, sin persona detrás, viene a recoger pedidos. ¿Qué carnet le das?",
+      "opciones": {"A": "El de un socio humano cualquiera", "B": "Uno de aplicación, propio de la máquina", "C": "Ninguno, que pase"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la máquina tiene su propio carnet.\n✅ Respuesta: en OAuth se llama client credentials."
+    },
+    {
+      "id": "cognito-c3",
+      "pregunta": "Dos empresas quieren total separación y sus propias normas de entrada. ¿Qué les ofreces?",
+      "opciones": {"A": "Un salón común sin divisiones", "B": "Un cartel en la puerta", "C": "Un salón propio para cada una"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: cada empresa con su salón y sus reglas.\n✅ Respuesta: es el modelo silo."
+    },
+    {
+      "id": "cognito-c4",
+      "pregunta": "Una carga del puerto necesita abrir una bodega. ¿Qué conviene entregarle?",
+      "opciones": {"A": "Un gafete temporal propio de esa carga", "B": "La llave maestra del puerto", "C": "Una copia de la llave guardada dentro"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: cada carga con su gafete que vence.\n✅ Respuesta: en EKS se logra con Pod Identity."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cognito-t1",
+      "titulo": "Repaso rápido: registro de socios y mostrador",
+      "analogia": "🏠 Imagínalo: un registro dice quién eres y te da carnet. Un mostrador cambia ese carnet por llaves temporales de las bodegas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tu aplicación necesita registro e inicio de sesión → user pool, que entrega tokens.\n2. Si el usuario necesita tocar recursos de AWS directamente → identity pool, que entrega credenciales temporales.\n3. Si usas una API propia → basta el token del user pool; no hace falta identity pool.\n✅ En corto: user pool autentica, identity pool da llaves de AWS.",
+      "clave_examen": "Si el enunciado dice \"subir archivos directo a S3 desde la app\" → identity pool.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html"
+    },
+    {
+      "id": "cognito-t2",
+      "titulo": "OAuth 2.0: qué flujo para quién",
+      "analogia": "🏠 Imagínalo: la persona entra con un comprobante que canjea en secreto. La máquina presenta su carnet de aplicación sin que nadie haga fila.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una persona inicia sesión en web o móvil → authorization code con PKCE (un secreto de un solo uso).\n2. Si es un servicio contra otro, sin persona → client credentials con un app client que tiene secreto.\n3. Si quieres limitar qué puede hacer cada uno → defines un resource server y scopes (alcances).\n4. Si alguien propone el flujo implicit → evítalo en diseños nuevos, expone el token en la redirección.\n✅ En corto: persona usa code con PKCE; máquina usa client credentials.",
+      "clave_examen": "Si el enunciado dice \"comunicación máquina a máquina\" → client credentials con scopes.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/federation-endpoints-oauth-grants.html"
+    },
+    {
+      "id": "cognito-t3",
+      "titulo": "Permisos finos fuera del código",
+      "analogia": "🏠 Imagínalo: la sala de reglamentos propios responde si este socio puede abrir este documento, sin reescribir las puertas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si basta con grupo o alcance → API Gateway revisa el token con un autorizador de Cognito.\n2. Si la regla depende del documento y de atributos (dueño, departamento) → Amazon Verified Permissions con políticas Cedar.\n3. Si conectas el user pool como fuente de identidad → la decisión usa los datos del token.\n4. Si cambia una regla → cambias la política, sin volver a desplegar la aplicación.\n✅ En corto: Cognito dice quién eres; Verified Permissions decide qué puedes.",
+      "clave_examen": "Si el enunciado dice \"autorización fina, gestionada fuera del código\" → Amazon Verified Permissions.",
+      "fuente": "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/identity-sources.html"
+    },
+    {
+      "id": "cognito-t4",
+      "titulo": "Silo, pool o puente",
+      "analogia": "🏠 Imagínalo: cada empresa en su salón, todas en un salón común con gafete, o una mezcla según el área.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el cliente exige separación fuerte o cumplimiento → silo: recursos propios por tenant, más caro de operar.\n2. Si son miles de clientes pequeños → pool: recursos compartidos, separados por el identificador de tenant.\n3. Si solo algunas piezas deben aislarse → bridge: mezcla silo y pool por servicio.\n4. Si eliges pool → la separación la pones tú en permisos, datos y límites.\n✅ En corto: silo compra aislamiento, pool compra economía.",
+      "clave_examen": "Si el enunciado dice \"miles de tenants pequeños al menor costo\" → modelo pool.",
+      "fuente": "https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/silo-pool-and-bridge-models.html"
+    },
+    {
+      "id": "cognito-t5",
+      "titulo": "Cuatro maneras de separar tenants en Cognito",
+      "analogia": "🏠 Imagínalo: un salón por empresa, una recepción por empresa, un grupo por empresa o una nota en el carnet.",
+      "concepto": "⚙️ Paso a paso:\n1. Si cada empresa necesita reglas propias (contraseña, MFA) → un user pool por tenant (cuota: 1,000 pools por Región, ajustable).\n2. Si comparten usuarios y reglas → un app client por tenant; ojo, un socio puede intentar entrar por otro.\n3. Si basta agrupar → un grupo por tenant dentro de un pool (10,000 grupos, no ajustable).\n4. Si lo anotas en un atributo → debe ser de solo lectura para la aplicación.\n✅ En corto: más aislamiento significa más piezas que cuidar.",
+      "clave_examen": "Si el enunciado dice \"políticas de contraseña distintas por cliente\" → un user pool por tenant.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/multi-tenant-application-best-practices.html"
+    },
+    {
+      "id": "cognito-t6",
+      "titulo": "El contexto de tenant viaja en el token",
+      "analogia": "🏠 Imagínalo: antes de imprimir el carnet, un empleado le agrega la empresa del socio para que todas las puertas la lean.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el backend debe saber el tenant → va como dato firmado (claim) en el token, no en un encabezado del cliente.\n2. Si quieres agregarlo al emitir → un trigger pre token generation.\n3. Si debe ir en el access token → se requiere el plan Essentials o Plus.\n4. Si cada servicio lee el claim → aplica el filtro de tenant en cada acción.\n✅ En corto: el tenant lo afirma el registro de socios, no el visitante.",
+      "clave_examen": "Si el enunciado dice \"agregar datos propios al access token\" → trigger pre token generation (Essentials o Plus).",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-lambda-pre-token-generation.html"
+    },
+    {
+      "id": "cognito-t7",
+      "titulo": "Datos compartidos que nadie cruza",
+      "analogia": "🏠 Imagínalo: en la bodega común, tu gafete de empresa solo abre los casilleros de tu empresa, y en el archivero solo ves tus filas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la tabla es compartida en DynamoDB → el tenant es la clave de partición y una condición dynamodb:LeadingKeys limita el acceso.\n2. Si las credenciales llevan la etiqueta del tenant → una sola política sirve para todos.\n3. Si la base es PostgreSQL compartida → seguridad por fila (row level security) filtra por tenant.\n4. Si exigen cifrado por cliente → una llave KMS por tenant, para revocarlo sin tocar a los demás.\n✅ En corto: la separación se impone en los permisos o en la base, no solo en el código.",
+      "clave_examen": "Si el enunciado dice \"que un error en el código no exponga datos de otro tenant\" → imponer con IAM o con la base.",
+      "fuente": "https://aws.amazon.com/blogs/database/multi-tenant-data-isolation-with-postgresql-row-level-security/"
+    },
+    {
+      "id": "cognito-t8",
+      "titulo": "Etiquetas del carnet que abren bodegas",
+      "analogia": "🏠 Imagínalo: el mostrador pega en la credencial la empresa del socio, y cada bodega decide leyendo esa etiqueta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el usuario usa un identity pool → mapeas claims del token a principal tags (etiquetas de sesión).\n2. Si la política compara aws:PrincipalTag con el recurso → el mismo rol sirve para muchos tenants.\n3. Si el rol debe aceptar etiquetas → su trust policy permite sts:TagSession.\n✅ En corto: un rol y una política, separados por la etiqueta de cada sesión.",
+      "clave_examen": "Si el enunciado dice \"miles de usuarios y sin un rol por cliente\" → atributos de control de acceso (ABAC).",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/attributes-for-access-control.html"
+    },
+    {
+      "id": "cognito-t9",
+      "titulo": "Cargas de Kubernetes: EKS Pod Identity",
+      "analogia": "🏠 Imagínalo: el propio puerto entrega a cada carga su gafete. La anotación del puerto une un gafete con una carga concreta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un pod necesita AWS → asocias un rol a su cuenta de servicio (association); un agente en cada nodo le entrega credenciales.\n2. Si usas el mismo rol en varios clústeres → creas la misma asociación, sin cambiar la trust policy.\n3. Si la carga corre en Fargate o Windows → Pod Identity no sirve; usa IRSA (rol por cuenta de servicio con OIDC).\n4. Si dejas permisos en el rol del nodo → todos los pods los comparten, evítalo.\n✅ En corto: Pod Identity es más simple que IRSA, con límites de plataforma.",
+      "clave_examen": "Si el enunciado dice \"sin proveedor OIDC por clúster\" → EKS Pod Identity.",
+      "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cognito-p1",
+      "despues_de": "cognito-t2",
+      "pregunta_libre": "Un robot de tu socio llama a tu API cada noche, sin ninguna persona. ¿Qué carnet y qué alcances usas?",
+      "respuesta": "Un carnet de aplicación: client credentials con un app client con secreto, y alcances propios como leer pedidos.",
+      "nucleo": "Client credentials con scopes"
+    },
+    {
+      "id": "cognito-p2",
+      "despues_de": "cognito-t5",
+      "pregunta_libre": "Tienes 5,000 empresas clientes con las mismas reglas de entrada. ¿Un salón por empresa o un salón común?",
+      "respuesta": "Salón común: un solo user pool y el tenant en el carnet. Un pool por empresa supera la cuota inicial y es mucho que cuidar.",
+      "nucleo": "Un pool compartido con contexto de tenant"
+    },
+    {
+      "id": "cognito-p3",
+      "despues_de": "cognito-t7",
+      "pregunta_libre": "Un programador olvida el filtro por empresa en una consulta. ¿Qué debe impedir la fuga?",
+      "respuesta": "Que la puerta misma lo impida: LeadingKeys en DynamoDB o seguridad por fila en la base, según el almacén.",
+      "nucleo": "Imponer el aislamiento en IAM o en la base"
+    },
+    {
+      "id": "cognito-p4",
+      "despues_de": "cognito-t9",
+      "pregunta_libre": "Quieres que tres clústeres usen el mismo rol para leer un bucket. ¿Qué configuras?",
+      "respuesta": "La anotación del puerto en cada clúster: la misma asociación de Pod Identity, sin tocar la trust policy del rol.",
+      "nucleo": "Asociación de Pod Identity repetida por clúster"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Authorization code con PKCE",
+      "b": "Client credentials",
+      "a_es": "El carnet de una persona que hace fila",
+      "b_es": "El carnet de una máquina",
+      "como_distinguir": "Si hay una persona que inicia sesión → code con PKCE; si es servicio a servicio → client credentials."
+    },
+    {
+      "a": "Silo",
+      "b": "Pool",
+      "a_es": "Un salón propio por empresa",
+      "b_es": "Un salón común con gafete de empresa",
+      "como_distinguir": "Si pide aislamiento fuerte o reglas propias → silo; si pide muchos tenants al menor costo → pool."
+    },
+    {
+      "a": "EKS Pod Identity",
+      "b": "IRSA",
+      "a_es": "El puerto entrega el gafete",
+      "b_es": "El gafete depende de un sello externo (OIDC) por puerto",
+      "como_distinguir": "Si son nodos EC2 Linux y piden menos configuración → Pod Identity; si es Fargate o Windows → IRSA."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cognito-m1",
+      "dominio": "SAP-1",
+      "seleccion": 1,
+      "enunciado": "A SaaS company serves 3,000 small business tenants from one shared application. All tenants use the same password and MFA rules, and each user belongs to exactly one tenant. The company wants low cost and little operational work. Backend services must learn each request's tenant from the token, and users must not be able to change that value. Which design meets these requirements?",
+      "enunciado_es": "Una empresa SaaS atiende a 3,000 clientes empresariales pequeños desde una aplicación compartida. Todos usan las mismas reglas de contraseña y MFA, y cada usuario pertenece a un solo cliente. La empresa quiere bajo costo y poco trabajo operativo. Los servicios del backend deben saber por el token a qué cliente pertenece cada petición, y los usuarios no deben poder cambiar ese valor. ¿Qué diseño cumple?",
+      "opciones": {
+        "A": "Create a separate user pool for every tenant and route each tenant to its own sign-in domain",
+        "B": "Share one user pool, create one app client per tenant and treat the client ID as the tenant boundary",
+        "C": "Share one user pool and have the client application send the tenant ID in a custom HTTP header",
+        "D": "Share one user pool, keep the tenant ID in a read-only attribute and add it to the token as a claim"
+      },
+      "opciones_es": {
+        "A": "Crear un user pool aparte para cada cliente y enviar a cada uno a su propio dominio de inicio de sesión",
+        "B": "Compartir un user pool, crear un app client para cada uno de los clientes y tratar el client ID como la frontera del tenant",
+        "C": "Compartir un user pool y que la aplicación cliente envíe el ID del tenant en un encabezado HTTP propio",
+        "D": "Compartir un user pool, guardar el ID del tenant en un atributo de solo lectura y agregarlo al token como claim"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "shared, low operations, tamper-proof tenant",
+      "explicacion": "🏠 Imagínalo: un salón común, y cada carnet lleva impresa la empresa del socio, sin que él pueda borrarla.\n⚙️ Paso a paso:\n1. Si usas un solo user pool → una configuración atiende a los 3,000 clientes.\n2. Si el ID va en un atributo de solo lectura → el usuario no lo edita.\n3. Si lo agregas como claim en el token → el backend lo lee firmado.\n4. Resultado → un pool, bajo costo y tenant confiable.\n✅ Por eso gana: D cumple el costo y el valor no puede alterarse.",
+      "distractores": {
+        "A": "Si eliges esto → tendrías 3,000 pools → no cumple porque pide mucho trabajo y pasa la cuota inicial de 1,000 pools por Región.",
+        "B": "⚠️ Trampa: Si eliges esto → un usuario podría entrar por otro cliente → no cumple porque en un pool compartido el app client no aísla a los tenants.",
+        "C": "Si eliges esto → confiarías en lo que envía el visitante → no cumple porque cualquiera puede cambiar un encabezado."
+      },
+      "regla": "Muchos tenants iguales y bajo costo → un user pool con el tenant como claim firmado.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/multi-tenant-application-best-practices.html"
+    },
+    {
+      "id": "cognito-m2",
+      "dominio": "SAP-2",
+      "seleccion": 1,
+      "enunciado": "Partner companies run backend jobs that call a company's Amazon API Gateway REST API. No human signs in. Some partners may only read orders and others may also create them. The company wants short-lived tokens, permissions expressed per operation, and no long-term AWS keys given to partners. Which solution meets these requirements?",
+      "enunciado_es": "Empresas socias ejecutan procesos en sus servidores que llaman a la API REST de Amazon API Gateway de una compañía. No inicia sesión ninguna persona. Algunos socios solo pueden leer pedidos y otros también crearlos. La compañía quiere tokens de corta duración, permisos expresados por operación y no entregar llaves de AWS de larga duración a los socios. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Use the authorization code grant with PKCE and have each partner's job complete the sign-in page",
+        "B": "Use client credentials with a resource server and custom scopes, enforced by a Cognito authorizer",
+        "C": "Create an IAM user for every partner and require Signature Version 4 on every API request",
+        "D": "Give every partner an API key tied to a usage plan and allow operations according to the key"
+      },
+      "opciones_es": {
+        "A": "Usar authorization code con PKCE y que el proceso de cada socio complete la página de inicio de sesión",
+        "B": "Usar client credentials con un resource server y alcances propios, exigidos por un autorizador de Cognito",
+        "C": "Crear un usuario de IAM con access keys para cada uno de los socios y exigir Signature Version 4 en cada petición a la API",
+        "D": "Dar a cada socio una API key ligada a un plan de uso y permitir operaciones según la llave"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "no human, per-operation, short-lived",
+      "explicacion": "🏠 Imagínalo: cada máquina recibe un carnet de aplicación que dice a qué áreas del club puede entrar.\n⚙️ Paso a paso:\n1. Si el proceso usa client credentials → recibe un token sin intervención humana.\n2. Si defines alcances de leer y crear en un resource server → cada socio obtiene solo los suyos.\n3. Si el autorizador de Cognito exige el alcance por método → la API permite o niega.\n4. Resultado → tokens cortos y permisos por operación.\n✅ Por eso gana: B es el flujo de máquina con permisos por alcance.",
+      "distractores": {
+        "A": "Si eliges esto → pedirías a un proceso iniciar sesión como persona → no cumple porque no hay usuario humano.",
+        "C": "Si eliges esto → entregarías llaves de larga duración → no cumple porque el enunciado las descarta.",
+        "D": "⚠️ Trampa: Si eliges esto → controlarías consumo por llave → no cumple porque las API keys identifican y limitan uso, pero no autorizan."
+      },
+      "regla": "Servicio a servicio con permisos por operación → client credentials y scopes.",
+      "fuente": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-define-resource-servers.html"
+    },
+    {
+      "id": "cognito-m3",
+      "dominio": "SAP-2",
+      "seleccion": 1,
+      "enunciado": "A platform team runs ten Amazon EKS clusters on Linux EC2 nodes. An application that reads from Amazon S3 runs in all of them and must use the same IAM role. The team wants each pod to get only its application's permissions, to add clusters without editing the role's trust policy each time, and to avoid creating an OIDC provider per cluster. Which solution meets these requirements?",
+      "enunciado_es": "Un equipo de plataforma opera diez clústeres de Amazon EKS en nodos EC2 con Linux. Una aplicación que lee de Amazon S3 corre en todos y debe usar el mismo rol de IAM. El equipo quiere que cada pod reciba solo los permisos de su aplicación, agregar clústeres sin editar cada vez la trust policy del rol y no crear un proveedor OIDC por clúster. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Attach the S3 permissions to the node instance role of every cluster so pods can use them",
+        "B": "Use IAM roles for service accounts and add each new cluster's OIDC provider to the trust policy",
+        "C": "Use EKS Pod Identity and create an association between the role and the service account per cluster",
+        "D": "Store access keys for an IAM user in a Kubernetes secret and mount it in the application's pods"
+      },
+      "opciones_es": {
+        "A": "Adjuntar los permisos de S3 al rol de instancia de los nodos de cada clúster para que los usen los pods",
+        "B": "Usar IAM roles for service accounts y agregar el proveedor OIDC de cada clúster nuevo a la trust policy",
+        "C": "Usar EKS Pod Identity y crear en cada clúster una asociación entre el rol y la cuenta de servicio",
+        "D": "Guardar access keys de un usuario de IAM en un secreto de Kubernetes y montarlo en los pods"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "same role, no OIDC per cluster",
+      "explicacion": "🏠 Imagínalo: el puerto entrega el gafete y en cada muelle solo se anota qué carga lo usa.\n⚙️ Paso a paso:\n1. Si el agente de Pod Identity está en los nodos → entrega credenciales a cada pod.\n2. Si asocias el rol con la cuenta de servicio en cada clúster → solo esos pods lo obtienen.\n3. Si la trust policy confía en pods.eks.amazonaws.com → no cambia al sumar clústeres.\n4. Resultado → un rol para todos, sin OIDC por clúster.\n✅ Por eso gana: C cumple las tres condiciones sin editar la confianza.",
+      "distractores": {
+        "A": "Si eliges esto → todos los pods del nodo tendrían los permisos → no cumple porque piden que cada pod reciba solo lo suyo.",
+        "B": "⚠️ Trampa: Si eliges esto → funcionaría con un proveedor por clúster → no cumple porque hay que crear el OIDC y editar la trust policy cada vez.",
+        "D": "Si eliges esto → guardarías llaves largas en el clúster → no cumple porque es una credencial fija que se puede filtrar."
+      },
+      "regla": "Mismo rol en muchos clústeres EKS sin OIDC → EKS Pod Identity.",
+      "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html"
+    },
+    {
+      "id": "cognito-m4",
+      "dominio": "SAP-2",
+      "seleccion": 2,
+      "enunciado": "A multi-tenant application keeps all tenants in one Amazon DynamoDB table whose partition key starts with the tenant ID. A security review requires that a bug in application code cannot return another tenant's items, and that the protection is enforced by AWS authorization. The company does not want to create a table or role per tenant. Which TWO actions should the company take? (Select TWO.)",
+      "enunciado_es": "Una aplicación multi-tenant guarda a todos los clientes en una tabla de Amazon DynamoDB cuya clave de partición empieza con el ID del cliente. Una revisión de seguridad exige que un error en el código de la aplicación no pueda devolver ítems de otro cliente y que la protección la imponga la autorización de AWS. La compañía no quiere crear una tabla ni un rol por cliente. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Add a filter expression in every query so that only items matching the tenant ID are returned",
+        "B": "Encrypt the table with one customer managed AWS KMS key and restrict the key to the application",
+        "C": "Issue temporary credentials for each request that carry the tenant ID as a session tag",
+        "D": "Turn on point-in-time recovery and stream all item changes to a separate audit account",
+        "E": "Add a dynamodb:LeadingKeys condition to the role policy that matches the tenant tag"
+      },
+      "opciones_es": {
+        "A": "Agregar una expresión de filtro en cada consulta para devolver solo ítems con el ID del cliente",
+        "B": "Cifrar la tabla con una llave KMS administrada por el cliente y restringirla a la aplicación",
+        "C": "Emitir en cada petición credenciales temporales que lleven el ID del cliente como etiqueta de sesión",
+        "D": "Activar recuperación a un punto en el tiempo y enviar los cambios a una cuenta de auditoría aparte",
+        "E": "Agregar a la política del rol una condición dynamodb:LeadingKeys que coincida con la etiqueta del cliente"
+      },
+      "correctas": ["C", "E"],
+      "palabra_decisiva": "enforced by AWS authorization, no per-tenant role",
+      "explicacion": "🏠 Imagínalo: el gafete lleva la empresa y la cerradura de cada casillero solo abre si coincide.\n⚙️ Paso a paso:\n1. Si las credenciales llevan el tenant como etiqueta de sesión → IAM sabe de quién es la petición.\n2. Si la política exige LeadingKeys igual a esa etiqueta → solo se leen claves de ese cliente.\n3. Si el código pide ítems ajenos → AWS responde AccessDenied.\n4. Resultado → un rol sirve a todos y no hay fugas por errores.\n✅ Por eso gana: C y E juntos imponen el aislamiento en IAM.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el código filtraría las filas → no cumple porque un error u olvido en el filtro expone datos.",
+        "B": "Si eliges esto → cifrarías toda la tabla igual → no cumple porque la misma llave sirve para todos los clientes.",
+        "D": "Si eliges esto → podrías recuperar y auditar → no cumple porque no impide leer datos de otro cliente."
+      },
+      "regla": "Tabla compartida sin fugas → etiqueta de sesión más dynamodb:LeadingKeys.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_examples_dynamodb_items.html"
+    },
+    {
+      "id": "cognito-m5",
+      "dominio": "SAP-2",
+      "seleccion": 1,
+      "enunciado": "Users of a document application sign in through an Amazon Cognito user pool. A document can be edited by its owner or by a manager in the same department. Auditors need to review these rules, and the business changes them often. The team wants authorization decisions managed outside application code, without creating IAM policies for individual users. Which solution meets these requirements?",
+      "enunciado_es": "Los usuarios de una aplicación de documentos entran con un user pool de Amazon Cognito. Un documento puede editarlo su dueño o un gerente del mismo departamento. Los auditores necesitan revisar estas reglas y el negocio las cambia a menudo. El equipo quiere que las decisiones de autorización se administren fuera del código de la aplicación, sin crear políticas de IAM por usuario. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Store the rules as Cedar policies in Amazon Verified Permissions and use the user pool tokens",
+        "B": "Create a Cognito group per department and check group membership with conditions in the code",
+        "C": "Use an identity pool and write an IAM policy for each user listing the documents they may edit",
+        "D": "Write a Lambda authorizer that holds the owner and department rules inside the function code"
+      },
+      "opciones_es": {
+        "A": "Guardar las reglas como políticas Cedar en Amazon Verified Permissions y usar los tokens del user pool",
+        "B": "Crear un grupo de Cognito por departamento y revisar la pertenencia con condiciones en el código",
+        "C": "Usar un identity pool y escribir una política de IAM por usuario con los documentos que puede editar",
+        "D": "Escribir un autorizador Lambda que guarde dentro de la función las reglas de dueño y departamento"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "rules outside code, per document, audited",
+      "explicacion": "🏠 Imagínalo: la sala de reglamentos propios responde si este socio puede editar este documento.\n⚙️ Paso a paso:\n1. Si escribes las reglas como políticas Cedar → los auditores las leen y el negocio las cambia sin desplegar.\n2. Si el user pool es la fuente de identidad → la decisión usa los datos del usuario.\n3. Si la aplicación consulta antes de editar → recibe permitir o denegar.\n4. Resultado → autorización fina, central y revisable.\n✅ Por eso gana: A saca las reglas del código y no crea políticas por usuario.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → los grupos darían el departamento → no cumple porque la regla de dueño seguiría dentro del código.",
+        "C": "Si eliges esto → habría una política por usuario → no cumple porque el enunciado lo descarta y no escala.",
+        "D": "Si eliges esto → cambiarías código para cada regla → no cumple porque piden administrarlas fuera del código."
+      },
+      "regla": "Permisos por recurso y atributo, fuera del código → Amazon Verified Permissions.",
+      "fuente": "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/identity-sources.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "cifrado",
+    "pregunta": "Ya sabes quién entra al club. ¿Con qué llaves cierras lo que guarda cada empresa, y qué pasa si mañana alguien rompe las cerraduras?"
+  },
+  "reglas": [
+    "Persona → code con PKCE; máquina → client credentials con scopes.",
+    "Reglas por recurso fuera del código → Verified Permissions.",
+    "Aislamiento fuerte → silo; muchos tenants al menor costo → pool.",
+    "Contexto de tenant → claim firmado, nunca algo que escriba el cliente.",
+    "Datos compartidos → LeadingKeys, seguridad por fila o llave por tenant.",
+    "Pods en EKS → Pod Identity; Fargate o Windows → IRSA."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/federation-endpoints-oauth-grants.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-define-resource-servers.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/multi-tenant-application-best-practices.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-lambda-pre-token-generation.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/attributes-for-access-control.html",
+    "https://docs.aws.amazon.com/cognito/latest/developerguide/quotas.html",
+    "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/identity-sources.html",
+    "https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/silo-pool-and-bridge-models.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_examples_dynamodb_items.html",
+    "https://aws.amazon.com/blogs/database/multi-tenant-data-isolation-with-postgresql-row-level-security/",
+    "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html"
+  ]
+}

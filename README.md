@@ -11,7 +11,10 @@ HTML + CSS + JavaScript sin dependencias ni CDNs. Funciona abriendo el archivo d
 | Cloud Practitioner | CLF-C02 | 29 | Activo |
 | Solutions Architect – Associate | SAA-C03 | 28 | Activo |
 | Developer – Associate | DVA-C03 | 24 | Activo |
-| Security – Specialty | SCS-C03 | 23 | Activo (banco de práctica pendiente) |
+| Security – Specialty | SCS-C03 | 23 | Activo |
+| AI Practitioner | AIF-C01 | 13 | Activo (medición en frío pendiente) |
+| CloudOps Engineer – Associate | SOA-C03 | 23 | Activo (banco de práctica y medición en frío pendientes) |
+| Solutions Architect – Professional | SAP-C03 | 31 | Activo (banco de práctica y medición en frío pendientes) |
 
 ## Cómo usarla
 

@@ -1,0 +1,357 @@
+{
+  "modulo": "organizations",
+  "examen": "SAP",
+  "orden": 1,
+  "titulo": "Diseñar la organización: muchas cuentas, reglas y excepciones",
+  "imagen": "Grupo corporativo con varias empresas",
+  "dominios": ["SAP-2", "SAP-3"],
+  "objetivo": "Diseñar una organización de muchas cuentas: divisiones, reglas con excepciones, cuentas nuevas automáticas, bienes compartidos, administración delegada y etiquetas obligatorias.",
+  "tareas_guia": [
+    "Task 2.3 Diseñar estructuras de la organización con guardrails, landing zones y alta automatizada de cuentas (OUs, AWS Control Tower, Account Factory)",
+    "Task 2.3 Configurar el uso compartido de recursos entre cuentas (AWS RAM, Transit Gateway)",
+    "Task 2.3 Aplicar políticas obligatorias con SCP y RCP",
+    "Task 3.3 Exigir etiquetas con políticas para repartir costos (SCP, reglas de AWS Config, tag policies)"
+  ],
+  "calentamiento": [
+    {
+      "id": "organizations-c1",
+      "pregunta": "El holding prohíbe abrir negocios fuera del país, pero un equipo central sí debe poder. ¿Cómo lo resuelves?",
+      "opciones": {"A": "La prohibición incluye una excepción escrita para ese equipo", "B": "Se quita la prohibición a todos", "C": "El equipo central pide permiso de palabra"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la regla nombra quién queda fuera.\n✅ Respuesta: en AWS es una condición dentro de la SCP que exceptúa un rol."
+    },
+    {
+      "id": "organizations-c2",
+      "pregunta": "Cada mes se abren muchas empresas nuevas y todas deben nacer con las mismas reglas. ¿Qué pides?",
+      "opciones": {"A": "Una oficina distinta que las arme a mano", "B": "Una ventanilla con plantilla aprobada", "C": "Que cada empresa invente sus reglas"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la ventanilla entrega la empresa ya armada.\n✅ Respuesta: en AWS es Account Factory, de Control Tower."
+    },
+    {
+      "id": "organizations-c3",
+      "pregunta": "Varias empresas necesitan la misma carretera hacia la oficina central. ¿Qué es más sensato?",
+      "opciones": {"A": "Que cada una construya la suya", "B": "Prohibirles viajar", "C": "Construir una y compartirla"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: se construye una vez y se presta.\n✅ Respuesta: en AWS se comparte con AWS RAM (Resource Access Manager)."
+    },
+    {
+      "id": "organizations-c4",
+      "pregunta": "Quieres que nadie compre nada sin anotar a qué área se cobra. ¿Cuándo debes revisarlo?",
+      "opciones": {"A": "Antes de la compra, bloqueando la que venga sin área", "B": "A fin de año, leyendo las facturas", "C": "Nunca, se calcula a ojo"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la caja no cobra sin área.\n✅ Respuesta: bloquear es prevenir; una SCP puede negar la creación sin etiqueta."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "organizations-t1",
+      "titulo": "Repaso rápido: qué hace una SCP y a quién no toca",
+      "analogia": "🏠 Imagínalo: la política corporativa marca el límite del grupo, pero nadie recibe llaves por ella. La oficina matriz queda fuera.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una acción no está permitida por la SCP en algún nivel (raíz, división o cuenta) → se niega, aunque IAM la permita.\n2. Si la SCP la permite → todavía hace falta una política de IAM que la otorgue.\n3. Si el principal está en la cuenta de administración → la SCP no lo limita, por eso ahí no van cargas.\n✅ En corto: la SCP recorta, IAM concede y la matriz queda libre.",
+      "clave_examen": "Si el enunciado dice \"la SCP no bloquea al administrador de la management account\" → así funciona; mueve las cargas a cuentas miembro.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html"
+    },
+    {
+      "id": "organizations-t2",
+      "titulo": "Divisiones por función, no por organigrama",
+      "analogia": "🏠 Imagínalo: el holding agrupa empresas según las reglas que necesitan, no según qué jefe las dirige.",
+      "concepto": "⚙️ Paso a paso:\n1. Si varias cuentas necesitan las mismas reglas → van en la misma OU (unidad organizativa).\n2. Si son cuentas de registro y auditoría → van en una OU de seguridad; redes y servicios comunes, en una de infraestructura.\n3. Si son cargas de negocio → van en Workloads; los experimentos, en Sandbox con menos permisos.\n4. Si una cuenta necesita un trato distinto o se va a cerrar → va en Exceptions o Suspended.\n✅ En corto: las OUs ordenan cuentas por reglas comunes y así una excepción no afecta a todos.",
+      "clave_examen": "Si el enunciado dice \"distintos controles para producción y desarrollo\" → OUs separadas y políticas por OU.",
+      "fuente": "https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/recommended-ous-and-accounts.html"
+    },
+    {
+      "id": "organizations-t3",
+      "titulo": "SCP con excepciones sin abrir la puerta a todos",
+      "analogia": "🏠 Imagínalo: la norma dice que nadie abre sedes fuera del país, salvo el equipo nombrado y los trámites que solo existen en la capital.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres limitar Regiones → un Deny con la condición aws:RequestedRegion (la Región pedida).\n2. Si hay servicios globales (IAM, Route 53) → los sacas del Deny con NotAction (todo menos esto).\n3. Si un rol de automatización debe quedar exento → condición ArnNotLike sobre aws:PrincipalArn (el nombre del rol).\n4. Si la excepción es para varias cuentas enteras → muévelas a otra OU con su propia política.\n✅ En corto: niegas lo que no quieres y escribes la excepción dentro de la misma regla.",
+      "clave_examen": "Si el enunciado dice \"bloquear Regiones, pero permitir un rol concreto\" → SCP de denegación con excepción por ARN.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_syntax.html"
+    },
+    {
+      "id": "organizations-t4",
+      "titulo": "SCP y RCP: empleados y bienes",
+      "analogia": "🏠 Imagínalo: una política corporativa frena a tus empleados. La otra protege los bienes del grupo, aunque quien llame sea un extraño.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el riesgo es lo que hacen tus usuarios y roles → SCP (límite sobre los principales).\n2. Si el riesgo es quién toca tus recursos, incluso de afuera → RCP (resource control policy, límite sobre los recursos).\n3. Si el recurso no está en la lista compatible con RCP (S3, KMS, SQS, STS, Secrets Manager y otros) → RCP no lo cubre.\n4. Si el recurso vive en la cuenta de administración → la RCP tampoco lo alcanza.\n✅ En corto: SCP mira al empleado, RCP mira al bien; ninguna concede permisos.",
+      "clave_examen": "Si el enunciado dice \"aunque un desarrollador abra la bucket policy a otra empresa\" → RCP.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html"
+    },
+    {
+      "id": "organizations-t5",
+      "titulo": "Control Tower: el terreno urbanizado a escala",
+      "analogia": "🏠 Imagínalo: el terreno ya trae calles y reglas fijas. Unas impiden construir, otras vigilan y otras revisan el plano antes.",
+      "concepto": "⚙️ Paso a paso:\n1. Si necesitas una base multicuenta lista → AWS Control Tower crea la landing zone con Organizations e Identity Center.\n2. Si una regla debe impedir la acción → control preventivo (SCP, RCP o política declarativa).\n3. Si debe avisar de lo ya creado → control detectivo (reglas de AWS Config).\n4. Si debe frenar el despliegue antes de crear → control proactivo (hooks de CloudFormation).\n✅ En corto: Control Tower pone la base y los controles; prevenir, detectar y revisar antes son cosas distintas.",
+      "clave_examen": "Si el enunciado dice \"bloquear recursos no conformes antes de crearlos con CloudFormation\" → control proactivo.",
+      "fuente": "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html"
+    },
+    {
+      "id": "organizations-t6",
+      "titulo": "Cuentas nuevas por código: Account Factory for Terraform",
+      "analogia": "🏠 Imagínalo: la ventanilla de empresas nuevas también recibe solicitudes por escrito, revisadas y archivadas, y aplica la plantilla sola.",
+      "concepto": "⚙️ Paso a paso:\n1. Si bastan pocas cuentas a mano → Account Factory desde la consola de Control Tower.\n2. Si cada solicitud debe pasar por revisión en Git y usar Terraform → Account Factory for Terraform (AFT).\n3. Si AFT recibe el archivo de la solicitud → crea la cuenta y aplica tus personalizaciones.\n4. Si usas CloudFormation y quieres agregar SCP y plantillas a la landing zone → Customizations for AWS Control Tower.\n✅ En corto: AFT convierte pedir una cuenta en un pull request.",
+      "clave_examen": "Si el enunciado dice \"solicitudes de cuentas con Terraform y GitOps\" → Account Factory for Terraform.",
+      "fuente": "https://docs.aws.amazon.com/controltower/latest/userguide/taf-account-provisioning.html"
+    },
+    {
+      "id": "organizations-t7",
+      "titulo": "StackSets: la misma dotación en cada empresa nueva",
+      "analogia": "🏠 Imagínalo: apenas una empresa entra a una división, llega la cuadrilla y le instala el mismo equipo. No hay lista que mantener.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres la misma plantilla en muchas cuentas y Regiones → CloudFormation StackSets.\n2. Si usas permisos administrados por el servicio y apuntas a una OU → el despliegue automático cubre las cuentas nuevas.\n3. Si una cuenta sale de la OU → decides si sus recursos se borran o se conservan.\n4. Si usas permisos autogestionados → tú creas los roles y mantienes la lista de cuentas.\n✅ En corto: permisos del servicio más OU igual a cero pasos manuales para cuentas nuevas.",
+      "clave_examen": "Si el enunciado dice \"cada cuenta nueva de la OU debe recibir la configuración sola\" → StackSets con despliegue automático.",
+      "fuente": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html"
+    },
+    {
+      "id": "organizations-t8",
+      "titulo": "AWS RAM: compartir la red sin duplicarla",
+      "analogia": "🏠 Imagínalo: la carretera y las calles se construyen una vez. Las demás empresas las usan como propias, sin poder rediseñarlas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si cada equipo conserva su red propia pero comparte la conexión central → compartes el Transit Gateway con AWS RAM y cada cuenta crea su conexión.\n2. Si un equipo central manda sobre rutas y NAT → compartes subredes; los participantes crean recursos, pero no tocan rutas ni NACL.\n3. Si compartes con una OU y el uso compartido con Organizations está activo → las cuentas nuevas acceden sin invitaciones.\n✅ En corto: compartes el recurso, no la administración.",
+      "clave_examen": "Si el enunciado dice \"cuentas de aplicación que usan el mismo Transit Gateway\" → compartirlo con AWS RAM.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/tgw/working-with-transit-gateways.html"
+    },
+    {
+      "id": "organizations-t9",
+      "titulo": "Sacar trabajo de la oficina matriz",
+      "analogia": "🏠 Imagínalo: la oficina matriz casi no abre la puerta. Deja que una empresa del grupo opere en su nombre tareas concretas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un servicio de seguridad debe operar toda la organización → registras una cuenta como administrador delegado de ese servicio.\n2. Si otra cuenta debe escribir y adjuntar SCP u otras políticas → política de delegación basada en recursos de Organizations.\n3. Si delegas → la matriz queda para facturación y pocas tareas, con menos gente entrando.\n✅ En corto: delegas por servicio o por tipo de política, sin repartir administradores de la matriz.",
+      "clave_examen": "Si el enunciado dice \"administrar SCP sin usar la management account\" → política de delegación de Organizations.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_delegate_policies.html"
+    },
+    {
+      "id": "organizations-t10",
+      "titulo": "Etiquetas obligatorias: ordenar, exigir o vigilar",
+      "analogia": "🏠 Imagínalo: el holding pide etiquetar todos los bienes igual. Una regla uniforma los valores, otra cierra la caja sin etiqueta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres valores uniformes en las etiquetas → tag policy con lista de valores; puede impedir un valor inválido.\n2. Si la creación sin etiqueta debe fallar → SCP que niega la acción cuando falta aws:RequestTag (la etiqueta pedida).\n3. Si quieres encontrar lo que ya está sin etiquetar → regla required-tags de AWS Config (detecta, no bloquea).\n4. Si las etiquetas deben verse en la factura → las activas como cost allocation tags en la cuenta de administración.\n✅ En corto: tag policy uniforma, SCP exige, Config señala y la activación cobra.",
+      "clave_examen": "Si el enunciado dice \"impedir crear recursos sin la etiqueta\" → SCP, porque la regla básica de tag policy no exige etiquetas ausentes.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_tag-policies-enforcement.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "organizations-p1",
+      "despues_de": "organizations-t3",
+      "pregunta_libre": "Quieres prohibir todas las Regiones menos dos, pero tu rol de automatización debe seguir actuando en una tercera. ¿Qué escribes?",
+      "respuesta": "Una regla corporativa que niega fuera de las dos Regiones, deja pasar los servicios globales y nombra como excepción al rol. Es una SCP de denegación con NotAction y una condición sobre el ARN del rol.",
+      "nucleo": "Deny por Región con excepción del rol y de servicios globales"
+    },
+    {
+      "id": "organizations-p2",
+      "despues_de": "organizations-t4",
+      "pregunta_libre": "Un desarrollador abre un bucket a una empresa de afuera. ¿Por qué una SCP no alcanza para evitarlo?",
+      "respuesta": "La SCP solo frena a tus empleados. Quien entra es un extraño, así que necesitas proteger el bien: una RCP que niegue a principales de fuera de la organización.",
+      "nucleo": "SCP limita a los principales propios; RCP protege los recursos"
+    },
+    {
+      "id": "organizations-p3",
+      "despues_de": "organizations-t7",
+      "pregunta_libre": "Cada cuenta nueva necesita un rol de auditoría y una alarma. No quieres mantener listas. ¿Qué usas?",
+      "respuesta": "La cuadrilla que instala sola: StackSets con permisos administrados por el servicio, apuntando a la OU y con despliegue automático activado.",
+      "nucleo": "StackSets service-managed con auto-deployment a la OU"
+    },
+    {
+      "id": "organizations-p4",
+      "despues_de": "organizations-t10",
+      "pregunta_libre": "Activaste una tag policy y aun así aparecen máquinas sin la etiqueta. ¿Qué pasó y qué agregas?",
+      "respuesta": "La regla uniforma valores, pero no exige que la etiqueta exista. Agregas una SCP que niegue la creación cuando falta la etiqueta pedida.",
+      "nucleo": "La tag policy no exige etiquetas ausentes; una SCP sí bloquea"
+    }
+  ],
+  "pares": [
+    {
+      "a": "SCP",
+      "b": "RCP",
+      "a_es": "Regla sobre lo que pueden hacer tus empleados",
+      "b_es": "Regla sobre quién puede tocar los bienes del grupo",
+      "como_distinguir": "Si el problema es lo que hace un principal de tu organización → SCP; si es quién accede al recurso, incluso de afuera → RCP."
+    },
+    {
+      "a": "Tag policy",
+      "b": "SCP con aws:RequestTag",
+      "a_es": "La regla de cómo se escribe la etiqueta",
+      "b_es": "La caja que no cobra si falta la etiqueta",
+      "como_distinguir": "Si pide uniformar valores → tag policy; si pide impedir la creación sin etiqueta → SCP."
+    },
+    {
+      "a": "Account Factory for Terraform",
+      "b": "CloudFormation StackSets",
+      "a_es": "La ventanilla que abre empresas pedidas por escrito",
+      "b_es": "La cuadrilla que instala lo mismo en empresas que ya existen o van llegando",
+      "como_distinguir": "Si pide crear cuentas → AFT o Account Factory; si pide desplegar recursos en cuentas → StackSets."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "organizations-m1",
+      "dominio": "SAP-2",
+      "seleccion": 1,
+      "enunciado": "A company manages 90 accounts with AWS Organizations and does not use AWS Control Tower. Compliance requires that workloads run only in eu-west-1 and eu-central-1. A platform automation role that exists in every member account must still be able to deploy a backup configuration to us-east-1. Global services such as IAM and Route 53 must keep working. The company wants one central change with no per-account configuration. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa administra 90 cuentas con AWS Organizations y no usa AWS Control Tower. El cumplimiento exige que las cargas corran solo en eu-west-1 y eu-central-1. Un rol de automatización de la plataforma, presente en cada cuenta miembro, debe seguir pudiendo desplegar una configuración de respaldo en us-east-1. Los servicios globales como IAM y Route 53 deben seguir funcionando. La empresa quiere un solo cambio central, sin configurar cuenta por cuenta. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Attach a permissions boundary that limits Regions to every IAM role and user in each member account",
+        "B": "Attach an SCP that denies other Regions, with NotAction for global services and an exception for the role",
+        "C": "Attach an SCP that allows only the two Regions and keep the default FullAWSAccess SCP attached at every level",
+        "D": "Attach a resource control policy that denies requests to resources in any Region except the two approved ones"
+      },
+      "opciones_es": {
+        "A": "Adjuntar un permissions boundary que limite las Regiones a cada rol y usuario de IAM de cada cuenta miembro",
+        "B": "Adjuntar una SCP que niegue otras Regiones, con NotAction para servicios globales y una excepción para el rol",
+        "C": "Adjuntar una SCP que solo permita las dos Regiones y dejar la SCP FullAWSAccess por defecto adjunta en cada nivel",
+        "D": "Adjuntar una resource control policy que niegue peticiones a recursos en cualquier Región salvo las dos aprobadas"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "one central change, except one role",
+      "explicacion": "🏠 Imagínalo: una sola norma del holding prohíbe abrir sedes en otros países y nombra al equipo exento.\n⚙️ Paso a paso:\n1. Si la SCP niega fuera de las dos Regiones → se aplica a todas las cuentas miembro desde un solo lugar.\n2. Si usas NotAction para IAM, Route 53 y otros globales → esos siguen funcionando.\n3. Si la condición exceptúa el ARN del rol (ArnNotLike) → la automatización despliega en us-east-1.\n4. Resultado → solo las dos Regiones, salvo el rol nombrado, sin tocar cada cuenta.\n✅ Por eso gana: B es un cambio central y deja escrita la excepción que se pide.",
+      "distractores": {
+        "A": "Si eliges esto → pondrías el techo cuenta por cuenta → no cumple porque piden un solo cambio central sin configurar cada cuenta.",
+        "C": "⚠️ Trampa: Si eliges esto → el permiso amplio seguiría vigente → no cumple porque con FullAWSAccess adjunta, permitir dos Regiones no quita las demás.",
+        "D": "Si eliges esto → protegerías recursos de ciertos servicios → no cumple porque la RCP no impide crear cargas como EC2 en otra Región."
+      },
+      "regla": "Limitar Regiones con excepción y un solo cambio → SCP de Deny con NotAction y condición por ARN.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_syntax.html"
+    },
+    {
+      "id": "organizations-m2",
+      "dominio": "SAP-2",
+      "seleccion": 1,
+      "enunciado": "A company already runs a landing zone with AWS Control Tower. Product teams request about 15 new accounts each month. The platform team wants every request to be a reviewed pull request in a Git repository, written in Terraform, with custom baseline resources applied to each new account automatically. The team wants to avoid building and maintaining its own account creation code. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa ya usa una landing zone con AWS Control Tower. Los equipos de producto piden unas 15 cuentas nuevas al mes. El equipo de plataforma quiere que cada solicitud sea un pull request revisado en un repositorio Git, escrito en Terraform, y que a cada cuenta nueva se le apliquen solos recursos base propios. No quiere construir ni mantener su propio código de creación de cuentas. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Write a Lambda function that calls the Organizations CreateAccount API and then runs Terraform plans",
+        "B": "Create CloudFormation StackSets with automatic deployment that create the accounts and their baselines",
+        "C": "Let teams open new accounts from the Control Tower console and run Terraform against each one by hand",
+        "D": "Deploy Control Tower Account Factory for Terraform and submit each account request as a Terraform file"
+      },
+      "opciones_es": {
+        "A": "Escribir una función Lambda que llame a la API CreateAccount de Organizations y luego ejecute planes de Terraform",
+        "B": "Crear CloudFormation StackSets con despliegue automático que creen las cuentas y sus recursos base",
+        "C": "Dejar que los equipos abran cuentas desde la consola de Control Tower y correr Terraform a mano en cada una",
+        "D": "Desplegar Account Factory for Terraform de Control Tower y enviar cada solicitud como un archivo de Terraform"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "Git pull request in Terraform",
+      "explicacion": "🏠 Imagínalo: la ventanilla de empresas nuevas recibe la solicitud por escrito, revisada, y arma la empresa sola.\n⚙️ Paso a paso:\n1. Si despliegas AFT sobre Control Tower → cada solicitud es un archivo de Terraform en Git.\n2. Si se aprueba el pull request → AFT crea la cuenta mediante Account Factory.\n3. Si defines personalizaciones → AFT las aplica a la cuenta nueva.\n4. Resultado → cuentas revisadas, con base propia y sin código de creación que mantener.\n✅ Por eso gana: D es el flujo GitOps con Terraform que Control Tower ya trae.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → funcionaría con código tuyo → no cumple porque piden no construir ni mantener la creación de cuentas.",
+        "B": "Si eliges esto → intentarías crear cuentas con StackSets → no cumple porque StackSets despliega recursos en cuentas, no abre cuentas.",
+        "C": "Si eliges esto → abrirías cuentas a mano → no cumple porque no hay solicitud revisada en Git ni aplicación automática."
+      },
+      "regla": "Cuentas pedidas por pull request con Terraform → Account Factory for Terraform.",
+      "fuente": "https://docs.aws.amazon.com/controltower/latest/userguide/taf-account-provisioning.html"
+    },
+    {
+      "id": "organizations-m3",
+      "dominio": "SAP-2",
+      "seleccion": 1,
+      "enunciado": "A network team owns an AWS Transit Gateway in a central networking account that connects the company to its data center. Dozens of application accounts in one organizational unit each have their own VPC and must keep managing it. Each VPC needs connectivity to the data center through the existing Transit Gateway. New accounts added to the OU should receive access without manual invitations. Which solution meets these requirements with the LEAST operational overhead?",
+      "enunciado_es": "Un equipo de redes tiene un AWS Transit Gateway en una cuenta central de redes que une la empresa con su centro de datos. Decenas de cuentas de aplicación en una unidad organizativa tienen cada una su propia VPC y deben seguir administrándola. Cada VPC necesita llegar al centro de datos por el Transit Gateway existente. Las cuentas nuevas de la OU deben recibir el acceso sin invitaciones manuales. ¿Qué solución cumple con el MENOR esfuerzo operativo?",
+      "opciones": {
+        "A": "Share the Transit Gateway with the OU by using AWS RAM and let each account attach its own VPC",
+        "B": "Share subnets from a central VPC with the OU by using AWS RAM and move the workloads into them",
+        "C": "Create a Transit Gateway in every application account and peer each one with the central one",
+        "D": "Peer every application VPC with a VPC in the networking account and add routes to the data center"
+      },
+      "opciones_es": {
+        "A": "Compartir el Transit Gateway con la OU mediante AWS RAM y que cada cuenta conecte su propia VPC",
+        "B": "Compartir subredes de una VPC central con la OU mediante AWS RAM y mover ahí las cargas",
+        "C": "Crear un Transit Gateway en cada cuenta de aplicación y hacer peering de cada uno con el central",
+        "D": "Hacer peering de cada VPC de aplicación con una VPC de la cuenta de redes y agregar rutas al centro de datos"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "own VPC, same Transit Gateway, no invitations",
+      "explicacion": "🏠 Imagínalo: la carretera central se presta a la división y cada empresa construye solo su entrada.\n⚙️ Paso a paso:\n1. Si compartes el Transit Gateway con la OU por AWS RAM → las cuentas lo ven como disponible.\n2. Si el uso compartido con Organizations está activo → las cuentas nuevas entran sin invitación.\n3. Si cada cuenta crea la conexión de su VPC → conserva la administración de su red.\n4. Resultado → todas llegan al centro de datos por un solo Transit Gateway.\n✅ Por eso gana: A reutiliza lo existente y cada equipo mantiene su VPC.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → las cargas vivirían en la red central → no cumple porque cada cuenta debe seguir administrando su propia VPC.",
+        "C": "Si eliges esto → habría decenas de Transit Gateways que cuidar → no cumple porque es mucho más esfuerzo que compartir uno.",
+        "D": "Si eliges esto → el tráfico no seguiría hacia fuera → no cumple porque el VPC peering no es transitivo y no sirve de puente."
+      },
+      "regla": "Muchas VPC propias hacia un Transit Gateway central → compartirlo con AWS RAM.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/tgw/working-with-transit-gateways.html"
+    },
+    {
+      "id": "organizations-m4",
+      "dominio": "SAP-3",
+      "seleccion": 1,
+      "enunciado": "A company's finance team allocates costs with a CostCenter tag. Some developers in 40 member accounts still launch Amazon EC2 instances without the tag or with invented values. The company must block these launches before the instances are created and must apply the rule centrally to current and future accounts. Only the values HR, Legal and Sales are allowed. Which solution meets these requirements?",
+      "enunciado_es": "El área de finanzas de una empresa reparte costos con la etiqueta CostCenter. Algunos desarrolladores en 40 cuentas miembro aún lanzan instancias de Amazon EC2 sin la etiqueta o con valores inventados. La empresa debe bloquear esos lanzamientos antes de que se creen las instancias y aplicar la regla de forma central a las cuentas actuales y futuras. Solo se permiten los valores HR, Legal y Sales. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Attach a tag policy with the three values and turn on enforcement for Amazon EC2 instances",
+        "B": "Deploy an organization AWS Config required-tags rule that flags and reports instances with invalid values",
+        "C": "Attach an SCP that denies ec2:RunInstances when the CostCenter request tag is missing or not allowed",
+        "D": "Activate CostCenter as a cost allocation tag and review untagged spend in Cost Explorer monthly"
+      },
+      "opciones_es": {
+        "A": "Adjuntar una tag policy con los tres valores y activar la aplicación obligatoria para instancias de Amazon EC2",
+        "B": "Desplegar una regla required-tags de AWS Config para la organización que marque y reporte instancias con valores inválidos",
+        "C": "Adjuntar una SCP que niegue ec2:RunInstances cuando la etiqueta CostCenter pedida falte o no esté permitida",
+        "D": "Activar CostCenter como cost allocation tag y revisar cada mes en Cost Explorer el gasto sin etiqueta"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "block before creation, missing or invalid",
+      "explicacion": "🏠 Imagínalo: la caja del holding no cobra si falta el área o si el área está inventada.\n⚙️ Paso a paso:\n1. Si la SCP niega cuando falta aws:RequestTag/CostCenter → no se lanzan instancias sin etiqueta.\n2. Si también niega cuando el valor no es HR, Legal o Sales → no se aceptan valores inventados.\n3. Si la adjuntas en la raíz o en la OU → cubre cuentas actuales y nuevas.\n4. Resultado → el lanzamiento falla antes de crear nada.\n✅ Por eso gana: C bloquea las dos fallas, ausencia y valor inválido, antes de crear.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → rechazarías valores malos → no cumple porque esa aplicación no exige la etiqueta cuando falta por completo.",
+        "B": "Si eliges esto → verías las instancias malas después → no cumple porque Config detecta lo ya creado y aquí piden bloquearlo antes.",
+        "D": "Si eliges esto → medirías el gasto sin etiqueta → no cumple porque solo informa en la factura y no impide ningún lanzamiento."
+      },
+      "regla": "Bloquear recursos sin etiqueta o con valor inválido → SCP con condiciones sobre aws:RequestTag.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_tag-policies-enforcement.html"
+    },
+    {
+      "id": "organizations-m5",
+      "dominio": "SAP-2",
+      "seleccion": 2,
+      "enunciado": "A company keeps its management account tightly locked down. The security team works in a dedicated security tooling account and must create and attach SCPs for the organization from that account. In addition, every account added to the Workloads OU must automatically receive a baseline AWS CloudFormation stack, with no manual steps. Which TWO actions should a solutions architect take? (Select TWO.)",
+      "enunciado_es": "Una empresa mantiene muy cerrada su cuenta de administración. El equipo de seguridad trabaja en una cuenta dedicada a herramientas de seguridad y debe crear y adjuntar SCP para la organización desde esa cuenta. Además, cada cuenta que se agregue a la OU Workloads debe recibir sola una pila base de AWS CloudFormation, sin pasos manuales. ¿Qué DOS acciones debe tomar el arquitecto? (Elige DOS.)",
+      "opciones": {
+        "A": "Create an IAM role with AdministratorAccess in the management account for the security team",
+        "B": "Add a resource-based delegation policy in Organizations that grants policy actions to the security account",
+        "C": "Use StackSets with self-managed permissions and add the new account ID to the stack set after each account joins",
+        "D": "Use StackSets with service-managed permissions, target the Workloads OU and turn on automatic deployment",
+        "E": "Attach an SCP to the security account that allows organizations:AttachPolicy on all targets"
+      },
+      "opciones_es": {
+        "A": "Crear en la cuenta de administración un rol de IAM con AdministratorAccess para el equipo de seguridad",
+        "B": "Agregar en Organizations una política de delegación que conceda acciones de políticas a la cuenta de seguridad",
+        "C": "Usar StackSets con permisos autogestionados y agregar el ID de cada cuenta nueva al stack set cuando entre",
+        "D": "Usar StackSets con permisos administrados por el servicio, apuntar a la OU Workloads y activar el despliegue automático",
+        "E": "Adjuntar a la cuenta de seguridad una SCP que permita organizations:AttachPolicy en todos los destinos"
+      },
+      "correctas": ["B", "D"],
+      "palabra_decisiva": "from the security account, automatically",
+      "explicacion": "🏠 Imagínalo: la matriz deja por escrito que la empresa de seguridad redacte las reglas, y una cuadrilla instala la dotación en cada empresa nueva.\n⚙️ Paso a paso:\n1. Si creas la política de delegación → la cuenta de seguridad administra SCP sin entrar a la matriz.\n2. Si el stack set usa permisos del servicio y apunta a Workloads → cubre las cuentas de esa OU.\n3. Si el despliegue automático está activo → cada cuenta nueva recibe la pila sin pasos manuales.\n4. Resultado → la matriz sigue cerrada y las cuentas nacen con la base.\n✅ Por eso gana: B y D cumplen cada requisito sin usar la matriz a diario.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el equipo trabajaría dentro de la matriz → no cumple porque piden mantenerla cerrada y operar desde seguridad.",
+        "C": "Si eliges esto → anotarías cada cuenta a mano → no cumple porque piden que no haya pasos manuales.",
+        "E": "Si eliges esto → esperarías permisos de una SCP → no cumple porque las SCP solo limitan y nunca conceden acciones."
+      },
+      "regla": "Delegar políticas y dotar cuentas nuevas → delegación de Organizations más StackSets automáticos.",
+      "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_delegate_policies.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "iam",
+    "pregunta": "El holding ya pone límites a cada empresa. Dentro de cada edificio, ¿quién recibe qué gafete y por cuánto tiempo?"
+  },
+  "reglas": [
+    "Límite a tus usuarios y roles → SCP; límite sobre tus recursos, incluso ante extraños → RCP.",
+    "Excepción dentro de una prohibición → condición en el Deny (ARN, NotAction), no un permiso extra.",
+    "Cuentas nuevas con Terraform y Git → Account Factory for Terraform.",
+    "Misma plantilla en cada cuenta nueva de una OU → StackSets con despliegue automático.",
+    "Exigir etiqueta al crear → SCP; uniformar valores → tag policy; detectar faltantes → Config.",
+    "Compartir red entre cuentas sin duplicar → AWS RAM."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html",
+    "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_syntax.html",
+    "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html",
+    "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_tag-policies-enforcement.html",
+    "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_delegate_policies.html",
+    "https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/recommended-ous-and-accounts.html",
+    "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html",
+    "https://docs.aws.amazon.com/controltower/latest/userguide/taf-account-provisioning.html",
+    "https://docs.aws.amazon.com/controltower/latest/userguide/cfct-overview.html",
+    "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-orgs-manage-auto-deployment.html",
+    "https://docs.aws.amazon.com/vpc/latest/tgw/working-with-transit-gateways.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-share-limitations.html",
+    "https://docs.aws.amazon.com/ram/latest/userguide/getting-started-sharing.html"
+  ]
+}

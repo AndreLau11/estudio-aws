@@ -1,0 +1,339 @@
+{
+  "modulo": "cicd",
+  "examen": "SAP",
+  "orden": 27,
+  "titulo": "Líneas de entrega entre cuentas: seguridad, firma y vuelta atrás",
+  "imagen": "Fabrica de muebles",
+  "dominios": ["SAP-5"],
+  "objetivo": "Diseñar una línea de producción que cruce cuentas y Regiones, revise y selle lo que fabrica, y sepa volver atrás sola.",
+  "tareas_guia": [
+    "Task 5.2 Diseñar líneas de CI/CD y DevSecOps: cuentas y Regiones, escaneo y firma, evaluación de IA y estrategias con vuelta atrás"
+  ],
+  "calentamiento": [
+    {
+      "id": "cicd-c1",
+      "pregunta": "Un mueble ya pasó todas las pruebas. Para la tienda real, ¿qué haces?",
+      "opciones": {"A": "Volver a fabricarlo", "B": "Llevar ese mismo mueble", "C": "Improvisar uno parecido"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: si lo vuelves a armar, puede salir distinto.\n✅ Respuesta: se llama promover el mismo artefacto."
+    },
+    {
+      "id": "cicd-c2",
+      "pregunta": "Quieres saber que nadie cambió el mueble en el camino. ¿Qué le pones?",
+      "opciones": {"A": "Un lazo de regalo", "B": "Una etiqueta de precio", "C": "Un sello de fábrica"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: si el sello no coincide, alguien lo tocó.\n✅ Respuesta: es la firma de artefactos con AWS Signer."
+    },
+    {
+      "id": "cicd-c3",
+      "pregunta": "Unos pocos clientes prueban el mueble nuevo y se rompe. ¿Qué quieres que pase?",
+      "opciones": {"A": "Que vuelva solo el anterior", "B": "Que lo prueben todos", "C": "Que nadie se entere"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la cuadrilla devuelve el mueble de antes sin esperar órdenes.\n✅ Respuesta: es la reversión automática por alarma."
+    },
+    {
+      "id": "cicd-c4",
+      "pregunta": "La tienda pertenece a otra empresa del grupo. ¿Cómo entra tu cuadrilla?",
+      "opciones": {"A": "Con la llave maestra de todos", "B": "Con un gafete temporal de esa empresa", "C": "Saltando la cerca"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la tienda presta un gafete que caduca.\n✅ Respuesta: es un rol IAM entre cuentas."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "cicd-t1",
+      "titulo": "Repaso: la estrategia la decide el enunciado",
+      "analogia": "🏠 Imagínalo: cambiar todas las sillas a la vez, de a pocas, o armar una sala gemela.",
+      "concepto": "⚙️ Paso a paso:\n1. Si piden volver atrás al instante → blue/green, con el ambiente viejo todavía encendido.\n2. Si piden probar con poco tráfico real → canary o linear.\n3. Si piden no pagar capacidad doble → rolling, aceptando una vuelta atrás más lenta.\n✅ En corto: cada restricción (costo, riesgo, velocidad) elimina estrategias.",
+      "clave_examen": "Si el enunciado dice \"volver al instante\" → blue/green; si dice \"10 % primero\" → canary.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/canary-deployment.html"
+    },
+    {
+      "id": "cicd-t2",
+      "titulo": "Línea de producción entre cuentas",
+      "analogia": "🏠 Imagínalo: la fábrica está en una empresa y la tienda en otra. El mueble viaja en una caja cerrada con llave compartida.",
+      "concepto": "⚙️ Paso a paso:\n1. Si otra cuenta debe leer los artefactos → el almacén (S3) usa una llave KMS propia, no la de AWS.\n2. Si la llave y el bucket permiten al rol de la otra cuenta → ese rol puede leer y descifrar.\n3. Si una acción corre en la otra cuenta → la línea asume un rol de allá (roleArn).\n4. Si hay artefactos entre dos cuentas → pasan por la cuenta de la línea.\n✅ En corto: llave propia, permisos en la llave y el bucket, y un rol en el destino.",
+      "clave_examen": "Si el enunciado dice \"AccessDenied al leer artefactos entre cuentas\" → llave KMS propia y política del bucket.",
+      "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html"
+    },
+    {
+      "id": "cicd-t3",
+      "titulo": "Acciones en otras Regiones",
+      "analogia": "🏠 Imagínalo: la línea manda una copia de la caja a una bodega de cada ciudad antes de instalar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una acción corre en otra Región → esa Región necesita su almacén de artefactos.\n2. Si la línea ejecuta la acción → CodePipeline copia los artefactos a esa Región.\n3. Si además es otra cuenta → sumas rol del destino y llave KMS en cada Región.\n✅ En corto: una bodega por Región; CodePipeline hace la copia.",
+      "clave_examen": "Si el enunciado dice \"desplegar en varias Regiones desde una línea\" → acciones entre Regiones con almacén por Región.",
+      "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/actions-create-cross-region.html"
+    },
+    {
+      "id": "cicd-t4",
+      "titulo": "Construir una vez y promover",
+      "analogia": "🏠 Imagínalo: el mismo mueble aprobado pasa de la bodega de pruebas a la tienda, sin volver a fabricarlo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si construyes la imagen una sola vez → todos los ambientes reciben los mismos bytes.\n2. Si la despliegas por su huella (digest) y no por etiqueta → nadie la reemplaza en silencio.\n3. Si cambia algo por ambiente → va en configuración (Parameter Store o AppConfig), no en la imagen.\n4. Si producción necesita un sí humano → pones una acción de aprobación manual.\n✅ En corto: se construye una vez y se promueve.",
+      "clave_examen": "Si el enunciado dice \"en producción exactamente lo que se probó\" → promover el mismo artefacto.",
+      "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/approvals.html"
+    },
+    {
+      "id": "cicd-t5",
+      "titulo": "Revisar el mueble: escaneo de imágenes",
+      "analogia": "🏠 Imagínalo: un revisor mira cada mueble al llegar, y uno más estricto sigue mirando los ya guardados.",
+      "concepto": "⚙️ Paso a paso:\n1. Si basta revisar el sistema operativo al subir → escaneo básico de ECR.\n2. Si quieres revisar también librerías del lenguaje → escaneo mejorado con Amazon Inspector.\n3. Si aparece una vulnerabilidad nueva → el mejorado puede revisar de nuevo y avisar por EventBridge.\n4. Si hay hallazgos críticos → una etapa de la línea detiene la promoción.\n✅ En corto: Inspector mira más y sigue mirando; la línea decide si frena.",
+      "clave_examen": "Si el enunciado dice \"librerías del lenguaje y nuevas CVE sin reconstruir\" → escaneo mejorado con Inspector.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning.html"
+    },
+    {
+      "id": "cicd-t6",
+      "titulo": "El sello de fábrica: firmar artefactos",
+      "analogia": "🏠 Imagínalo: cada mueble lleva un sello; la tienda no recibe muebles sin él.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el código Lambda debe venir de un autor aprobado → perfil de AWS Signer y configuración de firma.\n2. Si la política es Enforce → Lambda bloquea el código sin firma válida; con Warn solo avisa.\n3. Si son imágenes en ECR → la firma administrada las firma al subirlas, con AWS Signer.\n4. Si quieres exigir la firma en contenedores → la verificas al desplegar.\n✅ En corto: firmar prueba el origen; verificar es lo que bloquea.",
+      "clave_examen": "Si el enunciado dice \"solo código firmado puede desplegarse\" → Lambda code signing en Enforce.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-codesigning.html"
+    },
+    {
+      "id": "cicd-t7",
+      "titulo": "ECS: blue/green, canary y linear nativos",
+      "analogia": "🏠 Imagínalo: la sala gemela ya está armada y el anfitrión manda primero a unos pocos clientes.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas canary en ECS → un porcentaje pequeño pasa primero y se observa.\n2. Si usas linear → el tráfico sube en pasos iguales, con pausa entre ellos.\n3. Si las alarmas saltan durante el tiempo de observación (bake) → ECS revierte solo.\n4. Si quieres pruebas propias → conectas funciones Lambda en etapas del despliegue (lifecycle hooks).\n✅ En corto: ECS trae el cambio gradual sin armar tú el reparto.",
+      "clave_examen": "Si el enunciado dice \"contenedores, 10 % primero y volver solo\" → despliegue canary de ECS con alarmas.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-blue-green.html"
+    },
+    {
+      "id": "cicd-t8",
+      "titulo": "Dos frenos: del servicio y de la línea",
+      "analogia": "🏠 Imagínalo: la cuadrilla se detiene si los muebles nuevos no aguantan; el jefe de línea puede volver al lote anterior.",
+      "concepto": "⚙️ Paso a paso:\n1. Si las tareas nuevas de ECS no llegan a estar sanas → el circuit breaker marca el fallo y revierte.\n2. Si una etapa de CodePipeline falla → puedes configurarla para volver a la última ejecución buena.\n3. Si el problema es el tráfico y no el arranque → necesitas alarmas, no solo comprobar tareas.\n✅ En corto: circuit breaker para arranques rotos; rollback de etapa para la línea.",
+      "clave_examen": "Si el enunciado dice \"tareas que no arrancan en un rolling\" → circuit breaker de ECS.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html"
+    },
+    {
+      "id": "cicd-t9",
+      "titulo": "Evaluar la IA antes de publicarla",
+      "analogia": "🏠 Imagínalo: antes de mandar el nuevo asistente a la tienda, un jurado califica sus respuestas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si cambias de modelo o de prompt → lanzas un trabajo de Amazon Bedrock Evaluations con tu conjunto de preguntas.\n2. Si el puntaje queda bajo tu límite → la etapa de la línea falla.\n3. Si la respuesta usa documentos (RAG) → evalúas también la recuperación y la generación.\n4. Si hace falta criterio humano → usas evaluación con personas.\n✅ En corto: la calidad de la IA también es una compuerta de la línea.",
+      "clave_examen": "Si el enunciado dice \"comprobar la calidad del modelo antes de liberar\" → Bedrock Evaluations como etapa.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "cicd-p1",
+      "despues_de": "cicd-t2",
+      "pregunta_libre": "La tienda de otra cuenta no puede abrir la caja con los muebles. ¿Qué tres cosas revisas?",
+      "respuesta": "La llave con que se cerró la caja, el permiso de la caja y el gafete que usa la cuadrilla. Llave KMS propia, política de la llave y del bucket, y rol del destino.",
+      "nucleo": "Llave KMS, bucket y rol entre cuentas"
+    },
+    {
+      "id": "cicd-p2",
+      "despues_de": "cicd-t4",
+      "pregunta_libre": "¿Por qué desplegar la etiqueta latest en producción es un riesgo?",
+      "respuesta": "Porque la etiqueta se puede mover a otro mueble sin avisar. La huella (digest) identifica exactamente el que probaste.",
+      "nucleo": "Desplegar por digest, no por etiqueta"
+    },
+    {
+      "id": "cicd-p3",
+      "despues_de": "cicd-t6",
+      "pregunta_libre": "Activaste la firma de código en una función que ya tenía código sin firmar. ¿Se detiene?",
+      "respuesta": "No. El control de sello se aplica al entregar un mueble nuevo; el que ya está puesto sigue ahí hasta el próximo despliegue.",
+      "nucleo": "La firma se valida al desplegar, no en ejecución"
+    },
+    {
+      "id": "cicd-p4",
+      "despues_de": "cicd-t8",
+      "pregunta_libre": "Las tareas nuevas arrancan bien, pero los clientes ven errores. ¿Basta el circuit breaker?",
+      "respuesta": "No. Los muebles se armaron, pero fallan al usarse. Necesitas alarmas sobre errores para que el despliegue se revierta.",
+      "nucleo": "Alarmas para errores de uso, circuit breaker para arranques"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Escaneo básico de ECR",
+      "b": "Escaneo mejorado con Inspector",
+      "a_es": "El revisor que mira el sistema operativo del mueble",
+      "b_es": "El revisor que además mira las piezas del lenguaje y vuelve a revisar",
+      "como_distinguir": "Si pide librerías del lenguaje o revisión continua → mejorado; si basta el sistema operativo al subir → básico."
+    },
+    {
+      "a": "Firma Enforce",
+      "b": "Firma Warn",
+      "a_es": "La tienda rechaza muebles sin sello válido",
+      "b_es": "La tienda los recibe y deja una nota",
+      "como_distinguir": "Si pide bloquear → Enforce; si pide solo detectar y registrar → Warn."
+    },
+    {
+      "a": "Canary",
+      "b": "Linear",
+      "a_es": "Unos pocos primero y luego todos",
+      "b_es": "Subir en pasos iguales hasta todos",
+      "como_distinguir": "Si es un porcentaje y después el resto → canary; si son incrementos iguales repetidos → linear."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "cicd-m1",
+      "dominio": "SAP-5",
+      "seleccion": 1,
+      "enunciado": "A CodePipeline in a tooling account deploys CloudFormation stacks into a separate production account. The deploy action uses a role in the production account, but it fails with AccessDenied while reading the input artifact. Company policy requires artifacts to be encrypted, and the team must keep a single artifact store. What should a solutions architect change?",
+      "enunciado_es": "Una línea de CodePipeline en una cuenta de herramientas despliega stacks en otra cuenta de producción. La acción de despliegue usa un rol de producción, pero falla con AccessDenied al leer el artefacto. La política exige artefactos cifrados y el equipo debe mantener un solo almacén. ¿Qué debe cambiar el arquitecto?",
+      "opciones": {
+        "A": "Encrypt artifacts with the AWS managed S3 key and add the production role to the bucket policy",
+        "B": "Turn off encryption on the artifact bucket and allow the production account to read it",
+        "C": "Encrypt artifacts with a customer managed KMS key and grant the production role on key and bucket",
+        "D": "Copy every artifact to a second bucket in the production account by using a Lambda function after each build"
+      },
+      "opciones_es": {
+        "A": "Cifrar los artefactos con la llave de S3 administrada por AWS y añadir el rol a la política del bucket",
+        "B": "Quitar el cifrado del bucket de artefactos y permitir que la cuenta de producción lo lea",
+        "C": "Cifrar con una llave KMS propia y dar permiso al rol de producción en la llave y el bucket",
+        "D": "Copiar cada artefacto a un segundo bucket en producción con una función Lambda tras cada compilación"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "artifacts to be encrypted",
+      "explicacion": "🏠 Imagínalo: la caja cerrada necesita una llave que la tienda de la otra empresa pueda usar.\n⚙️ Paso a paso:\n1. Si el cifrado usa una llave propia → puedes escribir en su política quién la usa.\n2. Si la llave y el bucket permiten al rol de producción → ese rol descifra el artefacto.\n3. Si el rol ya lee y descifra → la acción de despliegue funciona.\n4. Resultado → artefactos cifrados, un solo almacén y acceso entre cuentas.\n✅ Por eso gana: C arregla la causa sin quitar el cifrado ni duplicar el almacén.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el bucket permitiría leer el objeto → no cumple porque la llave administrada por AWS no se puede compartir con otra cuenta.",
+        "B": "Si eliges esto → leerían sin descifrar → no cumple porque la política exige artefactos cifrados.",
+        "D": "Si eliges esto → habría dos almacenes y código extra → no cumple porque el equipo debe mantener un solo almacén."
+      },
+      "regla": "Artefactos entre cuentas → llave KMS propia + política de llave y bucket + rol en el destino.",
+      "fuente": "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html"
+    },
+    {
+      "id": "cicd-m2",
+      "dominio": "SAP-5",
+      "seleccion": 1,
+      "enunciado": "A company builds a new container image separately in the test, staging, and production accounts from the same Git tag. A defect appeared only in production because a dependency changed between builds. Management wants production to run exactly what was tested, across all three accounts, with a recorded human approval before release and minimal duplicated work. What should the team do?",
+      "enunciado_es": "Una empresa construye una imagen nueva por separado en las cuentas de pruebas, preproducción y producción, desde la misma etiqueta de Git. Un defecto apareció solo en producción porque una dependencia cambió entre compilaciones. Se quiere que producción ejecute exactamente lo probado, con aprobación humana registrada antes de liberar y sin trabajo duplicado. ¿Qué debe hacer el equipo?",
+      "opciones": {
+        "A": "Pin dependency versions and keep building separately in each account with a manual approval",
+        "B": "Build once, allow the other accounts to pull it, deploy by digest, and add manual approval",
+        "C": "Copy the latest tag from the test repository to production with a nightly scheduled job",
+        "D": "Create one pipeline per environment, each tracking its own long-lived Git branch"
+      },
+      "opciones_es": {
+        "A": "Fijar las versiones de dependencias y seguir compilando aparte en cada cuenta con aprobación manual",
+        "B": "Construir una vez, permitir que las otras cuentas la descarguen, desplegar por digest y aprobar",
+        "C": "Copiar la etiqueta latest del repositorio de pruebas a producción con una tarea nocturna",
+        "D": "Crear una línea por ambiente, cada una siguiendo su propia rama de Git de larga vida"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "exactly what was tested",
+      "explicacion": "🏠 Imagínalo: se arma un solo mueble y ese mismo viaja de la bodega de pruebas a la tienda.\n⚙️ Paso a paso:\n1. Si construyes una vez → no hay segunda compilación que cambie algo.\n2. Si las otras cuentas descargan por digest → reciben los mismos bytes probados.\n3. Si añades aprobación manual → queda registrado quién autorizó.\n4. Resultado → producción corre lo probado, con aprobación y sin repetir trabajo.\n✅ Por eso gana: promover el mismo artefacto elimina la causa del defecto.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → habría menos diferencias → no cumple porque cada compilación sigue siendo otro artefacto distinto al probado.",
+        "C": "Si eliges esto → producción recibiría lo último de pruebas → no cumple porque latest se mueve y no hay aprobación.",
+        "D": "Si eliges esto → cada ambiente compilaría lo suyo → no cumple porque multiplica el trabajo y las diferencias."
+      },
+      "regla": "Producción igual a lo probado → construir una vez y promover por digest.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-policies.html"
+    },
+    {
+      "id": "cicd-m3",
+      "dominio": "SAP-5",
+      "seleccion": 1,
+      "enunciado": "A regulated company deploys AWS Lambda functions from a pipeline. Several developers also have permission to update function code directly. The security team requires that only packages signed by an approved publisher can ever be deployed, no matter which tool is used, and wants the least operational overhead. Which solution should a solutions architect implement?",
+      "enunciado_es": "Una empresa regulada despliega funciones Lambda desde una línea. Algunos desarrolladores también pueden actualizar el código directamente. Seguridad exige que solo se puedan desplegar paquetes firmados por un autor aprobado, con cualquier herramienta, y con el menor esfuerzo operativo. ¿Qué solución debe implementar el arquitecto?",
+      "opciones": {
+        "A": "Sign packages with AWS Signer and attach a code signing configuration set to Warn",
+        "B": "Scan every function with Amazon Inspector and delete the functions that have findings",
+        "C": "Deny lambda:UpdateFunctionCode to everyone except the pipeline role in each account",
+        "D": "Sign packages with AWS Signer and attach a code signing configuration set to Enforce"
+      },
+      "opciones_es": {
+        "A": "Firmar con AWS Signer y asociar una configuración de firma en modo Warn",
+        "B": "Escanear cada función con Amazon Inspector y borrar las que tengan hallazgos",
+        "C": "Negar lambda:UpdateFunctionCode a todos menos al rol de la línea en cada cuenta",
+        "D": "Firmar con AWS Signer y asociar una configuración de firma en modo Enforce"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "only packages signed by an approved publisher",
+      "explicacion": "🏠 Imagínalo: la tienda revisa el sello y rechaza el mueble sin él, venga quien venga.\n⚙️ Paso a paso:\n1. Si firmas con un perfil de Signer → queda definido el autor aprobado.\n2. Si la configuración es Enforce → Lambda rechaza todo despliegue sin firma válida.\n3. Si alguien usa la CLI → la misma revisión se aplica en Lambda.\n4. Resultado → solo código firmado, sin vigilar quién usó qué herramienta.\n✅ Por eso gana: la validación la hace Lambda al desplegar, sin importar la vía.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → verías avisos, pero el código entraría → no cumple porque Warn permite desplegar sin firma válida.",
+        "B": "Si eliges esto → buscarías vulnerabilidades tras el despliegue → no cumple porque no comprueba el autor ni bloquea la subida.",
+        "C": "Si eliges esto → solo la línea subiría código → no cumple porque no exige firma y la línea podría subir un paquete sin sello."
+      },
+      "regla": "Solo código firmado en Lambda → AWS Signer con la política en Enforce.",
+      "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-codesigning.html"
+    },
+    {
+      "id": "cicd-m4",
+      "dominio": "SAP-5",
+      "seleccion": 2,
+      "enunciado": "A pipeline pushes container images to Amazon ECR. The security team wants images checked for operating system and programming language package vulnerabilities, rechecked automatically when new CVEs are published without rebuilding, and blocked from promotion to production if critical findings exist. Which combination of actions meets these requirements with the LEAST custom scanning work? (Select TWO.)",
+      "enunciado_es": "Una línea sube imágenes a Amazon ECR. Seguridad quiere revisar vulnerabilidades del sistema operativo y de las librerías del lenguaje, volver a revisar sola cuando salgan nuevas CVE sin reconstruir, y bloquear la promoción a producción si hay hallazgos críticos. ¿Qué combinación cumple con MENOS trabajo propio de escaneo? (Elige DOS.)",
+      "opciones": {
+        "A": "Turn on ECR enhanced scanning with Amazon Inspector continuous scanning",
+        "B": "Turn on ECR basic scanning with scan on push enabled for every repository in the account",
+        "C": "Turn on Amazon GuardDuty Runtime Monitoring in the production account",
+        "D": "Turn on Amazon Macie for the S3 bucket that stores pipeline artifacts",
+        "E": "Add a pipeline step that reads the findings and fails when any is critical"
+      },
+      "opciones_es": {
+        "A": "Activar el escaneo mejorado de ECR con escaneo continuo de Amazon Inspector",
+        "B": "Activar el escaneo básico de ECR con revisión al subir en cada repositorio de la cuenta",
+        "C": "Activar Runtime Monitoring de Amazon GuardDuty en la cuenta de producción",
+        "D": "Activar Amazon Macie en el bucket que guarda los artefactos de la línea",
+        "E": "Añadir un paso en la línea que lea los hallazgos y falle si hay alguno crítico"
+      },
+      "correctas": ["A", "E"],
+      "palabra_decisiva": "rechecked automatically when new CVEs are published",
+      "explicacion": "🏠 Imagínalo: un revisor estricto sigue mirando los muebles guardados y una compuerta no deja salir los defectuosos.\n⚙️ Paso a paso:\n1. Si activas el escaneo mejorado → Inspector mira sistema operativo y librerías del lenguaje.\n2. Si es continuo → las imágenes se vuelven a revisar cuando aparecen nuevas CVE.\n3. Si la línea lee los hallazgos → detiene la promoción ante uno crítico.\n4. Resultado → imágenes revisadas y bloqueo sin escáner propio.\n✅ Por eso gana: A y E: una detecta de forma continua y la otra frena la promoción.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → revisarías al subir → no cumple porque el básico no cubre librerías del lenguaje ni revisa continuamente.",
+        "C": "Si eliges esto → vigilarías amenazas en ejecución → no cumple porque no escanea imágenes en ECR ni frena la línea.",
+        "D": "Si eliges esto → buscarías datos sensibles en S3 → no cumple porque Macie no analiza vulnerabilidades de imágenes."
+      },
+      "regla": "Librerías y CVE nuevas → ECR con Inspector continuo + compuerta en la línea.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning.html"
+    },
+    {
+      "id": "cicd-m5",
+      "dominio": "SAP-5",
+      "seleccion": 1,
+      "enunciado": "A service runs on Amazon ECS with AWS Fargate behind an Application Load Balancer. New releases must first receive 10 percent of production traffic, be observed for 15 minutes, and roll back automatically if an error-rate alarm fires. The team does not want to build or maintain traffic-shifting logic and wants the fewest moving parts. What should a solutions architect recommend?",
+      "enunciado_es": "Un servicio corre en Amazon ECS con Fargate detrás de un ALB. Cada versión nueva debe recibir primero el 10 % del tráfico real, observarse 15 minutos y volver atrás sola si salta una alarma de errores. El equipo no quiere construir ni mantener lógica de reparto de tráfico y quiere las menos piezas posibles. ¿Qué debe recomendar el arquitecto?",
+      "opciones": {
+        "A": "Use the Amazon ECS canary deployment strategy with a 15-minute bake time and the alarm",
+        "B": "Use rolling updates with the deployment circuit breaker and automatic rollback enabled",
+        "C": "Create a second service and shift traffic with Route 53 weighted records by hand",
+        "D": "Configure automatic stage rollback in CodePipeline for the deployment stage only"
+      },
+      "opciones_es": {
+        "A": "Usar la estrategia canary de Amazon ECS con 15 minutos de observación y la alarma",
+        "B": "Usar rolling updates con el circuit breaker de despliegue y reversión automática",
+        "C": "Crear un segundo servicio y mover el tráfico a mano con registros ponderados de Route 53",
+        "D": "Configurar la reversión automática de etapa de CodePipeline solo para el despliegue"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "10 percent of production traffic",
+      "explicacion": "🏠 Imagínalo: el anfitrión manda primero a unos pocos clientes a la sala nueva y la cierra si suena la alarma.\n⚙️ Paso a paso:\n1. Si usas canary de ECS → el 10 % del tráfico del balanceador va a la versión nueva.\n2. Si fijas 15 minutos de observación → ECS vigila antes de mover el resto.\n3. Si la alarma salta → ECS vuelve a la versión anterior.\n4. Resultado → cambio gradual y vuelta automática sin código propio.\n✅ Por eso gana: ECS hace el reparto, la espera y la reversión por ti.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → revertirías arranques fallidos → no cumple porque rolling no reparte un porcentaje de tráfico.",
+        "C": "Si eliges esto → moverías tráfico con DNS y a mano → no cumple porque pide menos piezas y vuelta automática.",
+        "D": "Si eliges esto → volverías si la etapa falla → no cumple porque no envía 10 % ni observa errores del tráfico."
+      },
+      "regla": "ECS con porcentaje inicial y vuelta automática → canary nativo de ECS con alarmas.",
+      "fuente": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/canary-deployment.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "monitoreo",
+    "pregunta": "El mueble nuevo ya está en la tienda. ¿Cómo sabes, desde una sola sala, si los clientes de todas las tiendas están contentos?"
+  },
+  "reglas": [
+    "Artefactos entre cuentas → llave KMS propia, política del bucket y rol en el destino.",
+    "Producción igual a lo probado → construir una vez y promover por digest.",
+    "Librerías y CVE nuevas → escaneo mejorado de ECR con Inspector.",
+    "Bloquear código sin firma → Lambda code signing en Enforce, no en Warn.",
+    "Porcentaje de tráfico y vuelta automática en ECS → canary o linear con alarmas.",
+    "Calidad de un modelo antes de publicar → Bedrock Evaluations como etapa de la línea."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/codepipeline/latest/userguide/pipelines-create-cross-account.html",
+    "https://docs.aws.amazon.com/codepipeline/latest/userguide/actions-create-cross-region.html",
+    "https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning.html",
+    "https://docs.aws.amazon.com/AmazonECR/latest/userguide/managed-signing.html",
+    "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/canary-deployment.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation.html"
+  ]
+}
