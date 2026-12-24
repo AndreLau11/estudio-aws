@@ -1,0 +1,366 @@
+{
+  "modulo": "vpc",
+  "examen": "SOA",
+  "orden": 17,
+  "titulo": "Diagnosticar la red: rutas, porteros, flow logs, NAT y conexiones privadas",
+  "imagen": "Condominio cerrado",
+  "dominios": ["SOA-5"],
+  "objetivo": "Encontrar por qué dos cosas no se hablan, leer los registros de red, arreglar la salida a internet y los túneles, y bajar el costo de la red.",
+  "tareas_guia": [
+    "Task 5.1 Configurar la VPC, conectividad privada (endpoints, PrivateLink, peering) y optimizar el costo de red",
+    "Task 5.3 Diagnosticar la VPC, interpretar registros de red y revisar la conectividad híbrida y privada"
+  ],
+  "calentamiento": [
+    {
+      "id": "vpc-c1",
+      "pregunta": "Llamas a una casa y nadie contesta: esperas hasta que te cansas. ¿Qué es lo más probable?",
+      "opciones": {"A": "La casa rechazó tu gafete", "B": "Algo en el camino o una puerta descarta tu llamada", "C": "La casa está llena de muebles"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el silencio indica una puerta cerrada en el camino.\n✅ Respuesta: un timeout suele ser red; un AccessDenied suele ser permiso."
+    },
+    {
+      "id": "vpc-c2",
+      "pregunta": "La garita de la calle no recuerda quién salió. ¿Qué pasa con la respuesta que regresa?",
+      "opciones": {"A": "La garita la revisa como un visitante nuevo", "B": "Entra siempre sin revisión", "C": "Se guarda para mañana"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la garita no tiene memoria.\n✅ Respuesta: la NACL es stateless y necesita regla también para la respuesta."
+    },
+    {
+      "id": "vpc-c3",
+      "pregunta": "Quieres saber si el camino entre dos casas está abierto, sin mandar a nadie a probarlo. ¿Qué usas?",
+      "opciones": {"A": "Un mensajero que toca cada puerta", "B": "Cambiar todas las cerraduras", "C": "Un simulador de recorrido sobre el plano"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: el plano muestra qué puerta bloquea.\n✅ Respuesta: es VPC Reachability Analyzer."
+    },
+    {
+      "id": "vpc-c4",
+      "pregunta": "Los residentes van mucho a la bodega (S3) por la salida que cobra por cada paquete. ¿Qué harías?",
+      "opciones": {"A": "Que todos usen la puerta principal", "B": "Hacer un túnel directo a la bodega sin costo", "C": "Comprar más casas"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: un túnel directo evita la salida de pago.\n✅ Respuesta: es el gateway endpoint para S3 y DynamoDB, sin cargo adicional."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "vpc-t1",
+      "titulo": "Orden para diagnosticar: no llega",
+      "analogia": "🏠 Imagínalo: cuando una visita no llega, revisas las señales de la calle, la garita, el portero de la casa y si la casa está abierta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si hay timeout → sospechas de la red: ruta, NACL, security group o que no haya salida.\n2. Si la conexión es rechazada al instante → el host responde, pero nada escucha en ese puerto.\n3. Si aparece AccessDenied → la red sirvió; revisas IAM o la política del recurso.\n4. Si nada se ve claro → usas Reachability Analyzer y los flow logs.\n✅ En corto: primero llega o no llega, después tiene permiso o no.",
+      "clave_examen": "Si el enunciado dice \"connection timed out\" → rutas, security groups y NACL.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/reachability/what-is-reachability-analyzer.html"
+    },
+    {
+      "id": "vpc-t2",
+      "titulo": "Security group y NACL: el que recuerda y el que no",
+      "analogia": "🏠 Imagínalo: el portero de casa recuerda quién salió y lo deja volver. La garita de la calle revisa ida y vuelta por separado.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas security group (con estado) → la respuesta pasa sola y solo existen reglas que permiten.\n2. Si usas NACL (sin estado) → permites ida y vuelta; la primera regla por número que coincide gana.\n3. Si falta la vuelta → abres puertos efímeros (ej. 1024-65535, según el cliente).\n4. Si hay que negar una IP concreta → usas la NACL, con número menor que la regla que permite.\n✅ En corto: el security group recuerda; la NACL exige las dos direcciones.",
+      "clave_examen": "Si el enunciado dice \"la petición entra pero la respuesta no sale\" → NACL de salida con puertos efímeros.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html"
+    },
+    {
+      "id": "vpc-t3",
+      "titulo": "Cómo leer un flow log",
+      "analogia": "🏠 Imagínalo: la garita anota quién pasó, por cuál calle y puerta, y si lo dejaron o no. No anota lo que llevaba en la mochila.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ves REJECT → un security group o una NACL bloqueó, o el paquete llegó tras cerrar la conexión.\n2. Si ves ACCEPT de entrada y REJECT de la respuesta → es la NACL, porque no tiene memoria.\n3. Si ves NODATA → no hubo tráfico; SKIPDATA significa que se perdieron registros.\n4. Si hay NAT en medio → usas pkt-srcaddr y pkt-dstaddr para ver las IP originales.\n✅ En corto: metadatos de la conexión, no contenido; llegan con unos minutos de retraso.",
+      "clave_examen": "Si el enunciado dice \"saber si el tráfico fue aceptado o rechazado\" → VPC Flow Logs.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html"
+    },
+    {
+      "id": "vpc-t4",
+      "titulo": "Reachability Analyzer: el simulador",
+      "analogia": "🏠 Imagínalo: sobre el plano del condominio simulas un recorrido y te señala la puerta que lo corta. Nadie camina de verdad.",
+      "concepto": "⚙️ Paso a paso:\n1. Si defines origen y destino (y puerto) → analiza la configuración, sin enviar paquetes.\n2. Si no se puede llegar → indica el componente que bloquea: security group, NACL, ruta o balanceador.\n3. Si el camino existe → muestra cada salto.\n4. Si quieres saber lo que pasó de verdad con el tráfico → usas flow logs.\n✅ En corto: configuración → analizador; tráfico real → flow logs.",
+      "clave_examen": "Si el enunciado dice \"identificar qué bloquea la conectividad sin enviar tráfico\" → Reachability Analyzer.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/reachability/what-is-reachability-analyzer.html"
+    },
+    {
+      "id": "vpc-t5",
+      "titulo": "Sin salida a internet: NAT gateway",
+      "analogia": "🏠 Imagínalo: los de casas interiores salen por una puerta de solo ida. Si esa puerta no está bien puesta, o se llena, nadie sale.",
+      "concepto": "⚙️ Paso a paso:\n1. Si no hay internet desde una subred privada → verificas ruta 0.0.0.0/0 al NAT y NAT en subred pública.\n2. Si la subred pública no tiene ruta al internet gateway → el NAT tampoco sale.\n3. Si la métrica ErrorPortAllocation sube → se agotan puertos hacia un destino; agregas IPs o NAT gateways.\n4. Si las conexiones largas caen a los 350 segundos sin tráfico → activas TCP keepalive.\n✅ En corto: rutas, subred pública, puertos y tiempo de inactividad.",
+      "clave_examen": "Si el enunciado dice \"ErrorPortAllocation\" → más direcciones o más NAT gateways.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-troubleshooting.html"
+    },
+    {
+      "id": "vpc-t6",
+      "titulo": "Endpoints: entrar a AWS sin salir a la calle",
+      "analogia": "🏠 Imagínalo: hay un túnel gratis directo a dos bodegas y, para los demás servicios, una puerta propia dentro del condominio que se paga.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el destino es S3 o DynamoDB → gateway endpoint en la tabla de rutas, sin costo adicional.\n2. Si es otro servicio → endpoint de interfaz (PrivateLink): interfaces en tus subredes, con cargo por hora y datos.\n3. Si las apps siguen yendo por la ruta pública → activas DNS privado y DNS resolution y hostnames en la VPC.\n4. Si el endpoint no responde → permites HTTPS 443 en su security group; no contesta a ping.\n✅ En corto: gateway usa rutas; interfaz usa DNS y security group.",
+      "clave_examen": "Si el enunciado dice \"bajar el costo del NAT hacia S3\" → gateway endpoint.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html"
+    },
+    {
+      "id": "vpc-t7",
+      "titulo": "Peering y Transit Gateway: dos condominios",
+      "analogia": "🏠 Imagínalo: una puerta directa une dos condominios, pero no deja pasar a un tercero. Para muchos conviene una rotonda central.",
+      "concepto": "⚙️ Paso a paso:\n1. Si hay peering y no llega → faltan rutas en ambos lados, security groups o NACL.\n2. Si las direcciones (CIDR) se solapan → no se puede crear el peering.\n3. Si A quiere llegar a C pasando por B → no funciona, porque el peering no es transitivo.\n4. Si son muchas VPC y oficinas → usas Transit Gateway y sus tablas de rutas.\n✅ En corto: revisa rutas de ida y vuelta y recuerda que no hay paso a terceros.",
+      "clave_examen": "Si el enunciado dice \"muchas VPC con administración central\" → Transit Gateway.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html"
+    },
+    {
+      "id": "vpc-t8",
+      "titulo": "VPN hacia la oficina: qué miro",
+      "analogia": "🏠 Imagínalo: un túnel blindado llega a tu oficina por dos carriles. Tener el carril abierto no sirve si las señales no apuntan hacia él.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el túnel está caído → miras la métrica TunnelState y los logs de VPN, y revisas tu equipo.\n2. Si el túnel está arriba pero no hay tráfico → revisas la ruta de la subred hacia la puerta privada virtual.\n3. Si usas rutas dinámicas (BGP) → activas route propagation en la tabla de la subred.\n4. Si la red llega pero el host no contesta → revisas security group y NACL para el rango de la oficina.\n✅ En corto: túnel, rutas de ida y vuelta y filtros.",
+      "clave_examen": "Si el enunciado dice \"alertar si cae un túnel VPN\" → alarma sobre TunnelState.",
+      "fuente": "https://docs.aws.amazon.com/vpn/latest/s2svpn/monitoring-cloudwatch-vpn.html"
+    },
+    {
+      "id": "vpc-t9",
+      "titulo": "Client VPN: entra, pero no llega",
+      "analogia": "🏠 Imagínalo: un residente entra por su túnel personal. Entrar no basta: necesita permiso para ir a cada calle y señales que lo lleven.",
+      "concepto": "⚙️ Paso a paso:\n1. Si conecta pero no llega a la VPC → agregas una regla de autorización para ese rango.\n2. Si la regla existe → revisas la ruta en el endpoint y en la subred asociada.\n3. Si no resuelve nombres → configuras servidores DNS en el endpoint.\n4. Si quieres internet por la VPN → autorizas 0.0.0.0/0 y das salida a la subred asociada.\n✅ En corto: autorización, ruta, DNS y filtros.",
+      "clave_examen": "Si el enunciado dice \"usuarios remotos conectan a la VPN pero no llegan a la VPC\" → authorization rules y rutas.",
+      "fuente": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/no-internet-access.html"
+    },
+    {
+      "id": "vpc-t10",
+      "titulo": "Lo básico de una subred pública",
+      "analogia": "🏠 Imagínalo: una casa con puerta a la calle necesita portón del condominio, una señal que apunte a él, número público y un portero que deje pasar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la subred debe ser pública → la VPC tiene internet gateway y la tabla apunta 0.0.0.0/0 a él.\n2. Si la instancia no tiene IP pública ni Elastic IP → desde internet no se puede entrar.\n3. Si es IPv6 y solo quieres salida → usas un egress-only internet gateway.\n4. Si todo está bien y aún no entra → revisas security group, NACL y el firewall del sistema.\n✅ En corto: gateway, ruta, dirección pública y filtros.",
+      "clave_examen": "Si el enunciado dice \"salida IPv6 sin entrada\" → egress-only internet gateway.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/working-with-igw.html"
+    },
+    {
+      "id": "vpc-t11",
+      "titulo": "IPAM y ordenar las direcciones",
+      "analogia": "🏠 Imagínalo: una oficina de catastro reparte los números de calle para que ningún condominio nuevo repita los de otro.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tienes muchas cuentas y Regiones → Amazon VPC IP Address Manager (IPAM) planifica y vigila las IP.\n2. Si una VPC nueva pide rango → se asigna desde un pool con reglas, sin solapar.\n3. Si quieres saber quién usa cada rango → consultas su historial y su monitoreo.\n4. Si dos redes ya se solapan → no podrás unirlas con peering; hay que renumerar o usar PrivateLink.\n✅ En corto: planificar antes evita choques después.",
+      "clave_examen": "Si el enunciado dice \"evitar rangos IP solapados entre cuentas\" → IPAM.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/ipam/what-it-is-ipam.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "vpc-p1",
+      "despues_de": "vpc-t2",
+      "pregunta_libre": "Abriste el puerto 443 de entrada en la NACL y aun así los usuarios no reciben respuesta. ¿Qué falta?",
+      "respuesta": "La garita no tiene memoria. Falta una regla de salida para los puertos efímeros del cliente, por ejemplo 1024-65535.",
+      "nucleo": "Regla de salida para puertos efímeros en la NACL"
+    },
+    {
+      "id": "vpc-p2",
+      "despues_de": "vpc-t4",
+      "pregunta_libre": "Necesitas saber qué componente corta el camino entre dos instancias sin generar tráfico. ¿Qué usas y qué te dirá?",
+      "respuesta": "El simulador del plano: Reachability Analyzer. Te muestra los saltos o el componente que bloquea, como una ruta, NACL o security group.",
+      "nucleo": "Reachability Analyzer señala el componente que bloquea"
+    },
+    {
+      "id": "vpc-p3",
+      "despues_de": "vpc-t6",
+      "pregunta_libre": "Creaste un endpoint de interfaz y las apps siguen saliendo por el NAT. ¿Qué dos cosas revisas?",
+      "respuesta": "Las apps preguntan por la dirección pública. Activas DNS privado en el endpoint y, en la VPC, DNS resolution y DNS hostnames.",
+      "nucleo": "DNS privado y atributos DNS de la VPC"
+    },
+    {
+      "id": "vpc-p4",
+      "despues_de": "vpc-t8",
+      "pregunta_libre": "El túnel VPN está arriba, pero las instancias no llegan a la oficina. ¿Qué miras primero?",
+      "respuesta": "Las señales de la calle: la tabla de rutas de la subred debe mandar el rango de la oficina a la puerta privada virtual, con route propagation si usas BGP.",
+      "nucleo": "Ruta hacia la oficina en la tabla de la subred"
+    }
+  ],
+  "pares": [
+    {
+      "a": "VPC Flow Logs",
+      "b": "Reachability Analyzer",
+      "a_es": "El registro de la garita de quién pasó y quién no",
+      "b_es": "El simulador de recorrido sobre el plano",
+      "como_distinguir": "Si pide ver el tráfico que ocurrió → flow logs; si pide saber qué configuración lo impide sin mandar tráfico → Reachability Analyzer."
+    },
+    {
+      "a": "Gateway endpoint",
+      "b": "Endpoint de interfaz",
+      "a_es": "Túnel directo y gratis a dos bodegas",
+      "b_es": "Puerta propia dentro del condominio a un servicio",
+      "como_distinguir": "Si pide S3 o DynamoDB sin costo extra → gateway, con rutas; si pide otro servicio o acceso desde fuera de la VPC → interfaz, con DNS."
+    },
+    {
+      "a": "Site-to-Site VPN",
+      "b": "Client VPN",
+      "a_es": "Túnel entre tu oficina y el condominio",
+      "b_es": "Túnel personal de un residente que está fuera",
+      "como_distinguir": "Si pide conectar una red entera → Site-to-Site; si pide usuarios individuales con su laptop → Client VPN."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "vpc-m1",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "A web server in a public subnet stopped answering HTTPS requests after a custom network ACL was applied. The security group allows inbound TCP 443. VPC Flow Logs show ACCEPT for the incoming requests on port 443 and REJECT for the replies sent to client ports above 1024. What should the engineer do?",
+      "enunciado_es": "Un servidor web en una subred pública dejó de responder peticiones HTTPS tras aplicar una NACL personalizada. El security group permite TCP 443 de entrada. Los VPC Flow Logs muestran ACCEPT en las peticiones que llegan al puerto 443 y REJECT en las respuestas hacia puertos de cliente superiores a 1024. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Add an outbound rule for TCP 443 to the security group of the web server",
+        "B": "Add an inbound network ACL rule for TCP 443 with a lower rule number",
+        "C": "Add an outbound network ACL rule for TCP ports 1024-65535 to clients",
+        "D": "Add a route for the client address range to the internet gateway"
+      },
+      "opciones_es": {
+        "A": "Agregar una regla de salida TCP 443 al security group del servidor web",
+        "B": "Agregar en la NACL una regla de entrada TCP 443 con un número menor",
+        "C": "Agregar en la NACL una regla de salida TCP 1024-65535 hacia los clientes",
+        "D": "Agregar una ruta del rango de los clientes hacia el internet gateway"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "REJECT on replies to high client ports",
+      "explicacion": "🏠 Imagínalo: la garita dejó entrar a la visita, pero no la deja salir, porque no recuerda nada.\n⚙️ Paso a paso:\n1. Si la petición llega al 443 → la NACL de entrada y el security group ya la permiten.\n2. Si la respuesta va al puerto alto del cliente → la NACL sin estado exige una regla de salida.\n3. Si permites TCP 1024-65535 de salida → las respuestas pasan.\n4. Resultado → el servidor vuelve a contestar.\n✅ Por eso gana: C abre justo la dirección que muestra REJECT.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → tocarías el portero, que ya recuerda la conexión → no cumple porque el security group deja salir la respuesta solo.",
+        "B": "Si eliges esto → permitirías otra vez la entrada → no cumple porque los flow logs muestran que la petición ya fue aceptada.",
+        "D": "Si eliges esto → cambiarías señales de ruta → no cumple porque las peticiones ya llegan y el problema es un REJECT de filtro."
+      },
+      "regla": "ACCEPT de ida y REJECT de vuelta → NACL de salida con puertos efímeros.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-records-examples.html"
+    },
+    {
+      "id": "vpc-m2",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "An application instance cannot connect to a PostgreSQL database on TCP 5432 in a peered VPC of the same account. Before changing anything, an engineer must find out which network component blocks the path, without generating traffic or signing in to the instances. What should the engineer use?",
+      "enunciado_es": "Una instancia de aplicación no logra conectar a una base PostgreSQL por TCP 5432 en una VPC emparejada de la misma cuenta. Antes de cambiar algo, un ingeniero debe averiguar qué componente de red bloquea el camino, sin generar tráfico ni entrar a las instancias. ¿Qué debe usar?",
+      "opciones": {
+        "A": "VPC Flow Logs on both subnets, queried with CloudWatch Logs Insights",
+        "B": "Network Access Analyzer with a scope that lists all internet paths",
+        "C": "Traffic Mirroring from the application interface to a capture instance",
+        "D": "VPC Reachability Analyzer from the application to the database port"
+      },
+      "opciones_es": {
+        "A": "VPC Flow Logs en ambas subredes, consultados con CloudWatch Logs Insights",
+        "B": "Network Access Analyzer con un alcance que liste todos los caminos a internet",
+        "C": "Traffic Mirroring desde la interfaz de la aplicación a una instancia de captura",
+        "D": "VPC Reachability Analyzer desde la aplicación hasta el puerto de la base"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "without generating traffic",
+      "explicacion": "🏠 Imagínalo: recorres el camino en el plano antes de mandar a nadie.\n⚙️ Paso a paso:\n1. Si defines origen, destino y puerto 5432 → analiza rutas, peering, security groups y NACL.\n2. Si algo corta el camino → devuelve el componente y un código de explicación.\n3. Resultado → sabes qué arreglar sin enviar ni un paquete.\n✅ Por eso gana: D analiza la configuración y señala la puerta exacta.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → verías registros del tráfico que ocurra → no cumple porque necesitas tráfico y no explica qué regla falla.",
+        "B": "Si eliges esto → buscarías accesos de red no deseados → no cumple porque no diagnostica por qué un camino concreto está cortado.",
+        "C": "Si eliges esto → copiarías paquetes para inspeccionarlos → no cumple porque requiere que haya tráfico y una instancia de captura."
+      },
+      "regla": "Saber qué bloquea sin enviar tráfico → Reachability Analyzer.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/reachability/what-is-reachability-analyzer.html"
+    },
+    {
+      "id": "vpc-m3",
+      "dominio": "SOA-5",
+      "seleccion": 2,
+      "enunciado": "Hundreds of instances in private subnets call one third-party API through a single public NAT gateway. During peak hours new connections fail, and the CloudWatch metric ErrorPortAllocation is greater than zero. Which TWO actions increase the capacity for these connections? (Select TWO.)",
+      "enunciado_es": "Cientos de instancias en subredes privadas llaman a una sola API externa a través de un único NAT gateway público. En las horas pico fallan las conexiones nuevas y la métrica de CloudWatch ErrorPortAllocation es mayor que cero. ¿Qué DOS acciones aumentan la capacidad para estas conexiones? (Elige DOS.)",
+      "opciones": {
+        "A": "Add secondary IPv4 addresses (Elastic IPs) to the existing NAT gateway",
+        "B": "Create a gateway endpoint in the private route tables for the third-party API",
+        "C": "Open the ephemeral ports in the network ACL of the public subnet",
+        "D": "Change the instances to a larger size with higher network bandwidth",
+        "E": "Add NAT gateways and spread the private subnet routes across them"
+      },
+      "opciones_es": {
+        "A": "Agregar direcciones IPv4 secundarias (Elastic IP) al NAT gateway existente",
+        "B": "Crear un gateway endpoint en las tablas privadas para la API externa",
+        "C": "Abrir los puertos efímeros en la NACL de la subred pública",
+        "D": "Cambiar las instancias a un tamaño mayor con más ancho de banda",
+        "E": "Agregar NAT gateways y repartir las rutas de las subredes privadas entre ellos"
+      },
+      "correctas": ["A", "E"],
+      "palabra_decisiva": "ErrorPortAllocation greater than zero",
+      "explicacion": "🏠 Imagínalo: la puerta de salida tiene un número limitado de cupos por destino y se acabaron.\n⚙️ Paso a paso:\n1. Si agregas IP secundarias al NAT → cada IP suma unas 55,000 conexiones simultáneas por destino.\n2. Si creas más NAT gateways y repartes rutas → cada uno aporta sus propios puertos.\n3. Resultado → las conexiones nuevas dejan de fallar.\n✅ Por eso gana: A y E aumentan los puertos disponibles hacia ese destino.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → buscarías un túnel directo → no cumple porque los gateway endpoints existen solo para S3 y DynamoDB.",
+        "C": "Si eliges esto → ajustarías el filtro de la garita → no cumple porque el error es por falta de puertos, no por reglas.",
+        "D": "Si eliges esto → darías más ancho de banda a cada instancia → no cumple porque el límite está en los puertos del NAT."
+      },
+      "regla": "ErrorPortAllocation en NAT → más IP secundarias o más NAT gateways.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-troubleshooting.html"
+    },
+    {
+      "id": "vpc-m4",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "An engineer created an interface VPC endpoint for AWS Secrets Manager. Applications use the default AWS SDK endpoint names, and their calls still go through the NAT gateway and add data processing charges. The endpoint security group allows inbound HTTPS from the VPC. What should the engineer do?",
+      "enunciado_es": "Un ingeniero creó un endpoint de interfaz para AWS Secrets Manager. Las aplicaciones usan los nombres de endpoint por defecto del SDK y sus llamadas siguen saliendo por el NAT gateway, con cargos de procesamiento de datos. El security group del endpoint permite HTTPS de entrada desde la VPC. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Enable private DNS on the endpoint and the DNS attributes of the VPC",
+        "B": "Add a route to the endpoint network interface in the private route tables",
+        "C": "Replace the interface endpoint with a gateway endpoint for Secrets Manager",
+        "D": "Attach an endpoint policy that denies requests coming from the NAT gateway"
+      },
+      "opciones_es": {
+        "A": "Activar el DNS privado en el endpoint y los dos atributos DNS de la VPC",
+        "B": "Agregar en las tablas privadas una ruta hacia la interfaz del endpoint",
+        "C": "Reemplazar el endpoint de interfaz por un gateway endpoint para Secrets Manager",
+        "D": "Adjuntar una política de endpoint que niegue lo que venga del NAT gateway"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "default SDK endpoint names still use NAT",
+      "explicacion": "🏠 Imagínalo: hay una puerta propia, pero la guía del condominio sigue dando la dirección de afuera.\n⚙️ Paso a paso:\n1. Si el nombre público resuelve a una IP pública → la llamada sale por el NAT.\n2. Si activas DNS privado, con DNS resolution y hostnames en la VPC → el mismo nombre resuelve a la interfaz del endpoint.\n3. Resultado → las apps usan el túnel sin cambiar código y baja el costo del NAT.\n✅ Por eso gana: A corrige la resolución de nombres, que es el fallo.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → querrías dirigir con rutas → no cumple porque los endpoints de interfaz se usan por DNS, no por tabla de rutas.",
+        "C": "Si eliges esto → usarías un túnel gratuito → no cumple porque los gateway endpoints solo existen para S3 y DynamoDB.",
+        "D": "Si eliges esto → limitarías quién usa el endpoint → no cumple porque las llamadas ni siquiera llegan a él."
+      },
+      "regla": "Endpoint de interfaz sin usar → DNS privado y atributos DNS de la VPC.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html"
+    },
+    {
+      "id": "vpc-m5",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "A company connects its office to a VPC with an AWS Site-to-Site VPN that uses BGP and a virtual private gateway. Both tunnels show UP in CloudWatch, but instances in a private subnet cannot reach office servers. Security groups and network ACLs allow the traffic. What should the engineer do?",
+      "enunciado_es": "Una empresa une su oficina a una VPC con AWS Site-to-Site VPN, que usa BGP y una puerta privada virtual. Ambos túneles aparecen UP en CloudWatch, pero las instancias de una subred privada no llegan a los servidores de la oficina. Los security groups y las NACL permiten el tráfico. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Add an internet gateway and a default route for the private subnet",
+        "B": "Enable route propagation from the gateway in that subnet's route table",
+        "C": "Create a NAT gateway and route the office range through it instead",
+        "D": "Recreate the customer gateway resource so that both tunnels restart"
+      },
+      "opciones_es": {
+        "A": "Agregar un internet gateway y una ruta por defecto para la subred privada",
+        "B": "Activar la propagación de rutas de la puerta en la tabla de esa subred",
+        "C": "Crear un NAT gateway y enrutar el rango de la oficina a través de él",
+        "D": "Volver a crear el customer gateway para que los dos túneles se reinicien"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "tunnels UP but no reachability",
+      "explicacion": "🏠 Imagínalo: el túnel está abierto, pero ninguna señal de la calle interior lo apunta.\n⚙️ Paso a paso:\n1. Si los túneles están UP → la conexión cifrada funciona.\n2. Si la tabla de la subred no tiene la ruta a la oficina → los paquetes no toman el túnel.\n3. Si activas la propagación desde la puerta virtual → las rutas aprendidas por BGP aparecen en la tabla.\n4. Resultado → las instancias llegan a la oficina.\n✅ Por eso gana: B añade la señal que falta, sin tocar los túneles.",
+      "distractores": {
+        "A": "Si eliges esto → darías salida a internet → no cumple porque la oficina se alcanza por el túnel privado.",
+        "C": "⚠️ Trampa: Si eliges esto → mandarías tráfico privado por un NAT → no cumple porque el NAT no envía hacia la VPN y no aporta la ruta.",
+        "D": "Si eliges esto → reiniciarías algo que funciona → no cumple porque los túneles ya están arriba."
+      },
+      "regla": "Túnel VPN arriba sin tráfico → revisar rutas y route propagation.",
+      "fuente": "https://docs.aws.amazon.com/vpn/latest/s2svpn/monitoring-cloudwatch-vpn.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "entrega-contenido",
+    "pregunta": "La red interna ya está en orden. ¿Qué pasa cuando el nombre no resuelve o la franquicia entrega un producto viejo?"
+  },
+  "reglas": [
+    "Timeout → red (ruta, NACL, security group); AccessDenied → permisos.",
+    "Ida ACCEPT y vuelta REJECT → NACL sin estado, puertos efímeros.",
+    "Qué bloquea → Reachability Analyzer; qué pasó → flow logs.",
+    "NAT sin puertos → ErrorPortAllocation; más IP o más NAT.",
+    "S3 o DynamoDB sin costo extra → gateway endpoint; otros → interfaz con DNS privado.",
+    "Túnel arriba sin tráfico → revisar rutas de ambos lados."
+  ],
+  "elementos_nuevos": {
+    "Métrica ErrorPortAllocation": "Aviso de que la puerta de salida ya no tiene cupos para más llamadas a ese destino",
+    "Métrica TunnelState": "Luz que indica si el carril del túnel a la oficina está abierto"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/vpc/latest/reachability/what-is-reachability-analyzer.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-records-examples.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-troubleshooting.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/metrics-dimensions-nat-gateway.html",
+    "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+    "https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html",
+    "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+    "https://docs.aws.amazon.com/vpn/latest/s2svpn/monitoring-cloudwatch-vpn.html",
+    "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/no-internet-access.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/working-with-igw.html",
+    "https://docs.aws.amazon.com/vpc/latest/ipam/what-it-is-ipam.html"
+  ]
+}

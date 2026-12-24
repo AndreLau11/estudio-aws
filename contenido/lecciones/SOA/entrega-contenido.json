@@ -1,0 +1,373 @@
+{
+  "modulo": "entrega-contenido",
+  "examen": "SOA",
+  "orden": 18,
+  "titulo": "Entrega y DNS en operación: nombres, failover, caché y códigos de error",
+  "imagen": "Cadena de franquicias",
+  "dominios": ["SOA-2", "SOA-5"],
+  "objetivo": "Averiguar si el fallo está en el nombre, en la franquicia o en la fábrica, leer códigos de error y registros, y arreglar la caché y el failover.",
+  "tareas_guia": [
+    "Task 2.1 Mejorar el rendimiento y la escalabilidad con caché",
+    "Task 2.2 Implementar alta disponibilidad con health checks de ELB y Route 53",
+    "Task 5.2 Configurar DNS y servicios de entrega de contenido",
+    "Task 5.3 Diagnosticar problemas de red, caché, DNS y entrega"
+  ],
+  "calentamiento": [
+    {
+      "id": "entrega-contenido-c1",
+      "pregunta": "Quieres visitar una tienda, pero la guía telefónica no tiene su número. ¿Dónde está el problema?",
+      "opciones": {"A": "En el estante de la tienda", "B": "En la guía telefónica", "C": "En la caja registradora"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: sin número no llegas ni a la puerta.\n✅ Respuesta: si el nombre no resuelve, el problema es de DNS, antes que de la web."
+    },
+    {
+      "id": "entrega-contenido-c2",
+      "pregunta": "La franquicia tiene en el estante un producto viejo aunque la fábrica ya lo cambió. ¿Qué haces?",
+      "opciones": {"A": "Pedir que lo retiren del estante", "B": "Cerrar la fábrica", "C": "Cambiar de guía telefónica"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el estante guarda copias por un tiempo.\n✅ Respuesta: eso es una invalidación en CloudFront; otra opción es usar nombres con versión."
+    },
+    {
+      "id": "entrega-contenido-c3",
+      "pregunta": "La sucursal principal cierra. ¿Qué hace un buen operador telefónico?",
+      "opciones": {"A": "Sigue dando el mismo número", "B": "Cuelga sin decir nada", "C": "Verifica que esté abierta y da el número de respaldo"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: el operador revisa antes de dar el número.\n✅ Respuesta: son los health checks y el routing failover de Route 53."
+    },
+    {
+      "id": "entrega-contenido-c4",
+      "pregunta": "Cada cliente pide el mismo pan, pero la franquicia lo guarda aparte según el color de la camisa. ¿Qué pasa?",
+      "opciones": {"A": "El pan sale más rápido", "B": "Casi siempre debe pedirlo otra vez a la fábrica", "C": "La fábrica trabaja menos"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: cada color crea una etiqueta distinta.\n✅ Respuesta: es una cache key con datos de más, que baja el cache hit."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "entrega-contenido-t1",
+      "titulo": "Primero: ¿nombre, franquicia o fábrica?",
+      "analogia": "🏠 Imagínalo: si no llega el pan, preguntas si tienes la dirección, si la franquicia abre y si la fábrica responde.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el nombre no resuelve (NXDOMAIN, SERVFAIL) → es DNS.\n2. Si resuelve y CloudFront responde con error → miras el código y el encabezado X-Cache.\n3. Si el origen falla directo, sin CloudFront → el problema está en la fábrica.\n4. Si funciona directo y falla por CloudFront → revisas la distribución.\n✅ En corto: separa nombre, franquicia y fábrica antes de cambiar algo.",
+      "clave_examen": "Si el enunciado dice \"funciona en el origen pero no por CloudFront\" → configuración de la distribución.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/http-403-permission-denied.html"
+    },
+    {
+      "id": "entrega-contenido-t2",
+      "titulo": "DNS no resuelve: qué revisar",
+      "analogia": "🏠 Imagínalo: puedes tener la página escrita, pero la guía oficial apunta a otra oficina de teléfonos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el dominio no abre en internet → los name servers registrados deben coincidir con los de la hosted zone.\n2. Si cambiaste un registro y aún ven lo viejo → esperas el TTL que ya se guardó.\n3. Si una zona privada no responde → asocias la VPC y activas DNS support y DNS hostnames.\n4. Si borraste la zona → la nueva trae otros name servers y hay que actualizarlos.\n✅ En corto: delegación, TTL y asociación de la zona.",
+      "clave_examen": "Si el enunciado dice \"la hosted zone existe pero el dominio no resuelve en internet\" → name servers del registrador.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/troubleshooting-domain-unavailable.html"
+    },
+    {
+      "id": "entrega-contenido-t3",
+      "titulo": "Políticas de enrutamiento",
+      "analogia": "🏠 Imagínalo: el operador puede repartir llamadas, dar la sucursal más rápida, la de tu país o la de respaldo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres mandar un porcentaje a cada destino → weighted.\n2. Si quieres la Región con menor latencia → latency.\n3. Si el país del usuario decide → geolocation.\n4. Si hay principal y respaldo → failover; si quieres varias IP sanas, multivalue.\n✅ En corto: la política la elige lo que el enunciado quiere decidir.",
+      "clave_examen": "Si el enunciado dice \"enviar 10% al nuevo entorno\" → weighted.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html"
+    },
+    {
+      "id": "entrega-contenido-t4",
+      "titulo": "Health checks y failover",
+      "analogia": "🏠 Imagínalo: el operador llama a la sucursal desde fuera del edificio; si no contesta, da la de respaldo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el destino es público → el checker de Route 53 lo consulta por HTTP, HTTPS o TCP desde internet.\n2. Si el destino solo tiene IP privada → usas un health check basado en una alarma de CloudWatch (o uno privado desde tu VPC).\n3. Si es un alias a un ALB → activas Evaluate Target Health.\n4. Si el destino es una distribución CloudFront → ese ajuste no se puede activar.\n✅ En corto: sin verificación de salud, el failover no salta.",
+      "clave_examen": "Si el enunciado dice \"failover con un alias a un ALB\" → Evaluate Target Health = Yes.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-failover-alias.html"
+    },
+    {
+      "id": "entrega-contenido-t5",
+      "titulo": "DNS entre tu oficina y la VPC",
+      "analogia": "🏠 Imagínalo: hay ventanillas para que la oficina pregunte direcciones al condominio y al revés.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la oficina debe resolver nombres de AWS → Route 53 VPC Resolver (antes Route 53 Resolver) con endpoint inbound.\n2. Si la VPC debe resolver nombres de la oficina → endpoint outbound más regla de reenvío por dominio.\n3. Si la consulta no llega → revisas el security group del endpoint (puerto 53) y el enlace VPN o Direct Connect.\n4. Si varias cuentas necesitan la regla → se comparte.\n✅ En corto: inbound entra a AWS; outbound sale a tu red.",
+      "clave_examen": "Si el enunciado dice \"servidores de la oficina deben resolver una zona privada\" → endpoint inbound.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver.html"
+    },
+    {
+      "id": "entrega-contenido-t6",
+      "titulo": "Ver quién pregunta: query logging",
+      "analogia": "🏠 Imagínalo: hay dos cuadernos, uno de llamadas que llegan a la guía y otro de llamadas que salen del condominio.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres las consultas a tu dominio público → query logging de la hosted zone, hacia CloudWatch Logs en us-east-1.\n2. Si quieres qué nombres piden tus instancias → Resolver query logging por VPC (a CloudWatch Logs, S3 o Firehose).\n3. Si una respuesta se guarda en caché → no vuelve a registrarse hasta que venza.\n4. Si buscas esto en flow logs → no están las consultas al DNS de Amazon.\n✅ En corto: elige según quién hace la pregunta.",
+      "clave_examen": "Si el enunciado dice \"registrar los dominios que consultan las instancias\" → Resolver query logging.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-query-logs.html"
+    },
+    {
+      "id": "entrega-contenido-t7",
+      "titulo": "Mejorar el cache hit",
+      "analogia": "🏠 Imagínalo: cuantas menos etiquetas distintas, más veces el estante ya tiene lo pedido.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el cache hit es bajo → miras la métrica CacheHitRate (se activa como métrica adicional).\n2. Si la cache key lleva cookies, headers o query strings que no cambian la respuesta → los quitas con la cache policy.\n3. Si el origen manda max-age corto → lo alargas en lo estático.\n4. Si el origen necesita un dato que no cambia la respuesta → lo reenvías con una origin request policy.\n✅ En corto: clave pequeña y TTL largo suben el acierto.",
+      "clave_examen": "Si el enunciado dice \"cache hit ratio bajo\" → revisar cache key y TTL.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cache-hit-ratio.html"
+    },
+    {
+      "id": "entrega-contenido-t8",
+      "titulo": "Contenido viejo: invalidar o versionar",
+      "analogia": "🏠 Imagínalo: puedes mandar a retirar un producto del estante o etiquetar el nuevo con otro nombre.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ya se publicó algo mal y urge → creas una invalidación de la ruta afectada.\n2. Si actualizas seguido → nombres con versión, que no necesitan invalidar.\n3. Si cambias el archivo en S3 sin más → CloudFront sirve la copia hasta que expire.\n4. Si el navegador guardó una copia → la invalidación no la borra.\n✅ En corto: invalidar para emergencias; versionar para lo habitual.",
+      "clave_examen": "Si el enunciado dice \"quitar ya un archivo de las cachés\" → invalidación.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html"
+    },
+    {
+      "id": "entrega-contenido-t9",
+      "titulo": "Errores 403, 502 y 504 de CloudFront",
+      "analogia": "🏠 Imagínalo: 403 es puerta prohibida, 502 es que la fábrica contesta mal o no se entiende, 504 es que no contesta a tiempo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si es 403 → WAF, bloqueo geográfico, URL firmada, permisos de S3 (OAC) o falta el nombre alterno.\n2. Si es 502 → certificado o nombre del origen no coincide, puerto cerrado o DNS del origen.\n3. Si es 504 → un firewall o security group bloquea, el origen no es público, o tarda más que el response timeout (30 s por defecto).\n4. Si dudas → pruebas el origen directo y lees los logs.\n✅ En corto: 403 permiso, 502 conexión mal hecha, 504 sin respuesta a tiempo.",
+      "clave_examen": "Si el enunciado dice \"502 con origen HTTPS propio\" → certificado y nombre del origen.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/http-502-bad-gateway.html"
+    },
+    {
+      "id": "entrega-contenido-t10",
+      "titulo": "Logs de CloudFront",
+      "analogia": "🏠 Imagínalo: cada venta queda anotada: si salió del estante, si vino de la fábrica o si hubo un error y cuál.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres historial de cada petición → standard logs; suelen llegar en una hora, a veces más.\n2. Si ves x-edge-result-type Hit o Miss → sabes si salió de caché.\n3. Si ves Error → x-edge-detailed-result-type dice el motivo, como OriginDnsError.\n4. Si necesitas verlo casi al momento → real-time logs.\n✅ En corto: el campo de resultado explica el fallo de cada petición.",
+      "clave_examen": "Si el enunciado dice \"saber por qué fallan peticiones concretas\" → logs de CloudFront.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logs-reference.html"
+    },
+    {
+      "id": "entrega-contenido-t11",
+      "titulo": "Global Accelerator: cuándo y cómo",
+      "analogia": "🏠 Imagínalo: una autopista express lleva al cliente hasta la tienda, sin guardar productos en el camino.",
+      "concepto": "⚙️ Paso a paso:\n1. Si necesitas IP fijas y failover entre Regiones → Global Accelerator: entra por el borde y viaja por la red de AWS.\n2. Si quieres mover tráfico poco a poco a otra Región → traffic dial del grupo de endpoints.\n3. Si un endpoint está mal → sus health checks dejan de mandarle conexiones nuevas.\n4. Si quieres guardar copias → no sirve; eso es CloudFront.\n✅ En corto: acelera el camino; no tiene estante.",
+      "clave_examen": "Si el enunciado dice \"UDP o TCP, IP estáticas y failover rápido\" → Global Accelerator.",
+      "fuente": "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "entrega-contenido-p1",
+      "despues_de": "entrega-contenido-t2",
+      "pregunta_libre": "Creaste el registro en la hosted zone y desde internet el dominio no resuelve. ¿Qué verificas primero?",
+      "respuesta": "Que la guía oficial apunte a tu página: los name servers del registrador deben ser los cuatro de la hosted zone.",
+      "nucleo": "Name servers del registrador iguales a los de la zona"
+    },
+    {
+      "id": "entrega-contenido-p2",
+      "despues_de": "entrega-contenido-t4",
+      "pregunta_libre": "Tu failover con alias a un ALB nunca salta aunque el ALB no tiene destinos sanos. ¿Qué activas?",
+      "respuesta": "El operador debe mirar la salud de la sucursal: activas Evaluate Target Health en el registro alias principal.",
+      "nucleo": "Evaluate Target Health en el alias principal"
+    },
+    {
+      "id": "entrega-contenido-p3",
+      "despues_de": "entrega-contenido-t7",
+      "pregunta_libre": "El cache hit es muy bajo y todas las cookies están en la cache key. ¿Qué haces?",
+      "respuesta": "Quitas del etiquetado lo que no cambia el producto: ajustas la cache policy y, si el origen necesita las cookies, las reenvías aparte.",
+      "nucleo": "Quitar de la cache key lo que no cambia la respuesta"
+    },
+    {
+      "id": "entrega-contenido-p4",
+      "despues_de": "entrega-contenido-t9",
+      "pregunta_libre": "CloudFront da 504 con un balanceador como origen. ¿Qué dos cosas revisas?",
+      "respuesta": "Que la franquicia pueda entrar y que la fábrica conteste a tiempo: security group o firewall del origen y la lentitud de la aplicación frente al response timeout.",
+      "nucleo": "Bloqueo de red del origen y lentitud frente al timeout"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Endpoint inbound del Resolver",
+      "b": "Endpoint outbound del Resolver",
+      "a_es": "Ventanilla para preguntas que entran a AWS",
+      "b_es": "Ventanilla para preguntas que salen hacia tu red",
+      "como_distinguir": "Si pide que la oficina resuelva nombres de AWS → inbound; si pide que la VPC resuelva nombres de la oficina → outbound con regla."
+    },
+    {
+      "a": "CloudFront",
+      "b": "AWS Global Accelerator",
+      "a_es": "Franquicias que guardan productos en estante",
+      "b_es": "Autopista express sin guardar nada",
+      "como_distinguir": "Si pide caché de contenido HTTP → CloudFront; si pide IP fijas, UDP o failover rápido sin caché → Global Accelerator."
+    },
+    {
+      "a": "Invalidación",
+      "b": "Nombres de archivo con versión",
+      "a_es": "Retirar el producto viejo del estante",
+      "b_es": "Poner otra etiqueta al producto nuevo",
+      "como_distinguir": "Si pide quitar algo ya publicado → invalidación; si pide actualizar seguido sin costo de borrado → versionar el nombre."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "entrega-contenido-m1",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "A CloudFront distribution uses an internet-facing Application Load Balancer as a custom origin over HTTPS. The origin domain is the load balancer's DNS name, and the Host header is not forwarded. The load balancer certificate covers only www.example.com. Viewers get HTTP 502 errors. What should the engineer do?",
+      "enunciado_es": "Una distribución de CloudFront usa un Application Load Balancer público como origen personalizado por HTTPS. El nombre de origen es el nombre DNS del balanceador y no se reenvía el encabezado Host. El certificado del balanceador cubre solo www.example.com. Los usuarios reciben errores HTTP 502. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Increase both the origin response timeout and keep-alive timeout of the distribution",
+        "B": "Invalidate all objects in the distribution so it fetches them again",
+        "C": "Allow HTTPS from the internet in the load balancer security group",
+        "D": "Create a DNS name for the ALB, cover it with a certificate, and use it as origin"
+      },
+      "opciones_es": {
+        "A": "Subir a la vez el origin response timeout y el keep-alive timeout de la distribución",
+        "B": "Invalidar todos los objetos para que la distribución los pida de nuevo",
+        "C": "Permitir HTTPS desde internet en el security group del balanceador",
+        "D": "Crear un nombre DNS para el ALB, cubrirlo con un certificado y usarlo como origen"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "certificate covers only www.example.com",
+      "explicacion": "🏠 Imagínalo: la franquicia pide a la fábrica por un nombre que no aparece en el carné de la fábrica.\n⚙️ Paso a paso:\n1. Si el certificado no incluye el nombre de origen ni el Host → falla el saludo TLS.\n2. Si falla ese saludo → CloudFront devuelve 502.\n3. Si creas un nombre DNS para el ALB, lo cubres con un certificado y lo usas como origen → el TLS valida.\n4. Resultado → desaparece el 502.\n✅ Por eso gana: D hace coincidir el nombre pedido con el certificado.",
+      "distractores": {
+        "A": "Si eliges esto → esperarías más a la fábrica → no cumple porque un 502 de certificado no es una demora, que daría 504.",
+        "B": "Si eliges esto → vaciarías el estante → no cumple porque la conexión con el origen seguiría fallando.",
+        "C": "⚠️ Trampa: Si eliges esto → revisarías la puerta del balanceador → no cumple porque el fallo está en el nombre del certificado."
+      },
+      "regla": "502 con origen HTTPS → el certificado debe cubrir el nombre del origen.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/http-502-bad-gateway.html"
+    },
+    {
+      "id": "entrega-contenido-m2",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "An on-premises application must resolve records in a Route 53 private hosted zone that is associated with a VPC. The data center already connects to the VPC through AWS Direct Connect. What should the engineer configure?",
+      "enunciado_es": "Una aplicación en la oficina debe resolver registros de una hosted zone privada de Route 53 asociada a una VPC. El centro de datos ya está conectado a la VPC con AWS Direct Connect. ¿Qué debe configurar el ingeniero?",
+      "opciones": {
+        "A": "A Resolver outbound endpoint with a forwarding rule for the zone's domain",
+        "B": "A public hosted zone with the same name that holds the private IP addresses",
+        "C": "A Resolver inbound endpoint, forwarding the domain from on-premises DNS",
+        "D": "A DHCP option set in the VPC that lists the on-premises DNS server addresses"
+      },
+      "opciones_es": {
+        "A": "Un endpoint outbound del Resolver con una regla de reenvío para ese dominio",
+        "B": "Una hosted zone pública con el mismo nombre que contenga las IP privadas",
+        "C": "Un endpoint inbound del Resolver y reenvío desde el DNS de la oficina",
+        "D": "Un DHCP option set en la VPC que liste los DNS de la oficina"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "on-premises must resolve private zone",
+      "explicacion": "🏠 Imagínalo: la oficina necesita una ventanilla dentro del condominio para preguntar por sus direcciones privadas.\n⚙️ Paso a paso:\n1. Si la pregunta nace en la oficina → entra a AWS por un endpoint inbound.\n2. Si el DNS de la oficina reenvía ese dominio a sus IP → la consulta llega al Resolver.\n3. Resultado → responde con la zona privada por el enlace ya existente.\n✅ Por eso gana: C es la dirección correcta, de la oficina hacia AWS.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → usarías la ventanilla de salida → no cumple porque sirve para que la VPC pregunte a tu red, no al revés.",
+        "B": "Si eliges esto → publicarías direcciones internas en internet → no cumple porque no es necesario y expone datos de la red.",
+        "D": "Si eliges esto → cambiarías el DNS de las instancias → no cumple porque no ayuda a la oficina a consultar AWS."
+      },
+      "regla": "La oficina pregunta a AWS → Resolver inbound.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver.html"
+    },
+    {
+      "id": "entrega-contenido-m3",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "A company uses Route 53 failover records that are aliases to Application Load Balancers in two Regions. All targets behind the primary load balancer are unhealthy, but Route 53 keeps returning the primary load balancer. No health check is associated with the records. What should the engineer do?",
+      "enunciado_es": "Una empresa usa registros failover de Route 53 que son alias a Application Load Balancers en dos Regiones. Todos los destinos del balanceador principal están mal, pero Route 53 sigue devolviendo el principal. No hay ningún health check asociado a los registros. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Set Evaluate Target Health to Yes on the primary alias record",
+        "B": "Reduce the TTL of the primary alias record to 30 seconds",
+        "C": "Change both records from failover routing to weighted routing",
+        "D": "Create a Route 53 health check for each instance behind the ALB"
+      },
+      "opciones_es": {
+        "A": "Poner Evaluate Target Health en Yes en el alias principal",
+        "B": "Bajar el TTL del alias principal a 30 segundos",
+        "C": "Cambiar ambos registros de failover a enrutamiento weighted",
+        "D": "Crear un health check de Route 53 por cada instancia detrás del ALB"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "alias records, no health check",
+      "explicacion": "🏠 Imagínalo: el operador sigue dando la sucursal porque nadie le pidió mirar si está atendiendo.\n⚙️ Paso a paso:\n1. Si el alias no evalúa la salud → Route 53 lo considera disponible.\n2. Si activas Evaluate Target Health → usa la salud de los target groups del ALB.\n3. Resultado → sin destinos sanos, responde con el secundario.\n✅ Por eso gana: A conecta el failover con la salud real del balanceador.",
+      "distractores": {
+        "B": "Si eliges esto → querrías que la guía se refresque antes → no cumple porque el TTL de un alias no se cambia y no detecta fallos.",
+        "C": "Si eliges esto → repartirías llamadas por porcentaje → no cumple porque sin salud evaluada seguiría enviando al principal.",
+        "D": "⚠️ Trampa: Si eliges esto → vigilarías cada instancia aparte → no cumple porque los registros apuntan al ALB, no a las instancias."
+      },
+      "regla": "Failover con alias a ALB → Evaluate Target Health activado.",
+      "fuente": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-failover-alias.html"
+    },
+    {
+      "id": "entrega-contenido-m4",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "A team created a DNS CNAME record that points cdn.example.com to a CloudFront distribution. Requests to http://cdn.example.com/logo.png return HTTP 403, but the same path on the distribution's cloudfront.net domain returns 200. What should the engineer do?",
+      "enunciado_es": "Un equipo creó un registro CNAME que apunta cdn.example.com a una distribución de CloudFront. Las peticiones a http://cdn.example.com/logo.png devuelven HTTP 403, pero la misma ruta en el dominio cloudfront.net devuelve 200. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Invalidate /logo.png so the edge locations fetch it again from the origin",
+        "B": "Add cdn.example.com as an alternate domain name with a certificate",
+        "C": "Add an origin access control so CloudFront can read the S3 bucket objects",
+        "D": "Replace the CNAME record with an A record that holds edge location IPs"
+      },
+      "opciones_es": {
+        "A": "Invalidar /logo.png para que los bordes lo pidan otra vez al origen",
+        "B": "Agregar cdn.example.com como nombre alterno con un certificado",
+        "C": "Agregar origin access control para que CloudFront lea el bucket de S3",
+        "D": "Reemplazar el CNAME por un registro A con IP de ubicaciones de borde"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "works on cloudfront.net, 403 on own name",
+      "explicacion": "🏠 Imagínalo: la guía manda a la franquicia un nombre que la franquicia no tiene registrado como suyo.\n⚙️ Paso a paso:\n1. Si el archivo responde en cloudfront.net → origen y permisos funcionan.\n2. Si solo falla con tu nombre → la distribución no lo reconoce.\n3. Si agregas el nombre alterno y un certificado que lo cubra → CloudFront atiende ese Host.\n4. Resultado → el 403 desaparece.\n✅ Por eso gana: B registra el nombre en la distribución, que es lo que falta.",
+      "distractores": {
+        "A": "Si eliges esto → vaciarías la copia → no cumple porque el objeto responde bien por el otro nombre.",
+        "C": "⚠️ Trampa: Si eliges esto → arreglarías permisos del origen → no cumple porque el mismo objeto ya devuelve 200 por cloudfront.net.",
+        "D": "Si eliges esto → fijarías direcciones de borde → no cumple porque las IP cambian y el problema no es la resolución."
+      },
+      "regla": "403 solo con tu dominio → falta el nombre alterno y su certificado.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/CNAMEs.html"
+    },
+    {
+      "id": "entrega-contenido-m5",
+      "dominio": "SOA-5",
+      "seleccion": 2,
+      "enunciado": "A news site has a low CloudFront cache hit ratio for images that are identical for every reader. The origin sends Cache-Control max-age=60 on them, and the cache policy includes all cookies and the User-Agent header. Which TWO changes raise the hit ratio? (Select TWO.)",
+      "enunciado_es": "Un sitio de noticias tiene un cache hit ratio bajo en CloudFront para imágenes iguales para todos los lectores. El origen envía Cache-Control max-age=60 en ellas y la cache policy incluye todas las cookies y el encabezado User-Agent. ¿Qué DOS cambios suben el acierto? (Elige DOS.)",
+      "opciones": {
+        "A": "Remove the cookies and the User-Agent header from the cache key",
+        "B": "Create a scheduled invalidation of all images every ten minutes",
+        "C": "Change the price class so the distribution uses every edge location",
+        "D": "Have the origin send a much longer max-age value for the images",
+        "E": "Move the site to AWS Global Accelerator with the same load balancer"
+      },
+      "opciones_es": {
+        "A": "Quitar las cookies y el encabezado User-Agent de la cache key",
+        "B": "Programar una invalidación de todas las imágenes cada diez minutos",
+        "C": "Cambiar la price class para usar todas las ubicaciones de borde",
+        "D": "Hacer que el origen envíe un max-age mucho más largo en las imágenes",
+        "E": "Mover el sitio a AWS Global Accelerator con el mismo balanceador"
+      },
+      "correctas": ["A", "D"],
+      "palabra_decisiva": "identical images, short max-age, big cache key",
+      "explicacion": "🏠 Imagínalo: la franquicia guarda la misma foto muchas veces y la tira cada minuto.\n⚙️ Paso a paso:\n1. Si cookies y User-Agent entran en la clave → cada lector crea una copia distinta.\n2. Si los quitas → una sola copia sirve a todos.\n3. Si el max-age es de 60 segundos → la copia caduca pronto; uno largo la mantiene.\n4. Resultado → sube el cache hit ratio.\n✅ Por eso gana: A y D atacan la clave grande y la vida corta.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → forzarías a pedir de nuevo al origen → no cumple porque vaciar el estante baja el acierto.",
+        "C": "Si eliges esto → usarías más ubicaciones de borde → no cumple porque no cambia la clave ni la vida de las copias.",
+        "E": "Si eliges esto → acelerarías el camino → no cumple porque Global Accelerator no guarda copias."
+      },
+      "regla": "Cache hit bajo → cache key mínima y TTL largo.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cache-hit-ratio.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "iam",
+    "pregunta": "La entrega ya funciona. ¿Y si el error no es de red sino de permisos? ¿Quién puede hacer qué?"
+  },
+  "reglas": [
+    "No resuelve → DNS; CloudFront con error → código y logs; origen directo falla → fábrica.",
+    "403 → permiso o nombre; 502 → certificado o DNS del origen; 504 → sin respuesta.",
+    "Failover con alias a ALB → Evaluate Target Health.",
+    "Oficina pregunta a AWS → inbound; VPC pregunta a la oficina → outbound.",
+    "Cache hit bajo → cache key mínima y TTL largo.",
+    "Contenido viejo urgente → invalidación; habitual → nombres con versión."
+  ],
+  "elementos_nuevos": {
+    "Encabezado X-Cache": "Sello en cada pedido que dice si salió del estante o si hubo error en el camino",
+    "Evaluate Target Health": "El operador mira si la sucursal tiene a alguien atendiendo antes de dar el número"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/http-403-permission-denied.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/http-502-bad-gateway.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/http-504-gateway-timeout.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cache-hit-ratio.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/controlling-the-cache-key.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/programming-cloudwatch-metrics.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logs-reference.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html",
+    "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/CNAMEs.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/troubleshooting-domain-unavailable.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-values-failover-alias.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-query-logs.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/query-logs.html",
+    "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zones-private.html",
+    "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html"
+  ]
+}

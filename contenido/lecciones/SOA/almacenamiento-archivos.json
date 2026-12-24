@@ -1,0 +1,350 @@
+{
+  "modulo": "almacenamiento-archivos",
+  "examen": "SOA",
+  "orden": 16,
+  "titulo": "Archivos compartidos en operación: montaje, rendimiento, copias y restauración",
+  "imagen": "Biblioteca",
+  "dominios": ["SOA-1", "SOA-2", "SOA-5"],
+  "objetivo": "Elegir la biblioteca correcta, arreglar un montaje que falla, explicar por qué va lenta y recuperar archivos sin sorpresas.",
+  "tareas_guia": [
+    "Task 1.3 Optimizar el almacenamiento compartido (EFS, FSx y S3 Files) y sus políticas de lifecycle",
+    "Task 2.3 Automatizar respaldos y snapshots, restaurar y usar versiones en FSx",
+    "Task 5.3 Diagnosticar problemas de red en la VPC, como un montaje que falla"
+  ],
+  "calentamiento": [
+    {
+      "id": "almacenamiento-archivos-c1",
+      "pregunta": "Un lector llega a la puerta de la biblioteca y nadie le abre: espera y espera. ¿Qué revisas primero?",
+      "opciones": {"A": "Si el libro está en préstamo", "B": "Si la puerta deja pasar a ese lector", "C": "El color de los estantes"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: una espera sin respuesta suele ser una puerta cerrada.\n✅ Respuesta: en EFS se revisa el security group y el puerto 2049."
+    },
+    {
+      "id": "almacenamiento-archivos-c2",
+      "pregunta": "Borraste sin querer un párrafo de un documento compartido y quieres la versión de ayer. ¿Qué te ahorra pedir ayuda?",
+      "opciones": {"A": "Fotos programadas de cada estante que tú puedas mirar", "B": "Llamar al bibliotecario cada vez", "C": "Comprar otro estante"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: cada foto muestra cómo estaba el estante.\n✅ Respuesta: en FSx for Windows se llaman shadow copies."
+    },
+    {
+      "id": "almacenamiento-archivos-c3",
+      "pregunta": "La biblioteca prestaba libros rápido por la mañana y ahora va lentísima. ¿Qué podría haber pasado?",
+      "opciones": {"A": "Los libros cambiaron de idioma", "B": "Se apagó la luz de la calle", "C": "Se le acabaron los vales de entrega rápida"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: se gastaron los vales ahorrados.\n✅ Respuesta: en EFS con modo Bursting se llaman burst credits."
+    },
+    {
+      "id": "almacenamiento-archivos-c4",
+      "pregunta": "Un sistema Linux y otro que usa la bodega necesitan los mismos datos como carpetas. ¿Qué buscas?",
+      "opciones": {"A": "Dos copias separadas que nadie compara", "B": "Una ventanilla que muestre la bodega como carpetas", "C": "Un maletero para un solo carro"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la ventanilla sirve a la biblioteca y a la bodega.\n✅ Respuesta: Amazon S3 Files."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "almacenamiento-archivos-t1",
+      "titulo": "Elegir: EFS, FSx, S3 Files o maletero",
+      "analogia": "🏠 Imagínalo: una biblioteca para muchos lectores Linux, otra para Windows, una ventanilla sobre la bodega y el maletero de un solo carro.",
+      "concepto": "⚙️ Paso a paso:\n1. Si varios Linux comparten archivos (NFS) → usas Amazon EFS.\n2. Si son Windows con SMB y Active Directory → usas FSx for Windows File Server.\n3. Si los datos deben seguir como objetos de S3 y también leerse como archivos → usas Amazon S3 Files.\n4. Si el disco es de una sola instancia → usas un volumen EBS.\n✅ En corto: protocolo, sistema operativo y dónde viven los datos deciden.",
+      "clave_examen": "Si el enunciado dice \"SMB\" o \"Active Directory\" → FSx for Windows File Server.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-files.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t2",
+      "titulo": "El montaje falla: lee el mensaje",
+      "analogia": "🏠 Imagínalo: el lector puede quedarse esperando en la puerta, no encontrar la dirección o ser rechazado en el mostrador. Cada síntoma apunta a algo distinto.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el montaje espera y vence (timeout) → permites TCP 2049 desde la instancia hasta el mount target en los security groups.\n2. Si no resuelve el nombre → revisas mount target en la misma AZ y los DNS hostnames de la VPC.\n3. Si dice acceso denegado → revisas la política del file system, la de IAM y el montaje con iam y tls.\n4. Si es FSx for Windows → el puerto de SMB es TCP 445, además de los de Active Directory.\n✅ En corto: esperar es red, no resolver es DNS, denegar es permiso.",
+      "clave_examen": "Si el enunciado dice \"mount command times out\" → security group con NFS 2049.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/troubleshooting-efs-mounting.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t3",
+      "titulo": "EFS lento: qué métrica miro",
+      "analogia": "🏠 Imagínalo: con el ritmo Bursting ahorras vales cuando hay poca fila. Si se acaban, la entrega cae al ritmo que te toca por tamaño.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el modo es Bursting y va lento tras un rato → miras BurstCreditBalance: en cero, ya no puedes acelerar.\n2. Si la carga es impredecible → cambias a Elastic throughput, sin vales ni planificación.\n3. Si conoces el caudal constante que necesitas → usas Provisioned throughput.\n4. Si usas General Purpose y sospechas del tope de operaciones → miras PercentIOLimit.\n✅ En corto: vales agotados → Elastic o Provisioned.",
+      "clave_examen": "Si el enunciado dice \"se agotan los burst credits\" → Elastic (o Provisioned) throughput.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/performance.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t4",
+      "titulo": "Lifecycle de EFS: pagar menos por lo dormido",
+      "analogia": "🏠 Imagínalo: los libros que nadie pide bajan al sótano y luego al archivo del fondo. Guardar es barato; volver a sacarlos cuesta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si muchos archivos no se leen hace semanas → una regla de lifecycle los pasa a EFS IA o Archive.\n2. Si un archivo se lee a menudo → lo dejas en Standard, porque IA y Archive cobran por acceso.\n3. Si quieres que vuelva al acceder → configuras el regreso a Standard al primer acceso.\n✅ En corto: mueve lo dormido y vigila el costo de leerlo.",
+      "clave_examen": "Si el enunciado dice \"reducir costo de archivos poco usados en EFS\" → lifecycle a IA o Archive.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t5",
+      "titulo": "FSx for Windows: estantes llenos",
+      "analogia": "🏠 Imagínalo: la biblioteca de Windows se queda sin espacio. Puedes agregar estantes, pero no quitarlos después.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres enterarte antes de llenarte → creas una alarma sobre FreeStorageCapacity, dejando al menos un 20 % libre.\n2. Si falta espacio → aumentas la capacidad (mínimo 10 % más); después no se puede reducir.\n3. Si hay muchos archivos repetidos → activas data deduplication.\n4. Si el cambio corre y va lento → esperas la optimización y evitas nuevos cambios seguidos.\n✅ En corto: alarma, crecer y deduplicar; reducir exige otro file system.",
+      "clave_examen": "Si el enunciado dice \"disco compartido de Windows casi lleno\" → aumentar capacidad y alarmar FreeStorageCapacity.",
+      "fuente": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/managing-storage-configuration.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t6",
+      "titulo": "Shadow copies: cada quien recupera lo suyo",
+      "analogia": "🏠 Imagínalo: fotos programadas de cada estante. El lector mira la foto de ayer y saca su versión anterior sin pedir ayuda.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres que los usuarios recuperen versiones → activas shadow copies con un horario (vienen apagadas).\n2. Si el usuario hace clic derecho → elige Restore previous versions en el Explorador de Windows.\n3. Si llega al máximo (20 por defecto) → la más vieja se borra.\n4. Si necesitas proteger contra pérdida del file system → usas además respaldos, porque las fotos viven en el mismo lugar.\n✅ En corto: autoservicio para archivos, no reemplaza al backup.",
+      "clave_examen": "Si el enunciado dice \"los usuarios restauran versiones previas solos\" → shadow copies en FSx for Windows.",
+      "fuente": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/shadow-copies-fsxW.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t7",
+      "titulo": "Copias programadas: AWS Backup y Data Lifecycle Manager",
+      "analogia": "🏠 Imagínalo: un calendario de fotocopias para toda la biblioteca y otro calendario solo para los maleteros de los carros.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres un plan central para EFS, FSx, EBS y más → usas AWS Backup y asignas recursos por etiqueta.\n2. Si solo quieres snapshots y AMIs de EBS → Amazon Data Lifecycle Manager los crea, retiene y borra.\n3. Si quieres copias en otra Región o cuenta → agregas una acción de copia en la regla.\n✅ En corto: central y variado → AWS Backup; solo EBS y AMIs → DLM.",
+      "clave_examen": "Si el enunciado dice \"automatizar snapshots de EBS por etiqueta sin otros servicios\" → Data Lifecycle Manager.",
+      "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t8",
+      "titulo": "Restaurar: dónde aparecen los archivos",
+      "analogia": "🏠 Imagínalo: el bibliotecario no pisa tu estante actual. Deja las copias recuperadas en una caja aparte para que tú las acomodes.",
+      "concepto": "⚙️ Paso a paso:\n1. Si restauras EFS con AWS Backup → los archivos caen en una carpeta aws-backup-restore_fecha, no en su sitio.\n2. Si solo falta una carpeta → haces restauración por elementos (item-level) con su ruta.\n3. Si quieres sustituir lo actual → mueves a mano los archivos recuperados.\n4. Si restauras FSx desde un backup → se crea un file system nuevo que hay que volver a apuntar.\n✅ En corto: AWS Backup no sobrescribe; tú decides qué reemplazar.",
+      "clave_examen": "Si el enunciado dice \"restaurar solo algunos archivos de EFS\" → item-level restore.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restoring-efs.html"
+    },
+    {
+      "id": "almacenamiento-archivos-t9",
+      "titulo": "S3 File Gateway: lo nuevo no aparece",
+      "analogia": "🏠 Imagínalo: el buzón de tu oficina recuerda la lista de libros. Si alguien mete libros directo en la bodega, su lista queda vieja.",
+      "concepto": "⚙️ Paso a paso:\n1. Si otro proceso sube objetos directo a S3 → el recurso compartido del gateway todavía no los muestra.\n2. Si necesitas verlos ya → ejecutas RefreshCache (refrescar la caché).\n3. Si pasa todo el tiempo → programas un refresco automático con un plazo (TTL).\n✅ En corto: el gateway recuerda la lista; refrescarla la pone al día.",
+      "clave_examen": "Si el enunciado dice \"objetos subidos a S3 no se ven en el recurso compartido\" → RefreshCache.",
+      "fuente": "https://docs.aws.amazon.com/filegateway/latest/files3/refresh-cache.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "almacenamiento-archivos-p1",
+      "despues_de": "almacenamiento-archivos-t2",
+      "pregunta_libre": "Un montaje de EFS espera dos minutos y falla con timeout. ¿Qué regla revisas y en qué security group?",
+      "respuesta": "La puerta no deja pasar. Entrada TCP 2049 en el security group del mount target, con origen en el de la instancia, y salida TCP 2049 desde la instancia.",
+      "nucleo": "TCP 2049 entre instancia y mount target"
+    },
+    {
+      "id": "almacenamiento-archivos-p2",
+      "despues_de": "almacenamiento-archivos-t3",
+      "pregunta_libre": "Una aplicación con EFS va rápida por la mañana y lenta por la tarde. ¿Qué métrica miras y qué cambias?",
+      "respuesta": "Se gastaron los vales de entrega rápida. Miras BurstCreditBalance y, si está en cero, pasas a Elastic o Provisioned throughput.",
+      "nucleo": "BurstCreditBalance y cambiar el modo de caudal"
+    },
+    {
+      "id": "almacenamiento-archivos-p3",
+      "despues_de": "almacenamiento-archivos-t6",
+      "pregunta_libre": "Activaste shadow copies y tu jefe dice que ya no hacen falta respaldos. ¿Qué respondes?",
+      "respuesta": "Las fotos viven en la misma biblioteca. Si se pierde el file system, se pierden con él, así que los respaldos siguen haciendo falta.",
+      "nucleo": "Shadow copies no sustituyen los respaldos"
+    },
+    {
+      "id": "almacenamiento-archivos-p4",
+      "despues_de": "almacenamiento-archivos-t8",
+      "pregunta_libre": "Restauraste EFS con AWS Backup y no ves los archivos en su carpeta original. ¿Dónde están?",
+      "respuesta": "El bibliotecario los dejó en una caja aparte: la carpeta aws-backup-restore con fecha, en la raíz. Tú los mueves a su sitio.",
+      "nucleo": "En el directorio de recuperación de la raíz"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Shadow copies",
+      "b": "Respaldo con AWS Backup",
+      "a_es": "Las fotos del estante que el lector mira solo",
+      "b_es": "Las fotocopias guardadas en una bóveda aparte",
+      "como_distinguir": "Si pide que el usuario recupere versiones sin ayuda → shadow copies; si pide sobrevivir a la pérdida del sistema → respaldo."
+    },
+    {
+      "a": "Amazon EFS",
+      "b": "Amazon S3 Files",
+      "a_es": "Biblioteca compartida que guarda sus propios libros",
+      "b_es": "Ventanilla de carpetas sobre los casilleros de la bodega",
+      "como_distinguir": "Si los datos ya viven en S3 y deben seguir allí → S3 Files; si solo necesitas un sistema de archivos compartido → EFS."
+    },
+    {
+      "a": "Bursting throughput",
+      "b": "Elastic throughput",
+      "a_es": "Vales que se ahorran según cuántos libros guardas",
+      "b_es": "Ritmo que sube y baja solo con la fila",
+      "como_distinguir": "Si el caudal depende del tamaño y hay vales → Bursting; si la carga es impredecible y no quieres planificar → Elastic."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "almacenamiento-archivos-m1",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "An operator launches a new Amazon EC2 Linux instance in the same VPC and Availability Zone as an existing Amazon EFS mount target. The new instance uses a different security group from the other servers. The mount command hangs for about two minutes and then reports a connection timeout. What should the operator do?",
+      "enunciado_es": "Un operador lanza una nueva instancia Linux de EC2 en la misma VPC y zona de disponibilidad que un mount target de Amazon EFS. La nueva instancia usa un security group distinto al de los otros servidores. El comando de montaje se queda esperando unos dos minutos y luego informa que se agotó el tiempo de conexión. ¿Qué debe hacer el operador?",
+      "opciones": {
+        "A": "Attach an IAM role that allows elasticfilesystem:ClientMount to the instance",
+        "B": "Allow inbound TCP 2049 on the mount target security group from the new group",
+        "C": "Add a second mount target for the file system in the same Availability Zone",
+        "D": "Change the file system throughput mode from Bursting to Elastic throughput"
+      },
+      "opciones_es": {
+        "A": "Adjuntar a la instancia un rol de IAM que permita elasticfilesystem:ClientMount",
+        "B": "Permitir TCP 2049 de entrada en el security group del mount target desde el grupo nuevo",
+        "C": "Agregar un segundo mount target para el file system en la misma zona de disponibilidad",
+        "D": "Cambiar el modo de caudal del file system de Bursting a Elastic throughput"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "different security group, connection timeout",
+      "explicacion": "🏠 Imagínalo: el lector nuevo espera en la puerta porque el portero solo deja pasar a los conocidos.\n⚙️ Paso a paso:\n1. Si el mount target solo admite el security group viejo → las conexiones del nuevo se descartan sin respuesta.\n2. Si agregas una regla de entrada TCP 2049 desde el grupo nuevo → el tráfico NFS llega.\n3. Resultado → el montaje termina en segundos.\n✅ Por eso gana: un timeout con un grupo distinto señala la regla de red.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → ampliarías permisos de IAM → no cumple porque un permiso faltante responde con acceso denegado, no con una espera.",
+        "C": "Si eliges esto → intentarías otra puerta en la misma zona → no cumple porque solo se admite un mount target por zona y ya existe.",
+        "D": "Si eliges esto → cambiarías la velocidad del file system → no cumple porque la instancia ni siquiera logra conectarse."
+      },
+      "regla": "Montaje de EFS que vence por tiempo → revisar TCP 2049 entre security groups.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/network-access.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m2",
+      "dominio": "SOA-1",
+      "seleccion": 2,
+      "enunciado": "A content application stores about 100 GiB on an Amazon EFS file system that uses Bursting throughput. Every afternoon, after a few hours of heavy use, file operations become very slow. The team wants to confirm the cause and fix it without having to forecast future demand. Which TWO actions should the team take? (Select TWO.)",
+      "enunciado_es": "Una aplicación de contenidos guarda unos 100 GiB en un file system de Amazon EFS con caudal Bursting. Cada tarde, tras horas de uso intenso, las operaciones con archivos se vuelven muy lentas. El equipo quiere confirmar la causa y arreglarla sin tener que pronosticar la demanda futura. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Review the BurstCreditBalance metric of the file system in CloudWatch",
+        "B": "Create a new file system that uses the Max I/O performance mode",
+        "C": "Enable lifecycle management that moves files to EFS Infrequent Access",
+        "D": "Add one more mount target in each Availability Zone of the VPC",
+        "E": "Change the throughput mode of the file system to Elastic throughput"
+      },
+      "opciones_es": {
+        "A": "Revisar en CloudWatch la métrica BurstCreditBalance del file system",
+        "B": "Crear un file system nuevo que use el modo de rendimiento Max I/O",
+        "C": "Activar lifecycle que mueva los archivos a EFS Infrequent Access",
+        "D": "Agregar un mount target más en cada zona de disponibilidad de la VPC",
+        "E": "Cambiar el modo de caudal del file system a Elastic throughput"
+      },
+      "correctas": ["A", "E"],
+      "palabra_decisiva": "Bursting, slow after hours, no forecasting",
+      "explicacion": "🏠 Imagínalo: con 100 GiB hay pocos vales; tras horas de fila se acaban.\n⚙️ Paso a paso:\n1. Si miras BurstCreditBalance → verás que cae a cero cada tarde.\n2. Si cambias a Elastic throughput → el caudal sigue a la carga y ya no depende de vales.\n3. Si usas Elastic → pagas por lo que lees y escribes, sin pronosticar.\n4. Resultado → se confirma la causa y desaparece la lentitud.\n✅ Por eso gana: A y E son diagnóstico y arreglo sin planificar capacidad.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → subirías el tope de operaciones paralelas → no cumple porque Max I/O tiene más latencia y no devuelve los vales.",
+        "C": "Si eliges esto → bajarías el tamaño guardado en Standard → no cumple porque el caudal base de Bursting depende justo de ese tamaño.",
+        "D": "Si eliges esto → querrías más puertas → no cumple porque el límite es el caudal del file system y solo cabe un mount target por zona."
+      },
+      "regla": "EFS lento tras horas en Bursting → mirar BurstCreditBalance y pasar a Elastic.",
+      "fuente": "https://docs.aws.amazon.com/efs/latest/ug/performance.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m3",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "Employees use a department share on Amazon FSx for Windows File Server. They often overwrite documents by mistake and ask the help desk to recover yesterday's copy. The operations team wants users to restore previous versions themselves from Windows File Explorer. What should the team do?",
+      "enunciado_es": "Los empleados usan un recurso compartido de un departamento en Amazon FSx for Windows File Server. A menudo sobrescriben documentos por error y piden a la mesa de ayuda recuperar la copia de ayer. El equipo de operaciones quiere que los usuarios restauren versiones anteriores ellos mismos desde el Explorador de Windows. ¿Qué debe hacer el equipo?",
+      "opciones": {
+        "A": "Give users permission to start restore jobs from AWS Backup recovery points",
+        "B": "Turn on data deduplication and a longer automatic backup retention period",
+        "C": "Deploy a second file system in another Availability Zone for the users",
+        "D": "Configure shadow copies with a schedule on the file system"
+      },
+      "opciones_es": {
+        "A": "Dar permiso a los usuarios para lanzar restauraciones desde puntos de AWS Backup",
+        "B": "Activar data deduplication y una retención más larga de respaldos automáticos",
+        "C": "Desplegar un segundo file system en otra zona de disponibilidad para los usuarios",
+        "D": "Configurar shadow copies con un horario en el file system"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "restore previous versions themselves",
+      "explicacion": "🏠 Imagínalo: cada estante tiene fotos; el lector abre la de ayer y copia su documento.\n⚙️ Paso a paso:\n1. Si activas shadow copies con horario → el file system guarda versiones de cada momento programado.\n2. Si el usuario hace clic derecho y elige versiones anteriores → ve y recupera la de ayer.\n3. Resultado → la mesa de ayuda ya no interviene.\n✅ Por eso gana: es la función de autoservicio desde el Explorador de Windows.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → abrirías restauraciones completas a usuarios → no cumple porque crean file systems nuevos, no versiones desde el Explorador.",
+        "B": "Si eliges esto → ahorrarías espacio y guardarías más respaldos → no cumple porque el usuario sigue sin poder ver versiones por sí mismo.",
+        "C": "Si eliges esto → tendrías otro servidor de archivos → no cumple porque no guarda versiones anteriores de cada documento."
+      },
+      "regla": "Usuarios recuperan versiones desde Windows → shadow copies.",
+      "fuente": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/shadow-copies-fsxW.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m4",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "A deployment script overwrote files in one directory of an Amazon EFS file system that is backed up daily by AWS Backup. Other directories changed since the last backup and must stay as they are. The engineer needs yesterday's version of only that directory. What should the engineer do?",
+      "enunciado_es": "Un script de despliegue sobrescribió archivos en una carpeta de un file system de Amazon EFS que AWS Backup respalda a diario. Otras carpetas cambiaron desde el último respaldo y deben quedar como están. El ingeniero necesita la versión de ayer solo de esa carpeta. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Run an item-level restore of that path and copy the files from the recovery directory",
+        "B": "Run a full restore that overwrites the existing file system with yesterday's data",
+        "C": "Change the lifecycle policy so that the files return from Archive to Standard",
+        "D": "Delete the directory, then remount the file system so that the files are reloaded"
+      },
+      "opciones_es": {
+        "A": "Restaurar por elementos esa ruta y copiar los archivos desde la carpeta de recuperación",
+        "B": "Hacer una restauración completa que sobrescriba el file system actual con lo de ayer",
+        "C": "Cambiar la política de lifecycle para que los archivos vuelvan de Archive a Standard",
+        "D": "Borrar la carpeta y volver a montar el file system para que se recarguen los archivos"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "only that directory, keep the rest",
+      "explicacion": "🏠 Imagínalo: pides solo una caja de fotocopias y la dejan aparte; tú pasas las hojas al estante.\n⚙️ Paso a paso:\n1. Si restauras por elementos la ruta de la carpeta → solo se recuperan esos archivos.\n2. Si AWS Backup termina → aparecen en un directorio aws-backup-restore en la raíz.\n3. Si copias los archivos a su sitio → reemplazas lo dañado sin tocar lo demás.\n4. Resultado → la carpeta vuelve a la versión de ayer.\n✅ Por eso gana: recupera justo lo pedido y conserva los cambios recientes.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → perderías cambios de otras carpetas → no cumple porque además AWS Backup no sobrescribe un EFS al restaurar.",
+        "C": "Si eliges esto → cambiarías de clase de almacenamiento → no cumple porque el lifecycle mueve archivos, no guarda versiones anteriores.",
+        "D": "Si eliges esto → borrarías lo que queda de la carpeta → no cumple porque volver a montar no recupera contenido borrado."
+      },
+      "regla": "Recuperar parte de un EFS → item-level restore y copiar desde el directorio de recuperación.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/restoring-efs.html"
+    },
+    {
+      "id": "almacenamiento-archivos-m5",
+      "dominio": "SOA-1",
+      "seleccion": 1,
+      "enunciado": "Analysts keep a large dataset in an S3 bucket that other teams access with the S3 API. A legacy tool on EC2 instances and new AWS Lambda functions must edit those files in place, using file locks over a shared file system. The data must stay in S3, and the team does not want to manage gateways or copy jobs. Which solution should the engineer choose?",
+      "enunciado_es": "Unos analistas guardan un conjunto de datos grande en un bucket de S3 que otros equipos usan con la API de S3. Una herramienta antigua en EC2 y nuevas funciones Lambda deben editar esos archivos en su sitio, con bloqueos de archivo sobre un sistema de archivos compartido. Los datos deben seguir en S3 y el equipo no quiere administrar gateways ni trabajos de copia. ¿Qué solución debe elegir?",
+      "opciones": {
+        "A": "Mount the bucket with Mountpoint for Amazon S3 on the instances and functions",
+        "B": "Create an Amazon EFS file system and schedule AWS DataSync tasks with the bucket",
+        "C": "Create an Amazon S3 Files file system on the bucket and mount it from the compute",
+        "D": "Deploy an S3 File Gateway on EC2 and export the bucket as an NFS file share"
+      },
+      "opciones_es": {
+        "A": "Montar el bucket con Mountpoint for Amazon S3 en las instancias y en las funciones",
+        "B": "Crear un file system de Amazon EFS y programar tareas de AWS DataSync con el bucket",
+        "C": "Crear un file system de Amazon S3 Files sobre el bucket y montarlo desde el cómputo",
+        "D": "Desplegar un S3 File Gateway en EC2 y exportar el bucket como recurso NFS"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "edit in place, locks, data stays in S3",
+      "explicacion": "🏠 Imagínalo: una ventanilla muestra los casilleros como carpetas y manda cada cambio a la bodega.\n⚙️ Paso a paso:\n1. Si creas un file system de S3 Files sobre el bucket → las instancias y Lambda lo montan por NFS.\n2. Si un programa edita o bloquea un archivo → funciona como en un sistema de archivos.\n3. Si escribe cambios → S3 Files los exporta al bucket, sin trabajos propios.\n4. Resultado → un solo dato en S3 para la API y para los archivos.\n✅ Por eso gana: cumple edición, bloqueos y cero piezas que mantener.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → verías los objetos como archivos → no cumple porque Mountpoint no modifica archivos existentes ni admite bloqueos.",
+        "B": "Si eliges esto → tendrías dos copias que sincronizar → no cumple porque piden no administrar trabajos de copia.",
+        "D": "Si eliges esto → tendrías un gateway que parchar y refrescar → no cumple porque piden no administrar gateways."
+      },
+      "regla": "Editar datos de S3 como archivos, sin piezas propias → Amazon S3 Files.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-files.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "vpc",
+    "pregunta": "La puerta de la biblioteca no abría por una regla de red. ¿Cómo encuentras qué portero, garita o señal del condominio bloquea el paso?"
+  },
+  "reglas": [
+    "Montaje que vence → TCP 2049 (NFS) o 445 (SMB) en los security groups.",
+    "EFS lento en Bursting → BurstCreditBalance y modo Elastic.",
+    "Windows con versiones por usuario → shadow copies (además de respaldos).",
+    "Solo snapshots y AMIs de EBS → Data Lifecycle Manager; todo junto → AWS Backup.",
+    "Restauración de EFS → aparece en un directorio de recuperación, no sobrescribe.",
+    "Datos en S3 que se editan como archivos → S3 Files."
+  ],
+  "elementos_nuevos": {
+    "BurstCreditBalance": "Los vales de entrega rápida que le quedan a la biblioteca",
+    "RefreshCache (File Gateway)": "Volver a leer la lista de la bodega para ver lo que entró por otro lado"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-files.html",
+    "https://docs.aws.amazon.com/efs/latest/ug/troubleshooting-efs-mounting.html",
+    "https://docs.aws.amazon.com/efs/latest/ug/network-access.html",
+    "https://docs.aws.amazon.com/efs/latest/ug/performance.html",
+    "https://docs.aws.amazon.com/efs/latest/ug/lifecycle-management-efs.html",
+    "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/managing-storage-configuration.html",
+    "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/shadow-copies-fsxW.html",
+    "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/limit-access-security-groups.html",
+    "https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lifecycle.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/restoring-efs.html",
+    "https://docs.aws.amazon.com/filegateway/latest/files3/refresh-cache.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mountpoint.html"
+  ]
+}

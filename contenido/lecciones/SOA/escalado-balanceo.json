@@ -1,0 +1,371 @@
+{
+  "modulo": "escalado-balanceo",
+  "examen": "SOA",
+  "orden": 10,
+  "titulo": "Balanceo y escalado para operar: encontrar el error y que el grupo sane solo",
+  "imagen": "Restaurante en hora pico",
+  "dominios": ["SOA-2", "SOA-5"],
+  "objetivo": "Saber leer los errores del balanceador, ver por qué un destino no está sano, ajustar el escalado y explicar por qué el grupo no lanza o no reemplaza instancias.",
+  "tareas_guia": [
+    "Task 2.1 Configurar y ajustar el escalado automático del cómputo",
+    "Task 2.2 Configurar y diagnosticar health checks de ELB y sistemas tolerantes a fallos en varias zonas",
+    "Task 5.3 Interpretar métricas y registros de ELB para diagnosticar problemas de red"
+  ],
+  "calentamiento": [
+    {
+      "id": "escalado-balanceo-c1",
+      "pregunta": "El anfitrión dice que un mesero no está disponible y el mesero jura que sí. ¿Qué miras primero?",
+      "opciones": {"A": "La prueba exacta que usa el anfitrión", "B": "El color del uniforme del mesero", "C": "El precio de los platos"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el anfitrión pregunta de una forma concreta.\n✅ Respuesta: revisas la ruta, el puerto y el código del health check."
+    },
+    {
+      "id": "escalado-balanceo-c2",
+      "pregunta": "Un mesero nuevo todavía se está cambiando y el gerente ya lo despide por no atender. ¿Qué le falta al gerente?",
+      "opciones": {"A": "Contratar más meseros", "B": "Darle un rato antes de juzgarlo", "C": "Cerrar el restaurante"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: un recién llegado necesita prepararse.\n✅ Respuesta: ese rato es el periodo de gracia del health check."
+    },
+    {
+      "id": "escalado-balanceo-c3",
+      "pregunta": "Antes de irse, un mesero debe entregar sus notas. ¿Qué pone el gerente?",
+      "opciones": {"A": "Una pausa en la salida para que termine", "B": "Un despido más rápido", "C": "Una mesa extra"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el gerente detiene la salida un momento.\n✅ Respuesta: es un lifecycle hook del Auto Scaling group."
+    },
+    {
+      "id": "escalado-balanceo-c4",
+      "pregunta": "Cada viernes a las ocho se llena el restaurante. ¿Qué haría un buen gerente?",
+      "opciones": {"A": "Esperar a que se forme la fila", "B": "Llamar meseros antes, por horario", "C": "Despedir a dos meseros"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: si el pico se conoce, se prepara antes.\n✅ Respuesta: es una acción programada de escalado."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "escalado-balanceo-t1",
+      "titulo": "¿Falló el anfitrión o el mesero?",
+      "analogia": "🏠 Imagínalo: un cliente se queja. A veces el problema lo puso el anfitrión de la entrada y a veces el mesero que lo atendió.",
+      "concepto": "⚙️ Paso a paso:\n1. Si sube HTTPCode_ELB_5XX_Count → el error lo generó el balanceador (ALB).\n2. Si sube HTTPCode_Target_5XX_Count → el error lo devolvió tu aplicación (destino).\n3. Si sube TargetResponseTime → la aplicación tarda en responder y puede terminar en errores.\n4. Si sube TargetConnectionErrorCount → el balanceador no logra abrir la conexión con el destino.\n✅ En corto: primero separa quién generó el error y luego investiga ese lado.",
+      "clave_examen": "Si el enunciado dice \"saber si el error es del balanceador o de la aplicación\" → comparar las métricas ELB 5XX y Target 5XX.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html"
+    },
+    {
+      "id": "escalado-balanceo-t2",
+      "titulo": "502, 503 y 504 en manos del operador",
+      "analogia": "🏠 Imagínalo: el anfitrión avisa tres cosas: el mesero contestó mal o colgó, no hay meseros, o el mesero no respondió a tiempo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si es 502 → el destino cerró la conexión o respondió algo inválido; revisa su keep-alive y sus registros.\n2. Si es 503 → el grupo no tiene destinos registrados o listos; revisa el grupo y el Auto Scaling group.\n3. Si es 504 → el destino no respondió a tiempo o no aceptó la conexión; revisa lentitud, puertos y reglas.\n✅ En corto: 502 respuesta rota, 503 nadie disponible, 504 se acabó el tiempo.",
+      "clave_examen": "Si el enunciado dice \"503 Service Unavailable\" → revisar que el grupo de destinos tenga destinos registrados y sanos.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html"
+    },
+    {
+      "id": "escalado-balanceo-t3",
+      "titulo": "Destino no sano: el código dice por qué",
+      "analogia": "🏠 Imagínalo: el anfitrión anota en su libreta por qué descartó a un mesero: no contestó, contestó otra cosa o falló varias veces.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el motivo es Target.Timeout → el destino no contestó; revisa security group, puerto y carga.\n2. Si es Target.ResponseCodeMismatch → contestó otro código; corrige la ruta o los códigos aceptados.\n3. Si es Target.FailedHealthChecks → falló la conexión o la respuesta llegó mal formada; revisa la aplicación.\n4. Si todos los destinos fallan → el ALB reparte igual entre ellos (falla abierto), así que no confíes solo en que responda.\n✅ En corto: lee el motivo en la salud del grupo antes de tocar nada.",
+      "clave_examen": "Si el enunciado dice \"Target.ResponseCodeMismatch\" → ajustar la ruta del health check o los códigos de éxito.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html"
+    },
+    {
+      "id": "escalado-balanceo-t4",
+      "titulo": "Logs de acceso: el detalle de cada pedido",
+      "analogia": "🏠 Imagínalo: el anfitrión guarda una libreta con cada pedido: quién llegó, a qué mesero lo mandó, cuánto tardó y qué respondió.",
+      "concepto": "⚙️ Paso a paso:\n1. Si activas los logs de acceso → el ALB deja archivos en un bucket de S3 cada 5 minutos.\n2. Si quieres buscar en muchos archivos → los consultas con SQL usando Amazon Athena.\n3. Si elb_status_code es 5xx y target_status_code es un guion → el destino no llegó a responder.\n4. Si usas un Network Load Balancer → solo hay logs de acceso cuando tiene un listener TLS.\n✅ En corto: la métrica dice cuánto; el log dice qué pedido, a qué destino y con qué código.",
+      "clave_examen": "Si el enunciado dice \"qué destino falló cada petición\" → logs de acceso del ALB, consultados con Athena.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-access-logs.html"
+    },
+    {
+      "id": "escalado-balanceo-t5",
+      "titulo": "El grupo no reemplaza al mesero caído",
+      "analogia": "🏠 Imagínalo: el anfitrión ya no le manda clientes, pero el gerente solo mira si el mesero vino a trabajar y no lo sustituye.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el grupo usa solo las revisiones de EC2 → únicamente ve si la máquina está encendida y sana.\n2. Si activas los health checks de ELB en el grupo → también reemplaza lo que el balanceador marca como no sano.\n3. Si la instancia arranca lento → pones un periodo de gracia mayor que ese arranque.\n✅ En corto: ELB saca del tráfico y Auto Scaling reemplaza solo si se lo pides.",
+      "clave_examen": "Si el enunciado dice \"el balanceador la marca no sana pero no se reemplaza\" → activar health checks de ELB en el grupo.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-health-checks.html"
+    },
+    {
+      "id": "escalado-balanceo-t6",
+      "titulo": "Instancias en bucle: se crean y se borran",
+      "analogia": "🏠 Imagínalo: el gerente contrata, el nuevo no está listo, lo despide y contrata otro. La rueda no para.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el historial dice que se sacó por fallar el health check → el arranque tarda más que la gracia.\n2. Si subes el periodo de gracia → la instancia tiene tiempo de quedar lista.\n3. Si necesitas entrar a revisar una máquina → la pones en Standby o suspendes ReplaceUnhealthy.\n4. Si terminaste de revisar → reanudas el proceso, para no dejar el grupo sin reemplazos.\n✅ En corto: da tiempo al arranque y pausa el reemplazo solo mientras investigas.",
+      "clave_examen": "Si el enunciado dice \"investigar una instancia sin que la borren\" → Standby o suspender el proceso ReplaceUnhealthy.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-suspend-resume-processes.html"
+    },
+    {
+      "id": "escalado-balanceo-t7",
+      "titulo": "Elegir la política de escalado",
+      "analogia": "🏠 Imagínalo: el gerente puede mantener un nivel de ocupación, sumar meseros por escalones, seguir un horario o adelantarse a lo que viene.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres mantener una métrica en un valor → target tracking (CPU o peticiones por destino).\n2. Si quieres sumar más cuanto peor esté la alarma → step scaling.\n3. Si sabes la hora del pico → acción programada.\n4. Si el pico se repite por días o semanas → predictive scaling, que lanza antes de que llegue.\n✅ En corto: valor fijo, escalones, horario o pronóstico.",
+      "clave_examen": "Si el enunciado dice \"mantener las peticiones por instancia\" → target tracking con ALBRequestCountPerTarget.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html"
+    },
+    {
+      "id": "escalado-balanceo-t8",
+      "titulo": "Warmup y cooldown: no escalar de más",
+      "analogia": "🏠 Imagínalo: un mesero recién llegado todavía no rinde. El gerente espera antes de contar su trabajo o de pedir otro.",
+      "concepto": "⚙️ Paso a paso:\n1. Si defines el default instance warmup → las métricas de una instancia nueva no distorsionan las decisiones.\n2. Si usas simple scaling → el cooldown bloquea nuevas acciones durante un rato.\n3. Si usas target tracking o step scaling → se apoyan en el warmup, no en el cooldown.\n✅ En corto: warmup es de la instancia nueva; cooldown es la pausa del escalado simple.",
+      "clave_examen": "Si el enunciado dice \"las instancias nuevas todavía no están listas y el grupo agrega demasiadas\" → ajustar el default instance warmup.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html"
+    },
+    {
+      "id": "escalado-balanceo-t9",
+      "titulo": "Lifecycle hooks: la pausa al entrar o salir",
+      "analogia": "🏠 Imagínalo: antes de que un mesero empiece o se vaya, el gerente hace una pausa para que entregue sus notas o prepare su mesa.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas un hook al terminar → la instancia queda en espera antes de borrarse.\n2. Si el aviso sale a EventBridge → dispara un runbook o Lambda que copia los logs.\n3. Si el trabajo termina → se completa la acción con CONTINUE (o ABANDON si falló al lanzar).\n4. Si nadie responde → la espera dura una hora por defecto, salvo que envíes latidos para alargarla.\n✅ En corto: el hook compra tiempo para hacer algo antes de seguir.",
+      "clave_examen": "Si el enunciado dice \"guardar datos antes de que la instancia se borre\" → lifecycle hook de terminación.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks-overview.html"
+    },
+    {
+      "id": "escalado-balanceo-t10",
+      "titulo": "El grupo no lanza: léelo en las actividades",
+      "analogia": "🏠 Imagínalo: el gerente llama a un mesero y nadie llega. En su cuaderno escribió por qué: no había uniforme, llave o cupo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si no aparecen instancias → lees las actividades de escalado y su mensaje de error.\n2. Si falta la AMI, la llave o el security group → corriges la plantilla de lanzamiento.\n3. Si el tipo no existe en una zona → cambias de tipo o de subredes, o usas varios tipos.\n4. Si ya estás en el máximo o el proceso Launch está suspendido → subes el máximo o lo reanudas.\n✅ En corto: el historial de actividades dice la causa exacta.",
+      "clave_examen": "Si el enunciado dice \"el grupo no puede lanzar instancias\" → revisar el historial de actividades de escalado.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/CHAP_Troubleshooting.html"
+    },
+    {
+      "id": "escalado-balanceo-t11",
+      "titulo": "Sobrevivir a la caída de una zona",
+      "analogia": "🏠 Imagínalo: el restaurante tiene comedores en distintos barrios. Si uno se queda sin luz, el anfitrión manda clientes a los demás.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el grupo y el ALB usan al menos dos zonas → el fallo de una no apaga el servicio.\n2. Si el grupo nota un reparto desigual → rebalancea entre zonas (proceso AZRebalance).\n3. Si una zona se comporta mal → un zonal shift de ARC saca el tráfico de ella de forma temporal.\n✅ En corto: varias zonas para tolerar el fallo y zonal shift para apartar la zona enferma.",
+      "clave_examen": "Si el enunciado dice \"apartar rápido el tráfico de una zona con problemas\" → zonal shift de Amazon Application Recovery Controller.",
+      "fuente": "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-shift.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "escalado-balanceo-p1",
+      "despues_de": "escalado-balanceo-t3",
+      "pregunta_libre": "Todos los destinos salen como no sanos, pero la página sigue respondiendo. ¿Por qué pasa y qué revisas?",
+      "respuesta": "Es el anfitrión que, sin ningún mesero aprobado, reparte igual entre todos. El ALB falla abierto. Revisas el motivo de cada destino, la ruta, el puerto, el security group y los códigos de éxito.",
+      "nucleo": "Falla abierto; revisar motivo, ruta, puerto, reglas y códigos"
+    },
+    {
+      "id": "escalado-balanceo-p2",
+      "despues_de": "escalado-balanceo-t6",
+      "pregunta_libre": "El grupo borra y crea instancias sin parar desde que la app tarda cinco minutos en arrancar. ¿Qué cambias?",
+      "respuesta": "El gerente juzga al mesero nuevo demasiado pronto. Subes el periodo de gracia del health check por encima de los cinco minutos, y revisas que la ruta de salud responda bien.",
+      "nucleo": "Periodo de gracia mayor que el arranque"
+    },
+    {
+      "id": "escalado-balanceo-p3",
+      "despues_de": "escalado-balanceo-t9",
+      "pregunta_libre": "Cada vez que el grupo reduce instancias, se pierden los archivos de registro. ¿Cómo lo resuelves?",
+      "respuesta": "El gerente hace una pausa antes de que el mesero se vaya. Creas un lifecycle hook de terminación, un proceso copia los logs a S3 y luego completa la acción.",
+      "nucleo": "Lifecycle hook de terminación y copia a S3"
+    },
+    {
+      "id": "escalado-balanceo-p4",
+      "despues_de": "escalado-balanceo-t10",
+      "pregunta_libre": "El grupo pide una instancia y no aparece ninguna. ¿Dónde miras primero?",
+      "respuesta": "En el cuaderno del gerente: las actividades de escalado. Ahí está el mensaje, por ejemplo AMI inexistente, tipo no disponible en la zona o límite alcanzado.",
+      "nucleo": "Historial de actividades de escalado"
+    }
+  ],
+  "pares": [
+    {
+      "a": "HTTPCode_ELB_5XX_Count",
+      "b": "HTTPCode_Target_5XX_Count",
+      "a_es": "El error que puso el anfitrión",
+      "b_es": "El error que devolvió el mesero",
+      "como_distinguir": "Si la pregunta es si falló el balanceador → métrica ELB; si es si falló la aplicación → métrica Target."
+    },
+    {
+      "a": "Health check grace period",
+      "b": "Default instance warmup",
+      "a_es": "Rato antes de juzgar si el mesero nuevo está disponible",
+      "b_es": "Rato antes de contar el trabajo del mesero nuevo para escalar",
+      "como_distinguir": "Si las instancias se borran antes de estar listas → gracia; si el grupo agrega de más mientras arrancan → warmup."
+    },
+    {
+      "a": "Lifecycle hook",
+      "b": "Deregistration delay",
+      "a_es": "Pausa del gerente para hacer tareas antes de borrar al mesero",
+      "b_es": "Espera del anfitrión para terminar los pedidos en curso",
+      "como_distinguir": "Si pide copiar datos o ejecutar un script antes de borrar → hook; si pide no cortar peticiones abiertas → deregistration delay."
+    },
+    {
+      "a": "Target tracking",
+      "b": "Acción programada",
+      "a_es": "Mantener la ocupación en un nivel",
+      "b_es": "Llamar meseros a una hora fija",
+      "como_distinguir": "Si la carga es impredecible → target tracking; si la hora y el tamaño del pico se conocen → acción programada."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "escalado-balanceo-m1",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "An Auto Scaling group behind an Application Load Balancer has Elastic Load Balancing health checks turned on. A new application release takes about 6 minutes to start. Since then, the group keeps launching instances and terminating them a few minutes later, and the activity history reports ELB health check failures. What should a CloudOps engineer do?",
+      "enunciado_es": "Un Auto Scaling group detrás de un ALB tiene activados los health checks de ELB. Una versión nueva de la aplicación tarda unos 6 minutos en arrancar. Desde entonces, el grupo lanza instancias y las borra minutos después, y el historial reporta fallos del health check de ELB. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Raise the maximum capacity of the group so that more instances can start at once",
+        "B": "Set the health check grace period of the group longer than the startup time",
+        "C": "Change the group health check type back to EC2 so that ELB results are ignored",
+        "D": "Lengthen the scaling cooldown of the group to more than 6 minutes"
+      },
+      "opciones_es": {
+        "A": "Subir la capacidad máxima del grupo para que arranquen más instancias a la vez",
+        "B": "Poner el periodo de gracia del health check por encima del tiempo de arranque",
+        "C": "Volver el tipo de health check del grupo a EC2 para ignorar lo que diga ELB",
+        "D": "Alargar el cooldown de escalado del grupo a más de 6 minutos"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "takes about 6 minutes to start",
+      "explicacion": "🏠 Imagínalo: el gerente despide al mesero nuevo antes de que termine de cambiarse.\n⚙️ Paso a paso:\n1. Si la app tarda 6 minutos en arrancar → el balanceador la ve como no sana mientras tanto.\n2. Si la gracia es menor que ese tiempo → Auto Scaling la borra y lanza otra.\n3. Si la gracia supera el arranque → la instancia llega a responder antes de ser juzgada.\n4. Resultado → el grupo deja de crear y borrar en bucle.\n✅ Por eso gana: da tiempo al arranque sin perder la detección de fallos de la aplicación.",
+      "distractores": {
+        "A": "Si eliges esto → habría más instancias arrancando → no cumple porque todas se borrarían igual antes de estar listas.",
+        "C": "⚠️ Trampa: Si eliges esto → el bucle pararía → no cumple porque una aplicación caída dejaría de reemplazarse para siempre.",
+        "D": "Si eliges esto → el grupo esperaría más entre acciones → no cumple porque el cooldown no frena los reemplazos por salud."
+      },
+      "regla": "Instancias que se borran mientras arrancan → periodo de gracia mayor que el arranque.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html"
+    },
+    {
+      "id": "escalado-balanceo-m2",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "A company runs a custom TCP service behind a Network Load Balancer with a TCP listener on port 9000. An engineer turned on access logging to an S3 bucket to see which client IP addresses connect, but no log files ever appear. The bucket policy allows log delivery. What explains this, and what should the engineer use instead?",
+      "enunciado_es": "Una empresa tiene un servicio TCP propio detrás de un Network Load Balancer con un listener TCP en el puerto 9000. Un ingeniero activó los logs de acceso hacia un bucket de S3 para ver qué IP se conectan, pero nunca aparecen archivos. La política del bucket permite la entrega. ¿Qué lo explica y qué debe usar?",
+      "opciones": {
+        "A": "Delivery takes a full day; wait for the first daily log file to arrive in S3",
+        "B": "Cross-zone load balancing is off; turn it on for logs to be produced",
+        "C": "The targets are unhealthy; fix the health check so that logs begin",
+        "D": "Such logs are made only for TLS listeners; turn on VPC Flow Logs"
+      },
+      "opciones_es": {
+        "A": "La entrega tarda un día entero; hay que esperar el primer archivo diario en S3",
+        "B": "El cross-zone está apagado; hay que activarlo para que se generen logs",
+        "C": "Los destinos no están sanos; hay que arreglar el health check primero",
+        "D": "Esos logs solo existen con listeners TLS; hay que activar VPC Flow Logs"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "TCP listener",
+      "explicacion": "🏠 Imagínalo: esa libreta solo se escribe en la puerta con cerradura especial (TLS).\n⚙️ Paso a paso:\n1. Si el NLB tiene solo un listener TCP → no genera logs de acceso.\n2. Si necesitas ver las IP que se conectan → activas VPC Flow Logs en la VPC o en sus interfaces.\n3. Resultado → quedan registradas las direcciones de origen, el puerto y si se aceptó.\n✅ Por eso gana: explica el silencio y entrega las IP sin cambiar el servicio.",
+      "distractores": {
+        "A": "Si eliges esto → esperarías en vano → no cumple porque el NLB no entrega un archivo diario para listeners TCP.",
+        "B": "⚠️ Trampa: Si eliges esto → repartirías entre todas las zonas → no cumple porque el cross-zone no influye en la creación de logs.",
+        "C": "Si eliges esto → tendrías destinos sanos → no cumple porque la salud no decide si un listener TCP escribe logs."
+      },
+      "regla": "NLB sin listener TLS y necesitas las IP → VPC Flow Logs.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-access-logs.html"
+    },
+    {
+      "id": "escalado-balanceo-m3",
+      "dominio": "SOA-5",
+      "seleccion": 1,
+      "enunciado": "Right after a release, users of a web application behind an Application Load Balancer begin to see server errors. Before rolling back, a CloudOps engineer must find out quickly whether the errors are produced by the load balancer or returned by the application. What is the fastest way to tell?",
+      "enunciado_es": "Justo después de una publicación, los usuarios de una aplicación web detrás de un ALB empiezan a ver errores del servidor. Antes de revertir, un ingeniero debe saber rápido si los errores los genera el balanceador o los devuelve la aplicación. ¿Cuál es la forma más rápida?",
+      "opciones": {
+        "A": "Compare the HTTPCode_ELB_5XX_Count and HTTPCode_Target_5XX_Count metrics",
+        "B": "Search AWS CloudTrail for load balancer events that carry HTTP status codes",
+        "C": "Review the CPUUtilization metric of the instances in the Auto Scaling group",
+        "D": "Turn on VPC Flow Logs for the load balancer subnets and filter REJECT"
+      },
+      "opciones_es": {
+        "A": "Comparar las métricas HTTPCode_ELB_5XX_Count y HTTPCode_Target_5XX_Count",
+        "B": "Buscar en CloudTrail eventos del balanceador que traigan códigos HTTP",
+        "C": "Revisar la métrica CPUUtilization de las instancias del Auto Scaling group",
+        "D": "Activar VPC Flow Logs en las subredes del balanceador y filtrar REJECT"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "produced by the load balancer or returned by the application",
+      "explicacion": "🏠 Imagínalo: el restaurante lleva dos contadores, uno de errores del anfitrión y otro del mesero.\n⚙️ Paso a paso:\n1. Si sube el contador ELB → el balanceador generó el error.\n2. Si sube el contador Target → la aplicación lo devolvió.\n3. Resultado → sabes en segundos qué lado revisar, sin activar nada.\n✅ Por eso gana: las dos métricas ya existen y separan exactamente los dos orígenes.",
+      "distractores": {
+        "B": "Si eliges esto → verías llamadas de configuración → no cumple porque CloudTrail no registra las peticiones web de tus usuarios.",
+        "C": "⚠️ Trampa: Si eliges esto → verías la carga de las máquinas → no cumple porque la CPU no dice quién generó el error.",
+        "D": "Si eliges esto → verías conexiones de red → no cumple porque Flow Logs no muestra códigos HTTP y tarda en dar datos."
+      },
+      "regla": "Separar origen del error → métricas ELB 5XX contra Target 5XX.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html"
+    },
+    {
+      "id": "escalado-balanceo-m4",
+      "dominio": "SOA-2",
+      "seleccion": 2,
+      "enunciado": "Instances in an Auto Scaling group write audit files to local disk. When the group scales in, the files must be copied to Amazon S3 before the instance disappears, with no manual work. Which TWO steps meet this requirement? (Select TWO.)",
+      "enunciado_es": "Las instancias de un Auto Scaling group escriben archivos de auditoría en disco local. Cuando el grupo reduce su tamaño, los archivos deben copiarse a Amazon S3 antes de que la instancia desaparezca, sin trabajo manual. ¿Qué DOS pasos cumplen el requisito? (Elige DOS.)",
+      "opciones": {
+        "A": "Raise the target group deregistration delay to one hour, so that the log files have enough time to be copied",
+        "B": "Add a lifecycle hook for the terminating transition so the instance waits",
+        "C": "Turn on scale-in protection for every instance that is in the group",
+        "D": "Use an EventBridge rule to run an Automation runbook that copies the files and completes the hook",
+        "E": "Suspend the Terminate process of the group during business hours"
+      },
+      "opciones_es": {
+        "A": "Subir el deregistration delay del grupo de destinos a una hora, para dar tiempo a copiar los archivos",
+        "B": "Añadir un lifecycle hook en la transición de terminación para que espere",
+        "C": "Activar la protección de reducción en todas las instancias del grupo",
+        "D": "Usar una regla de EventBridge que ejecute un runbook que copie y complete el hook",
+        "E": "Suspender el proceso Terminate del grupo durante el horario laboral"
+      },
+      "correctas": ["B", "D"],
+      "palabra_decisiva": "before the instance disappears",
+      "explicacion": "🏠 Imagínalo: el gerente hace una pausa a la salida y alguien recoge las notas del mesero.\n⚙️ Paso a paso:\n1. Si pones un hook al terminar → la instancia queda en espera antes de borrarse.\n2. Si EventBridge recibe el aviso → ejecuta un runbook que copia los archivos a S3.\n3. Si la copia acaba → el runbook completa la acción y el grupo sigue.\n4. Resultado → no se pierde ningún archivo y nadie interviene.\n✅ Por eso gana: B y D juntan la pausa y la tarea automática que la aprovecha.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el balanceador esperaría peticiones abiertas → no cumple porque no copia archivos ni frena el borrado por sí solo.",
+        "C": "Si eliges esto → ninguna instancia se reduciría → no cumple porque el grupo dejaría de bajar su tamaño.",
+        "E": "Si eliges esto → frenarías las terminaciones por horas → no cumple porque no copia nada y rompe el escalado."
+      },
+      "regla": "Hacer algo antes de borrar → lifecycle hook más automatización con EventBridge.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks-overview.html"
+    },
+    {
+      "id": "escalado-balanceo-m5",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "A web tier behind an Application Load Balancer mostly waits on a slow external service, so CPU stays low even when response times grow. Load follows the number of requests and cannot be predicted by hour. The group must keep each instance handling about the same number of requests. Which scaling policy should be used?",
+      "enunciado_es": "Una capa web detrás de un ALB pasa la mayor parte del tiempo esperando un servicio externo lento, así que la CPU se mantiene baja aunque los tiempos crezcan. La carga sigue a las peticiones y no se puede predecir por hora. El grupo debe mantener cada instancia con un número parecido de peticiones. ¿Qué política usar?",
+      "opciones": {
+        "A": "A simple scaling policy that adds one instance when average CPU is above 70%",
+        "B": "A scheduled action that raises the desired capacity every weekday morning",
+        "C": "A target tracking policy on the ALBRequestCountPerTarget metric",
+        "D": "A step scaling policy that adds instances when NetworkOut passes a threshold"
+      },
+      "opciones_es": {
+        "A": "Una política simple que suma una instancia si la CPU media pasa de 70%",
+        "B": "Una acción programada que sube la capacidad deseada cada mañana laboral",
+        "C": "Una política target tracking sobre la métrica ALBRequestCountPerTarget",
+        "D": "Una política por escalones que suma instancias al pasar un umbral de NetworkOut"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "about the same number of requests",
+      "explicacion": "🏠 Imagínalo: el termostato del gerente mira cuántos clientes tiene cada mesero, no lo cansado que está.\n⚙️ Paso a paso:\n1. Si la CPU no sube con la carga → no sirve como señal.\n2. Si usas peticiones por destino como objetivo → el grupo suma o resta para sostener ese número.\n3. Resultado → cada instancia atiende una cantidad parecida aunque el tráfico cambie.\n✅ Por eso gana: la métrica sigue justo lo que hay que mantener y no depende del horario.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → esperarías CPU alta → no cumple porque la CPU queda baja y el grupo casi nunca crecería.",
+        "B": "Si eliges esto → habría más instancias a una hora fija → no cumple porque la carga no se puede predecir por hora.",
+        "D": "Si eliges esto → seguirías el tráfico de red → no cumple porque no mantiene un número de peticiones por instancia."
+      },
+      "regla": "Mantener peticiones por instancia → target tracking con ALBRequestCountPerTarget.",
+      "fuente": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "rds",
+    "pregunta": "Los meseros ya aguantan la hora pico. Si la secretaria del archivero se satura, ¿cómo sabes qué la tiene ocupada?"
+  },
+  "reglas": [
+    "Métrica ELB 5XX = balanceador; métrica Target 5XX → aplicación.",
+    "503 → sin destinos disponibles; 504 → sin respuesta a tiempo; 502 → respuesta rota.",
+    "Balanceador marca no sana y no se reemplaza → health checks de ELB en el grupo.",
+    "Arranque lento y bucle de reemplazos → sube el periodo de gracia.",
+    "Guardar datos antes de borrar la instancia → lifecycle hook.",
+    "El grupo no lanza → lee las actividades de escalado."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-metrics.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-access-logs.html",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-access-logs.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-health-checks.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-check-grace-period.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-suspend-resume-processes.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks-overview.html",
+    "https://docs.aws.amazon.com/autoscaling/ec2/userguide/CHAP_Troubleshooting.html",
+    "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-shift.html"
+  ]
+}

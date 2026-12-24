@@ -1,0 +1,393 @@
+{
+ "modulo": "iam",
+ "examen": "SOA",
+ "orden": 19,
+ "titulo": "IAM para operar: leer el AccessDenied y arreglar el acceso",
+ "imagen": "Edificio de oficinas con control de acceso",
+ "dominios": [
+  "SOA-4"
+ ],
+ "objetivo": "Saber por qué se negó un acceso, probar políticas antes de aplicarlas, limpiar credenciales que sobran y exigir MFA sin dejar puertas sin revisar.",
+ "tareas_guia": [
+  "Task 4.1 Implementar y administrar funciones de IAM: MFA, roles, federación, políticas basadas en recursos y condiciones",
+  "Task 4.1 Diagnosticar y auditar problemas de acceso con CloudTrail, IAM Access Analyzer y el IAM policy simulator"
+ ],
+ "calentamiento": [
+  {
+   "id": "iam-c1",
+   "pregunta": "Un empleado no puede abrir una puerta. El portero le dice: «hay una regla que la tiene tapiada para ti». ¿Qué arreglas?",
+   "opciones": {
+    "A": "Darle más permisos de entrada",
+    "B": "Cambiar o quitar la regla que la tapia",
+    "C": "Hacerle una credencial nueva"
+   },
+   "correctas": [
+    "B"
+   ],
+   "explicacion": "🏠 Imagínalo: la puerta está tapiada y ningún permiso la abre.\n✅ Respuesta: en IAM es un Deny explícito; hay que cambiar esa regla."
+  },
+  {
+   "id": "iam-c2",
+   "pregunta": "Quieres saber si un gafete abrirá ciertas puertas sin intentar abrirlas de verdad. ¿Qué haces?",
+   "opciones": {
+    "A": "Un simulacro del reglamento",
+    "B": "Abrir las puertas y ver qué pasa",
+    "C": "Preguntar al dueño del gafete"
+   },
+   "correctas": [
+    "A"
+   ],
+   "explicacion": "🏠 Imagínalo: se hace el simulacro y ninguna puerta se abre de verdad.\n✅ Respuesta: en AWS se llama IAM policy simulator."
+  },
+  {
+   "id": "iam-c3",
+   "pregunta": "Hay empleados con llaveros que llevan meses sin usarse. ¿Qué es lo más prudente?",
+   "opciones": {
+    "A": "Dejarlos por si acaso",
+    "B": "Repartir más llaveros a todos",
+    "C": "Revisar el registro y retirar lo que no se usa"
+   },
+   "correctas": [
+    "C"
+   ],
+   "explicacion": "🏠 Imagínalo: el edificio revisa su lista de credenciales y retira las olvidadas.\n✅ Respuesta: en IAM ayuda el reporte de credenciales."
+  },
+  {
+   "id": "iam-c4",
+   "pregunta": "La empresa ya tiene un carnet propio para sus empleados. ¿Cómo entran al edificio de AWS?",
+   "opciones": {
+    "A": "Creando una credencial nueva para cada uno",
+    "B": "Aceptando el carnet de confianza de la empresa",
+    "C": "Compartiendo una sola llave entre todos"
+   },
+   "correctas": [
+    "B"
+   ],
+   "explicacion": "🏠 Imagínalo: el edificio confía en el carnet de la empresa.\n✅ Respuesta: eso es federación, normalmente con IAM Identity Center."
+  }
+ ],
+ "tarjetas": [
+  {
+   "id": "iam-t1",
+   "titulo": "Leer un AccessDenied",
+   "analogia": "🏠 Imagínalo: el portero te entrega una nota: quién eres, qué puerta quisiste abrir y qué regla lo impidió.",
+   "concepto": "⚙️ Paso a paso:\n1. Si lees el mensaje completo → ves quién pidió (usuario o rol), qué acción y sobre qué recurso.\n2. Si dice «explicit deny» → hay una puerta tapiada en la política que menciona.\n3. Si dice «no ... policy allows» → a ese tipo de política le falta el permiso.\n4. Si nombra boundary, SCP (techo de la organización) o política de sesión → arreglas esa capa, no otra.\n✅ En corto: el mensaje ya dice qué capa revisar.",
+   "clave_examen": "Si el enunciado dice «because no permissions boundary allows» → agregar la acción al permissions boundary.",
+   "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html"
+  },
+  {
+   "id": "iam-t2",
+   "titulo": "Buscar el error en CloudTrail y decodificarlo",
+   "analogia": "🏠 Imagínalo: el libro de visitas anota cada intento rechazado. Algunas notas vienen en clave y necesitan el decodificador del portero.",
+   "concepto": "⚙️ Paso a paso:\n1. Si no tienes el mensaje original → buscas en CloudTrail el evento con código de error AccessDenied.\n2. Si el evento muestra un rol asumido → miras ese rol, no tu usuario.\n3. Si EC2 devuelve UnauthorizedOperation con un mensaje codificado → corres aws sts decode-authorization-message.\n4. Si vas a decodificarlo → tu credencial necesita el permiso sts:DecodeAuthorizationMessage.\n✅ En corto: CloudTrail dice quién y qué; el decodificador explica por qué.",
+   "clave_examen": "Si el enunciado dice «encoded authorization failure message» → sts decode-authorization-message.",
+   "fuente": "https://docs.aws.amazon.com/STS/latest/APIReference/API_DecodeAuthorizationMessage.html"
+  },
+  {
+   "id": "iam-t3",
+   "titulo": "IAM policy simulator: probar sin abrir puertas",
+   "analogia": "🏠 Imagínalo: un simulacro del reglamento dice qué puertas abriría una credencial, sin abrir ninguna.",
+   "concepto": "⚙️ Paso a paso:\n1. Si eliges un usuario o rol y unas acciones → el simulador responde permitido o denegado.\n2. Si la cuenta está en Organizations → también evalúa las SCP, pero no las RCP (techo sobre los recursos).\n3. Si la regla depende de IP o fecha → tú escribes esos valores de prueba.\n4. Si hay políticas de VPC endpoint o roles encadenados → el resultado real puede ser distinto.\n✅ En corto: prueba sin ejecutar nada, con límites conocidos.",
+   "clave_examen": "Si el enunciado dice «probar permisos sin hacer la llamada» → IAM policy simulator.",
+   "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html"
+  },
+  {
+   "id": "iam-t4",
+   "titulo": "IAM Access Analyzer: el inspector de puertas",
+   "analogia": "🏠 Imagínalo: un inspector revisa qué puertas quedaron abiertas hacia la calle, cuáles nadie usa y si un reglamento está mal escrito.",
+   "concepto": "⚙️ Paso a paso:\n1. Si creas un analizador de acceso externo → avisa qué recursos se comparten fuera de tu cuenta u organización.\n2. Si creas uno de acceso no usado → avisa roles, claves y permisos que no se usan.\n3. Si escribes una política → la validación marca errores y advertencias antes de guardarla.\n4. Si pides generar una política → la arma con lo que CloudTrail registró (hasta 90 días).\n✅ En corto: quién de afuera entra, qué sobra y cómo dejar lo justo.",
+   "clave_examen": "Si el enunciado dice «política de mínimo privilegio según la actividad del rol» → generación de políticas de Access Analyzer.",
+   "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-policy-generation.html"
+  },
+  {
+   "id": "iam-t5",
+   "titulo": "Reporte de credenciales y último acceso",
+   "analogia": "🏠 Imagínalo: la administración imprime la lista de todas las credenciales y anota cuándo se usó cada puerta por última vez.",
+   "concepto": "⚙️ Paso a paso:\n1. Si pides el credential report → obtienes por usuario su contraseña, sus access keys y si tiene MFA.\n2. Si lo pides otra vez antes de 4 horas → recibes el mismo reporte.\n3. Si quieres saber qué servicios usó un rol → miras la información de último acceso (last accessed).\n4. Si un permiso no se usa hace mucho → lo quitas y vigilas que nada falle.\n✅ En corto: un reporte habla de credenciales y el otro de permisos usados.",
+   "clave_examen": "Si el enunciado dice «lista de usuarios con antigüedad de claves y estado de MFA» → credential report.",
+   "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html"
+  },
+  {
+   "id": "iam-t6",
+   "titulo": "Exigir MFA con una condición",
+   "analogia": "🏠 Imagínalo: la puerta delicada pide credencial y huella. Quien llega solo con una copia de la llave no muestra huella.",
+   "concepto": "⚙️ Paso a paso:\n1. Si quieres exigir MFA → pones un Deny con la condición aws:MultiFactorAuthPresent en false.\n2. Si usas Bool → las access keys de largo plazo no llevan esa clave y el Deny no aplica.\n3. Si usas BoolIfExists → el Deny también atrapa las llamadas sin esa clave.\n4. Si el usuario aún no tiene MFA → dejas fuera del Deny las acciones para registrarlo.\n✅ En corto: BoolIfExists cierra el hueco de las access keys.",
+   "clave_examen": "Si el enunciado dice «las access keys siguen pasando sin MFA» → cambiar Bool por BoolIfExists.",
+   "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa_configure-api-require.html"
+  },
+  {
+   "id": "iam-t7",
+   "titulo": "MFA del root y política de contraseñas",
+   "analogia": "🏠 Imagínalo: el dueño del edificio usa llave y huella. El reglamento de claves es para los empleados, no para él.",
+   "concepto": "⚙️ Paso a paso:\n1. Si es el usuario root → AWS exige registrar MFA; úsalo solo para tareas que lo piden.\n2. Si configuras la política de contraseñas → fija largo, caracteres y vencimiento de los usuarios IAM.\n3. Si piensas que protege al root o a las access keys → no aplica a ninguno de los dos.\n4. Si vence la contraseña → el usuario no entra a la consola, pero sus access keys siguen funcionando.\n✅ En corto: la política de contraseñas solo toca contraseñas de usuarios IAM.",
+   "clave_examen": "Si el enunciado dice «vence la contraseña pero siguen llamando con claves» → desactivar o rotar las access keys.",
+   "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_passwords_account-policy.html"
+  },
+  {
+   "id": "iam-t8",
+   "titulo": "Federación con IAM Identity Center",
+   "analogia": "🏠 Imagínalo: un torniquete único acepta el carnet de tu empresa y te da el paquete de permisos de tu puesto en cada edificio.",
+   "concepto": "⚙️ Paso a paso:\n1. Si ya tienes un proveedor de identidad externo → lo conectas con SAML y copias usuarios y grupos con SCIM.\n2. Si asignas un permission set a un grupo en una cuenta → Identity Center crea allí un rol con esas políticas.\n3. Si la sesión caduca antes de tiempo → subes la duración del permission set (1 hora por defecto, máximo 12).\n4. Si alguien deja la empresa → se corta su acceso en el origen, sin borrar usuarios cuenta por cuenta.\n✅ En corto: un solo inicio de sesión y roles temporales en cada cuenta.",
+   "clave_examen": "Si el enunciado dice «empleados entran a muchas cuentas con el proveedor de identidad de la empresa» → IAM Identity Center.",
+   "fuente": "https://docs.aws.amazon.com/singlesignon/latest/userguide/howtosessionduration.html"
+  },
+  {
+   "id": "iam-t9",
+   "titulo": "Condiciones que suelen romper el acceso",
+   "analogia": "🏠 Imagínalo: la letra chica dice «solo desde la oficina» o «solo en esta ciudad». La credencial es buena, pero la letra chica no se cumple.",
+   "concepto": "⚙️ Paso a paso:\n1. Si el acceso funciona en la oficina y falla en casa → revisas una condición aws:SourceIp.\n2. Si falla solo en una Región → revisas una condición aws:RequestedRegion.\n3. Si falla solo para algunos recursos → comparas las etiquetas que pide la condición.\n4. Si una clave no llega en la petición → la condición puede no cumplirse aunque parezca correcta.\n✅ En corto: cuando el permiso existe y aun así falla, mira las condiciones.",
+   "clave_examen": "Si el enunciado dice «el mismo permiso funciona desde la oficina pero no desde casa» → condición aws:SourceIp.",
+   "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
+  },
+  {
+   "id": "iam-t10",
+   "titulo": "Roles para servicios y para otras cuentas",
+   "analogia": "🏠 Imagínalo: en vez de copiar llaves, prestas un gafete temporal. Una lista en recepción dice quién puede pedirlo.",
+   "concepto": "⚙️ Paso a paso:\n1. Si un servicio debe actuar por ti → le das un rol, y su política de confianza nombra a ese servicio.\n2. Si alguien de otra cuenta debe entrar → la confianza lo nombra y él necesita permiso para sts:AssumeRole.\n3. Si el recurso admite política propia (bucket, cola, llave) → también puedes permitir allí al otro lado.\n4. Si la llamada falla → revisas los dos lados: quién pide y quién recibe.\n✅ En corto: entre cuentas hacen falta permisos en ambos lados.",
+   "clave_examen": "Si el enunciado dice «acceso a un recurso de otra cuenta» → revisar la política de quien pide y la del recurso o la confianza.",
+   "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html"
+  }
+ ],
+ "practica": [
+  {
+   "id": "iam-p1",
+   "despues_de": "iam-t2",
+   "pregunta_libre": "Un compañero dice «me salió denegado al lanzar una instancia y solo veo un texto ilegible». ¿Qué haces?",
+   "respuesta": "Es como una nota en clave del portero: la pasas por el decodificador. Con aws sts decode-authorization-message obtienes el detalle, si tienes el permiso sts:DecodeAuthorizationMessage.",
+   "nucleo": "Decodificar con STS"
+  },
+  {
+   "id": "iam-p2",
+   "despues_de": "iam-t4",
+   "pregunta_libre": "Un rol tiene permisos de sobra y quieres recortarlos según lo que de verdad usa. ¿Con qué empiezas?",
+   "respuesta": "El inspector mira el libro de visitas y escribe un reglamento con solo las puertas usadas. Access Analyzer genera la política desde CloudTrail; revisas y pruebas antes de aplicarla.",
+   "nucleo": "Generar política desde CloudTrail"
+  },
+  {
+   "id": "iam-p3",
+   "despues_de": "iam-t6",
+   "pregunta_libre": "Tu regla exige MFA, pero un script con access keys sigue borrando recursos. ¿Qué pasó?",
+   "respuesta": "La copia de la llave no muestra huella y la regla no preguntó si faltaba. Las access keys no llevan la clave de MFA. Con BoolIfExists el Deny también las atrapa.",
+   "nucleo": "Usar BoolIfExists"
+  },
+  {
+   "id": "iam-p4",
+   "despues_de": "iam-t10",
+   "pregunta_libre": "¿Qué dos lados revisas cuando un rol de la cuenta A no logra asumir un rol de la cuenta B?",
+   "respuesta": "El gafete se pide en una recepción y la recepción tiene su lista. En A, permiso sts:AssumeRole sobre ese rol. En B, la política de confianza debe nombrar a quien pide.",
+   "nucleo": "Permiso en A y confianza en B"
+  }
+ ],
+ "pares": [
+  {
+   "a": "Deny explícito",
+   "b": "Deny implícito",
+   "a_es": "Una puerta tapiada que ningún permiso abre",
+   "b_es": "Una puerta cerrada porque nadie dio la llave",
+   "como_distinguir": "Si el mensaje dice explicit deny → quitar o ajustar esa regla; si dice que ninguna política permite → agregar el Allow en esa capa."
+  },
+  {
+   "a": "IAM policy simulator",
+   "b": "IAM Access Analyzer",
+   "a_es": "El simulacro de qué puertas abre una credencial",
+   "b_es": "El inspector de puertas abiertas de más",
+   "como_distinguir": "Si pide probar una acción concreta → policy simulator; si pide hallar acceso externo o sin uso → Access Analyzer."
+  },
+  {
+   "a": "Credential report",
+   "b": "Información de último acceso",
+   "a_es": "La lista de credenciales de todos los empleados",
+   "b_es": "La fecha en que se usó cada puerta",
+   "como_distinguir": "Si pide claves, contraseñas y MFA de usuarios → credential report; si pide servicios que un rol ya no usa → último acceso."
+  },
+  {
+   "a": "Usuario IAM",
+   "b": "Permission set de Identity Center",
+   "a_es": "Empleado con credencial permanente en un solo edificio",
+   "b_es": "Paquete de puesto que el torniquete entrega en cada edificio",
+   "como_distinguir": "Si son muchas cuentas y ya hay proveedor de identidad → permission set; si es un caso puntual sin federación → usuario IAM, con cuidado."
+  }
+ ],
+ "mini_examen": [
+  {
+   "id": "iam-m1",
+   "dominio": "SOA-4",
+   "seleccion": 1,
+   "enunciado": "An administrator tries to launch an Amazon EC2 instance from the AWS CLI. The command fails with UnauthorizedOperation and returns a long encoded authorization failure message. The administrator needs to find which permission or policy caused the failure. What should the administrator do?",
+   "enunciado_es": "Un administrador intenta lanzar una instancia de EC2 con la AWS CLI. El comando falla con UnauthorizedOperation y devuelve un mensaje largo y codificado. Necesita saber qué permiso o política causó el fallo. ¿Qué debe hacer?",
+   "opciones": {
+    "A": "Run aws sts decode-authorization-message with the encoded text",
+    "B": "Convert the encoded text with a local Base64 decoding tool",
+    "C": "Download the IAM credential report and search for the message",
+    "D": "Enable VPC Flow Logs and filter the records for rejected traffic"
+   },
+   "opciones_es": {
+    "A": "Ejecutar aws sts decode-authorization-message con el texto codificado",
+    "B": "Convertir el texto codificado con una herramienta Base64 local",
+    "C": "Descargar el credential report de IAM y buscar allí el mensaje",
+    "D": "Activar VPC Flow Logs en la subred y filtrar los registros con tráfico rechazado"
+   },
+   "correctas": [
+    "A"
+   ],
+   "palabra_decisiva": "encoded authorization failure message",
+   "explicacion": "🏠 Imagínalo: el portero entregó su nota en clave y solo su decodificador la abre.\n⚙️ Paso a paso:\n1. Si envías el texto a AWS STS → STS devuelve el detalle de la negación.\n2. Si tu credencial tiene sts:DecodeAuthorizationMessage → puedes leer ese detalle.\n3. Resultado → sabes qué acción y qué regla bloquearon el lanzamiento.\n✅ Por eso gana: el mensaje está codificado por AWS y solo STS lo decodifica.",
+   "distractores": {
+    "B": "⚠️ Trampa: Si eliges esto → verías datos sin sentido → no cumple porque no es un simple Base64 y solo AWS STS puede leerlo.",
+    "C": "Si eliges esto → revisarías contraseñas y claves de usuarios → no cumple porque el reporte no contiene errores de permisos.",
+    "D": "Si eliges esto → verías paquetes de red rechazados → no cumple porque el fallo es de permisos de IAM y no de red."
+   },
+   "regla": "UnauthorizedOperation con texto codificado → aws sts decode-authorization-message.",
+   "fuente": "https://docs.aws.amazon.com/STS/latest/APIReference/API_DecodeAuthorizationMessage.html"
+  },
+  {
+   "id": "iam-m2",
+   "dominio": "SOA-4",
+   "seleccion": 1,
+   "enunciado": "A support engineer's IAM role has an identity-based policy that allows dynamodb:DeleteItem on a table. A request still fails with an error that ends with \"because no permissions boundary allows the dynamodb:DeleteItem action\". What should an administrator do to fix the error?",
+   "enunciado_es": "El rol de un ingeniero de soporte tiene una política de identidad que permite dynamodb:DeleteItem en una tabla. La petición falla y el error termina con «because no permissions boundary allows the dynamodb:DeleteItem action». ¿Qué debe hacer un administrador?",
+   "opciones": {
+    "A": "Add the same Allow statement to a second identity-based policy",
+    "B": "Attach the AWS managed AdministratorAccess policy to the support role",
+    "C": "Add dynamodb:DeleteItem on the table to the permissions boundary",
+    "D": "Ask the DynamoDB team to turn off point-in-time recovery"
+   },
+   "opciones_es": {
+    "A": "Agregar el mismo Allow en una segunda política de identidad",
+    "B": "Adjuntar al rol de soporte la política administrada AdministratorAccess",
+    "C": "Agregar dynamodb:DeleteItem sobre la tabla al permissions boundary",
+    "D": "Pedir al equipo de DynamoDB que apague la recuperación a un punto en el tiempo"
+   },
+   "correctas": [
+    "C"
+   ],
+   "palabra_decisiva": "no permissions boundary allows",
+   "explicacion": "🏠 Imagínalo: el puesto tiene un techo y ni el jefe puede dar más que eso.\n⚙️ Paso a paso:\n1. Si el permiso está en la identidad pero no en el boundary → la petición se niega.\n2. Si agregas la acción al permissions boundary → las dos capas permiten.\n3. Resultado → el rol puede borrar elementos de esa tabla.\n✅ Por eso gana: el mensaje señala el techo, y solo cambiar el techo lo resuelve.",
+   "distractores": {
+    "A": "Si eliges esto → repetirías un permiso que ya existe → no cumple porque el techo sigue sin incluir la acción.",
+    "B": "⚠️ Trampa: Si eliges esto → darías muchísimos permisos → no cumple porque el boundary sigue limitando y además rompe el mínimo privilegio.",
+    "D": "Si eliges esto → tocarías los respaldos de la tabla → no cumple porque el error es de permisos de IAM."
+   },
+   "regla": "El error nombra permissions boundary → agregar la acción al boundary.",
+   "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html"
+  },
+  {
+   "id": "iam-m3",
+   "dominio": "SOA-4",
+   "seleccion": 1,
+   "enunciado": "Before a maintenance night, an operations team must confirm whether an automation role will be allowed to stop EC2 instances and create EBS snapshots. The account belongs to an organization that uses SCPs. The team must not perform any real action. Which tool meets this requirement?",
+   "enunciado_es": "Antes de una noche de mantenimiento, un equipo debe confirmar si un rol de automatización podrá detener instancias EC2 y crear snapshots de EBS. La cuenta pertenece a una organización que usa SCP. No debe ejecutar ninguna acción real. ¿Qué herramienta lo cumple?",
+   "opciones": {
+    "A": "CloudTrail event history, filtered by the role name, over the last 90 days",
+    "B": "An IAM Access Analyzer unused access analyzer for the whole account",
+    "C": "The IAM credential report, downloaded as a CSV file",
+    "D": "The IAM policy simulator, run against the role and the actions"
+   },
+   "opciones_es": {
+    "A": "El historial de eventos de CloudTrail, filtrado por el rol, de los últimos 90 días",
+    "B": "Un analizador de acceso no usado de IAM Access Analyzer para toda la cuenta",
+    "C": "El credential report de IAM, descargado como archivo CSV",
+    "D": "El IAM policy simulator, ejecutado contra el rol y las acciones"
+   },
+   "correctas": [
+    "D"
+   ],
+   "palabra_decisiva": "must not perform any real action",
+   "explicacion": "🏠 Imagínalo: el equipo hace un simulacro del reglamento y ninguna puerta se abre.\n⚙️ Paso a paso:\n1. Si eliges el rol y las dos acciones → el simulador evalúa sus políticas.\n2. Si hay SCP → también las tiene en cuenta.\n3. Resultado → sabes si se permitiría, sin detener nada.\n✅ Por eso gana: es la única opción que prueba permisos futuros sin hacer las llamadas.",
+   "distractores": {
+    "A": "⚠️ Trampa: Si eliges esto → verías lo que ya pasó → no cumple porque si nunca lo intentó, no hay registro que responda.",
+    "B": "Si eliges esto → verías permisos que no se usan → no cumple porque no dice si una acción concreta será permitida.",
+    "C": "Si eliges esto → verías claves y MFA de usuarios → no cumple porque no evalúa las políticas de un rol."
+   },
+   "regla": "Comprobar permisos sin ejecutar → IAM policy simulator.",
+   "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html"
+  },
+  {
+   "id": "iam-m4",
+   "dominio": "SOA-4",
+   "seleccion": 1,
+   "enunciado": "An IAM policy denies ec2:TerminateInstances when the condition \"Bool\": {\"aws:MultiFactorAuthPresent\": \"false\"} is true. An audit shows that IAM users who sign requests with long-term access keys can still terminate instances without MFA. How should an engineer close this gap?",
+   "enunciado_es": "Una política de IAM niega ec2:TerminateInstances cuando se cumple \"Bool\": {\"aws:MultiFactorAuthPresent\": \"false\"}. Una auditoría muestra que usuarios que firman con access keys de largo plazo aún pueden terminar instancias sin MFA. ¿Cómo se cierra el hueco?",
+   "opciones": {
+    "A": "Replace the Deny with an Allow that requires MFA",
+    "B": "Replace the Bool operator with BoolIfExists in the Deny",
+    "C": "Change the condition value from \"false\" to \"true\"",
+    "D": "Set a password policy that forces rotation every 30 days"
+   },
+   "opciones_es": {
+    "A": "Cambiar el Deny por un Allow que exija MFA",
+    "B": "Cambiar el operador Bool por BoolIfExists en el Deny",
+    "C": "Cambiar el valor de la condición de \"false\" a \"true\"",
+    "D": "Poner una política de contraseñas que obligue a rotar cada 30 días"
+   },
+   "correctas": [
+    "B"
+   ],
+   "palabra_decisiva": "long-term access keys can still terminate",
+   "explicacion": "🏠 Imagínalo: la puerta preguntaba «¿mostraste huella falsa?», y quien no trae ningún dato de huella pasaba.\n⚙️ Paso a paso:\n1. Si la llamada usa access keys → la petición no trae la clave de MFA.\n2. Si el operador es BoolIfExists → la condición también se cumple cuando falta la clave.\n3. Resultado → el Deny bloquea a quien no usó MFA.\n✅ Por eso gana: es el único cambio que atrapa las llamadas sin ese dato.",
+   "distractores": {
+    "A": "Si eliges esto → sumarías permisos con MFA → no cumple porque otro Allow existente seguiría dejando pasar a las claves.",
+    "C": "⚠️ Trampa: Si eliges esto → negarías justo a quien sí usó MFA → no cumple porque invierte la regla y deja pasar sin MFA.",
+    "D": "Si eliges esto → cambiarían las contraseñas → no cumple porque la política de contraseñas no afecta a las access keys."
+   },
+   "regla": "Exigir MFA con un Deny → BoolIfExists en aws:MultiFactorAuthPresent.",
+   "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa_configure-api-require.html"
+  },
+  {
+   "id": "iam-m5",
+   "dominio": "SOA-4",
+   "seleccion": 2,
+   "enunciado": "For a quarterly access review, a CloudOps engineer must list every IAM user with the age of their access keys and whether MFA is enabled. The engineer must also draft a smaller policy for one busy IAM role, based on the actions that the role really used. Which TWO steps meet these requirements? (Select TWO.)",
+   "enunciado_es": "Para una revisión trimestral, un ingeniero debe listar cada usuario IAM con la antigüedad de sus access keys y si tiene MFA. También debe redactar una política más pequeña para un rol, según las acciones que de verdad usó. ¿Qué DOS pasos lo cumplen? (Elige DOS.)",
+   "opciones": {
+    "A": "Generate and download the IAM credential report",
+    "B": "Query the CloudWatch metrics of each IAM user in the account",
+    "C": "Use IAM Access Analyzer to generate a policy from CloudTrail activity",
+    "D": "Review the Trusted Advisor cost optimization checks for the role",
+    "E": "Enable VPC Flow Logs for the subnets where the role runs"
+   },
+   "opciones_es": {
+    "A": "Generar y descargar el credential report de IAM",
+    "B": "Consultar las métricas de CloudWatch de cada usuario IAM de la cuenta",
+    "C": "Usar IAM Access Analyzer para generar una política desde la actividad en CloudTrail",
+    "D": "Revisar los chequeos de ahorro de costos de Trusted Advisor para el rol",
+    "E": "Activar VPC Flow Logs en las subredes donde corre el rol"
+   },
+   "correctas": [
+    "A",
+    "C"
+   ],
+   "palabra_decisiva": "based on the actions that the role really used",
+   "explicacion": "🏠 Imagínalo: primero imprimes la lista de credenciales y después el inspector mira el libro de visitas.\n⚙️ Paso a paso:\n1. Si descargas el credential report → tienes usuarios, edad de las claves y MFA.\n2. Si Access Analyzer analiza CloudTrail del rol → propone una política con lo usado.\n3. Resultado → quedan el listado y un borrador de mínimo privilegio para revisar.\n✅ Por eso gana: A y C cubren cada uno de los dos pedidos.",
+   "distractores": {
+    "B": "Si eliges esto → verías medidores de servicios → no cumple porque los usuarios IAM no publican claves ni MFA como métricas.",
+    "D": "⚠️ Trampa: Si eliges esto → verías consejos de gasto → no cumple porque ese grupo de chequeos no mide el uso de permisos.",
+    "E": "Si eliges esto → registrarías tráfico de red → no cumple porque no muestra las acciones de AWS que hizo el rol."
+   },
+   "regla": "Claves y MFA → credential report; política según lo usado → Access Analyzer.",
+   "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-policy-generation.html"
+  }
+ ],
+ "avance_siguiente": {
+  "modulo": "organizations",
+  "pregunta": "Ya sabes leer una puerta cerrada. ¿Qué pasa cuando el holding pone un límite que ni el administrador de una empresa puede saltar?"
+ },
+ "reglas": [
+  "El mensaje nombra una capa → arreglar esa capa, no otra.",
+  "UnauthorizedOperation codificado → aws sts decode-authorization-message.",
+  "Probar sin ejecutar → policy simulator; puertas abiertas de más → Access Analyzer.",
+  "Claves, contraseñas y MFA de usuarios → credential report.",
+  "Exigir MFA con Deny → BoolIfExists, para atrapar las access keys.",
+  "Muchas cuentas con proveedor de identidad → IAM Identity Center y permission sets."
+ ],
+ "elementos_nuevos": {},
+ "fuentes": [
+  "https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html",
+  "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html",
+  "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-policy-generation.html",
+  "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html",
+  "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html",
+  "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_last-accessed.html",
+  "https://docs.aws.amazon.com/IAM/latest/UserGuide/enable-mfa-for-root.html"
+ ]
+}

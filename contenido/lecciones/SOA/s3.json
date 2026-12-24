@@ -1,0 +1,360 @@
+{
+  "modulo": "s3",
+  "examen": "SOA",
+  "orden": 15,
+  "titulo": "S3 en operación: errores 503, cargas lentas, respaldos y réplicas",
+  "imagen": "Bodega de casilleros",
+  "dominios": ["SOA-1", "SOA-2"],
+  "objetivo": "Saber qué mirar cuando la bodega va lenta o responde con errores, recuperar lo borrado, diagnosticar réplicas y reglas de mudanza, y usar S3 como carpeta compartida.",
+  "tareas_guia": [
+    "Task 1.3 Mejorar el rendimiento de S3 (carga por partes, aceleración, prefijos, lifecycle y DataSync)",
+    "Task 2.3 Automatizar respaldos, restaurar datos y usar el versionado"
+  ],
+  "calentamiento": [
+    {
+      "id": "s3-c1",
+      "pregunta": "Muchas personas piden cajas del mismo pasillo a la vez y el encargado pide ir más despacio. ¿Qué harías?",
+      "opciones": {"A": "Repartir las cajas en varios pasillos y reintentar con calma", "B": "Pedir todo otra vez y más rápido", "C": "Pintar las cajas"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: cada pasillo atiende a su propio ritmo.\n✅ Respuesta: en S3 es el error 503 Slow Down; ayudan los prefijos y los reintentos."
+    },
+    {
+      "id": "s3-c2",
+      "pregunta": "Alguien tiró una caja, pero la bodega guarda cada versión. ¿Qué pasó en realidad?",
+      "opciones": {"A": "La caja se destruyó", "B": "Se le pegó encima una etiqueta de tirada", "C": "La caja se mudó a otra ciudad"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la caja sigue debajo de la etiqueta.\n✅ Respuesta: esa etiqueta se llama delete marker; si la quitas, la caja vuelve."
+    },
+    {
+      "id": "s3-c3",
+      "pregunta": "Debes mandar una caja enorme por un camino que se corta a ratos. ¿Qué conviene?",
+      "opciones": {"A": "Mandarla entera y empezar de cero si falla", "B": "Esperar a que no haya cortes", "C": "Mandarla en partes y repetir solo la que falle"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: partes pequeñas, cada una se reenvía sola.\n✅ Respuesta: en S3 se llama multipart upload."
+    },
+    {
+      "id": "s3-c4",
+      "pregunta": "Un programa viejo solo sabe abrir carpetas y archivos, pero los datos viven en la bodega. ¿Qué pides?",
+      "opciones": {"A": "Una ventanilla que muestre la bodega como carpetas", "B": "Copiar a mano cada caja", "C": "Cerrar la bodega"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: una ventanilla convierte casilleros en carpetas.\n✅ Respuesta: ese servicio es Amazon S3 Files."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "s3-t1",
+      "titulo": "Qué miro cuando la bodega falla o va lenta",
+      "analogia": "🏠 Imagínalo: la bodega anota cada noche cuánto ocupa. Si quieres ver las visitas minuto a minuto, tienes que pedir ese contador aparte.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres saber cuánto pesa el bucket → miras las métricas diarias de almacenamiento, que son gratis.\n2. Si ves errores o lentitud ahora → activas las métricas de solicitud (4xx, 5xx, latencia), de un minuto y con costo.\n3. Si necesitas saber qué petición fue y de quién → activas server access logs o eventos de datos de CloudTrail.\n4. Si quieres una vista de muchas cuentas y buckets → usas S3 Storage Lens.\n✅ En corto: las diarias dicen cuánto; las de solicitud dicen qué falla.",
+      "clave_examen": "Si el enunciado dice \"errores 5xx de S3 casi en tiempo real\" → métricas de solicitud en CloudWatch.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudwatch-monitoring.html"
+    },
+    {
+      "id": "s3-t2",
+      "titulo": "503 Slow Down: ritmo por prefijo",
+      "analogia": "🏠 Imagínalo: cada pasillo de la bodega atiende a su propio ritmo. Si todos van al mismo pasillo, el encargado pide ir más despacio.",
+      "concepto": "⚙️ Paso a paso:\n1. Si recibes 503 Slow Down → reintentas esperando cada vez más (backoff); el SDK ya lo hace.\n2. Si todo cae en un prefijo (pasillo) → repartes las llaves en varios; cada uno admite al menos 3,500 escrituras y 11,000 lecturas por segundo.\n3. Si el tráfico sube de golpe → aumentas poco a poco, porque S3 tarda en ampliar el pasillo.\n4. Si los objetos usan SSE-KMS → revisas los límites de KMS y activas S3 Bucket Keys.\n✅ En corto: reintenta, reparte en prefijos y sube el ritmo gradualmente. (Material antiguo dice 5,500 lecturas.)",
+      "clave_examen": "Si el enunciado dice \"503 Slow Down con muchas peticiones\" → más prefijos y reintentos con backoff.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html"
+    },
+    {
+      "id": "s3-t3",
+      "titulo": "Cargas grandes: multipart y partes abandonadas",
+      "analogia": "🏠 Imagínalo: una caja enorme viaja en partes. Si una se cae, repites esa. Las partes que nadie terminó de enviar quedan ocupando espacio.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el objeto pasa de unos 100 MB → usas multipart upload con partes en paralelo (de 5 MiB a 5 GiB, máximo 10,000).\n2. Si la factura crece y no ves los objetos → hay cargas incompletas guardando partes.\n3. Si quieres limpiarlas solas → pones una regla de lifecycle AbortIncompleteMultipartUpload con un número de días.\n✅ En corto: partes para subir rápido, y una regla que barra lo que quedó a medias.",
+      "clave_examen": "Si el enunciado dice \"cobran almacenamiento de cargas fallidas\" → regla AbortIncompleteMultipartUpload.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-abort-incomplete-mpu-lifecycle-config.html"
+    },
+    {
+      "id": "s3-t4",
+      "titulo": "Lejos de la bodega: aceleración y descargas por trozos",
+      "analogia": "🏠 Imagínalo: en vez de cruzar el mundo, entregas la caja en el kiosco más cercano. Desde ahí viaja por la red privada de la cadena.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usuarios de otros continentes suben o bajan lento → activas Transfer Acceleration en el bucket.\n2. Si la activas → las apps usan el endpoint s3-accelerate y el nombre del bucket no lleva puntos.\n3. Si bajas archivos grandes → pides varios rangos de bytes en paralelo (byte-range fetches).\n4. Si muchos leen lo mismo una y otra vez → pones CloudFront delante como caché.\n✅ En corto: distancia → aceleración; lecturas repetidas → caché.",
+      "clave_examen": "Si el enunciado dice \"subir a un bucket desde todo el mundo más rápido\" → Transfer Acceleration.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html"
+    },
+    {
+      "id": "s3-t5",
+      "titulo": "Lifecycle: la regla no mueve las cajas",
+      "analogia": "🏠 Imagínalo: la mudanza programada no carga cajas diminutas, porque moverlas cuesta más de lo que ahorras. También tiene reglas sobre qué versiones toca.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los objetos pesan menos de 128 KB → por defecto no cambian de clase; puedes permitirlo con un filtro de tamaño.\n2. Si las versiones viejas siguen ahí → agregas acciones para versiones no actuales (noncurrent).\n3. Si borras o mudas antes del mínimo (90 días en Glacier Flexible) → pagas los días que faltan.\n4. Si la regla usa prefijo o etiqueta → verificas que los objetos de verdad coincidan.\n✅ En corto: revisa tamaño, versiones, filtro y días mínimos.",
+      "clave_examen": "Si el enunciado dice \"archivos pequeños no cambian de clase\" → mínimo de 128 KB por defecto.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html"
+    },
+    {
+      "id": "s3-t6",
+      "titulo": "Versionado: recuperar lo borrado o pisado",
+      "analogia": "🏠 Imagínalo: la bodega guarda cada versión. Al tirar una caja solo le pega una etiqueta encima. Las versiones viejas también pagan alquiler.",
+      "concepto": "⚙️ Paso a paso:\n1. Si alguien borró un objeto → borras el delete marker (con su ID de versión) y vuelve a verse.\n2. Si alguien lo sobrescribió → copias la versión buena encima; queda como la actual.\n3. Si borras una versión indicando su ID → se elimina para siempre.\n4. Si la factura sube por versiones viejas → expiras las no actuales con lifecycle (NoncurrentVersionExpiration).\n✅ En corto: el versionado permite volver atrás y lifecycle controla el costo.",
+      "clave_examen": "Si el enunciado dice \"recuperar un objeto borrado\" → versionado y quitar el delete marker.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html"
+    },
+    {
+      "id": "s3-t7",
+      "titulo": "AWS Backup para S3: volver a un momento exacto",
+      "analogia": "🏠 Imagínalo: un fotógrafo toma fotos programadas de la bodega, o la graba sin parar para que puedas rebobinar a cualquier minuto reciente.",
+      "concepto": "⚙️ Paso a paso:\n1. Si vas a respaldar un bucket con AWS Backup → primero activas el versionado.\n2. Si quieres volver a cualquier momento → usas respaldo continuo, con hasta 35 días de retención (point-in-time).\n3. Si debes guardar meses o años → usas respaldos periódicos.\n4. Si alguien apaga las notificaciones a EventBridge del bucket → el respaldo continuo deja de capturar sin avisar.\n✅ En corto: continuo para rebobinar, periódico para conservar.",
+      "clave_examen": "Si el enunciado dice \"restaurar el bucket a una hora exacta de la semana pasada\" → AWS Backup con respaldo continuo.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/s3-backups.html"
+    },
+    {
+      "id": "s3-t8",
+      "titulo": "Replicación que no copia: cómo diagnosticar",
+      "analogia": "🏠 Imagínalo: la cuadrilla copia cada caja nueva en otra bodega. Las que ya estaban y las etiquetas de tirada no las copia si no se lo pides.",
+      "concepto": "⚙️ Paso a paso:\n1. Si nada se copia → revisas versionado en ambos buckets, rol, filtro de la regla y que esté activa.\n2. Si quieres saber de un objeto → consultas su estado (HeadObject): PENDING, COMPLETED o FAILED.\n3. Si faltan objetos anteriores a la regla o fallidos → lanzas S3 Batch Replication.\n4. Si lo borrado sigue en el destino → activas la replicación de delete markers; borrar una versión por ID nunca se copia.\n✅ En corto: la regla copia lo nuevo; lo viejo y los borrados necesitan algo extra.",
+      "clave_examen": "Si el enunciado dice \"los objetos que ya existían no se replicaron\" → S3 Batch Replication.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-troubleshoot.html"
+    },
+    {
+      "id": "s3-t9",
+      "titulo": "Mover muchos datos: AWS DataSync",
+      "analogia": "🏠 Imagínalo: un camión con horario que lleva cajas desde tu oficina hasta la bodega y revisa que lleguen completas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tienes archivos en tu oficina (NFS o SMB) → instalas un agente de DataSync que los lee.\n2. Si la copia debe repetirse → programas la tarea y solo viaja lo que cambió.\n3. Si necesitas confianza → DataSync cifra en el camino y verifica la integridad.\n✅ En corto: DataSync traslada y sincroniza grandes volúmenes sin escribir scripts.",
+      "clave_examen": "Si el enunciado dice \"copiar cada noche un servidor de archivos a S3\" → AWS DataSync.",
+      "fuente": "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html"
+    },
+    {
+      "id": "s3-t10",
+      "titulo": "Amazon S3 Files: la bodega como carpetas compartidas",
+      "analogia": "🏠 Imagínalo: una ventanilla deja abrir los casilleros como carpetas. Lo que escribes ahí termina en la bodega, y la bodega manda si hay desacuerdo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una app de archivos necesita los datos de un bucket → creas un file system de S3 Files y lo montas (NFS) en EC2, Lambda, ECS o EKS.\n2. Si lo creas → el bucket debe tener versionado y cada AZ usa su mount target con el puerto TCP 2049 abierto.\n3. Si escribes un archivo → se exporta a S3 tras unos 60 segundos sin más cambios.\n4. Si el mismo dato cambia en ambos lados → gana S3 y tu copia pasa a una carpeta lost+found.\n✅ En corto: carpetas sobre S3, con sincronización en los dos sentidos.",
+      "clave_examen": "Si el enunciado dice \"acceso de archivos a datos que deben seguir en S3\" → Amazon S3 Files.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-files.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "s3-p1",
+      "despues_de": "s3-t2",
+      "pregunta_libre": "Un proceso masivo recibe 503 Slow Down al escribir todo en un mismo prefijo. ¿Qué tres cosas haces?",
+      "respuesta": "No todos al mismo pasillo. Reintentos con backoff, repartir las llaves en varios prefijos y subir el ritmo poco a poco. Si usa SSE-KMS, revisar también KMS.",
+      "nucleo": "Backoff, varios prefijos y subida gradual"
+    },
+    {
+      "id": "s3-p2",
+      "despues_de": "s3-t5",
+      "pregunta_libre": "Tu regla de mudanza a Standard-IA no mueve archivos de 20 KB. ¿Es un error?",
+      "respuesta": "No es un error: la mudanza no carga cajas diminutas. Por defecto, los objetos menores de 128 KB no cambian de clase. Un filtro de tamaño lo permite, pero suele costar más.",
+      "nucleo": "Mínimo de 128 KB por defecto"
+    },
+    {
+      "id": "s3-p3",
+      "despues_de": "s3-t6",
+      "pregunta_libre": "Un usuario borró un reporte en un bucket con versionado. ¿Cómo lo devuelves sin restaurar nada de un respaldo?",
+      "respuesta": "La caja sigue debajo de la etiqueta. Borras el delete marker indicando su ID de versión y el objeto anterior vuelve a ser el actual.",
+      "nucleo": "Borrar el delete marker por su ID de versión"
+    },
+    {
+      "id": "s3-p4",
+      "despues_de": "s3-t8",
+      "pregunta_libre": "Activaste la replicación hoy y los archivos del mes pasado no aparecen en el destino. ¿Qué usas?",
+      "respuesta": "La cuadrilla solo copia cajas nuevas. Para las que ya estaban lanzas un trabajo de S3 Batch Replication.",
+      "nucleo": "S3 Batch Replication para lo existente"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Métricas diarias de almacenamiento",
+      "b": "Métricas de solicitud",
+      "a_es": "El parte nocturno de cuánto ocupa la bodega",
+      "b_es": "El contador minuto a minuto de visitas y errores",
+      "como_distinguir": "Si pide tamaño o número de objetos → diarias; si pide errores o latencia casi en vivo → de solicitud, que se activan y se cobran."
+    },
+    {
+      "a": "Replicación de S3",
+      "b": "AWS Backup continuo",
+      "a_es": "Cuadrilla que copia cada caja nueva en otra bodega",
+      "b_es": "Cámara que permite rebobinar la bodega a un momento",
+      "como_distinguir": "Si pide una copia viva en otra Región o cuenta → replicación; si pide volver a como estaba antes de un daño → respaldo continuo."
+    },
+    {
+      "a": "Amazon S3 Files",
+      "b": "Mountpoint for Amazon S3",
+      "a_es": "Ventanilla que da carpetas compartidas completas sobre la bodega",
+      "b_es": "Lector rápido que abre cajas como archivos, con funciones limitadas",
+      "como_distinguir": "Si pide modificar archivos o bloqueos compartidos → S3 Files; si basta leer mucho y crear archivos nuevos → Mountpoint."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "s3-m1",
+      "dominio": "SOA-1",
+      "seleccion": 2,
+      "enunciado": "Film crews in Australia and India upload 30 GB video files over the public internet to an S3 bucket in us-east-1. Uploads take many hours, and a short network drop forces them to start over. The operations team wants faster and more resilient uploads. Which TWO actions should the team take? (Select TWO.)",
+      "enunciado_es": "Equipos de filmación en Australia e India suben videos de 30 GB por internet a un bucket de S3 en us-east-1. Las cargas tardan muchas horas y un corte breve de red obliga a empezar de nuevo. El equipo de operaciones quiere cargas más rápidas y resistentes. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Configure Cross-Region Replication to a bucket in ap-southeast-2",
+        "B": "Enable S3 Transfer Acceleration and upload to the accelerate endpoint",
+        "C": "Request a higher PUT request rate quota for the destination bucket",
+        "D": "Use multipart upload so that parts are sent in parallel and retried",
+        "E": "Change the bucket's default storage class to S3 Standard-IA"
+      },
+      "opciones_es": {
+        "A": "Configurar replicación entre Regiones hacia un bucket en ap-southeast-2",
+        "B": "Activar S3 Transfer Acceleration y subir al endpoint acelerado",
+        "C": "Pedir una cuota mayor de peticiones PUT para el bucket de destino",
+        "D": "Usar carga multiparte para enviar partes en paralelo y reintentarlas",
+        "E": "Cambiar la clase de almacenamiento por defecto a S3 Standard-IA"
+      },
+      "correctas": ["B", "D"],
+      "palabra_decisiva": "faster and more resilient uploads over long distances",
+      "explicacion": "🏠 Imagínalo: entregas la caja en el kiosco cercano y la mandas en partes; si una se cae, repites solo esa.\n⚙️ Paso a paso:\n1. Si subes al endpoint acelerado → los datos entran por un punto de presencia cercano y siguen por la red de AWS.\n2. Si partes el video con multipart upload → varias partes viajan a la vez.\n3. Si la red se corta → reintentas solo las partes que faltan.\n4. Resultado → cargas más rápidas que no empiezan de cero.\n✅ Por eso gana: B y D atacan la distancia y los cortes.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → habría una copia cerca de Australia → no cumple porque la replicación copia después de que la carga ya llegó a us-east-1.",
+        "C": "Si eliges esto → pedirías más peticiones por segundo → no cumple porque el problema es la distancia y los cortes, no el ritmo.",
+        "E": "Si eliges esto → cambiarías el precio del almacenamiento → no cumple porque la clase no acelera ni protege la carga."
+      },
+      "regla": "Archivos grandes desde lejos → Transfer Acceleration más multipart upload.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html"
+    },
+    {
+      "id": "s3-m2",
+      "dominio": "SOA-1",
+      "seleccion": 1,
+      "enunciado": "A data pipeline scaled from 20 to 500 workers. All workers write small objects whose keys start with the same prefix in one S3 bucket, and many requests now fail with HTTP 503 Slow Down. The job must keep its current total throughput. What should an operations engineer do?",
+      "enunciado_es": "Un proceso de datos pasó de 20 a 500 trabajadores. Todos escriben objetos pequeños cuyas llaves empiezan con el mismo prefijo en un bucket de S3 y muchas peticiones fallan ahora con 503 Slow Down. El proceso debe mantener su caudal total. ¿Qué debe hacer un ingeniero de operaciones?",
+      "opciones": {
+        "A": "Spread the keys across several prefixes and retry with exponential backoff",
+        "B": "Turn on S3 Transfer Acceleration and point every worker to the new endpoint",
+        "C": "Move the objects to S3 Intelligent-Tiering to absorb the extra requests",
+        "D": "Enable S3 Versioning so that the writes are distributed among object versions"
+      },
+      "opciones_es": {
+        "A": "Repartir las llaves en varios prefijos y reintentar con backoff exponencial",
+        "B": "Activar S3 Transfer Acceleration y apuntar cada trabajador al nuevo endpoint",
+        "C": "Mover los objetos a S3 Intelligent-Tiering para absorber las peticiones extra",
+        "D": "Activar S3 Versioning para que las escrituras se repartan entre versiones"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "503 Slow Down on one prefix",
+      "explicacion": "🏠 Imagínalo: 500 personas entran al mismo pasillo; hay que repartirlas en varios pasillos.\n⚙️ Paso a paso:\n1. Si todas las llaves comparten un prefijo → todo el tráfico cae en el mismo grupo interno.\n2. Si repartes las llaves en varios prefijos → cada uno suma su propio ritmo de escrituras.\n3. Si una petición recibe 503 → el reintento con backoff la vuelve a enviar más tarde.\n4. Resultado → se mantiene el caudal total con muchos menos errores.\n✅ Por eso gana: ataca la causa, que es la concentración en un solo prefijo.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → los datos entrarían por la red de borde → no cumple porque acelera la distancia, no sube el ritmo por prefijo.",
+        "C": "Si eliges esto → cambiaría cómo se cobra el almacenamiento → no cumple porque la clase no aumenta las peticiones por segundo.",
+        "D": "Si eliges esto → guardarías versiones de cada objeto → no cumple porque las versiones comparten la misma llave y el mismo prefijo."
+      },
+      "regla": "503 Slow Down → más prefijos y reintentos con backoff.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html"
+    },
+    {
+      "id": "s3-m3",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "A user deleted a contract file from an S3 bucket that has versioning enabled. A support engineer must make the latest content of the file available again under the same key, without using backups and without losing the version history. What should the engineer do?",
+      "enunciado_es": "Un usuario borró un archivo de contrato de un bucket de S3 con versionado. Un ingeniero de soporte debe dejar disponible otra vez el último contenido con la misma llave, sin usar respaldos y sin perder el historial de versiones. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Send a RestoreObject request for the key and wait for the object copy",
+        "B": "Suspend versioning on the bucket and then upload a new copy of the file",
+        "C": "Delete the delete marker by specifying its version ID",
+        "D": "Delete the latest version that holds data by specifying its version ID"
+      },
+      "opciones_es": {
+        "A": "Enviar una petición RestoreObject para la llave y esperar la copia del objeto",
+        "B": "Suspender el versionado del bucket y después subir una copia nueva del archivo",
+        "C": "Borrar el delete marker indicando su ID de versión",
+        "D": "Borrar la última versión con datos indicando su ID de versión"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "deleted file, keep its history",
+      "explicacion": "🏠 Imagínalo: la caja sigue debajo de la etiqueta de tirada; basta con quitar la etiqueta.\n⚙️ Paso a paso:\n1. Si borraste sin indicar versión → S3 solo agregó un delete marker como versión actual.\n2. Si borras ese marcador con su ID de versión → la versión anterior vuelve a ser la actual.\n3. Resultado → el archivo reaparece con la misma llave y el historial intacto.\n✅ Por eso gana: quita solo el marcador, sin tocar ninguna versión con datos.",
+      "distractores": {
+        "A": "Si eliges esto → pedirías traer una copia desde un archivo frío → no cumple porque RestoreObject es para objetos en Glacier, no para borrados.",
+        "B": "Si eliges esto → subirías un archivo que quizá ya no tienes → no cumple porque no recupera el contenido guardado y suspende la protección.",
+        "D": "⚠️ Trampa: Si eliges esto → borrarías para siempre una versión → no cumple porque el delete marker no es esa versión con datos y podrías perder el contrato."
+      },
+      "regla": "Borrado en bucket con versionado → elimina el delete marker.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html"
+    },
+    {
+      "id": "s3-m4",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "A faulty script sometimes overwrites thousands of objects in an S3 bucket. The company must be able to restore the whole bucket to its state at any point in time during the last 30 days, managed centrally with its other backups. Which solution meets these requirements?",
+      "enunciado_es": "Un script defectuoso a veces sobrescribe miles de objetos en un bucket de S3. La empresa debe poder restaurar todo el bucket a como estaba en cualquier momento de los últimos 30 días, administrado de forma central junto con sus demás respaldos. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Schedule a daily AWS Backup job for the bucket and retain it for 30 days",
+        "B": "Enable Cross-Region Replication to a second bucket with versioning enabled",
+        "C": "Add a lifecycle rule that keeps noncurrent versions of objects for 30 days",
+        "D": "Enable versioning and configure AWS Backup continuous backup for the bucket"
+      },
+      "opciones_es": {
+        "A": "Programar un trabajo diario de AWS Backup para el bucket y retenerlo 30 días",
+        "B": "Activar replicación entre Regiones hacia un segundo bucket con versionado",
+        "C": "Agregar una regla de lifecycle que conserve 30 días las versiones no actuales",
+        "D": "Activar el versionado y configurar el respaldo continuo de AWS Backup en el bucket"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "any point in time, managed centrally",
+      "explicacion": "🏠 Imagínalo: una cámara graba la bodega sin parar y puedes rebobinar al minuto anterior al daño.\n⚙️ Paso a paso:\n1. Si activas el versionado → cumples el requisito para respaldar S3 con AWS Backup.\n2. Si configuras respaldo continuo → se registran los cambios y puedes elegir cualquier momento (hasta 35 días).\n3. Si el script daña los datos → restauras al instante anterior.\n4. Resultado → todo el bucket vuelve, desde el mismo plan de respaldos.\n✅ Por eso gana: es la opción que da punto exacto en el tiempo y gestión central.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → tendrías una foto por día → no cumple porque solo vuelves a la hora de cada foto, no a cualquier momento.",
+        "B": "Si eliges esto → el destino recibiría también las sobrescrituras → no cumple porque no ofrece restaurar el bucket completo a una hora.",
+        "C": "Si eliges esto → habría versiones para recuperar a mano → no cumple porque tendrías que elegir objeto por objeto y sin gestión central."
+      },
+      "regla": "Restaurar S3 a cualquier momento de las últimas semanas → AWS Backup continuo.",
+      "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/s3-backups.html"
+    },
+    {
+      "id": "s3-m5",
+      "dominio": "SOA-2",
+      "seleccion": 1,
+      "enunciado": "A company replicates a versioned S3 bucket to another Region for disaster recovery by using a rule with a prefix filter. New objects appear in the destination, but objects that users delete in the source still show as existing in the destination. Deletions made by users must be reflected there. What should the engineer do?",
+      "enunciado_es": "Una empresa replica un bucket de S3 con versionado a otra Región para recuperación ante desastres con una regla que filtra por prefijo. Los objetos nuevos llegan, pero los que los usuarios borran en el origen siguen apareciendo en el destino. Los borrados de usuarios deben reflejarse allí. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Run an S3 Batch Replication job over the source bucket every night",
+        "B": "Enable delete marker replication in the existing replication rule",
+        "C": "Enable S3 Replication Time Control on the replication rule",
+        "D": "Delete objects in the source by version ID so deletions are replicated"
+      },
+      "opciones_es": {
+        "A": "Ejecutar cada noche un trabajo de S3 Batch Replication sobre el origen",
+        "B": "Activar la replicación de delete markers en la regla de replicación existente",
+        "C": "Activar S3 Replication Time Control en la regla de replicación",
+        "D": "Borrar los objetos en el origen por ID de versión para que el borrado se replique"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "user deletions must be reflected",
+      "explicacion": "🏠 Imagínalo: la cuadrilla copia cajas nuevas, pero no copia las etiquetas de tirada a menos que lo ordenes.\n⚙️ Paso a paso:\n1. Si la regla usa filtro → S3 no replica los delete markers por defecto.\n2. Si activas la replicación de delete markers → el borrado sin versión también marca el objeto en el destino.\n3. Resultado → lo borrado por los usuarios deja de verse en el destino.\n✅ Por eso gana: es el interruptor hecho para propagar borrados normales.",
+      "distractores": {
+        "A": "Si eliges esto → reenviarías objetos que faltan o fallaron → no cumple porque Batch Replication no aplica borrados en el destino.",
+        "C": "Si eliges esto → tendrías un plazo de 15 minutos para las copias → no cumple porque mide rapidez y no cambia qué se replica.",
+        "D": "⚠️ Trampa: Si eliges esto → borrarías la versión en el origen → no cumple porque los borrados por ID de versión nunca se replican."
+      },
+      "regla": "Borrados que no llegan al destino → activar replicación de delete markers.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "almacenamiento-archivos",
+    "pregunta": "Ya dominas la bodega de casilleros. ¿Cuándo conviene una biblioteca compartida en vez de la bodega, y qué revisas si nadie logra entrar?"
+  },
+  "reglas": [
+    "503 Slow Down → backoff, más prefijos y subir el ritmo poco a poco.",
+    "Carga grande o desde lejos → multipart upload y Transfer Acceleration.",
+    "Objeto borrado con versionado → quitar el delete marker.",
+    "Rebobinar un bucket → AWS Backup continuo (versionado activo, hasta 35 días).",
+    "Lo viejo no se replicó → Batch Replication; borrados → replicar delete markers.",
+    "Archivos sobre datos de S3 → S3 Files (versionado y puerto 2049)."
+  ],
+  "elementos_nuevos": {
+    "Métricas de solicitud de S3": "Contador de visitas y errores minuto a minuto que se pide aparte",
+    "AbortIncompleteMultipartUpload": "Regla de limpieza que tira las partes de envíos que nadie terminó"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudwatch-monitoring.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-abort-incomplete-mpu-lifecycle-config.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html",
+    "https://docs.aws.amazon.com/aws-backup/latest/devguide/s3-backups.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-troubleshoot.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html",
+    "https://docs.aws.amazon.com/datasync/latest/userguide/what-is-datasync.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-files.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-files-prereq-policies.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-files-synchronization.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/mountpoint.html"
+  ]
+}

@@ -23,8 +23,8 @@ const OUT = opcion('salida') || path.join(ROOT, 'app', 'data');
 const ESTRICTO = ARGS.has('--estricto');
 const SOLO_VALIDAR = ARGS.has('--solo-validar');
 
-// Examenes activos: CLF, SAA, SCS, DVA y AIF.
-const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF'];
+// Examenes activos: CLF, SAA, SCS, DVA, AIF y SOA.
+const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA'];
 
 // Orden oficial de modulos por examen (docs/ESPEC-CONTENIDO.md). Los modulos de cada examen salen de analogias.json
 // (los que listan el examen en "examenes"); si llega uno que no este aqui, se agrega al final con una advertencia.
@@ -56,6 +56,12 @@ const ORDEN = {
     'fundamentos-ia-ml', 'ia-ml', 'ciclo-vida-ml', 'conceptos-genai', 'seleccion-modelos', 'ingenieria-prompts',
     'rag-conocimiento', 'agentes-ia', 'entrenar-ajustar-fm', 'evaluacion-fm', 'ia-responsable', 'seguridad-ia',
     'cumplimiento-auditoria'
+  ],
+  SOA: [
+    'monitoreo', 'mensajeria', 'systems-manager', 'lambda', 'ec2', 'endurecimiento-computo', 'iac-plataforma', 'cicd',
+    'contenedores', 'escalado-balanceo', 'rds', 'dynamodb', 'cache', 'recuperacion-desastres', 's3',
+    'almacenamiento-archivos', 'vpc', 'entrega-contenido', 'iam', 'organizations', 'cumplimiento-auditoria',
+    'cifrado', 'servicios-seguridad'
   ]
 };
 
@@ -65,7 +71,8 @@ const CANT = {
   SAA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   SCS: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   DVA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
-  AIF: { calentamiento: [4, 4], tarjetas: [6, 10], practica: [3, 4], pares: [1, 3], mini: [5, 5], reglas: [3, 6] } // Foundational, como CLF
+  AIF: { calentamiento: [4, 4], tarjetas: [6, 10], practica: [3, 4], pares: [1, 3], mini: [5, 5], reglas: [3, 6] }, // Foundational, como CLF
+  SOA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] }
 };
 const rng = ([a, b]) => (a === b ? String(a) : a + '-' + b);
 const fuera = (n, [a, b]) => n < a || n > b;
