@@ -417,7 +417,7 @@ EA.tocar = () => {
     else if (d === 2 && r.congelador > 0) { r.congelador--; r.n++; EA.toast('❄️ Usaste tu congelador: la racha sigue'); }
     else r.n = 1;
     r.ultimo = h;
-    EA.toast('🔥 Racha: ' + r.n + ' dia(s)');
+    EA.toast('🔥 Racha: ' + r.n + ' día(s)');
     if (r.n > 0 && r.n % 7 === 0 && r.congelador < 1) { r.congelador = 1; setTimeout(() => EA.toast('❄️ Ganaste un congelador de racha'), 900); }
     if (r.n >= 7) EA.dar('racha-7');
   }
@@ -437,7 +437,7 @@ EA.revisarMeta = () => {
   const mp = EA.metaProgreso();
   if (!P.dia.metaOk && mp.frac >= 1) {
     P.dia.metaOk = true;
-    setTimeout(() => { SND.lvl(); EA.confetti(200); EA.toast('🎯 ¡Meta del dia cumplida!'); }, 500);
+    setTimeout(() => { SND.lvl(); EA.confetti(200); EA.toast('🎯 ¡Meta del día cumplida!'); }, 500);
   }
   EA.hud();
 };
@@ -466,11 +466,11 @@ EA.multCombo = () => (EA.combo >= 5 ? 2 : EA.combo >= 3 ? 1.5 : 1);
 
 // ---------- insignias ----------
 EA.INSIGNIAS = [
-  { id: 'primer-modulo', ico: '🏠', n: 'Primer modulo', d: 'Domina tu primer modulo' },
-  { id: 'racha-7', ico: '🔥', n: '7 dias seguidos', d: 'Estudia 7 dias seguidos' },
-  { id: 'mapa-50', ico: '🗺️', n: 'Mapa al 50 %', d: 'Domina la mitad de los modulos disponibles' },
-  { id: 'primer-simulacro', ico: '📝', n: 'Primer simulacro aprobado', d: 'Aprueba un escalon de simulacro' },
-  { id: 'listo', ico: '🎓', n: 'Listo para agendar', d: '80 % o mas en la medicion en frio' }
+  { id: 'primer-modulo', ico: '🏠', n: 'Primer módulo', d: 'Domina tu primer módulo' },
+  { id: 'racha-7', ico: '🔥', n: '7 días seguidos', d: 'Estudia 7 días seguidos' },
+  { id: 'mapa-50', ico: '🗺️', n: 'Mapa al 50 %', d: 'Domina la mitad de los módulos disponibles' },
+  { id: 'primer-simulacro', ico: '📝', n: 'Primer simulacro aprobado', d: 'Aprueba un escalón de simulacro' },
+  { id: 'listo', ico: '🎓', n: 'Listo para agendar', d: '80 % o más en la medición en frío' }
 ];
 EA.dar = id => {
   const P = EA.P; if (!P || P.insignias[id]) return;
@@ -497,6 +497,8 @@ EA.hud = () => {
   const g = document.getElementById('goal'); if (g) g.setAttribute('stroke-dasharray', (mp.frac * 94.2) + ' 95');
   set('goaltxt', mp.txt);
   set('mute', EA.aj.mute ? '🔇' : '🔊');
+  const mu = document.getElementById('mute'); if (mu) mu.setAttribute('aria-label', EA.aj.mute ? 'Sonido apagado: activar' : 'Sonido activado: silenciar');
+  bar.classList.toggle('con-combo', EA.combo >= 2); // el combo solo ocupa sitio cuando hay racha de aciertos
   set('bPerfil', P.emoji || '🙂');
 };
 
