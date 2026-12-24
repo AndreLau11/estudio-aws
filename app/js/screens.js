@@ -48,8 +48,8 @@ P0.perfiles = () => {
   const ult = EA.Store.get('estudioaws:ultimo');
   const ps = EA.perfiles().sort((a, b) => (b.nombre === ult) - (a.nombre === ult));
   let emoji = EMOJIS[0];
-  main().innerHTML = '<div class="card"><h2>🏙️ EstudioAWS</h2><p class="hint">Prepara los examenes AWS (' + EA.ids.map(id => esc(EA.EX[id].D.examen.codigo)).join(' y ') + ') con una ciudad como mapa. Cada persona tiene su perfil y su avance.</p></div>' +
-    (ps.length ? '<div class="card"><h3>¿Quien estudia hoy?</h3><div class="prof">' + ps.map(p => '<button data-n="' + esc(p.nombre) + '"' + (p.nombre === ult ? ' autofocus' : '') + '><span class="em">' + esc(p.emoji || '🙂') + '</span><b>' + esc(p.nombre) + '</b><span class="hint">nivel ' + EA.nivel(p.xp || 0) + ' · ' + (p.xp || 0) + ' XP' + (p.nombre === ult ? ' · ultimo' : '') + '</span></button>').join('') + '</div></div>' : '') +
+  main().innerHTML = '<div class="card"><h2>🏙️ EstudioAWS</h2><p class="hint">Prepara los exámenes AWS (' + EA.ids.map(id => esc(EA.EX[id].D.examen.codigo)).join(' y ') + ') con una ciudad como mapa. Cada persona tiene su perfil y su avance.</p></div>' +
+    (ps.length ? '<div class="card"><h3>¿Quién estudia hoy?</h3><div class="prof">' + ps.map(p => '<button data-n="' + esc(p.nombre) + '"' + (p.nombre === ult ? ' autofocus' : '') + '><span class="em">' + esc(p.emoji || '🙂') + '</span><b>' + esc(p.nombre) + '</b><span class="hint">nivel ' + EA.nivel(p.xp || 0) + ' · ' + (p.xp || 0) + ' XP' + (p.nombre === ult ? ' · último' : '') + '</span></button>').join('') + '</div></div>' : '') +
     '<div class="card"><h3>Crear perfil</h3><input type="text" id="pn" maxlength="24" placeholder="Tu nombre" autocomplete="off"><div class="emojis" id="emojis">' +
     EMOJIS.map((e, i) => '<button data-e="' + e + '" class="' + (i === 0 ? 'on' : '') + '">' + e + '</button>').join('') + '</div><div class="row"><button class="btn" id="crear">Crear y entrar</button></div></div>';
   EA.$$('.prof button').forEach(b => b.onclick = () => { if (EA.entrar(b.dataset.n)) { SND.tap(); EA.ir('inicio'); } else EA.toast('No se pudo abrir ese perfil'); });
@@ -68,7 +68,14 @@ P0.perfiles = () => {
 // Marcas por perfil en P.rut (fechas AAAA-MM-DD; semanal guarda el lunes de la semana) y P.guia (fecha en que se abrio la guia).
 // La hora local se lee con EA.ahora() y el dia con EA.hoy() (asi se pueden simular en pruebas).
 const R = EA.Rutina = { HORA_NOCHE: 19, XP_NOCHE: 5, XP_SEMANAL: 20 };
-R.examenBase = () => { const P = EA.P, pe = EA.Extra.Plan.examen(); if (pe) return pe; return P.ultimoExamen && EA.EX[P.ultimoExamen] ? P.ultimoExamen : (EA.exId && EA.EX[EA.exId] ? EA.exId : EA.ids[0]); };
+// Su examen: el del plan con fecha; si no, el último que estudió; si no, en el que tenga más avance (null = perfil nuevo)
+R.miExamen = () => {
+  const P = EA.P, pe = EA.Extra.Plan.examen(); if (pe) return pe;
+  if (P.ultimoExamen && EA.EX[P.ultimoExamen]) return P.ultimoExamen;
+  const peso = id => { const x = P.ex[id]; return x ? x.total.resp + Object.keys(x.mods).filter(m => x.mods[m].estado === 'dominado').length : 0; };
+  return EA.ids.filter(peso).sort((a, b) => peso(b) - peso(a))[0] || null;
+};
+R.examenBase = () => R.miExamen() || (EA.exId && EA.EX[EA.exId] ? EA.exId : EA.ids[0]);
 // Examen con mas reglas #nocturno marcadas (si no hay ninguna, el base)
 R.cheatExamen = () => {
   let mejor = R.examenBase(), n0 = 0, total = 0;
@@ -280,6 +287,64 @@ P0.guia = () => {
   EA.$('#gOk').onclick = salir; EA.$('#gOk1').onclick = salir;
 };
 
+// ---------- Botón "Seguir": una sola acción, la que toca ahora ----------
+// Orden: repaso de hoy → lección a medias → siguiente lección → repaso nocturno (desde las 19:00) → semanal (domingo) → algo opcional.
+// Usa lo que ya calcula la rutina (R.estado), las colas, el plan con fecha y la posición guardada en la lección.
+const Seguir = EA.Seguir = {};
+const minPreg = n => Math.max(1, Math.ceil(n * .75)); // unos 45 s por pregunta
+// "8 preguntas + 3 reglas · ~9 min" (sin las partes en cero)
+const tanda = (p, r) => [p ? pl(p, 'pregunta', 'preguntas') : '', r ? pl(r, 'regla', 'reglas') : ''].filter(Boolean).join(' + ') + ' · ~' + minPreg(p + r) + ' min';
+// Módulo en el que va (el primero sin dominar) del examen id, o null si ya conquistó todos
+function leccionDe(id) {
+  return EA.conExamen(id, () => {
+    const est = EA.estados(), m = EA.D.modulos.find(x => est[x.id] === 'curso' || est[x.id] === 'disp');
+    if (!m) return null;
+    const ms = EA.P.mods[m.id], L = EA.D.lecciones[m.id], medias = est[m.id] === 'curso';
+    let min = 18;
+    if (medias && (ms.paso === 'mini' || ms.paso === 'fin')) min = 5;
+    else if (medias && ms.paso === 'pares') min = 7;
+    else if (medias && L) { const tot = L.tarjetas.length + L.practica.length; min = 6 + Math.round(12 * Math.max(0, tot - (ms.pos || 0)) / Math.max(1, tot)); }
+    return { id: m.id, nombre: m.nombre.split(':')[0], medias, intentos: medias ? ms.intentos || 0 : 0, paso: pasoTxt(m.id).replace(/^Vas en: /, ''), min };
+  });
+}
+// e = R.estado(). Devuelve { k, titulo, det, ayuda, ir, felicita }
+Seguir.calc = e => {
+  const base = e.base, cod = id => EA.EX[id].D.examen.codigo;
+  const r = (k, titulo, det, ir, ayuda, felicita) => ({ k, titulo, det, ir, ayuda: ayuda || '', felicita: felicita || '' });
+  if (!R.miExamen()) return r('elegir', 'Elige tu examen', '¿Cuál quieres estudiar?', () => { const d = EA.$('#masex'); if (d) { d.open = true; EA.enfocar(d); } });
+  if (!e.repasoOk) {
+    const n = Math.min(10, EA.conExamen(e.repasoExamen, () => EA.SRS.vencidos().length));
+    return r('repaso', 'Seguir: repaso de hoy', pl(n, 'pregunta', 'preguntas') + ' · ~' + minPreg(n) + ' min' + (e.repasoExamen === base ? '' : ' · ' + cod(e.repasoExamen)), () => EA.Repaso.iniciar(10, e.repasoExamen));
+  }
+  const plan = EA.Extra.Plan.examen() ? EA.Extra.Plan.calc() : null;
+  const hecha = plan ? plan.hoyHechas >= plan.cuota : e.leccionOk; // la lección de hoy (con plan: la cuota del día)
+  const lec = leccionDe(base);
+  const abrirLec = () => { EA.setExamen(base); EA.ui.tab = 'rec'; EA.ui.mapa = false; EA.Lesson.seguir(lec.id); };
+  // a medias: se ofrece aunque ya haya hecho la de hoy, salvo que su mini examen ya se haya intentado
+  if (lec && lec.medias && !(hecha && lec.intentos)) return r('medias', 'Seguir: tu lección', lec.paso + ' · ~' + lec.min + ' min', abrirLec, lec.nombre);
+  if (lec && !hecha) return r('leccion', 'Seguir: lección nueva', lec.nombre + ' · ~' + lec.min + ' min', abrirLec);
+  if (e.noche && !e.nocheOk) {
+    if (e.scs) return r('noche', 'Seguir: repaso nocturno', tanda(e.cn.p, e.cn.r), () => EA.Cola.iniciar('noc', base), 'Lo último antes de dormir.');
+    if (e.cheat.n) return r('noche', 'Seguir: repaso nocturno', pl(e.cheat.n, 'regla', 'reglas') + ' #nocturno · ~5 min', () => { EA.setExamen(e.cheat.id); EA.ui.tab = 'cheat'; EA.ui.filtroCheat = 'nocturno'; EA.ir('examen'); }, 'Al terminar, toca «Hecho» en tu rutina.');
+  }
+  if (e.domingo && !e.semanalOk) {
+    const tit = 'Seguir: repaso semanal';
+    if (e.scs) return r('semanal', tit, tanda(e.cs.p, e.cs.r + e.cs.d), () => EA.Cola.iniciar('sem', base));
+    if (e.simAbierto && e.zona) return r('semanal', tit, 'Simulacro de tu zona floja · ~' + EA.conExamen(base, () => EA.Sim.CFG.dom.min) + ' min', () => { EA.setExamen(base); EA.ui.tab = 'sim'; EA.Sim.iniciar('dom', e.zona.id); }, 'Al terminar, toca «Hecho» en tu rutina.');
+    if (e.mini) return r('semanal', tit, 'Mini de tu tema más flojo · ~5 min', () => { EA.setExamen(base); EA.ui.tab = 'rec'; EA.Lesson.examenDirecto(e.mini.id); }, 'Al terminar, toca «Hecho» en tu rutina.');
+  }
+  // todo hecho: felicita y ofrece algo opcional
+  const luego = !e.noche && !e.nocheOk && (e.scs ? e.cq.p + e.cq.r > 0 : e.cheat.n > 0);
+  const fel = luego ? '¡Listo por ahora! 🎉' : '¡Todo hecho por hoy! 🎉', ay = luego ? 'Desde las ' + R.HORA_NOCHE + ':00 toca tu repaso nocturno.' : '';
+  if (e.venc) { const n = Math.min(10, EA.conExamen(e.repasoExamen, () => EA.SRS.vencidos().length)); return r('listo', 'Opcional: repasar más', pl(n, 'pregunta', 'preguntas') + ' · ~' + minPreg(n) + ' min', () => EA.Repaso.iniciar(10, e.repasoExamen), ay, fel); }
+  if (lec) return r('listo', 'Opcional: otra lección', lec.nombre + ' · ~' + lec.min + ' min', abrirLec, ay, fel);
+  const sim = EA.conExamen(base, () => EA.simDesbloqueado());
+  return r('listo', sim ? 'Opcional: un simulacro' : 'Opcional: ver tu recorrido', cod(base), () => { EA.setExamen(base); EA.ui.tab = sim ? 'sim' : 'rec'; EA.ir('examen'); }, ay, fel);
+};
+Seguir.html = s => '<div class="seguir-caja">' + (s.felicita ? '<h3 class="seg-fel">' + s.felicita + '</h3>' : '') +
+  '<button class="btn seguir' + (s.k === 'listo' ? ' opc' : '') + '" id="bSeguir" data-k="' + s.k + '"><span class="seg-tx"><span class="seg-t">' + esc(s.titulo) + '</span><span class="seg-d">' + esc(s.det) + '</span></span><span class="seg-f" aria-hidden="true">→</span></button>' +
+  (s.ayuda ? '<div class="hint seg-a">' + esc(s.ayuda) + '</div>' : '') + '</div>';
+
 // Examenes del inicio: un grupo por nivel (color propio) y, dentro, un boton compacto por examen con sus estrellas de avance.
 const NIVELES = [['pra', 'Practitioner', /practitioner/i], ['aso', 'Associate', /associate/i], ['pro', 'Professional', /professional/i], ['esp', 'Specialty', /specialty/i], ['otr', 'Otros', /./]];
 const nivelDe = e => NIVELES.find(n => n[2].test(e.nombre))[0];
@@ -292,11 +357,27 @@ const botonExamen = e => {
   const det = lg.temas + ' de ' + total + ' temas conquistados · ' + lg.resp + ' preguntas respondidas' + (listo ? ' · Listo para agendar' : '');
   return '<button class="exb" id="ex-' + e.id + '" data-ex="' + e.id + '" title="' + esc(det) + '" aria-label="' + esc(e.nombre + ' (' + e.codigo + '): ' + det) + '"><span class="est" aria-hidden="true">' + '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i></span><b>' + esc(nombreCorto(e)) + '</b><small>' + esc(e.codigo) + ' · ' + lg.temas + '/' + total + (listo ? ' 🎓' : '') + '</small></button>';
 };
-const examenesPorNivel = ex => '<div class="card"><h3>Exámenes</h3><div class="hint">Toca uno para entrar a su recorrido. ★ empezaste · ★★ la mitad de los temas · ★★★ todos.</div>' +
-  NIVELES.map(n => {
-    const es = ex.filter(e => nivelDe(e) === n[0]);
-    return es.length ? '<section class="niv niv-' + n[0] + '"><h4>' + n[1] + ' <span>' + es.length + '</span></h4><div class="exs">' + es.map(botonExamen).join('') + '</div></section>' : '';
-  }).join('') + '</div>';
+// Con examen propio, los demás quedan plegados; un perfil nuevo ve la lista abierta
+const examenesPorNivel = (ex, mio) => {
+  const otros = ex.filter(e => e.id !== mio);
+  return '<details class="card masex" id="masex"' + (!mio || EA.ui.masex ? ' open' : '') + '><summary>' + (mio ? 'Ver más exámenes (' + otros.length + ')' : '¿Qué examen quieres estudiar?') + '</summary><div class="hint">Toca uno para entrar a su recorrido. ★ empezaste · ★★ la mitad de los temas · ★★★ todos.</div>' +
+    NIVELES.map(n => {
+      const es = otros.filter(e => nivelDe(e) === n[0]);
+      return es.length ? '<section class="niv niv-' + n[0] + '"><h4>' + n[1] + ' <span>' + es.length + '</span></h4><div class="exs">' + es.map(botonExamen).join('') + '</div></section>' : '';
+    }).join('') + '</details>';
+};
+// Tarjeta de su examen: días que faltan (si hay fecha), avance de temas y entrada a su recorrido (toda la tarjeta se toca)
+const miExamenHtml = id => {
+  const e = EA.EX[id].D.examen, lg = EA.conExamen(id, EA.logros), total = EA.EX[id].D.modulos.filter(m => m.tiene_leccion).length, n = estrellasDe(lg.temas, total);
+  const p = EA.P.plan, d = p && p.ex === id ? EA.diasEntre(EA.hoy(), p.fecha) : -1;
+  const dias = d < 0 ? '' : d === 0 ? '¡Tu examen es hoy!' : d === 1 ? 'Falta 1 día' : 'Faltan ' + d + ' días';
+  return '<button class="card miex" id="ex-' + id + '" data-ex="' + id + '">' +
+    '<span class="miex-top"><span class="chip">🎯 Tu examen</span><span class="est" aria-hidden="true">' + '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i></span></span>' +
+    '<span class="miex-n">' + esc(nombreCorto(e)) + ' <small>' + esc(e.codigo) + '</small></span>' +
+    (dias ? '<span class="miex-d">' + dias + '</span>' : '') +
+    '<span class="bar ok"><i style="width:' + EA.pct(lg.temas, total) + '%"></i></span><span class="hint">' + lg.temas + ' de ' + total + ' temas conquistados' + (EA.conExamen(id, EA.Sim.listo) ? ' · 🎓 Listo para agendar' : '') + '</span>' +
+    '<span class="miex-go">Ver mi recorrido →</span></button>';
+};
 
 // ---------- 2. Inicio (dashboard principal) ----------
 P0.inicio = () => {
@@ -308,31 +389,40 @@ P0.inicio = () => {
   EA.ids.forEach(id => { venc[id] = EA.conExamen(id, () => EA.SRS.vencidos().length); vencTotal += venc[id]; });
   const ex = window.DATA_EXAMENES ? window.DATA_EXAMENES.examenes : EA.ids.map(id => EA.EX[id].D.examen);
   const rv = EA.rachaVisible();
-  let h = '<h2 style="margin:4px 0 12px">Hola, ' + esc(P.emoji) + ' ' + esc(P.nombre) + '</h2>';
+  let h = '<h2 class="hola">Hola, ' + esc(P.emoji) + ' ' + esc(P.nombre) + '</h2>';
   EA.Semana.tomar();
-  h += R.html(R.estado());
+  const est = R.estado(), seg = Seguir.calc(est), mio = R.miExamen();
+  h += Seguir.html(seg);
+  if (EA.rachaEnRiesgo()) h += '<div class="streakwarn">🔥 Tu racha de ' + rv + ' días se pierde hoy si no estudias algo. ' + (P.racha.congelador ? '(Tienes ❄️ un congelador por si falla un día)' : '') + '</div>';
+  h += mio ? miExamenHtml(mio) : examenesPorNivel(ex, mio);
+  h += R.html(est);
   h += '<div id="goat-inicio"></div>';
   if (EA.diaSemana(EA.hoy()) === 0) h += EA.Semana.html(R.examenBase()); // resumen: domingos aqui, cualquier dia en Estadisticas
   h += EA.Buscar.tarjeta();
-  if (EA.rachaEnRiesgo()) h += '<div class="streakwarn">🔥 Tu racha de ' + rv + ' dias se pierde hoy si no estudias algo. ' + (P.racha.congelador ? '(Tienes ❄️ un congelador por si falla un dia)' : '') + '</div>';
-  if (EA.Repaso.relampagoPendiente()) h += '<div class="card" style="border-color:var(--gold)"><h3>⚡ Regreso relampago</h3><p>Llevas ' + EA.diasEntre(P.ultimaVisita, EA.hoy()) + ' dias sin entrar. Calienta con 3 preguntas que habias fallado.</p><div class="row"><button class="btn" id="rel">Empezar (2 min)</button></div></div>';
+  if (EA.Repaso.relampagoPendiente()) h += '<div class="card" style="border-color:var(--gold)"><h3>⚡ Regreso relámpago</h3><p>Llevas ' + EA.diasEntre(P.ultimaVisita, EA.hoy()) + ' días sin entrar. Calienta con 3 preguntas que habías fallado.</p><div class="row"><button class="btn" id="rel">Empezar (2 min)</button></div></div>';
   const varios = EA.ids.length > 1;
   // Con pendientes en un solo examen basta la fila de la rutina; esta tarjeta sale cuando hay que elegir entre varios
   const conV = EA.ids.filter(id => venc[id]);
-  if (conV.length > 1) h += '<div class="card"><div class="row sp" style="margin-top:0"><div><h3 style="margin:0">🔁 Repaso de hoy (' + vencTotal + ')</h3><div class="hint">' + (vencTotal ? 'Preguntas que toca repasar hoy' + (varios ? ': ' + conV.map(id => esc(EA.EX[id].D.examen.codigo) + ' ' + venc[id]).join(' · ') : '') + '.' : 'Nada pendiente hoy. Lo que respondas hoy volvera mas adelante.') + '</div></div><div class="row" style="margin-top:0">' +
+  if (conV.length > 1) h += '<div class="card"><div class="row sp" style="margin-top:0"><div><h3 style="margin:0">🔁 Repaso de hoy (' + vencTotal + ')</h3><div class="hint">' + (vencTotal ? 'Preguntas que toca repasar hoy' + (varios ? ': ' + conV.map(id => esc(EA.EX[id].D.examen.codigo) + ' ' + venc[id]).join(' · ') : '') + '.' : 'Nada pendiente hoy. Lo que respondas hoy volverá más adelante.') + '</div></div><div class="row" style="margin-top:0">' +
     conV.map(id => '<button class="btn" id="rep-' + id + '" data-rep="' + id + '"' + (venc[id] ? '' : ' disabled') + '>Repasar' + (varios ? ' ' + esc(EA.EX[id].D.examen.codigo) + ' (' + venc[id] + ')' : '') + '</button>').join('') + '</div></div></div>';
-  h += examenesPorNivel(ex);
-  h += '<div class="card"><h3>🎯 Meta del dia</h3><div class="hint">Elige cuanto quieres estudiar cada dia: <b>' + metaTxt(P.meta) + '</b>. Llevas ' + EA.metaProgreso().txt + '.</div>' + pillsMeta() + '</div>';
+  if (mio) h += examenesPorNivel(ex, mio);
+  h += '<div class="card"><h3>🎯 Meta del día</h3><div class="hint">Elige cuánto quieres estudiar cada día: <b>' + metaTxt(P.meta) + '</b>. Llevas ' + EA.metaProgreso().txt + '.</div>' + pillsMeta() + '</div>';
   h += '<div class="card"><h3>🏅 Insignias</h3>' + EA.INSIGNIAS.map(i => '<span class="badge' + (P.insignias[i.id] ? '' : ' off') + '" title="' + esc(i.d) + '">' + i.ico + ' ' + esc(i.n) + '</span>').join('') + '</div>';
   h += '<div class="row"><button class="btn ghost" id="datos">🙂 Perfil y datos</button><button class="btn ghost" id="cambiar">Cambiar de perfil</button></div>';
   main().innerHTML = h;
   if (EA.Goat) EA.Goat.inicio(EA.$('#goat-inicio'));
+  EA.$('#bSeguir').onclick = () => { SND.tap(); seg.ir(); };
+  const det = EA.$('#masex'); if (mio) det.addEventListener('toggle', () => { EA.ui.masex = det.open; }); // recuerda si la dejó abierta
   R.wire(EA.$('#rutina'));
   EA.Extra.Plan.wire();
   EA.Buscar.wire();
   if (EA.$('#rel')) EA.$('#rel').onclick = () => EA.Repaso.relampago();
   EA.$$('[data-rep]').forEach(b => b.onclick = () => EA.Repaso.iniciar(10, b.dataset.rep));
-  EA.$$('[data-ex]').forEach(b => b.onclick = () => { SND.tap(); EA.entrarExamen(b.dataset.ex); });
+  EA.$$('[data-ex]').forEach(b => b.onclick = () => {
+    SND.tap();
+    if (!mio) { P.ultimoExamen = b.dataset.ex; EA.guardar(); } // perfil nuevo: el que elige pasa a ser su examen
+    EA.entrarExamen(b.dataset.ex);
+  });
   ligarMeta(main(), () => EA.ir('inicio'));
   EA.$('#datos').onclick = () => EA.ir('perfil');
   EA.$('#cambiar').onclick = () => EA.ir('perfiles');
@@ -345,7 +435,7 @@ EA.entrarExamen = id => {
   if (!EA.setExamen(id)) return;
   EA.ir('examen');
 };
-const TABS = [['rec', '🗺️ Recorrido'], ['sim', '📝 Simulacros'], ['rep', '🔁 Repaso'], ['comp', '⚖️ ¿Cuál es cuál?'], ['cheat', '📌 Cheat-sheet'], ['est', '📊 Estadisticas']];
+const TABS = [['rec', '🗺️ Recorrido'], ['sim', '📝 Simulacros'], ['rep', '🔁 Repaso'], ['comp', '⚖️ ¿Cuál es cuál?'], ['cheat', '📌 Cheat-sheet'], ['est', '📊 Estadísticas']];
 P0.examen = () => {
   const P = EA.P; if (!P) return EA.ir('perfiles');
   EA.ui.desde = 'examen';
@@ -366,17 +456,17 @@ function modalMod(id) {
   const m = EA.modById[id], est = EA.estados(), e = est[id], ms = EA.P.mods[id];
   const L = EA.D.lecciones[id];
   const bg = document.createElement('div'); bg.className = 'modal-bg';
-  const chip = { prep: '<span class="chip warn">En preparacion</span>', bloq: '<span class="chip">🔒 Bloqueado</span>', disp: '<span class="chip">Disponible</span>', curso: '<span class="chip">En curso</span>', dom: '<span class="chip ok">✅ Dominado</span>' }[e];
+  const chip = { prep: '<span class="chip warn">En preparación</span>', bloq: '<span class="chip">🔒 Bloqueado</span>', disp: '<span class="chip">Disponible</span>', curso: '<span class="chip">En curso</span>', dom: '<span class="chip ok">✅ Dominado</span>' }[e];
   let cuerpo = '';
-  if (e === 'prep') cuerpo = '<p>Este modulo aun no tiene leccion: esta en preparacion. No bloquea el recorrido: puedes seguir con los demas.</p><div class="row"><button class="btn ghost" id="mC">Cerrar</button></div>';
+  if (e === 'prep') cuerpo = '<p>Este módulo aún no tiene lección: está en preparación. No bloquea el recorrido: puedes seguir con los demás.</p><div class="row"><button class="btn ghost" id="mC">Cerrar</button></div>';
   else {
     const bl = bloqueador(est);
     cuerpo = '<p class="hint">' + esc(L.objetivo) + '</p>' +
-      (e === 'bloq' ? '<p>Se desbloquea al dominar el modulo anterior (<b>' + esc(bl ? bl.nombre : '') + '</b>). Si ya lo sabes, puedes saltar con examen directo.</p>' : '') +
+      (e === 'bloq' ? '<p>Se desbloquea al dominar el módulo anterior (<b>' + esc(bl ? bl.nombre : '') + '</b>). Si ya lo sabes, puedes saltar con examen directo.</p>' : '') +
       (ms && ms.mejor ? '<p class="hint">Mejor mini examen: ' + ms.mejor + ' %</p>' : '') +
       '<div class="row">' +
-      (e === 'bloq' ? '' : '<button class="btn" id="mGo">' + (e === 'dom' ? 'Repasar la leccion' : e === 'curso' ? 'Continuar la leccion' : 'Empezar la leccion') + '</button>') +
-      '<button class="btn ghost" id="mDir">' + (e === 'dom' ? 'Repetir el mini examen' : 'Ya lo se: examen directo') + '</button><button class="btn ghost" id="mC">Cerrar</button></div>' +
+      (e === 'bloq' ? '' : '<button class="btn" id="mGo">' + (e === 'dom' ? 'Repasar la lección' : e === 'curso' ? 'Continuar la lección' : 'Empezar la lección') + '</button>') +
+      '<button class="btn ghost" id="mDir">' + (e === 'dom' ? 'Repetir el mini examen' : 'Ya lo sé: examen directo') + '</button><button class="btn ghost" id="mC">Cerrar</button></div>' +
       // reglas del cheat-sheet del modulo (solo si ya lo trabajaste: en curso o dominado)
       ((e === 'dom' || e === 'curso') && L.reglas && L.reglas.length ? '<div class="analog" style="margin-top:12px"><h4>📌 Reglas del cheat-sheet</h4>' + L.reglas.map(r => '<div class="rule">' + esc(r) + '</div>').join('') + '</div>' : '');
   }
@@ -396,7 +486,7 @@ function tabMapa(body) {
   const bld = m => {
     const e = est[m.id], nom = m.nombre.split(':')[0];
     if (e === 'bloq' && !nb.ids.includes(m.id)) return '<div class="bld niebla" role="img" aria-label="Edificio oculto por la niebla"><span class="em">☁️</span>&nbsp;<b>&nbsp;</b></div>';
-    const txt = { dom: 'encendido', curso: 'en obras', disp: 'en obras', bloq: 'apagado', prep: 'en preparacion' }[e];
+    const txt = { dom: 'encendido', curso: 'en obras', disp: 'en obras', bloq: 'apagado', prep: 'en preparación' }[e];
     const cls = e === 'dom' ? 'on' : e === 'curso' || e === 'disp' ? 'curso' : e === 'prep' ? 'prep' : '';
     const ico = e === 'prep' ? '🚧' : e === 'bloq' ? '🔒' : emo(m.id);
     return '<button class="bld ' + cls + (actual && actual.id === m.id ? ' actual' : '') + '" data-m="' + m.id + '" aria-label="' + esc(nom) + ', ' + txt + '"><span class="em" aria-hidden="true">' + ico + '</span>' + esc(nom) + '<b>' + (e === 'dom' ? '✅ ' : e === 'curso' || e === 'disp' ? '🔨 ' : '') + txt + '</b></button>';
@@ -407,9 +497,9 @@ function tabMapa(body) {
   };
   const bs = (EA.D.examen.dominios || []).map(d => ({ d, ms: EA.D.modulos.filter(m => m.tiene_leccion && zonaDe(m.id) === d.id) })).filter(x => x.ms.length).map(x => barrio(x.d.nombre, x.ms));
   const prep = EA.D.modulos.filter(m => !m.tiene_leccion);
-  if (prep.length) bs.push(barrio('En preparacion', prep));
+  if (prep.length) bs.push(barrio('En preparación', prep));
   body.innerHTML = '<div class="row sp" style="margin-top:0"><h2 style="margin:0">🏙️ Mapa de la ciudad</h2><button class="btn ghost sm" id="bVolverMapa">← Volver</button></div>' +
-    '<p class="hint">Un barrio por zona del examen. Cada edificio siempre esta en el mismo sitio: usa el lugar como pista para recordarlo. Se enciende al dominar su modulo.</p><div class="barrios">' + bs.join('') + '</div>';
+    '<p class="hint">Un barrio por zona del examen. Cada edificio siempre está en el mismo sitio: usa el lugar como pista para recordarlo. Se enciende al dominar su módulo.</p><div class="barrios">' + bs.join('') + '</div>';
   EA.$('#bVolverMapa', body).onclick = () => { SND.tap(); EA.ui.mapa = false; window.scrollTo(0, 0); tabRecorrido(body); };
   EA.$$('button[data-m]', body).forEach(b => b.onclick = () => { SND.tap(); modalMod(b.dataset.m); });
 }
@@ -418,7 +508,7 @@ const zonaDe = id => (((EA.D.lecciones[id] || {}).dominios) || [])[0];
 // Donde quedo el usuario en la leccion de un modulo, en palabras
 function pasoTxt(id) {
   const L = EA.D.lecciones[id], ms = EA.P.mods[id];
-  if (!L || !ms || (ms.paso === 'cal' && !ms.calHecho) || !(ms.calHecho || ms.pos > 0 || ms.max > 0 || ms.paso)) return 'Empieza la leccion';
+  if (!L || !ms || (ms.paso === 'cal' && !ms.calHecho) || !(ms.calHecho || ms.pos > 0 || ms.max > 0 || ms.paso)) return 'Empieza la lección';
   if (ms.paso === 'pares') return 'Vas en: Pares que se confunden';
   if (ms.paso === 'mini' || ms.paso === 'fin') return 'Te falta el mini examen';
   // tarjetas: numero de tarjeta (sin contar practicas) segun la posicion guardada
@@ -462,15 +552,15 @@ function tabRecorrido(body) {
   const vis = nb.visibles.filter(m => !ocultos.includes(m));
   const nodes = vis.map((m, k) => {
     const e = est[m.id], i = EA.D.modulos.indexOf(m);
-    return '<button class="node ' + e + (nuevos.includes(m.id) ? ' revela' : '') + '" data-m="' + m.id + '" style="transform:translateX(' + OFF[k % 8] + 'px)"><span class="dot">' + (stIco[e] || emo(m.id)) + '</span><span class="lbl">' + (i + 1) + '. ' + esc(m.nombre.split(':')[0]) + '</span><span class="sub">' + esc(m.imagen) + (e === 'prep' ? ' · en preparacion' : '') + '</span></button>' + (k < vis.length - 1 || nFog ? '<span class="sep"></span>' : '');
+    return '<button class="node ' + e + (nuevos.includes(m.id) ? ' revela' : '') + '" data-m="' + m.id + '" style="transform:translateX(' + OFF[k % 8] + 'px)"><span class="dot">' + (stIco[e] || emo(m.id)) + '</span><span class="lbl">' + (i + 1) + '. ' + esc(m.nombre.split(':')[0]) + '</span><span class="sub">' + esc(m.imagen) + (e === 'prep' ? ' · en preparación' : '') + '</span></button>' + (k < vis.length - 1 || nFog ? '<span class="sep"></span>' : '');
   }).join('') + Array.from({ length: nFog }, (_, j) => '<div class="node niebla" aria-hidden="true" style="transform:translateX(' + OFF[(vis.length + j) % 8] + 'px)"><span class="dot">☁️</span><span class="lbl">&nbsp;</span></div>' + (j < nFog - 1 ? '<span class="sep"></span>' : '')).join('');
   const zc = EA.zonasCompletas().map(id => EA.dom[id]).filter(Boolean);
   body.innerHTML = '<h2>Parte 1 — Recorrido por la ciudad</h2><div class="logro" role="status">⭐ ' + lg.temas + ' temas conquistados · ' + lg.resp + ' preguntas respondidas</div>' +
     (zc.length ? '<div class="zonas">' + zc.map(d => '<span class="chip ok">🏆 Zona ' + esc(d.nombre) + '</span>').join(' ') + '</div>' : '') +
     continuaHtml(est) +
-    '<p class="hint">Domina cada modulo con su mini examen (80 %) para encender su edificio y despejar la niebla del siguiente. ' + (EA.D.modulos.length - EA.disponibles.length ? 'Los modulos «en preparacion» todavia no tienen leccion y no bloquean el camino.' : '') + '</p>' +
+    '<p class="hint">Domina cada módulo con su mini examen (80 %) para encender su edificio y despejar la niebla del siguiente. ' + (EA.D.modulos.length - EA.disponibles.length ? 'Los módulos «en preparación» todavía no tienen lección y no bloquean el camino.' : '') + '</p>' +
     conquistadosHtml(est) +
-    '<div class="card"><div class="path">' + nodes + '</div>' + (nFog ? '<p class="hint niebla-txt">☁️ Mas camino por descubrir…</p>' : '') + '</div>' +
+    '<div class="card"><div class="path">' + nodes + '</div>' + (nFog ? '<p class="hint niebla-txt">☁️ Más camino por descubrir…</p>' : '') + '</div>' +
     '<div class="row"><button class="btn ghost" id="bMapa">🗺️ Ver el mapa de la ciudad</button></div>';
   EA.$$('button[data-m]', body).forEach(b => b.onclick = () => { SND.tap(); modalMod(b.dataset.m); });
   EA.$('#bMapa', body).onclick = () => { SND.tap(); EA.ui.mapa = true; window.scrollTo(0, 0); tabRecorrido(body); };
@@ -492,15 +582,15 @@ function tabRepaso(body) {
   due.forEach(d => { const k = (d.mods && d.mods[0]) || '?'; porMod[k] = (porMod[k] || 0) + 1; });
   const dias = Object.keys(prox).map(Number).sort((a, b) => a - b);
   body.innerHTML = '<h2>Repaso de hoy</h2><p class="hint">Es tu único repaso: hazlo cada día, primero. Al acertar, la pregunta vuelve a los 1, 3, 7, 14 y 30 días; si fallas, vuelve a 1 día.</p><div class="card"><div class="row sp" style="margin-top:0"><div><div class="big">' + due.length + '</div><div class="hint">pendientes hoy</div></div><button class="btn" id="go"' + (due.length ? '' : ' disabled') + '>Repasar ahora</button></div>' +
-    (due.length ? '<div class="hint" style="margin-top:8px">' + Object.keys(porMod).map(k => esc(EA.modNombre(k)) + ': ' + porMod[k]).join(' · ') + '</div>' : '<p class="hint">Cuando respondas preguntas, las que toque repasar apareceran aqui: 1, 3, 7, 14 y 30 dias despues. Si fallas una, vuelve a 1 dia.</p>') + '</div>' +
+    (due.length ? '<div class="hint" style="margin-top:8px">' + Object.keys(porMod).map(k => esc(EA.modNombre(k)) + ': ' + porMod[k]).join(' · ') + '</div>' : '<p class="hint">Cuando respondas preguntas, las que toque repasar aparecerán aquí: 1, 3, 7, 14 y 30 días después. Si fallas una, vuelve a 1 día.</p>') + '</div>' +
     thCard() +
-    '<div class="card"><h3>Lo que viene</h3>' + (dias.length ? dias.map(d => '<div class="hint">' + (d === 1 ? 'Manana' : 'En ' + d + ' dias') + ': <b>' + prox[d] + '</b></div>').join('') : '<div class="hint">Nada programado en los proximos 14 dias.</div>') + '</div>' +
-    '<div class="card"><h3>Items en el motor de repaso</h3><div class="hint">' + Object.keys(P.items).length + ' registrados · escalera 1 → 3 → 7 → 14 → 30 dias</div></div>';
+    '<div class="card"><h3>Lo que viene</h3>' + (dias.length ? dias.map(d => '<div class="hint">' + (d === 1 ? 'Mañana' : 'En ' + d + ' días') + ': <b>' + prox[d] + '</b></div>').join('') : '<div class="hint">Nada programado en los próximos 14 días.</div>') + '</div>' +
+    '<div class="card"><h3>Items en el motor de repaso</h3><div class="hint">' + Object.keys(P.items).length + ' registrados · escalera 1 → 3 → 7 → 14 → 30 días</div></div>';
   EA.$('#go').onclick = () => EA.Repaso.iniciar(10);
   const th = EA.$('#thAdd');
   if (th) th.onclick = async () => {
     const p = EA.fallosTHPend().length;
-    if (!p || !(await EA.confirmar('Agregar al repaso ' + p + ' preguntas que fallaste en Tutorials Dojo? Quedaran como falladas (vencen hoy y vuelven a 1 dia si fallas de nuevo). Solo se aplica a este perfil y a este examen.'))) return;
+    if (!p || !(await EA.confirmar('Agregar al repaso ' + p + ' preguntas que fallaste en Tutorials Dojo? Quedarán como falladas (vencen hoy y vuelven a 1 día si fallas de nuevo). Solo se aplica a este perfil y a este examen.'))) return;
     const n = EA.agregarFallosTH(); EA.toast(n + ' preguntas agregadas al repaso'); P0.examen();
   };
 }
@@ -538,7 +628,7 @@ function tabCheat(body) {
   const P = EA.P, est = EA.estados();
   const filtro = EA.ui.filtroCheat || 'todas';
   const mods = EA.D.modulos.filter(m => est[m.id] === 'dom' && EA.D.lecciones[m.id]);
-  if (!mods.length) { body.innerHTML = '<h2>Cheat-sheet</h2><div class="card"><p>Aun esta vacio. Cuando domines un modulo (mini examen 80 %), sus reglas de examen aparecen aqui, y las marcas como <b>#nocturno</b> (repasar antes de dormir), <b>✓</b> o <b>#dominada</b>.</p></div>'; return; }
+  if (!mods.length) { body.innerHTML = '<h2>Cheat-sheet</h2><div class="card"><p>Aún está vacío. Cuando domines un módulo (mini examen 80 %), sus reglas de examen aparecen aquí, y las marcas como <b>#nocturno</b> (repasar antes de dormir), <b>✓</b> o <b>#dominada</b>.</p></div>'; return; }
   const pills = [['todas', 'Todas'], ['nocturno', '#nocturno'], ['ok', '✓'], ['dominada', '#dominada'], ['sin', 'Sin marcar']];
   let n = 0;
   const cuerpo = mods.map(m => {
@@ -565,16 +655,16 @@ function tabStats(body) {
     return '<div class="mini"><span>' + esc(d.nombre) + ' <span class="hint">(' + d.peso + ' %)</span></span><div class="bar ' + (s.vistos ? (p >= 80 ? 'ok' : p < 60 ? 'bad' : 'gold') : '') + '"><i style="width:' + p + '%"></i></div><span>' + (s.vistos ? p + ' %' : '—') + '</span></div>';
   }).join('');
   const et = P.errores, totE = et.lectura + et.concepto + et.par;
-  const tipos = [['lectura', '👀 No vi la condicion'], ['concepto', '📖 No conocia el tema'], ['par', '🔀 Confundi dos servicios']].map(([k, lb]) => '<div class="mini"><span>' + lb + '</span><div class="bar bad"><i style="width:' + EA.pct(et[k], totE) + '%"></i></div><span>' + et[k] + '</span></div>').join('');
+  const tipos = [['lectura', '👀 No vi la condición'], ['concepto', '📖 No conocía el tema'], ['par', '🔀 Confundí dos servicios']].map(([k, lb]) => '<div class="mini"><span>' + lb + '</span><div class="bar bad"><i style="width:' + EA.pct(et[k], totE) + '%"></i></div><span>' + et[k] + '</span></div>').join('');
   const sem = EA.D.modulos.filter(m => m.tiene_leccion).map(m => {
     const s = sm[m.id], p = s ? EA.pct(s.ok, s.vistos) : null;
     return '<tr><td><span class="sem ' + (p == null ? '' : SEM(p)) + '"></span>' + esc(m.imagen) + '</td><td>' + (est[m.id] === 'dom' ? '✅' : '') + '</td><td>' + (s ? s.ok + '/' + s.vistos + ' (' + p + ' %)' : 'sin datos') + '</td></tr>';
   }).join('');
   const tot = P.total;
-  body.innerHTML = '<h2>Estadisticas</h2>' + EA.Semana.html(EA.exId) + '<div class="card"><h3>Por dominio</h3>' + doms + '<div class="key">Nota ponderada por el peso de cada dominio: <b>' + (pond == null ? 'sin datos todavia' : pond + ' %') + '</b></div><div class="hint">Cuenta el ultimo resultado de cada pregunta que ya viste.</div></div>' +
-    '<div class="card"><h3>Errores por tipo</h3>' + (totE ? tipos : '<div class="hint">Aun no has fallado ninguna con reconsolidacion.</div>') + '<div class="row"><button class="btn" id="flo"' + (tot.resp ? '' : ' disabled') + '>💪 Atacar mis puntos débiles (10)</button></div></div>' +
-    '<div class="card"><h3>Semaforo por modulo</h3><div class="hint"><span class="sem g"></span>80 % o mas <span class="sem y"></span>60-79 % <span class="sem r"></span>menos de 60 %</div><table class="t">' + sem + '</table></div>' +
-    '<div class="card"><h3>Totales</h3><div class="hint">Respuestas: <b>' + tot.resp + '</b> · aciertos: <b>' + tot.ok + '</b> (' + EA.pct(tot.ok, tot.resp) + ' %) · racha: <b>' + EA.rachaVisible() + '</b> dias · XP: <b>' + P.xp + '</b></div></div>';
+  body.innerHTML = '<h2>Estadísticas</h2>' + EA.Semana.html(EA.exId) + '<div class="card"><h3>Por dominio</h3>' + doms + '<div class="key">Nota ponderada por el peso de cada dominio: <b>' + (pond == null ? 'sin datos todavía' : pond + ' %') + '</b></div><div class="hint">Cuenta el último resultado de cada pregunta que ya viste.</div></div>' +
+    '<div class="card"><h3>Errores por tipo</h3>' + (totE ? tipos : '<div class="hint">Aún no has fallado ninguna con reconsolidacion.</div>') + '<div class="row"><button class="btn" id="flo"' + (tot.resp ? '' : ' disabled') + '>💪 Atacar mis puntos débiles (10)</button></div></div>' +
+    '<div class="card"><h3>Semáforo por módulo</h3><div class="hint"><span class="sem g"></span>80 % o más <span class="sem y"></span>60-79 % <span class="sem r"></span>menos de 60 %</div><table class="t">' + sem + '</table></div>' +
+    '<div class="card"><h3>Totales</h3><div class="hint">Respuestas: <b>' + tot.resp + '</b> · aciertos: <b>' + tot.ok + '</b> (' + EA.pct(tot.ok, tot.resp) + ' %) · racha: <b>' + EA.rachaVisible() + '</b> días · XP: <b>' + P.xp + '</b></div></div>';
   EA.$('#flo').onclick = () => EA.Extra.Flojos.iniciar(null, () => { EA.ui.tab = 'est'; EA.ir('examen'); });
 }
 
@@ -607,13 +697,13 @@ P0.perfil = () => {
   const mia = tarjetaDe(P);
   const todas = Object.keys(tarjetas).filter(k => k !== P.nombre).map(k => tarjetas[k]).concat([mia]).sort((a, b) => (+b.xp || 0) - (+a.xp || 0));
   main().innerHTML = '<div class="row sp" style="margin-top:0"><h2 style="margin:0">' + esc(P.emoji) + ' ' + esc(P.nombre) + ' <small class="hint">nivel ' + l + ' · ' + EA.rango(l) + ' · ' + P.xp + ' XP</small></h2><button class="btn ghost sm" id="bIni">← Inicio</button></div>' +
-    '<div class="card"><h3>💾 Mi avance</h3><p class="hint">Se guarda solo en este navegador. Para pasarlo a otra PC o hacer copia, exportalo.</p><div class="row"><button class="btn" id="exp">Exportar avance (.json)</button><button class="btn ghost" id="impB">Importar avance</button><input type="file" id="imp" accept=".json,application/json" hidden></div><div id="msg" class="hint"></div></div>' +
-    '<div class="card"><h3>🏆 Tarjeta de progreso y ranking local</h3><p class="hint">Exporta tu tarjeta, pasasela a tus hermanos e importa las suyas. No necesita internet.</p><div class="row"><button class="btn" id="expT">Exportar mi tarjeta</button><button class="btn ghost" id="impTB">Importar tarjetas</button><input type="file" id="impT" accept=".json,application/json" multiple hidden></div>' +
+    '<div class="card"><h3>💾 Mi avance</h3><p class="hint">Se guarda solo en este navegador. Para pasarlo a otra PC o hacer copia, expórtalo.</p><div class="row"><button class="btn" id="exp">Exportar avance (.json)</button><button class="btn ghost" id="impB">Importar avance</button><input type="file" id="imp" accept=".json,application/json" hidden></div><div id="msg" class="hint"></div></div>' +
+    '<div class="card"><h3>🏆 Tarjeta de progreso y ranking local</h3><p class="hint">Exporta tu tarjeta, pásasela a tus hermanos e importa las suyas. No necesita internet.</p><div class="row"><button class="btn" id="expT">Exportar mi tarjeta</button><button class="btn ghost" id="impTB">Importar tarjetas</button><input type="file" id="impT" accept=".json,application/json" multiple hidden></div>' +
     '<table class="t" style="margin-top:10px"><tr><th>#</th><th>Perfil</th><th>XP</th><th>Nivel</th>' + EA.ids.map(id => '<th>' + esc(id) + '</th>').join('') + '<th>Racha</th></tr>' +
-    todas.map((c, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(c.emoji || '') + ' ' + esc(c.nombre) + (c.nombre === P.nombre ? ' (tu)' : '') + '<div class="hint small">' + esc(c.fecha || '') + '</div></td><td>' + (+c.xp || 0) + '</td><td>' + (+c.nivel || 0) + ' ' + esc(c.rango) + '</td>' + EA.ids.map(id => { const x = pctDe(c, id); return '<td>' + (x ? x.pct + ' %' + (x.listo ? ' 🎓' : '') : '—') + '</td>'; }).join('') + '<td>' + (+c.racha || 0) + '</td></tr>').join('') + '</table></div>' +
+    todas.map((c, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(c.emoji || '') + ' ' + esc(c.nombre) + (c.nombre === P.nombre ? ' (tú)' : '') + '<div class="hint small">' + esc(c.fecha || '') + '</div></td><td>' + (+c.xp || 0) + '</td><td>' + (+c.nivel || 0) + ' ' + esc(c.rango) + '</td>' + EA.ids.map(id => { const x = pctDe(c, id); return '<td>' + (x ? x.pct + ' %' + (x.listo ? ' 🎓' : '') : '—') + '</td>'; }).join('') + '<td>' + (+c.racha || 0) + '</td></tr>').join('') + '</table></div>' +
     EA.Extra.htmlReportes() +
-    '<div class="card"><h3>🎯 Meta del dia</h3>' + pillsMeta() + '</div>' +
-    '<div class="card"><h3>🎨 Tema</h3><div class="pills">' + [['auto', 'Automatico'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([k, lb]) => '<button class="pill' + (EA.aj.tema === k ? ' on' : '') + '" data-tema="' + k + '">' + lb + '</button>').join('') + '</div></div>' +
+    '<div class="card"><h3>🎯 Meta del día</h3>' + pillsMeta() + '</div>' +
+    '<div class="card"><h3>🎨 Tema</h3><div class="pills">' + [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([k, lb]) => '<button class="pill' + (EA.aj.tema === k ? ' on' : '') + '" data-tema="' + k + '">' + lb + '</button>').join('') + '</div></div>' +
     '<div class="card"><h3>🏅 Insignias</h3>' + EA.INSIGNIAS.map(i => '<span class="badge' + (P.insignias[i.id] ? '' : ' off') + '">' + i.ico + ' ' + esc(i.n) + (P.insignias[i.id] ? ' <span class="hint small">' + esc(P.insignias[i.id]) + '</span>' : '<span class="hint small"> · ' + esc(i.d) + '</span>') + '</span>').join('') + '</div>' +
     '<div class="row"><button class="btn ghost" id="cambiar">Cambiar de perfil</button><button class="btn ghost" id="borrar">Eliminar este perfil</button></div>';
   EA.$('#bIni').onclick = () => EA.ir('inicio');
@@ -626,7 +716,7 @@ P0.perfil = () => {
     EA.guardar();
     try {
       const ok = await descargar('estudioaws-avance-' + P.nombre.replace(/[^\w-]+/g, '_') + '-' + EA.hoy() + '.json', { tipo: 'estudioaws-avance', version: 2, exportado: new Date().toISOString(), perfil: P });
-      msg(ok ? 'Listo: se descargo el archivo de avance.' : 'Descarga cancelada.');
+      msg(ok ? 'Listo: se descargó el archivo de avance.' : 'Descarga cancelada.');
     } catch (e) { msg('No se pudo exportar: ' + e.message); }
   };
   EA.$('#impB').onclick = () => EA.$('#imp').click();
@@ -639,14 +729,14 @@ P0.perfil = () => {
       const nombre = o.perfil.nombre.trim().slice(0, 24);
       if (!nombre) throw new Error('El archivo no trae nombre de perfil');
       o.perfil.nombre = nombre;
-      if (EA.existePerfil(nombre) && !(await EA.confirmar('Ya existe un perfil «' + nombre + '». ¿Reemplazar su avance con el del archivo?'))) { msg('Importacion cancelada.'); ev.target.value = ''; return; }
+      if (EA.existePerfil(nombre) && !(await EA.confirmar('Ya existe un perfil «' + nombre + '». ¿Reemplazar su avance con el del archivo?'))) { msg('Importación cancelada.'); ev.target.value = ''; return; }
       EA.importarPerfil(o.perfil); EA.entrar(nombre);
       EA.toast('Avance importado: ' + nombre); EA.ir('perfil');
     } catch (e) { msg('No se pudo importar: ' + e.message); }
     ev.target.value = '';
   };
   EA.$('#expT').onclick = async () => {
-    try { const ok = await descargar('estudioaws-tarjeta-' + P.nombre.replace(/[^\w-]+/g, '_') + '.json', mia); msg(ok ? 'Listo: se descargo tu tarjeta.' : 'Descarga cancelada.'); }
+    try { const ok = await descargar('estudioaws-tarjeta-' + P.nombre.replace(/[^\w-]+/g, '_') + '.json', mia); msg(ok ? 'Listo: se descargó tu tarjeta.' : 'Descarga cancelada.'); }
     catch (e) { msg('No se pudo exportar: ' + e.message); }
   };
   EA.$('#impTB').onclick = () => EA.$('#impT').click();
@@ -661,7 +751,7 @@ P0.perfil = () => {
       } catch (e) { mal++; }
     }
     EA.Store.set('estudioaws:tarjetas', cur);
-    EA.toast('Tarjetas importadas: ' + n + (mal ? ' (' + mal + ' invalidas)' : ''));
+    EA.toast('Tarjetas importadas: ' + n + (mal ? ' (' + mal + ' inválidas)' : ''));
     ev.target.value = ''; EA.ir('perfil');
   };
   EA.$('#borrar').onclick = async () => {
@@ -669,5 +759,44 @@ P0.perfil = () => {
     EA.eliminarPerfil(P.nombre); EA.ir('perfiles');
   };
 };
+
+// ---------- 5. Barra fija de abajo y menú de la cabecera ----------
+// La barra se esconde en el simulacro y mientras hay una pregunta o una fila de botones fija (ahí abajo mandan esos botones);
+// entonces la cabecera queda pegada arriba con 🏠, así siempre hay salida.
+const Barra = EA.Barra = {};
+const nav = document.getElementById('barra'), hud = document.getElementById('hud');
+Barra.pintar = () => {
+  if (!nav || !hud) return;
+  const m = main(), enAccion = !!EA.P && (!!EA.bloqueo || !!EA.$('#qc,.acciones', m));
+  const ver = !!EA.P && !hud.hidden && !enAccion;
+  if (nav.hidden === ver) nav.hidden = !ver;
+  const cl = document.documentElement.classList;
+  cl.toggle('con-barra', ver); cl.toggle('en-accion', enAccion);
+  const tab = EA.$('.tabs .tab.on', m);
+  const act = EA.$('#bSeguir', m) ? 'hoy' : tab ? (tab.dataset.tab === 'rep' ? 'rep' : 'rec') : EA.$('.steps', m) ? 'rec' : EA.$('#reportes', m) ? 'perfil' : '';
+  EA.$$('[data-nav]', nav).forEach(b => { if (b.dataset.nav === act) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+};
+const DESTINO = {
+  hoy: () => EA.ir('inicio'),
+  rec: () => { const id = R.miExamen(); if (!id) return EA.ir('inicio'); EA.ui.tab = 'rec'; EA.ui.mapa = false; EA.entrarExamen(id); },
+  rep: () => { // el examen propio; si no tiene nada vencido, el que sí tenga
+    const e = R.estado(), mio = R.examenBase(), n = EA.conExamen(mio, () => EA.SRS.vencidos().length);
+    EA.setExamen(n || !e.repasoExamen ? mio : e.repasoExamen); EA.ui.tab = 'rep'; EA.ui.mapa = false; EA.ir('examen');
+  },
+  perfil: () => EA.ir('perfil')
+};
+if (nav && hud) {
+  EA.$$('[data-nav]', nav).forEach(b => b.onclick = async () => {
+    if (EA.bloqueo && !(await EA.confirmar(EA.bloqueo))) return;
+    if (!EA.P) return EA.ir('perfiles');
+    SND.tap(); DESTINO[b.dataset.nav]();
+  });
+  const mas = document.getElementById('bMas');
+  const menu = abrir => { hud.classList.toggle('menu', abrir); mas.setAttribute('aria-expanded', abrir ? 'true' : 'false'); };
+  mas.onclick = () => menu(!hud.classList.contains('menu'));
+  // se cierra al elegir una pantalla o al tocar fuera (el sonido deja el menú abierto para ver el cambio)
+  document.addEventListener('click', ev => { if (hud.classList.contains('menu') && (!hud.contains(ev.target) || ev.target.closest('#bGuia,#bPerfil,#bHome,#nube-est'))) menu(false); }, true);
+  new MutationObserver(Barra.pintar).observe(main(), { childList: true, subtree: true });
+}
 
 })();

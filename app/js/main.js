@@ -63,7 +63,7 @@ function puerta(obj, metodo, cual) {
 function ponerPuertas() {
   EA.pantallas.cargando = () => {};
   puerta(EA.pantallas, 'examen'); puerta(EA.pantallas, 'buscar'); // todo el tablero del examen (lecciones, simulacros, ¿Cual es cual?, cheat-sheet...)
-  puerta(EA.Lesson, 'abrir'); puerta(EA.Lesson, 'examenDirecto'); puerta(EA.Sim, 'iniciar');
+  puerta(EA.Lesson, 'abrir'); puerta(EA.Lesson, 'examenDirecto'); puerta(EA.Lesson, 'seguir'); puerta(EA.Sim, 'iniciar');
   puerta(EA.Repaso, 'iniciar', (n, ex) => ex || EA.exId);
   puerta(EA.Repaso, 'relampago', () => EA.Repaso.relampagoExamen());
   puerta(EA.Cola, 'iniciar', (k, ex) => ex || EA.exId);

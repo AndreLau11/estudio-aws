@@ -9,7 +9,7 @@ const igual = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 const imgsDe = q => (q.mods || []).map(m => EA.modNombre(m)).join(' · ');
 const main = () => EA.main();
 const salirDef = () => EA.ir('inicio');
-const FALLO = [['lectura', '👀 No vi la condicion'], ['concepto', '📖 No conocia el tema'], ['par', '🔀 Confundi dos servicios']];
+const FALLO = [['lectura', '👀 No vi la condición'], ['concepto', '📖 No conocía el tema'], ['par', '🔀 Confundí dos servicios']];
 
 // ---------- barajado de opciones (logica pura, probada con node en tmp/shuffle) ----------
 // Al mostrar una pregunta se baraja el orden de las opciones; la clave original (A, B, C...) es el id estable de la opcion:
@@ -68,7 +68,7 @@ function htmlOpciones(q, v) {
 // Enunciado + boton opcional para verlo (y sus opciones) en espanol. Solo aparece si la pregunta tiene traduccion.
 function htmlEnun(q, estilo) {
   return '<div class="qh"' + (estilo ? ' style="' + estilo + '"' : '') + '><div class="q">' + t(q.enun) + '</div>' +
-    (q.enes ? '<button type="button" class="esbtn" title="Ver en espanol" aria-label="Ver en espanol" aria-pressed="false">🇪🇸</button>' : '') + '</div>';
+    (q.enes ? '<button type="button" class="esbtn" title="Ver en español" aria-label="Ver en español" aria-pressed="false">🇪🇸</button>' : '') + '</div>';
 }
 // Alterna enunciado y opciones entre ingles y espanol sin tocar la seleccion (las claves no cambian). Cada pregunta arranca en ingles.
 function activarES(card, q) {
@@ -80,7 +80,7 @@ function activarES(card, q) {
     EA.$('.q', card).innerHTML = t(es ? q.enes : q.enun);
     EA.$$('.opt', card).forEach(b => { const k = b.dataset.k; EA.$('.ot', b).textContent = es && q.opes && q.opes[k] ? q.opes[k] : q.op[k]; });
     bt.setAttribute('aria-pressed', es ? 'true' : 'false');
-    const tt = es ? 'Ver en ingles' : 'Ver en espanol'; bt.title = tt; bt.setAttribute('aria-label', tt);
+    const tt = es ? 'Ver en inglés' : 'Ver en español'; bt.title = tt; bt.setAttribute('aria-label', tt);
     bt.classList.toggle('on', es);
   };
 }
@@ -91,9 +91,9 @@ function htmlExplica(q, imagen, sel, v) {
   const pos = k => v.ord.indexOf(k) < 0 ? 99 : v.ord.indexOf(k);
   const propios = (sel || []).filter(k => q.dis && q.dis[k] && !q.cor.includes(k)).sort((a, b) => pos(a) - pos(b));
   const resto = Object.keys(q.dis || {}).filter(k => !propios.includes(k)).sort((a, b) => pos(a) - pos(b));
-  const dis = (propios.length ? '<div class="mio"><h4>Por que tu opcion no era</h4><ul class="dis">' + propios.map(li).join('') + '</ul></div>' : '') + (resto.length ? '<ul class="dis">' + resto.map(li).join('') + '</ul>' : '');
+  const dis = (propios.length ? '<div class="mio"><h4>Por qué tu opción no era</h4><ul class="dis">' + propios.map(li).join('') + '</ul></div>' : '') + (resto.length ? '<ul class="dis">' + resto.map(li).join('') + '</ul>' : '');
   return (q.pal ? '<div class="key">Palabra decisiva: <b>' + esc(q.pal) + '</b></div>' : '') +
-    '<div class="analog"><h4>🏙️ ' + esc(imagen || imgsDe(q) || 'Explicacion') + '</h4>' + t(rl(q.exp)) + '</div>' +
+    '<div class="analog"><h4>🏙️ ' + esc(imagen || imgsDe(q) || 'Explicación') + '</h4>' + t(rl(q.exp)) + '</div>' +
     dis +
     (q.regla ? '<div class="rule">📌 ' + esc(rl(q.regla)) + '</div>' : '') +
     // Explicacion anterior (mas larga) guardada al pasar la pregunta al formato facil: plegada, para quien quiera mas detalle
@@ -108,7 +108,7 @@ function htmlRecuerdo(q, v) {
   if (!it || !it.razon || it.ultimo !== 'fail') return '';
   const ks = String(it.elegida || '').split(',').filter(k => q.op && q.op[k]);
   const eleg = ks.length ? 'elegiste <b>' + ks.map(k => esc(v.mapa[k] || k) + ') ' + esc(q.op[k])).join(' + ') + '</b> y ' : '';
-  return '<div class="recuerdo">La ultima vez ' + eleg + 'pensaste: «' + esc(it.razon) + '»' + (it.tipo_error ? ' (error de ' + esc(it.tipo_error) + ')' : '') + '. ¿Sigues pensando igual?</div>';
+  return '<div class="recuerdo">La última vez ' + eleg + 'pensaste: «' + esc(it.razon) + '»' + (it.tipo_error ? ' (error de ' + esc(it.tipo_error) + ')' : '') + '. ¿Sigues pensando igual?</div>';
 }
 function marcar(card, q, sel) {
   EA.$$('.opt', card).forEach(b => {
@@ -122,9 +122,9 @@ function bloqueRecons(card, q, sel, alRevelar, v, alAparecer) {
   const elig = sel.length ? sel.map(k => (v.mapa[k] || k) + ') ' + q.op[k]).join(' + ') : '(sin responder)';
   card.insertAdjacentHTML('beforeend',
     '<div class="recons" style="margin-top:14px"><div class="verdict bad">❌ Incorrecta</div>' +
-    '<div>Antes de ver la correcta: <b>¿por que elegiste ' + esc(elig) + '?</b></div>' +
+    '<div>Antes de ver la correcta: <b>¿por qué elegiste ' + esc(elig) + '?</b></div>' +
     '<textarea class="why" placeholder="Escribe tu razonamiento..."></textarea>' +
-    '<div class="hint">¿Que tipo de error fue?</div><div class="row">' +
+    '<div class="hint">¿Qué tipo de error fue?</div><div class="row">' +
     FALLO.map(([k, tx]) => '<button class="btn ghost te" data-t="' + k + '">' + tx + '</button>').join('') +
     '</div><div class="row"><button class="btn rev" disabled>Ver la correcta</button>' + EA.Extra.IA.html('🤖 Que ChatGPT me diga en qué fallé') + '</div><div class="hint">Se abre en otra pestaña con la pregunta y lo que escribiste (y te dirá la correcta).</div></div>');
   if (alAparecer) EA.enfocar(EA.$('.recons', card));
@@ -160,7 +160,7 @@ Quiz.iniciar = cfg => {
   EA.limpiar();
   if (cfg.modo === 'examen') return examen(cfg);
   const S = { cfg, items: cfg.items, pos: 0, res: [] };
-  if (!S.items.length) { main().innerHTML = '<div class="card"><p>No hay preguntas para esta sesion.</p><div class="row"><button class="btn" id="vv">Volver</button></div></div>'; EA.$('#vv').onclick = cfg.salir || salirDef; return; }
+  if (!S.items.length) { main().innerHTML = '<div class="card"><p>No hay preguntas para esta sesión.</p><div class="row"><button class="btn" id="vv">Volver</button></div></div>'; EA.$('#vv').onclick = cfg.salir || salirDef; return; }
   paso(S);
 };
 
@@ -169,7 +169,7 @@ function paso(S) {
   const it = S.items[S.pos];
   window.scrollTo(0, 0);
   if (it.tipo === 'p') return Quiz.libre(it, {
-    titulo: S.cfg.titulo || 'Practica libre', pos: S.pos + 1, total: S.items.length, nota: S.cfg.nota !== false,
+    titulo: S.cfg.titulo || 'Práctica libre', pos: S.pos + 1, total: S.items.length, nota: S.cfg.nota !== false,
     salir: S.cfg.salir || salirDef,
     alTerminar: ok => { S.res.push({ id: it.id, ok, mods: it.mods, dominio: null, libre: true }); S.pos++; paso(S); }
   });
@@ -182,15 +182,15 @@ function pregunta(S, q) {
   const v = vista(q); // orden barajado fijo mientras la pregunta esta en pantalla (el boton ES no lo cambia)
   main().innerHTML = '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><span></span><button class="btn ghost sm" id="qSalir">✕ Salir</button></div>' +
     chipsQ(cfg, q, S.pos + 1, S.items.length) + (cfg.ayuda && S.pos === 0 ? '<div class="hint ayuda">' + esc(cfg.ayuda) + '</div>' : '') + htmlRecuerdo(q, v) + htmlEnun(q) + htmlOpciones(q, v) +
-    '<div class="hint" id="cfhint" style="margin-top:10px">' + (q.n > 1 ? 'Elige ' + q.n + ' opciones' : 'Elige una opcion') + ' y luego responde diciendo que tan seguro estas:</div>' +
-    '<div class="row">' + [['seguro', '💪 Seguro'], ['dudo', '🤔 Dudo'], ['no se', '🤷 No se']].map(([c, tx]) => '<button class="btn cf" data-c="' + c + '" disabled>' + tx + '</button>').join('') + '</div></div>';
+    '<div class="hint" id="cfhint" style="margin-top:10px">' + (q.n > 1 ? 'Elige ' + q.n + ' opciones' : 'Elige una opción') + ' y luego responde diciendo qué tan seguro estás:</div>' +
+    '<div class="row acciones" id="cfs">' + [['seguro', '💪 Seguro'], ['dudo', '🤔 Dudo'], ['no se', '🤷 No sé']].map(([c, tx]) => '<button class="btn cf" data-c="' + c + '" disabled>' + tx + '</button>').join('') + '</div></div>';
   const card = document.getElementById('qc');
   activarES(card, q);
   EA.$('#qSalir').onclick = async () => { if (await EA.confirmar('¿Salir? Lo ya respondido queda guardado.')) (cfg.salir || salirDef)(); };
   const chk = () => {
     const ready = sel.length === q.n;
     EA.$$('.cf', card).forEach(x => { x.disabled = !ready; });
-    document.getElementById('cfhint').textContent = ready ? '¿Que tan seguro estas? (esto envia tu respuesta)' : (q.n > 1 ? 'Elige ' + q.n + ' opciones (' + sel.length + '/' + q.n + ')' : 'Elige una opcion') + ' y luego responde diciendo que tan seguro estas:';
+    document.getElementById('cfhint').textContent = ready ? '¿Qué tan seguro estás? (esto envía tu respuesta)' : (q.n > 1 ? 'Elige ' + q.n + ' opciones (' + sel.length + '/' + q.n + ')' : 'Elige una opción') + ' y luego responde diciendo qué tan seguro estás:';
   };
   EA.$$('.opt', card).forEach(b => b.onclick = () => {
     SND.tap(); const k = b.dataset.k;
@@ -220,6 +220,7 @@ function pregunta(S, q) {
       }
       revelar(true, null, '');
     }
+    document.getElementById('cfs').hidden = true; // ya respondió: ese lugar queda para "Siguiente" (después de calcular el XP flotante)
   }
   function revelar(ok, te, razon) {
     marcar(card, q, sel);
@@ -230,8 +231,8 @@ function pregunta(S, q) {
     }
     S.res.push({ id: q.id, ok, conf, te, mods: q.mods, dominio: q.dominio });
     const ultima = S.pos + 1 >= S.items.length;
-    card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px">' + (ok ? '<div class="verdict ok">✅ Correcta</div>' : (nota ? '' : '<div class="verdict bad">❌ Todavia no, y esta bien: es calentamiento</div>')) +
-      htmlExplica(q, cfg.imagen, ok ? [] : sel, v) + EA.Extra.html() + '<div class="row"><button class="btn" id="next">' + (ultima ? 'Ver resultado' : 'Siguiente →') + '</button></div></div>');
+    card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px">' + (ok ? '<div class="verdict ok">✅ Correcta</div>' : (nota ? '' : '<div class="verdict bad">❌ Todavía no, y está bien: es calentamiento</div>')) +
+      htmlExplica(q, cfg.imagen, ok ? [] : sel, v) + EA.Extra.html() + '<div class="row acciones"><button class="btn" id="next">' + (ultima ? 'Ver resultado' : 'Siguiente →') + '</button></div></div>');
     EA.Extra.wire(card, q, v, { sel, razon, te, ok });
     EA.hud();
     const nx = document.getElementById('next');
@@ -253,31 +254,31 @@ function fin(S) {
 }
 Quiz.resumenGenerico = (res, cfg) => {
   const mp = EA.metaProgreso();
-  main().innerHTML = '<div class="card"><div class="verdict">Sesion terminada: ' + res.ok + '/' + res.total + '</div><p>' +
-    (res.ok === res.total ? 'Perfecta. ' : 'Te faltaron ' + (res.total - res.ok) + ': esas vuelven manana al repaso. ') +
-    (mp.frac >= 1 ? 'Meta del dia cumplida. ' : 'Llevas ' + mp.txt + ' de la meta del dia. ') + '</p>' +
-    '<div class="row"><button class="btn" id="otra">Una ronda mas (2 min)</button><button class="btn ghost" id="vv">Volver</button></div></div>';
-  EA.$('#otra').onclick = () => { const it = EA.SRS.ronda(4); Quiz.iniciar({ titulo: 'Una ronda mas', items: it, modo: 'practica', tipo: 'repaso', salir: cfg.salir }); };
+  main().innerHTML = '<div class="card"><div class="verdict">Sesión terminada: ' + res.ok + '/' + res.total + '</div><p>' +
+    (res.ok === res.total ? 'Perfecta. ' : 'Te faltaron ' + (res.total - res.ok) + ': esas vuelven mañana al repaso. ') +
+    (mp.frac >= 1 ? 'Meta del día cumplida. ' : 'Llevas ' + mp.txt + ' de la meta del día. ') + '</p>' +
+    '<div class="row"><button class="btn" id="otra">Una ronda más (2 min)</button><button class="btn ghost" id="vv">Volver</button></div></div>';
+  EA.$('#otra').onclick = () => { const it = EA.SRS.ronda(4); Quiz.iniciar({ titulo: 'Una ronda más', items: it, modo: 'practica', tipo: 'repaso', salir: cfg.salir }); };
   EA.$('#vv').onclick = cfg.salir || salirDef;
 };
 
 // ---------- practica libre (recordar escribiendo, autocalificar) ----------
 Quiz.libre = (p, o) => {
   o = o || {}; const nota = o.nota !== false;
-  main().innerHTML = '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><div class="chips"><span class="chip">' + esc(o.titulo || 'Practica libre') + (o.total ? ' ' + o.pos + '/' + o.total : '') + '</span>' +
-    (p.mods || []).map(m => '<span class="chip">' + esc(EA.modNombre(m)) + '</span>').join('') + '<span class="chip warn">Sin opciones: respondes tu</span></div>' +
+  main().innerHTML = '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><div class="chips"><span class="chip">' + esc(o.titulo || 'Práctica libre') + (o.total ? ' ' + o.pos + '/' + o.total : '') + '</span>' +
+    (p.mods || []).map(m => '<span class="chip">' + esc(EA.modNombre(m)) + '</span>').join('') + '<span class="chip warn">Sin opciones: respondes tú</span></div>' +
     (o.salir ? '<button class="btn ghost sm" id="qSalir">✕ Salir</button>' : '') + '</div>' +
     '<div class="q">' + t(p.preg) + '</div><textarea id="resp" placeholder="Escribe tu respuesta con tus palabras, sin mirar..."></textarea>' +
-    '<div class="row"><button class="btn" id="revelar" disabled>Revelar la respuesta modelo</button><button class="btn ghost" id="nome">No me acuerdo</button></div></div>';
+    '<div class="row acciones" id="libre-acc"><button class="btn" id="revelar" disabled>Revelar la respuesta modelo</button><button class="btn ghost" id="nome">No me acuerdo</button></div></div>';
   const card = document.getElementById('qc'), ta = EA.$('#resp');
   if (o.salir) EA.$('#qSalir').onclick = async () => { if (await EA.confirmar('¿Salir? Lo ya respondido queda guardado.')) o.salir(); };
   ta.oninput = () => { EA.$('#revelar').disabled = ta.value.trim().length < 3; };
   const revelar = () => {
     SND.tap(); const texto = ta.value.trim();
-    ta.disabled = true; EA.$('#revelar').disabled = true; EA.$('#nome').disabled = true;
+    ta.disabled = true; EA.$('#revelar').disabled = true; EA.$('#nome').disabled = true; EA.$('#libre-acc').hidden = true;
     card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px"><div class="modelo"><div class="hint">Respuesta modelo</div>' + t(p.resp) + '</div>' +
-      (p.nucleo ? '<div class="key">Lo minimo para contar como correcta: <b>' + esc(p.nucleo) + '</b></div>' : '') + EA.Extra.html() +
-      '<div><b>¿Con esto habrias elegido la opcion correcta?</b></div><div class="row"><button class="btn ok" id="siL">✅ Si</button><button class="btn bad" id="noL">❌ No</button></div></div>');
+      (p.nucleo ? '<div class="key">Lo mínimo para contar como correcta: <b>' + esc(p.nucleo) + '</b></div>' : '') + EA.Extra.html() +
+      '<div><b>¿Con esto habrías elegido la opción correcta?</b></div><div class="row acciones" id="libre-cal"><button class="btn ok" id="siL">✅ Sí</button><button class="btn bad" id="noL">❌ No</button></div></div>');
     EA.Extra.wire(card, p, null, { razon: texto });
     const calif = ok => {
       EA.$$('#siL,#noL').forEach(b => { b.disabled = true; });
@@ -287,7 +288,8 @@ Quiz.libre = (p, o) => {
         EA.SRS.reg(p.id, ok, {}); EA.SRS.anotar(p.id, null, texto);
         EA.contarPregunta(1); EA.guardar();
       }
-      card.insertAdjacentHTML('beforeend', '<div class="row"><span class="hint">' + (nota ? (ok ? 'Anotado: vuelve a repasarse en unos dias.' : 'Anotado: vuelve manana al repaso.') : '') + '</span><button class="btn" id="seguir">Continuar →</button></div>');
+      EA.$('#libre-cal').hidden = true;
+      card.insertAdjacentHTML('beforeend', '<div><div class="hint">' + (nota ? (ok ? 'Anotado: vuelve a repasarse en unos días.' : 'Anotado: vuelve mañana al repaso.') : '') + '</div><div class="row acciones"><button class="btn" id="seguir">Continuar →</button></div></div>');
       EA.$('#seguir').onclick = () => { SND.tap(); o.alTerminar(ok); };
       EA.enfocar(card.lastElementChild, 'nearest');
     };
@@ -315,7 +317,7 @@ Quiz.colas = o => {
     const enun = q ? htmlEnun(q) : '<div class="q">' + t(it.t === 'q' ? it.def.preg : (it.preg || 'Recuerda la regla de este tema.')) + '</div>';
     main().innerHTML = '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><div class="chips" style="margin-bottom:0"><span class="chip">' + esc(o.titulo) + ' ' + (pos + 1) + '/' + items.length + '</span><span class="chip warn">' + CHIP_COLA[it.t] + '</span>' +
       it.mods.map(m => '<span class="chip">' + esc(EA.modNombre(m)) + '</span>').join('') + '</div><button class="btn ghost sm" id="qSalir">✕ Salir</button></div>' +
-      enun + '<div id="zona"><textarea id="resp" placeholder="Escribe tu respuesta o piénsala, sin mirar..."></textarea><div class="row"><button class="btn" id="ver">Ver respuesta</button>' +
+      enun + '<div id="zona"><textarea id="resp" placeholder="Escribe tu respuesta o piénsala, sin mirar..."></textarea><div class="row acciones"><button class="btn" id="ver">Ver respuesta</button>' +
       (q ? '<button class="btn ghost" id="verop">Ver opciones</button>' : '') + '</div></div></div>';
     const card = document.getElementById('qc');
     if (q) activarES(card, q);
@@ -333,10 +335,10 @@ Quiz.colas = o => {
       SND.tap(); cierraZona();
       let h = '<div style="margin-top:14px">';
       if (q) h += htmlOpciones(q, v) + htmlExplica(q, null, [], v) + EA.Extra.html();
-      else if (it.t === 'q') h += '<div class="modelo"><div class="hint">Respuesta modelo</div>' + t(it.def.resp) + '</div>' + (it.def.nucleo ? '<div class="key">Lo minimo para contar como correcta: <b>' + esc(it.def.nucleo) + '</b></div>' : '');
+      else if (it.t === 'q') h += '<div class="modelo"><div class="hint">Respuesta modelo</div>' + t(it.def.resp) + '</div>' + (it.def.nucleo ? '<div class="key">Lo mínimo para contar como correcta: <b>' + esc(it.def.nucleo) + '</b></div>' : '');
       else h += '<div class="rule">📌 ' + esc(it.txt) + '</div>';
       if (!q) h += EA.Extra.html();
-      h += '<div class="row"><button class="btn ok" id="siC">✅ La sabía</button><button class="btn bad" id="noC">❌ No la sabía</button></div>' +
+      h += '<div class="row acciones"><button class="btn ok" id="siC">✅ La sabía</button><button class="btn bad" id="noC">❌ No la sabía</button></div>' +
         '<div class="hint">Cuenta como ✅ si con tu respuesta habrías elegido la opción correcta en el examen.</div></div>';
       card.insertAdjacentHTML('beforeend', h);
       if (q) { marcar(card, q, []); EA.Extra.wire(card, q, v, { razon: memoria }); }
@@ -350,7 +352,7 @@ Quiz.colas = o => {
       SND.tap(); cierraZona();
       let sel = [];
       card.insertAdjacentHTML('beforeend', '<div id="opc">' + htmlOpciones(q, v) + '<div class="hint" id="cfhint" style="margin-top:10px"></div></div>');
-      const hint = () => { document.getElementById('cfhint').textContent = (q.n > 1 ? 'Elige ' + q.n + ' opciones (' + sel.length + '/' + q.n + '): ' : 'Elige una opcion: ') + 'la app califica sola.'; };
+      const hint = () => { document.getElementById('cfhint').textContent = (q.n > 1 ? 'Elige ' + q.n + ' opciones (' + sel.length + '/' + q.n + '): ' : 'Elige una opción: ') + 'la app califica sola.'; };
       hint(); EA.enfocar(EA.$('#opc'), 'nearest');
       EA.$$('.opt', card).forEach(b => b.onclick = () => {
         if (hecho) return;
@@ -365,7 +367,7 @@ Quiz.colas = o => {
         marcar(card, q, sel);
         const ultima = pos + 1 >= items.length;
         card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px"><div class="verdict ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '✅ Correcta' : '❌ Incorrecta: vuelve a la noche') + '</div>' + htmlExplica(q, null, ok ? [] : sel, v) + EA.Extra.html() +
-          '<div class="row"><button class="btn" id="next">' + (ultima ? 'Terminar' : 'Siguiente →') + '</button></div></div>');
+          '<div class="row acciones"><button class="btn" id="next">' + (ultima ? 'Terminar' : 'Siguiente →') + '</button></div></div>');
         EA.Extra.wire(card, q, v, { sel, ok });
         EA.$('#next').onclick = siguiente;
         EA.enfocar(card.lastElementChild);
@@ -387,7 +389,7 @@ Cola.iniciar = (k, id) => {
   if (k === 'ronda') {
     const t = Cola.tanda('noc', id);
     tokens = Cola.armarNoche(id, Cola.RONDA, t ? t.hechas : []).tokens;
-    if (!tokens.length) { EA.toast('No quedan mas en la noche'); return volver(); }
+    if (!tokens.length) { EA.toast('No quedan más en la noche'); return volver(); }
     Cola.abrirTanda('noc', id, tokens, true);
   } else {
     const pl = Cola.plan(sub, id);
@@ -437,8 +439,8 @@ function examen(cfg) {
       '<div class="hint">Modo examen: sin explicaciones hasta el final. Puedes volver a cualquier pregunta.</div>' +
       (q.upd ? '<div class="chips" style="margin-top:8px"><span class="chip warn">' + esc(q.upd) + '</span></div>' : '') +
       htmlEnun(q, 'margin-top:10px') + htmlOpciones(q, v) +
-      '<div class="hint" id="cfhint">' + (q.n > 1 ? 'Elige ' + q.n + ' opciones' : 'Elige una opcion') + '</div>' +
-      '<div class="row sp"><button class="btn ghost" id="bPrev"' + (S.i === 0 ? ' disabled' : '') + '>← Anterior</button>' +
+      '<div class="hint" id="cfhint">' + (q.n > 1 ? 'Elige ' + q.n + ' opciones' : 'Elige una opción') + '</div>' +
+      '<div class="row sp acciones"><button class="btn ghost" id="bPrev"' + (S.i === 0 ? ' disabled' : '') + '>← Anterior</button>' +
       (S.i < N - 1 ? '<button class="btn" id="bNext">Siguiente →</button>' : '<button class="btn ok" id="bFin">Finalizar</button>') + '</div>' +
       '<div class="navq" id="navq"></div><div class="row"><button class="btn ghost sm" id="bFin2">Finalizar simulacro</button><button class="btn ghost sm" id="bSal">✕ Salir sin terminar</button></div></div>';
     const card = document.getElementById('qc');
@@ -447,7 +449,7 @@ function examen(cfg) {
     const pintaSel = () => {
       EA.$$('.opt', card).forEach(x => x.classList.toggle('sel', S.resp[S.i].includes(x.dataset.k)));
       const n = S.resp[S.i].length;
-      document.getElementById('cfhint').textContent = q.n > 1 ? 'Elige ' + q.n + ' opciones (' + n + '/' + q.n + ')' : 'Elige una opcion';
+      document.getElementById('cfhint').textContent = q.n > 1 ? 'Elige ' + q.n + ' opciones (' + n + '/' + q.n + ')' : 'Elige una opción';
       EA.$('#bFlag').textContent = S.flag[S.i] ? '🚩 Marcada' : '⚑ Marcar';
       document.getElementById('navq').innerHTML = items.map((_, j) => '<button data-j="' + j + '" class="' + (S.resp[j].length ? 'done ' : '') + (S.flag[j] ? 'flag ' : '') + (j === S.i ? 'cur' : '') + '">' + (j + 1) + '</button>').join('');
       EA.$$('#navq button').forEach(b => b.onclick = () => { S.i = +b.dataset.j; render(); });
@@ -477,16 +479,16 @@ function examen(cfg) {
     EA.tocar();
     det.forEach(d => EA.SRS.reg(d.id, d.ok, {}));
     EA.contarPregunta(N); EA.guardar();
-    if (auto) EA.toast('⏰ Se acabo el tiempo');
+    if (auto) EA.toast('⏰ Se acabó el tiempo');
     cfg.alTerminar(Quiz.resumir(det, seg, auto));
   }
   render();
 }
 
 const REGLA_DECISION = pct => pct >= 80
-  ? { t: '✅ 80 % o mas: agenda el examen real.', c: 'ok' }
-  : pct >= 70 ? { t: '🟡 Entre 70 y 80 %: una semana mas de repaso dirigido a tus modulos mas flojos y vuelve a medirte.', c: 'warn' }
-    : { t: '🔴 Menos de 70 %: repaso dirigido a los modulos mas flojos y un nuevo diagnostico.', c: 'bad' };
+  ? { t: '✅ 80 % o más: agenda el examen real.', c: 'ok' }
+  : pct >= 70 ? { t: '🟡 Entre 70 y 80 %: una semana más de repaso dirigido a tus módulos más flojos y vuelve a medirte.', c: 'warn' }
+    : { t: '🔴 Menos de 70 %: repaso dirigido a los módulos más flojos y un nuevo diagnóstico.', c: 'bad' };
 Quiz.reglaDecision = REGLA_DECISION;
 
 Quiz.flojos = res => Object.keys(res.porModulo).map(m => ({ m, ok: res.porModulo[m].ok, total: res.porModulo[m].total, pct: EA.pct(res.porModulo[m].ok, res.porModulo[m].total) }))
@@ -499,12 +501,12 @@ Quiz.pantallaExamen = (res, o) => {
     return '<div class="mini"><span>' + esc(n) + ' <span class="hint">(' + peso + ' %)</span></span><div class="bar ' + (p >= 70 ? 'ok' : 'bad') + '"><i style="width:' + p + '%"></i></div><span>' + p + ' %</span></div>';
   }).join('');
   const dec = REGLA_DECISION(res.pct), flojos = Quiz.flojos(res), nF = res.total - res.ok;
-  main().innerHTML = '<div class="card"><div class="verdict ' + (o.aprobado ? 'ok' : 'bad') + '">' + (o.aprobado ? '✅ Escalon aprobado' : '❌ Aun no llegas a la meta') + ' · ' + res.ok + '/' + res.total + ' (' + res.pct + ' %)</div>' +
-    '<div class="hint">' + esc(o.titulo) + ' · meta ' + o.meta + ' % · tiempo ' + EA.mmss(res.seg) + (res.auto ? ' (se acabo el tiempo)' : '') + '</div>' +
+  main().innerHTML = '<div class="card"><div class="verdict ' + (o.aprobado ? 'ok' : 'bad') + '">' + (o.aprobado ? '✅ Escalón aprobado' : '❌ Aún no llegas a la meta') + ' · ' + res.ok + '/' + res.total + ' (' + res.pct + ' %)</div>' +
+    '<div class="hint">' + esc(o.titulo) + ' · meta ' + o.meta + ' % · tiempo ' + EA.mmss(res.seg) + (res.auto ? ' (se acabó el tiempo)' : '') + '</div>' +
     (o.extra || '') + '<h3 style="margin-top:14px">Por dominio</h3>' + dom +
     (res.ponderado != null ? '<div class="key">Nota ponderada por el peso de cada dominio: <b>' + res.ponderado + ' %</b></div>' : '') +
-    '<div class="analog"><h4>Regla de decision</h4>' + esc(dec.t) + '</div>' +
-    (flojos.length ? '<div class="hint">Modulos mas flojos en este intento: ' + flojos.map(f => '<b>' + esc(EA.modNombre(f.m)) + '</b> (' + f.ok + '/' + f.total + ')').join(', ') + '</div>' : '') +
+    '<div class="analog"><h4>Regla de decisión</h4>' + esc(dec.t) + '</div>' +
+    (flojos.length ? '<div class="hint">Módulos más flojos en este intento: ' + flojos.map(f => '<b>' + esc(EA.modNombre(f.m)) + '</b> (' + f.ok + '/' + f.total + ')').join(', ') + '</div>' : '') +
     '<div class="row">' + (nF ? '<button class="btn" id="rvw">Revisar mis ' + nF + ' falladas</button>' : '') +
     (nF && res.pct < 80 ? '<button class="btn ghost" id="dir">Repaso dirigido</button>' : '') + '<button class="btn ghost" id="vv">Volver</button></div></div>';
   if (EA.$('#rvw')) EA.$('#rvw').onclick = () => Quiz.revision(res, () => Quiz.pantallaExamen(res, o), o.volver);
@@ -520,8 +522,8 @@ Quiz.revision = (res, alFinal, salir) => {
     if (i >= fall.length) return alFinal();
     window.scrollTo(0, 0);
     const d = fall[i], q = EA.Q[d.id], v = vista(q, d.ord); // mismo orden con el que se respondio el simulacro
-    main().innerHTML = '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><div class="chips"><span class="chip">Revision ' + (i + 1) + '/' + fall.length + '</span>' + (q.mods || []).map(m => '<span class="chip">' + esc(EA.modNombre(m)) + '</span>').join('') + '</div>' +
-      '<button class="btn ghost sm" id="qSalir">Terminar revision</button></div>' + htmlEnun(q) + htmlOpciones(q, v) + '</div>';
+    main().innerHTML = '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><div class="chips"><span class="chip">Revisión ' + (i + 1) + '/' + fall.length + '</span>' + (q.mods || []).map(m => '<span class="chip">' + esc(EA.modNombre(m)) + '</span>').join('') + '</div>' +
+      '<button class="btn ghost sm" id="qSalir">Terminar revisión</button></div>' + htmlEnun(q) + htmlOpciones(q, v) + '</div>';
     const card = document.getElementById('qc');
     activarES(card, q);
     EA.$$('.opt', card).forEach(b => { b.disabled = true; b.classList.toggle('sel', d.sel.includes(b.dataset.k)); });
@@ -529,7 +531,7 @@ Quiz.revision = (res, alFinal, salir) => {
     bloqueRecons(card, q, d.sel, (te, razon) => {
       marcar(card, q, d.sel);
       EA.SRS.anotar(q.id, te, razon, d.sel); if (te === 'par') EA.SRS.agendarPar(q); EA.guardar();
-      card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px">' + htmlExplica(q, null, d.sel, v) + EA.Extra.html() + '<div class="row"><button class="btn" id="next">' + (i + 1 >= fall.length ? 'Terminar revision' : 'Siguiente →') + '</button></div></div>');
+      card.insertAdjacentHTML('beforeend', '<div style="margin-top:14px">' + htmlExplica(q, null, d.sel, v) + EA.Extra.html() + '<div class="row acciones"><button class="btn" id="next">' + (i + 1 >= fall.length ? 'Terminar revisión' : 'Siguiente →') + '</button></div></div>');
       EA.Extra.wire(card, q, v, { sel: d.sel, razon, te });
       EA.$('#next').onclick = () => { SND.tap(); i++; paso1(); };
       EA.enfocar(card.lastElementChild);

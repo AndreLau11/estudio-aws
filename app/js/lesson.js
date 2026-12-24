@@ -4,7 +4,7 @@
 const EA = window.EA;
 const esc = EA.esc, t = EA.t, SND = EA.SND;
 const Lesson = EA.Lesson = {};
-const PASOS = [['cal', '1 ¿Que sabes?'], ['tarj', '2 Tarjetas'], ['pares', '3 Pares'], ['mini', '4 Mini examen'], ['fin', '5 Avance']];
+const PASOS = [['cal', '1 ¿Qué sabes?'], ['tarj', '2 Tarjetas'], ['pares', '3 Pares'], ['mini', '4 Mini examen'], ['fin', '5 Avance']];
 const main = () => EA.main();
 const volver = () => EA.ir('examen');
 
@@ -49,7 +49,7 @@ function ir(S, paso, pos) {
 Lesson.abrir = id => {
   EA.limpiar();
   const S = nuevoS(id, 'leccion');
-  if (!S) { EA.toast('Este modulo aun esta en preparacion'); return EA.ir('examen'); }
+  if (!S) { EA.toast('Este módulo aún está en preparación'); return EA.ir('examen'); }
   portada(S);
 };
 Lesson.examenDirecto = id => {
@@ -57,7 +57,7 @@ Lesson.examenDirecto = id => {
   const S = nuevoS(id, 'directo');
   if (!S) return EA.ir('examen');
   window.scrollTo(0, 0);
-  main().innerHTML = '<div class="card"><h2>Examen directo: ' + esc(S.L.titulo) + '</h2><p>Son 5 preguntas del modulo <b>' + esc(S.L.imagen) + '</b>. Con 4 aciertos (80 %) dominas el modulo sin pasar por la leccion. Si no llegas, puedes hacer la leccion y reintentar.</p>' +
+  main().innerHTML = '<div class="card"><h2>Examen directo: ' + esc(S.L.titulo) + '</h2><p>Son 5 preguntas del módulo <b>' + esc(S.L.imagen) + '</b>. Con 4 aciertos (80 %) dominas el módulo sin pasar por la lección. Si no llegas, puedes hacer la lección y reintentar.</p>' +
     '<div class="row"><button class="btn" id="go">Empezar el examen</button><button class="btn ghost" id="vv">Volver</button></div></div>';
   EA.$('#go').onclick = () => mini(S);
   EA.$('#vv').onclick = volver;
@@ -70,19 +70,33 @@ function portada(S) {
   main().innerHTML = '<div class="card">' + cabecera(S, ms.paso || 'cal') +
     '<h2>' + esc(L.titulo) + (dom ? ' ✅' : '') + '</h2>' +
     '<div class="analog"><h4>🏙️ En la ciudad</h4><b>' + esc(L.imagen) + '</b></div>' +
-    '<p><b>Al terminar podras:</b> ' + esc(L.objetivo) + '</p>' +
-    (L.tareas_guia && L.tareas_guia.length ? '<details><summary class="hint">Que cubre de la guia oficial</summary><ul class="small">' + L.tareas_guia.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></details>' : '') +
-    '<div class="row"><button class="btn" id="go">' + (dom ? 'Repasar la leccion' : continuar ? 'Continuar la leccion' : 'Empezar la leccion') + '</button>' +
-    (dom ? '' : '<button class="btn ghost" id="dir">Ya lo se: examen directo</button>') + '</div>' +
+    '<p><b>Al terminar podrás:</b> ' + esc(L.objetivo) + '</p>' +
+    (L.tareas_guia && L.tareas_guia.length ? '<details><summary class="hint">Qué cubre de la guía oficial</summary><ul class="small">' + L.tareas_guia.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></details>' : '') +
+    '<div class="row"><button class="btn" id="go">' + (dom ? 'Repasar la lección' : continuar ? 'Continuar la lección' : 'Empezar la lección') + '</button>' +
+    (dom ? '' : '<button class="btn ghost" id="dir">Ya lo sé: examen directo</button>') + '</div>' +
     (ms.mejor ? '<p class="hint">Mejor mini examen: ' + ms.mejor + ' %</p>' : '') + '</div>';
   ligar(S);
   EA.$('#go').onclick = () => {
     if (dom) return ir(S, 'tarj', 0);
-    let p = ms.paso && ms.max > 0 ? ms.paso : 'cal';
-    if (p === 'cal' && ms.calHecho) p = 'tarj';
-    ir(S, p === 'fin' ? 'tarj' : p);
+    reanudar(S);
   };
   if (EA.$('#dir')) EA.$('#dir').onclick = () => mini(Object.assign(S, { via: 'directo' }));
+}
+
+// Sigue justo donde quedó (lo usa el botón "Seguir" del inicio); una lección sin empezar abre su portada
+Lesson.seguir = id => {
+  EA.limpiar();
+  const S = nuevoS(id, 'leccion');
+  if (!S) return Lesson.abrir(id);
+  const ms = S.ms;
+  if (!(ms.calHecho || ms.pos > 0 || ms.max > 0 || Object.keys(ms.leidas || {}).length)) return portada(S);
+  reanudar(S);
+};
+function reanudar(S) {
+  const ms = S.ms;
+  let p = ms.paso && ms.max > 0 ? ms.paso : 'cal';
+  if (p === 'cal' && ms.calHecho) p = 'tarj';
+  ir(S, p === 'fin' ? 'tarj' : p);
 }
 
 // ---------- 1. ¿Que sabes? ----------
@@ -90,12 +104,12 @@ function cal(S) {
   marca(S, 'cal');
   const L = S.L;
   const items = L.calentamiento.map(c => EA.normQ({ id: c.id, enunciado: c.pregunta, opciones: c.opciones, correctas: c.correctas, explicacion: c.explicacion }, 'calent', [L.modulo]));
-  EA.Quiz.iniciar({ titulo: '¿Que sabes?', items, modo: 'practica', nota: false, imagen: L.imagen, salir: volver,
+  EA.Quiz.iniciar({ titulo: '¿Qué sabes?', items, modo: 'practica', nota: false, imagen: L.imagen, salir: volver,
     alTerminar: res => {
       S.ms.calHecho = true; EA.guardar();
       window.scrollTo(0, 0);
       main().innerHTML = '<div class="card">' + cabecera(S, 'cal') + '<div class="verdict">Calentamiento listo: ' + res.ok + '/' + res.total + '</div>' +
-        '<p>Esto no cuenta como nota: sirve para que tu cerebro se prepare y notes que ya sabes y que no. Ahora vienen las tarjetas, una idea por pantalla.</p>' +
+        '<p>Esto no cuenta como nota: sirve para que tu cerebro se prepare y notes qué ya sabes y qué no. Ahora vienen las tarjetas, una idea por pantalla.</p>' +
         '<div class="row"><button class="btn" id="go">Ir a las tarjetas →</button></div></div>';
       ligar(S); EA.$('#go').onclick = () => ir(S, 'tarj', S.ms.pos || 0);
     } });
@@ -104,7 +118,7 @@ function cal(S) {
 // Parte tecnica: con `tecnico` va separada en lo que va si o si, lo opcional y los detalles; sin el, el parrafo `concepto`
 const TEC = [['orden', 'ol', '🔒 Va sí o sí, en este orden'], ['base', 'ul', '🔒 Va sí o sí'], ['opcional', 'ul', '➕ Opcional: tú decides'], ['detalle', 'ul', '🔎 Detalle']];
 const punto = s => { const i = s.indexOf(' → '); return '<li>' + (i > 0 ? '<b>' + esc(s.slice(0, i)) + '</b> → ' + esc(s.slice(i + 3)) : esc(s)) + '</li>'; };
-const tecnico = tj => !tj.tecnico ? '<div class="concepto"><b>Ahora lo tecnico</b><br>' + t(tj.concepto) + '</div>'
+const tecnico = tj => !tj.tecnico ? '<div class="concepto"><b>Ahora lo técnico</b><br>' + t(tj.concepto) + '</div>'
   : TEC.filter(x => (tj.tecnico[x[0]] || []).length).map(([k, tag, tit]) => '<div class="concepto tec-' + k + '"><b>' + tit + '</b><' + tag + '>' + tj.tecnico[k].map(punto).join('') + '</' + tag + '></div>').join('');
 
 // ---------- 2. Tarjetas y practica libre ----------
@@ -116,7 +130,7 @@ function tarj(S) {
   const it = seq[ms.pos];
   if (it.k === 'p') {
     const p = EA.PR[it.p.id];
-    return EA.Quiz.libre(p, { titulo: 'Practica libre', salir: volver, alTerminar: () => { ms.pos++; EA.guardar(); ir(S, 'tarj'); } });
+    return EA.Quiz.libre(p, { titulo: 'Práctica libre', salir: volver, alTerminar: () => { ms.pos++; EA.guardar(); ir(S, 'tarj'); } });
   }
   const tj = it.tj, L = S.L;
   const nT = L.tarjetas.length, iT = L.tarjetas.findIndex(x => x.id === tj.id) + 1;
@@ -125,10 +139,10 @@ function tarj(S) {
     '<h2>' + esc(tj.titulo) + '</h2>' +
     '<div class="analog"><h4>🏙️ Primero, la ciudad: ' + esc(L.imagen) + '</h4>' + t(tj.analogia) + '</div>' +
     '<div id="conc"' + (leida ? '' : ' hidden') + '>' + tecnico(tj) +
-    (tj.clave_examen ? '<div class="key senal">' + (tj.tecnico ? '🎯 Señal de examen: ' : 'Senal de examen: ') + esc(tj.clave_examen) + '</div>' : '') +
+    (tj.clave_examen ? '<div class="key senal">' + (tj.tecnico ? '🎯 Señal de examen: ' : 'Señal de examen: ') + esc(tj.clave_examen) + '</div>' : '') +
     (tj.fuente && /^https?:/.test(tj.fuente) ? '<div class="hint small">Fuente: <a href="' + esc(tj.fuente) + '" target="_blank" rel="noopener">' + esc(tj.fuente) + '</a></div>' : '') + '</div>' +
-    '<div class="row"><button class="btn ghost" id="ant"' + (ms.pos === 0 ? ' disabled' : '') + '>← Anterior</button>' +
-    '<button class="btn ghost" id="ver"' + (leida ? ' hidden' : '') + '>Ver el concepto tecnico</button>' +
+    '<div class="row acciones acc-tarj"><button class="btn ghost" id="ant"' + (ms.pos === 0 ? ' disabled' : '') + '>← Anterior</button>' +
+    '<button class="btn" id="ver"' + (leida ? ' hidden' : '') + '>Ver el concepto técnico</button>' +
     '<button class="btn" id="sig"' + (leida ? '' : ' hidden') + '>Siguiente →</button><span id="goat-voz"></span></div></div>';
   ligar(S);
   if (EA.Goat) EA.Goat.voz(EA.$('#goat-voz'), S, tj);
@@ -147,7 +161,7 @@ function pares(S) {
   marca(S, 'pares');
   EA.marcaDia('leccion'); // rutina: terminar las tarjetas cuenta como leccion del dia
   const L = S.L;
-  main().innerHTML = '<div class="card">' + cabecera(S, 'pares') + '<h2>Pares que se confunden</h2><p class="hint">En el examen suelen ofrecerte dos opciones parecidas. Mira en que se distinguen.</p>' +
+  main().innerHTML = '<div class="card">' + cabecera(S, 'pares') + '<h2>Pares que se confunden</h2><p class="hint">En el examen suelen ofrecerte dos opciones parecidas. Mira en qué se distinguen.</p>' +
     L.pares.map(p => '<div class="analog"><div class="pair"><div><b>' + esc(p.a) + '</b>' + esc(p.a_es) + '</div><div><b>' + esc(p.b) + '</b>' + esc(p.b_es) + '</div></div><div class="key">' + esc(p.como_distinguir) + '</div></div>').join('') +
     '<div class="row"><button class="btn ghost" id="ant">← Tarjetas</button><button class="btn" id="go">Ir al mini examen →</button></div></div>';
   ligar(S);
@@ -171,7 +185,7 @@ function resultadoMini(S, res) {
   window.scrollTo(0, 0);
   if (res.pct >= 80) return dominado(S, res);
   main().innerHTML = '<div class="card"><div class="verdict bad">Mini examen: ' + res.ok + '/' + res.total + ' (' + res.pct + ' %)</div>' +
-    '<p>Necesitas 80 % (4 de 5) para encender el edificio de <b>' + esc(L.imagen) + '</b>. No pasa nada: repasa las tarjetas y vuelve a intentar. Las que fallaste ya quedaron en tu repaso de manana.</p>' +
+    '<p>Necesitas 80 % (4 de 5) para encender el edificio de <b>' + esc(L.imagen) + '</b>. No pasa nada: repasa las tarjetas y vuelve a intentar. Las que fallaste ya quedaron en tu repaso de mañana.</p>' +
     '<div class="row"><button class="btn" id="rep">Repasar las tarjetas</button><button class="btn ghost" id="re">Reintentar el mini examen</button><button class="btn ghost" id="vv">Volver al recorrido</button></div></div>';
   EA.$('#rep').onclick = () => { S.via = 'leccion'; ir(S, 'tarj', 0); };
   EA.$('#re').onclick = () => mini(S);
@@ -197,12 +211,12 @@ function dominado(S, res) {
   if (xp1) setTimeout(() => EA.xp(xp1), 1000);
   EA.guardar();
   main().innerHTML = '<div class="card"><div class="verdict ok">' + (nuevo ? '🏢 ¡Edificio encendido!' : '✅ Aprobado de nuevo') + ' · ' + res.ok + '/' + res.total + ' (' + res.pct + ' %)</div>' +
-    zonas.map(z => '<div class="zona-hito" role="status">🏆 ¡Zona ' + esc(z.nombre) + ' completa!</div>').join('') + '<p>Dominaste <b>' + esc(L.imagen) + '</b>.' + (nuevo ? ' <span class="combo">+' + (xp1 + xp2) + ' XP</span> (' + (xp2 ? 'leccion completada 30 + ' : '') + 'edificio 50).' : '') + '</p>' +
-    '<div class="analog"><h4>📌 Estas reglas ya estan en tu cheat-sheet</h4>' + L.reglas.map(r => '<div class="rule">' + esc(r) + '</div>').join('') + '</div>' +
-    '<div class="row"><button class="btn" id="av">Ver el avance del siguiente modulo →</button><button class="btn ghost" id="vv">Volver al recorrido</button></div></div>';
-  if (EA.Goat) EA.Goat.celebra(S, res);
+    zonas.map(z => '<div class="zona-hito" role="status">🏆 ¡Zona ' + esc(z.nombre) + ' completa!</div>').join('') + '<p>Dominaste <b>' + esc(L.imagen) + '</b>.' + (nuevo ? ' <span class="combo">+' + (xp1 + xp2) + ' XP</span> (' + (xp2 ? 'lección completada 30 + ' : '') + 'edificio 50).' : '') + '</p>' +
+    '<div class="analog"><h4>📌 Estas reglas ya están en tu cheat-sheet</h4>' + L.reglas.map(r => '<div class="rule">' + esc(r) + '</div>').join('') + '</div>' +
+    '<div class="row"><button class="btn" id="av">Ver el avance del siguiente módulo →</button><button class="btn ghost" id="vv">Volver al recorrido</button></div></div>';
   EA.$('#av').onclick = () => { marca(S, 'fin'); fin(S); };
   EA.$('#vv').onclick = volver;
+  if (EA.Goat) EA.Goat.celebra(S, res);
 }
 
 // ---------- 5. Avance del siguiente ----------
@@ -211,10 +225,10 @@ function fin(S) {
   const L = S.L, av = L.avance_siguiente;
   const sigDef = av && EA.modById[av.modulo];
   const sigLec = EA.siguienteConLeccion(S.id);
-  let html = '<div class="card"><h2>🎬 Avance del siguiente modulo</h2>';
+  let html = '<div class="card"><h2>🎬 Avance del siguiente módulo</h2>';
   if (av && sigDef) {
-    html += '<p><b>' + esc(sigDef.nombre) + '</b> · ' + esc(sigDef.imagen) + (sigDef.tiene_leccion ? '' : ' <span class="chip warn">En preparacion</span>') + '</p>' +
-      '<div class="analog"><h4>La pregunta que se responde alli</h4>' + t(av.pregunta) + '</div>';
+    html += '<p><b>' + esc(sigDef.nombre) + '</b> · ' + esc(sigDef.imagen) + (sigDef.tiene_leccion ? '' : ' <span class="chip warn">En preparación</span>') + '</p>' +
+      '<div class="analog"><h4>La pregunta que se responde allí</h4>' + t(av.pregunta) + '</div>';
   } else {
     html += '<p>¡Terminaste el recorrido por la ciudad! Ahora viene la <b>Parte 2: Simulacros</b>, donde mides todo en formato examen.</p>';
   }
@@ -222,7 +236,7 @@ function fin(S) {
     (sigLec ? '<button class="btn" id="goN">Ir a ' + esc(sigLec.nombre) + '</button>' : (av ? '' : '<button class="btn" id="goS">Ir a los simulacros</button>')) +
     '<button class="btn ghost" id="vv">Volver al recorrido</button></div></div>';
   main().innerHTML = html;
-  if (EA.$('#goN')) EA.$('#goN').onclick = () => { if (EA.estados()[sigLec.id] === 'bloq') { EA.toast('Ese modulo se desbloquea al dominar el anterior'); EA.ir('examen'); } else Lesson.abrir(sigLec.id); };
+  if (EA.$('#goN')) EA.$('#goN').onclick = () => { if (EA.estados()[sigLec.id] === 'bloq') { EA.toast('Ese módulo se desbloquea al dominar el anterior'); EA.ir('examen'); } else Lesson.abrir(sigLec.id); };
   if (EA.$('#goS')) EA.$('#goS').onclick = () => { EA.ui.tab = 'sim'; EA.ir('examen'); };
   EA.$('#vv').onclick = volver;
 }

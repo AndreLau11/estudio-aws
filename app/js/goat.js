@@ -195,7 +195,7 @@ G.guion = tj => {
 
 const V = G.Voz = { el: null, S: null, tj: null, voz: null, frases: [], i: 0, estado: 'parado', gen: 0, seguir: false, u: null, oyendo: false };
 const vel = () => (VELS.includes(EA.aj.vel) ? EA.aj.vel : 1);
-const apagado = () => EA.toast('🔇 El sonido está apagado: tócalo arriba para poder escuchar.');
+const apagado = () => EA.toast('🔇 El sonido está apagado: enciéndelo arriba, en el menú ⋮, para poder escuchar.');
 function callar() {
   V.gen++;
   if (V.estado !== 'parado') { const s = synth(); if (s) s.cancel(); }
