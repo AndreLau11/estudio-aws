@@ -221,13 +221,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "SSRF + credentials read through the metadata endpoint + keep the instance role",
-      "explicacion": "En la agencia de carros, la ventanilla interna del tablero entrega el gafete. IMDSv2 la convierte en una ventanilla con numero de turno: una peticion simple colada por la aplicacion ya no obtiene el gafete. Es un cambio en las opciones del carro, sin tocar el rol.",
+      "explicacion": "🏠 Imagínalo: el carro tiene una ventanilla en el tablero que entrega su gafete. Ahora solo atiende a quien primero saca un número de turno.\n⚙️ Paso a paso:\n1. Si la aplicación se deja engañar para pedir una dirección interna (SSRF) → hoy lee las credenciales en los metadatos (datos que la instancia consulta sobre sí misma).\n2. Si pones HttpTokens en required → exiges IMDSv2 (versión que pide un token de sesión antes de responder).\n3. Si el atacante solo logra una petición simple → no consigue el token y no obtiene nada.\n4. Resultado → el rol se mantiene y robar sus credenciales es mucho más difícil.\n✅ Por eso gana: es un solo cambio en la instancia, sin tocar el rol ni la aplicación.",
       "distractores": {
-        "B": "La subred privada no cambia como se consulta el IMDS, que es local a la instancia; el atacante sigue usando la aplicacion vulnerable.",
-        "C": "Access keys de largo plazo en la configuracion empeoran el riesgo: no vencen y quedan al alcance del mismo fallo.",
-        "D": "No es el control previsto contra credenciales expuestas: la defensa documentada es exigir IMDSv2, y bloquear el endpoint ademas dejaria a la aplicacion sin las credenciales que si necesita."
+        "B": "⚠️ Trampa: Si eliges esto → mueves la app a una subred privada → no cumple porque el fallo sigue y los metadatos se consultan desde dentro de la instancia.",
+        "C": "Si eliges esto → guardas access keys (claves fijas) en la configuración → no cumple porque no vencen y el mismo fallo podría leerlas.",
+        "D": "Si eliges esto → niegas 169.254.169.254 en una network ACL → no cumple porque las network ACL no filtran el tráfico hacia los metadatos."
       },
-      "regla": "SSRF contra credenciales de instancia -> exigir IMDSv2 (HttpTokens = required); es el control directo en el propio carro.",
+      "regla": "SSRF contra credenciales de la instancia → exigir IMDSv2 (HttpTokens = required).",
       "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html"
     },
     {
@@ -252,13 +252,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "prevent outside the VPC + be alerted",
-      "explicacion": "El gafete del carro lleva anotado el barrio de donde salio. Un Deny que compara el barrio de origen con el barrio de la peticion corta el uso desde fuera (prevenir), y el cuerpo de seguridad de la ciudad (GuardDuty) avisa cuando un gafete aparece afuera (detectar).",
+      "explicacion": "🏠 Imagínalo: el gafete del carro anota de qué barrio salió. Si lo presentan desde otro lado no sirve, y la seguridad de la ciudad avisa.\n⚙️ Paso a paso:\n1. Si el Deny compara aws:SourceVpc (desde dónde llega la petición) con aws:Ec2InstanceSourceVpc (VPC de origen de la instancia) → sabe si salió de su red.\n2. Si no coinciden → las credenciales robadas se rechazan.\n3. Si activas Amazon GuardDuty (detector de amenazas) → vigila el uso de esas credenciales.\n4. Si aparece un hallazgo InstanceCredentialExfiltration (credenciales sacadas de la instancia) → mandas una alerta.\n5. Resultado → el uso externo se bloquea y además te enteras.\n✅ Por eso ganan: una acción previene el uso fuera de la VPC y la otra avisa.",
       "distractores": {
-        "C": "Acortar la duracion no impide que las credenciales robadas se usen de inmediato desde otro lugar, y no es el control que pide el enunciado.",
-        "D": "El user data no es un lugar seguro para credenciales: es legible desde la instancia y agrava la exposicion.",
-        "E": "Quitar registros no impide el uso de las credenciales y borra la evidencia que se necesita para investigar."
+        "C": "⚠️ Trampa: Si eliges esto → acortas la sesión a un minuto → no cumple porque el ladrón las usa enseguida y no limita desde dónde.",
+        "D": "Si eliges esto → pones las credenciales en el user data (script de arranque) → no cumple porque ahí se pueden leer y quedan más expuestas.",
+        "E": "Si eliges esto → apagas eventos de CloudTrail (registro de acciones) → no cumple porque no frena nada y borra la evidencia."
       },
-      "regla": "Credenciales de instancia usadas fuera de su origen -> Deny con aws:Ec2InstanceSourceVpc y alerta con InstanceCredentialExfiltration (prevenir y detectar).",
+      "regla": "Credenciales de instancia usadas fuera → Deny con aws:Ec2InstanceSourceVpc + alerta de GuardDuty.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html"
     },
     {
@@ -281,13 +281,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "both Regions + without relying on developers",
-      "explicacion": "El cierre con llave de todo maletero nuevo es un ajuste de cada ciudad (Region), no de toda la empresa: hay que activarlo en us-east-1 y en eu-west-1. Despues cada maletero nuevo sale cifrado sin que nadie decida nada.",
+      "explicacion": "🏠 Imagínalo: la orden de cerrar con llave todo maletero nuevo se da ciudad por ciudad. Después ya no depende del conductor.\n⚙️ Paso a paso:\n1. Si activas el cifrado de EBS (discos de EC2) por defecto en us-east-1 → allí todo disco y copia nueva sale cifrada.\n2. Si lo activas también en eu-west-1 → queda cubierta la otra Región.\n3. Si un desarrollador no marca ninguna casilla → el cifrado se aplica igual.\n4. Resultado → todo lo nuevo queda cifrado con AWS KMS (servicio de llaves).\n✅ Por eso gana: cubre las dos Regiones y no depende de las personas.",
       "distractores": {
-        "B": "El cifrado por defecto de EBS es un ajuste por Region; activarlo en una no protege a la otra.",
-        "C": "Es una correccion posterior y manual: el volumen existe sin cifrar durante un tiempo y exige mantener el script.",
-        "D": "Depende de la persona y se revisa tarde; el requisito pide no depender de los desarrolladores."
+        "B": "⚠️ Trampa: Si eliges esto → lo activas solo en us-east-1 → no cumple porque el ajuste es por Región y eu-west-1 queda sin proteger.",
+        "C": "Si eliges esto → reemplazas discos con un script nocturno → no cumple porque pasan horas sin cifrar y hay que mantener código.",
+        "D": "Si eliges esto → pides marcar la casilla y revisas cada mes → no cumple porque depende de los desarrolladores."
       },
-      "regla": "Todo volumen nuevo cifrado -> cifrado de EBS por defecto, activado en cada Region que se use.",
+      "regla": "Todo volumen nuevo cifrado → cifrado de EBS por defecto, en cada Región.",
       "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/encryption-by-default.html"
     },
     {
@@ -312,13 +312,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "AWS managed key (aws/ebs) + createVolumePermission is not enough",
-      "explicacion": "La foto cerrada con la llave estandar de la ciudad no se presta tal cual. Se pasa a una llave propia (A) y se deja a la otra agencia usar esa llave y recibir la foto (B).",
+      "explicacion": "🏠 Imagínalo: la foto del maletero está cerrada con la llave estándar de la ciudad, que no se presta. Se pasa a una llave propia y luego se comparten llave y foto.\n⚙️ Paso a paso:\n1. Si el snapshot (copia del disco) usa aws/ebs (llave que administra AWS) → no se puede compartir.\n2. Si lo copias cifrándolo con una llave KMS tuya → la copia sí se puede compartir.\n3. Si la política de esa llave permite a la cuenta de recuperación → puede usarla para descifrar.\n4. Si compartes el snapshot con su ID de cuenta → lo ve y lo puede copiar.\n5. Resultado → la cuenta de recuperación tiene los datos, siempre cifrados.\n✅ Por eso ganan: una acción cambia a una llave compartible y la otra da permiso de llave y foto.",
       "distractores": {
-        "C": "Publicar un snapshot expone los datos a cualquiera y el cifrado con clave administrada seguiria sin poder compartirse.",
-        "D": "La documentacion de EBS indica que un snapshot cifrado con clave administrada por AWS requiere asociar primero una clave administrada por el cliente; ese no es el camino.",
-        "E": "Elimina el cifrado en reposo, justo lo que la politica busca mantener."
+        "C": "Si eliges esto → haces público el snapshot → no cumple porque expones los datos y lo cifrado con llave de AWS no se puede publicar.",
+        "D": "⚠️ Trampa: Si eliges esto → agregas la cuenta a la política de aws/ebs → no cumple porque la política de una llave administrada por AWS no se edita.",
+        "E": "Si eliges esto → tomas un snapshot sin cifrar → no cumple porque quita el cifrado que la seguridad quiere mantener."
       },
-      "regla": "Snapshot cifrado con clave administrada por AWS a otra cuenta -> clave administrada por el cliente + politica de la clave + compartir con la cuenta.",
+      "regla": "Snapshot con llave de AWS a otra cuenta → copiar con llave propia + permitir en la llave + compartir.",
       "fuente": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html"
     },
     {
@@ -341,13 +341,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "cannot change the application code + no load balancer or transit gateway between them",
-      "explicacion": "Los carriles con vidrio polarizado entre cocheras ya cifran lo que viaja entre ciertos modelos de carro, siempre que vayan directo, en la misma Region y VPC (o VPC con peering). Es la opcion sin tocar la aplicacion.",
+      "explicacion": "🏠 Imagínalo: algunos modelos de carro traen de fábrica vidrios polarizados entre ellos: lo que se pasan directo ya viaja oculto.\n⚙️ Paso a paso:\n1. Si ambas capas usan tipos de instancia que cifran el tráfico (lista de AWS, sistema Nitro) → se cifra solo.\n2. Si están en la misma Región y VPC (red privada), o en VPC unidas por peering → se cumple la condición.\n3. Si hablan directo por IP privada, sin balanceador ni transit gateway (concentrador de redes) → el cifrado se mantiene.\n4. Resultado → tráfico cifrado en tránsito sin tocar código ni certificados.\n✅ Por eso gana: solo pide elegir bien el tipo de instancia.",
       "distractores": {
-        "B": "El cifrado automatico entre instancias no aplica cuando el trafico pasa por un balanceador, y terminar TLS en el balanceador puede dejar un tramo sin cifrar hacia el destino.",
-        "C": "EBS cifra datos en reposo y entre la instancia y el volumen; no cifra el trafico de red entre una instancia y otra.",
-        "D": "Funcionaria, pero exige cambios de codigo y certificados que el enunciado descarta."
+        "B": "Si eliges esto → pones un Network Load Balancer (repartidor) que termina TLS → no cumple porque ahí se descifra y agrega piezas en medio.",
+        "C": "⚠️ Trampa: Si eliges esto → activas cifrado de EBS → no cumple porque cifra los discos, no lo que viaja entre instancias.",
+        "D": "Si eliges esto → agregas TLS y certificados en la aplicación → no cumple porque el equipo no puede cambiar código ni agregar certificados."
       },
-      "regla": "Cifrar trafico entre instancias sin cambiar la app -> tipos Nitro compatibles, misma Region, misma VPC o peering y sin balanceador ni transit gateway en medio.",
+      "regla": "Cifrar entre instancias sin tocar la app → tipos Nitro, misma Región, VPC o peering, sin intermediarios.",
       "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/data-protection.html"
     }
   ],

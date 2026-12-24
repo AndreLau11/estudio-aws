@@ -217,13 +217,13 @@
         "A"
       ],
       "palabra_decisiva": "no principal from outside the organization + preventive + central",
-      "explicacion": "Los visitantes de otra empresa no estan bajo la politica sobre empleados (SCP). La politica corporativa sobre los bienes del grupo (RCP) limita quien puede usar el bucket, aunque su bucket policy diga que si, y los duenos de las cuentas no la pueden quitar.",
+      "explicacion": "🏠 Imagínalo: el holding pone una regla sobre sus bodegas: aquí solo entra gente del grupo, aunque el encargado de una empresa deje la puerta abierta a un extraño.\n⚙️ Paso a paso:\n1. Si la regla se pone sobre los recursos → es una RCP (resource control policy, límite sobre lo que se puede hacer a los recursos).\n2. Si niega S3 cuando aws:PrincipalOrgID (el número de tu organización) no coincide → los externos quedan fuera.\n3. Si la pones en la raíz (el nivel más alto) → cubre las 150 cuentas y sus dueños no la pueden quitar.\n4. Resultado → aunque una bucket policy invite a un externo, el acceso se niega.\n✅ Por eso gana: frena a los externos antes de que entren, desde un solo lugar y sin que nadie lo anule.",
       "distractores": {
-        "B": "Una SCP solo restringe a los principales de la organizacion; no limita a un principal externo que accede por una bucket policy.",
-        "C": "Block Public Access bloquea acceso publico, no el acceso de una cuenta externa concreta; y la revision mensual es manual y reactiva.",
-        "D": "Config detecta y corrige despues; no es un control preventivo y exige operar reglas en cada cuenta."
+        "B": "⚠️ Trampa: Si eliges esto → usas una SCP → no cumple porque solo limita a los usuarios y roles de tu organización, no a un externo.",
+        "C": "Si eliges esto → activas Block Public Access y revisas cada mes → no cumple porque bloquea lo público, no una cuenta externa concreta, y revisar es manual.",
+        "D": "Si eliges esto → creas reglas de AWS Config que corrigen → no cumple porque actúan después; pidieron un control preventivo y central."
       },
-      "regla": "Impedir acceso de externos a recursos de toda la organizacion -> RCP con aws:PrincipalOrgID; limitar a mis propios principales -> SCP.",
+      "regla": "Frenar externos en los recursos → RCP con aws:PrincipalOrgID. SCP = solo limita a los tuyos.",
       "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html"
     },
     {
@@ -251,13 +251,13 @@
         "B"
       ],
       "palabra_decisiva": "remove all root credentials + still recover the bucket",
-      "explicacion": "La matriz retira las llaves maestras de todas las empresas y, cuando una tarea lo exige (borrar una bucket policy equivocada), presta una sesion corta y acotada con sts:AssumeRoot. Nadie vuelve a tener una llave maestra permanente.",
+      "explicacion": "🏠 Imagínalo: la oficina matriz retira las llaves maestras de todas las empresas. Cuando hace falta una, presta una sesión corta solo para esa tarea.\n⚙️ Paso a paso:\n1. Si activas el acceso root centralizado → la matriz puede borrar las credenciales root (el usuario dueño de la cuenta) de las miembro.\n2. Si no hay contraseña ni claves root → nadie puede iniciar sesión como root.\n3. Si desde la matriz o el delegado pides una sesión privilegiada (sts:AssumeRoot) → entras temporalmente a la cuenta miembro.\n4. Si en esa sesión borras la bucket policy equivocada → recuperas el bucket.\n5. Resultado → no quedan llaves maestras y el bucket vuelve a administrarse.\n✅ Por eso ganan: una acción cumple la auditoría y la otra rescata el bucket sin crear credenciales root.",
       "distractores": {
-        "C": "Crear access keys de root es lo contrario de lo que pide la auditoria.",
-        "D": "Una SCP no elimina credenciales y pedir a Support no es el procedimiento para recuperar el acceso; la sesion privilegiada si lo es.",
-        "E": "Mantener una contrasena root recuperable y sin MFA amplia la superficie de ataque."
+        "C": "Si eliges esto → creas access keys (claves fijas) de root → no cumple porque la auditoría pide eliminar todas las credenciales root.",
+        "D": "⚠️ Trampa: Si eliges esto → bloqueas al root con una SCP y llamas a Support → no cumple porque las credenciales siguen existiendo y no usas la sesión privilegiada.",
+        "E": "Si eliges esto → restableces la contraseña root y dejas el MFA apagado → no cumple porque crea justo la credencial que debían eliminar."
       },
-      "regla": "Root de cuentas miembro -> acceso root centralizado: eliminar credenciales y usar sesiones privilegiadas (sts:AssumeRoot) para las pocas tareas que lo requieren.",
+      "regla": "Root de cuentas miembro → acceso root centralizado: borrar credenciales y usar sts:AssumeRoot.",
       "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user-privileged-task.html"
     },
     {
@@ -282,13 +282,13 @@
         "A"
       ],
       "palabra_decisiva": "FullAWSAccess removed at the OU and replaced with an allow list",
-      "explicacion": "Con lista de permitidos, cada nivel debe permitir el servicio: la division Dev solo deja pasar EC2. Para abrir S3 hay que agregarlo al Allow de la politica de esa OU; la credencial de administrador no puede superar el limite del holding.",
+      "explicacion": "🏠 Imagínalo: la división Dev del holding tiene una lista de lo único permitido. Si algo no está en la lista, ni el administrador de la empresa puede usarlo.\n⚙️ Paso a paso:\n1. Si quitas FullAWSAccess de la OU (división) Dev → solo queda permitido lo que diga la otra SCP, que es EC2.\n2. Si la raíz permite todo pero Dev no → no alcanza: cada nivel debe permitir el servicio.\n3. Si agregas s3:* al Allow de una SCP de la OU Dev → S3 pasa el límite del holding.\n4. Si el desarrollador ya tiene AdministratorAccess → su permiso de identidad ahora sí funciona.\n5. Resultado → puede listar buckets en las cuentas de Dev.\n✅ Por eso gana: corrige el nivel que está bloqueando: la SCP de la OU Dev.",
       "distractores": {
-        "B": "Las RCP no se redactan como politicas administradas de identidad ni dan permisos; aqui falta permitir el servicio en la SCP.",
-        "C": "Las politicas de identidad no anulan las SCP: la accion debe estar permitida por todas las capas.",
-        "D": "La cuenta de administracion no es para cargas de trabajo y mover cuentas no es una solucion de gobierno."
+        "B": "Si eliges esto → pones AdministratorAccess como RCP en la OU → no cumple porque una política de identidad no es una RCP y las RCP no dan permisos.",
+        "C": "⚠️ Trampa: Si eliges esto → das s3:* al usuario en IAM → no cumple porque ningún permiso de identidad supera el límite de una SCP.",
+        "D": "Si eliges esto → mueves las cuentas a la cuenta de administración → no cumple porque esa es la matriz, no un lugar para trabajar; no resuelve la regla."
       },
-      "regla": "SCP con lista de permitidos -> todo nivel (raiz, OU, cuenta) debe permitir el servicio; un Allow de identidad no supera la SCP.",
+      "regla": "SCP de lista permitida → todos los niveles deben permitir el servicio. Un Allow de IAM no la supera.",
       "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html"
     },
     {
@@ -316,13 +316,13 @@
         "B"
       ],
       "palabra_decisiva": "baseline in all accounts, including future ones, from a central account",
-      "explicacion": "El jefe de seguridad que aplica las mismas reglas de puerta en todas las cuentas (Firewall Manager) necesita una cuenta que lo dirija y el inventario de Config para ver los recursos de cada empresa; con eso instala las mismas reglas en las cuentas existentes y en las nuevas sin intervencion manual.",
+      "explicacion": "🏠 Imagínalo: el jefe de seguridad del holding instala las mismas cerraduras en todas las empresas, también en las que se abran mañana. Para eso necesita mando y un inventario.\n⚙️ Paso a paso:\n1. Si nombras la cuenta de seguridad como administrador de Firewall Manager (gestor central de firewalls) → desde ahí defines las políticas.\n2. Si AWS Config (inventario de recursos) está activo en las cuentas → Firewall Manager ve qué grupos de seguridad y balanceadores existen.\n3. Si creas las políticas → aplica las reglas y la web ACL (lista de reglas de AWS WAF) a lo actual.\n4. Si nace una cuenta o balanceador nuevo → se le aplican solas.\n5. Resultado → protección uniforme y central, sin trabajo cuenta por cuenta.\n✅ Por eso ganan: son los dos requisitos para que Firewall Manager haga todo de forma automática.",
       "distractores": {
-        "C": "Es manual y no se aplica solo a cuentas futuras.",
-        "D": "Una SCP no puede exigir que exista una web ACL asociada ni gestionar reglas de grupos de seguridad.",
-        "E": "Agrega codigo y operacion en cada cuenta; Firewall Manager ya lo hace de forma administrada."
+        "C": "Si eliges esto → despliegas plantillas a mano en cada cuenta nueva → no cumple porque pidieron el menor esfuerzo y cubrir cuentas futuras solas.",
+        "D": "⚠️ Trampa: Si eliges esto → usas una SCP contra balanceadores sin web ACL → no cumple porque una SCP no comprueba esa asociación ni gestiona reglas de grupos de seguridad.",
+        "E": "Si eliges esto → programas una Lambda nocturna en cada cuenta → no cumple porque es código que mantener y deja horas sin protección."
       },
-      "regla": "Defensas de red/WAF uniformes en todas las cuentas, incluidas las nuevas -> Firewall Manager con administrador designado y Config habilitado.",
+      "regla": "WAF y grupos de seguridad iguales en todas las cuentas → Firewall Manager (administrador) + AWS Config.",
       "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/fms-prereq.html"
     },
     {
@@ -347,13 +347,13 @@
         "A"
       ],
       "palabra_decisiva": "stays enforced when AWS adds new features or APIs",
-      "explicacion": "El holding declara como debe quedar configurado el servicio y esa configuracion se mantiene aunque el servicio agregue funciones; no hay que prohibir acciones una por una.",
+      "explicacion": "🏠 Imagínalo: en vez de prohibir puerta por puerta, el holding declara cómo debe estar la cerradura. Aunque aparezcan puertas nuevas, se mantiene así.\n⚙️ Paso a paso:\n1. Si creas una política declarativa de EC2 → dices cómo debe quedar VPC Block Public Access (bloqueo de acceso público de la red).\n2. Si la adjuntas en la organización → se aplica en sus cuentas y Regiones.\n3. Si AWS agrega funciones o API nuevas → la configuración declarada se sigue respetando.\n4. Resultado → queda impuesto sin listas de acciones denegadas.\n✅ Por eso gana: fija el estado deseado una vez y no hay que actualizarlo cuando AWS cambia.",
       "distractores": {
-        "B": "Una lista de acciones denegadas hay que mantenerla cada vez que aparecen API nuevas.",
-        "C": "Config corrige despues de que ocurre, por cuenta y Region; no es un control central preventivo.",
-        "D": "Es manual, reactivo y no verificable."
+        "B": "Si eliges esto → niegas acciones con una SCP → no cumple porque hay que actualizar la lista con cada API nueva, justo lo que quieren evitar.",
+        "C": "⚠️ Trampa: Si eliges esto → usas AWS Config con corrección automática → no cumple porque corrige después y hay que desplegarlo en cada cuenta y Región.",
+        "D": "Si eliges esto → pides a cada dueño activarlo y confirmarlo cada trimestre → no cumple porque es manual y nada lo impone."
       },
-      "regla": "Configuracion base de un servicio que debe mantenerse en toda la organizacion -> politica declarativa; prohibir acciones -> SCP.",
+      "regla": "Imponer cómo debe estar un servicio → política declarativa. Prohibir acciones → SCP.",
       "fuente": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_declarative_policies.html"
     }
   ],

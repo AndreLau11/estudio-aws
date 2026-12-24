@@ -190,13 +190,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "normalized open schema + no custom code + third-party SIEM",
-      "explicacion": "La bodega de seguridad de la planta recibe esas lineas ya conectadas, las reacomoda sola al formato comun (OCSF) y deja que el SIEM se suscriba, sin escribir transformaciones.",
+      "explicacion": "🏠 Imagínalo: a la planta llegan piezas distintas de 60 talleres. Una bodega especial las recibe, les pone el mismo tipo de etiqueta y deja que un cliente las retire.\n⚙️ Paso a paso:\n1. Si activas Amazon Security Lake (bodega central de logs de seguridad) con un administrador delegado → recoge de todas las cuentas y Regiones.\n2. Si agregas las fuentes de AWS → llegan CloudTrail, flow logs, consultas DNS y hallazgos.\n3. Si Security Lake los convierte a OCSF (formato común abierto) → no escribes transformaciones.\n4. Si creas un suscriptor → el SIEM (sistema que analiza alertas) recibe los datos.\n5. Resultado → todo junto, normalizado y disponible con poco trabajo.\n✅ Por eso gana: centraliza y normaliza solo, sin código propio.",
       "distractores": {
-        "B": "Exige operar y mantener codigo de conversion por cuenta, justo lo que no se quiere.",
-        "C": "Copiar sin normalizar deja cada fuente con su formato; no hay esquema comun.",
-        "D": "Cada fuente conserva su formato y requiere mapeo propio; no entrega un esquema abierto normalizado."
+        "B": "Si eliges esto → creas flujos y funciones Lambda en cada cuenta → no cumple porque pidieron no escribir código y es mucho que operar.",
+        "C": "⚠️ Trampa: Si eliges esto → replicas todo a un bucket y usas Athena → no cumple porque cada log conserva su formato; no hay esquema común.",
+        "D": "Si eliges esto → mandas todo a OpenSearch con un índice por fuente → no cumple porque siguen en formatos distintos y tendrías que mapearlos."
       },
-      "regla": "Centralizar y normalizar logs de seguridad de varias cuentas en OCSF con el menor esfuerzo -> Security Lake con administrador delegado y suscriptores.",
+      "regla": "Logs de seguridad de muchas cuentas en formato OCSF → Amazon Security Lake + suscriptor.",
       "fuente": "https://docs.aws.amazon.com/security-lake/latest/userguide/what-is-security-lake.html"
     },
     {
@@ -221,13 +221,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "notified as soon as new data is written + only the CloudTrail source",
-      "explicacion": "Al socio externo se le abre solo la linea de CloudTrail (minimo privilegio, acceso por fuente) y se le avisa de cada pieza nueva por un canal HTTPS o una cola SQS, que es el acceso a datos.",
+      "explicacion": "🏠 Imagínalo: al socio externo se le abre una sola línea de la planta y suena un timbre cada vez que llega una pieza nueva.\n⚙️ Paso a paso:\n1. Si creas un suscriptor solo para la fuente CloudTrail → el SIEM no ve las demás (Amazon Security Lake).\n2. Si su acceso es a los datos (lee los archivos) → puede tomar cada objeto nuevo.\n3. Si configuras el aviso por HTTPS o por una cola SQS (buzón de mensajes) → se entera en cuanto llega.\n4. Resultado → aviso inmediato y solo sobre CloudTrail.\n✅ Por eso ganan: una acción limita lo que puede leer y la otra le avisa de cada dato nuevo.",
       "distractores": {
-        "C": "s3:* sobre el bucket da acceso a todas las fuentes, contra el minimo privilegio.",
-        "D": "El acceso de consulta no avisa de objetos nuevos y aqui se concede a todas las fuentes.",
-        "E": "El administrador delegado administra Security Lake para la organizacion; es un rol mucho mas amplio que el que necesita un SIEM."
+        "C": "Si eliges esto → das s3:* sobre el bucket → no cumple porque podría leer todas las fuentes, y hasta modificarlas.",
+        "D": "⚠️ Trampa: Si eliges esto → das acceso de consulta a todo y sondea con Athena → no cumple porque no avisa y abre fuentes prohibidas.",
+        "E": "Si eliges esto → haces administrador delegado al SIEM → no cumple porque es un poder enorme sobre Security Lake de toda la organización."
       },
-      "regla": "Aviso de objetos nuevos -> suscriptor con acceso a datos (HTTPS o SQS), limitado por fuente; consultas SQL -> acceso de consulta.",
+      "regla": "Aviso de datos nuevos de una fuente → suscriptor con acceso a datos (HTTPS o SQS) limitado a esa fuente. SQL → acceso de consulta.",
       "fuente": "https://docs.aws.amazon.com/security-lake/latest/userguide/subscriber-management.html"
     },
     {
@@ -250,13 +250,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "table without partitions + scans the whole history",
-      "explicacion": "Sin pasillos por fecha, la lupa recorre toda la bodega. Con particiones, solo revisa el pasillo del dia pedido.",
+      "explicacion": "🏠 Imagínalo: una bodega sin pasillos obliga a la lupa a revisar todas las cajas. Si las ordenas por fecha, solo miras el pasillo del día pedido.\n⚙️ Paso a paso:\n1. Si recreas la tabla con particiones (carpetas lógicas, por ejemplo por fecha) → Athena sabe dónde está cada día.\n2. Si usas proyección de particiones → Athena las calcula sola, sin registrarlas una por una.\n3. Si filtras por esas columnas → solo lee esos archivos y los logs no se mueven.\n4. Resultado → consultas más rápidas y menos datos escaneados.\n✅ Por eso gana: es la única que reduce lo que se lee sin mover los logs.",
       "distractores": {
-        "B": "Los logs de CloudTrail ya se entregan comprimidos; recomprimir no evita el escaneo completo.",
-        "C": "La concurrencia permite ejecutar mas consultas a la vez, pero no reduce los datos escaneados por cada una.",
-        "D": "Mover los datos a DynamoDB contradice el requisito y no es una solucion de analisis de logs."
+        "B": "Si eliges esto → vuelves a comprimir los archivos → no cumple porque CloudTrail ya los entrega comprimidos y seguirías leyendo todo el historial.",
+        "C": "⚠️ Trampa: Si eliges esto → subes la concurrencia (consultas a la vez) → no cumple porque cada consulta sigue leyendo la misma cantidad de datos.",
+        "D": "Si eliges esto → copias los logs a DynamoDB → no cumple porque pidieron no moverlos y no sirve para analizar logs así."
       },
-      "regla": "Athena lenta y costosa sobre logs en S3 -> particionar la tabla (proyeccion de particiones) y filtrar por las columnas de particion.",
+      "regla": "Athena lento en logs de S3 → particionar (proyección de particiones) y filtrar por partición.",
       "fuente": "https://docs.aws.amazon.com/athena/latest/ug/cloudtrail-logs.html"
     },
     {
@@ -281,13 +281,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "only certain indices + hide a field + record who accessed",
-      "explicacion": "El buscador de la planta tiene llaves por seccion (indice y campo) y un libro de quien entro (logs de auditoria), que es justo lo que se pide.",
+      "explicacion": "🏠 Imagínalo: el buscador de la planta da llaves por cajón y por dato, y anota en un libro quién abrió qué.\n⚙️ Paso a paso:\n1. Si usas control de acceso detallado → un rol ve solo los índices (cajones de datos) de red (Amazon OpenSearch Service).\n2. Si en ese rol excluyes el campo con datos personales → queda oculto para esos analistas.\n3. Si habilitas los logs de auditoría → queda registrado quién entró y qué consultó.\n4. Resultado → ven solo lo suyo y hay registro de accesos.\n✅ Por eso ganan: una acción limita lo que ven y la otra registra quién consulta.",
       "distractores": {
-        "C": "Un dominio publico amplia la exposicion y un security group no filtra por indice ni por campo.",
-        "D": "CloudTrail registra llamadas a la API de configuracion del servicio, no las consultas de los analistas a los indices.",
-        "E": "Las credenciales del usuario maestro dan control total, contra el minimo privilegio."
+        "C": "Si eliges esto → haces público el dominio con un security group (firewall) → no cumple porque expone más y no filtra índices ni campos.",
+        "D": "⚠️ Trampa: Si eliges esto → activas eventos de datos de CloudTrail → no cumple porque no registra las búsquedas de los analistas dentro de los índices.",
+        "E": "Si eliges esto → les das el usuario maestro → no cumple porque tendrían control total y podrían ver los datos personales."
       },
-      "regla": "Acceso granular en OpenSearch -> seguridad a nivel de indice, documento y campo; quien consulto -> logs de auditoria del dominio.",
+      "regla": "OpenSearch: ver solo parte → acceso detallado (índice y campo). Quién consultó → logs de auditoría.",
       "fuente": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/what-is.html"
     },
     {
@@ -310,13 +310,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "least setup effort + partitioned table + ready-to-use queries",
-      "explicacion": "El atajo de la consola de VPC arma sola la lupa, la tabla ordenada por pasillos y las preguntas listas, sin tocar codigo.",
+      "explicacion": "🏠 Imagínalo: la planta trae un montaje listo: con un botón arma los estantes ordenados, la lupa y una lista de preguntas frecuentes.\n⚙️ Paso a paso:\n1. Si abres la integración con Athena desde la consola de Amazon VPC → genera una plantilla de CloudFormation.\n2. Si creas esa plantilla → aparecen la base de datos, el workgroup (espacio de consultas) y la tabla particionada.\n3. Si usas las consultas ya incluidas → buscas patrones con SQL sobre los logs en S3.\n4. Resultado → analizas los seis meses con la mínima configuración.\n✅ Por eso gana: ya trae la tabla particionada y consultas listas, sin programar.",
       "distractores": {
-        "B": "Requiere desarrollar y operar codigo y una base de datos adicional.",
-        "C": "No es viable para seis meses de datos y no permite consultas SQL.",
-        "D": "Eliminar los datos pierde el historial de seis meses y no simplifica las consultas."
+        "B": "⚠️ Trampa: Si eliges esto → programas una Lambda que cargue los logs en RDS → no cumple porque es código y una base extra que mantener.",
+        "C": "Si eliges esto → abres los archivos uno por uno → no cumple porque es inviable con seis meses y no permite SQL.",
+        "D": "Si eliges esto → cambias el destino a CloudWatch y borras S3 → no cumple porque pierdes el historial que quieren analizar."
       },
-      "regla": "Consultar flow logs de S3 con el menor esfuerzo -> integracion de Athena en la consola de VPC (plantilla de CloudFormation con tabla particionada y consultas predefinidas).",
+      "regla": "Consultar flow logs en S3 sin trabajo → integración con Athena desde la consola de VPC.",
       "fuente": "https://docs.aws.amazon.com/athena/latest/ug/vpc-flow-logs.html"
     }
   ],

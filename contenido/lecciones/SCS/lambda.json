@@ -214,13 +214,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "custom execution role that only grants access to the S3 bucket + no log group",
-      "explicacion": "La credencial del taxi solo abria la puerta de la bodega y no permitia escribir grabaciones en la sala de control. Hay que agregarle los permisos de logs (AWSLambdaBasicExecutionRole los da).",
+      "explicacion": "🏠 Imagínalo: el taxi hace el viaje, pero su credencial no le permite escribir en la bitácora de la central.\n⚙️ Paso a paso:\n1. Si la función (código que corre sin servidor) usa un rol que solo lee S3 → no puede crear logs.\n2. Si agregas logs:CreateLogGroup, logs:CreateLogStream y logs:PutLogEvents → puede crear el grupo y escribir.\n3. Si usas AWSLambdaBasicExecutionRole (política ya hecha por AWS) → trae esos tres permisos.\n4. Resultado → aparece /aws/lambda/nombre y puedes diagnosticar.\n✅ Por eso gana: da justo los permisos de logs al rol que ejecuta la función.",
       "distractores": {
-        "B": "La politica de recursos controla quien invoca la funcion; CloudWatch Logs no invoca nada, es la funcion la que escribe.",
-        "C": "Estar en una VPC no concede permisos de logs; el permiso viene del rol de ejecucion.",
-        "D": "La memoria no afecta los permisos y no hace que se creen logs."
+        "B": "⚠️ Trampa: Si eliges esto → permites en la política de recursos que CloudWatch invoque → no cumple porque esa política dice quién llama a la función, no qué puede hacer.",
+        "C": "Si eliges esto → metes la función en una VPC → no cumple porque la red no concede permisos de logs.",
+        "D": "Si eliges esto → subes la memoria → no cumple porque la memoria no cambia permisos."
       },
-      "regla": "Funcion que corre sin logs -> permisos de logs en el rol de ejecucion (logs:CreateLogGroup, CreateLogStream, PutLogEvents).",
+      "regla": "Lambda sin logs → permisos logs:* de escritura en el rol de ejecución.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html"
     },
     {
@@ -243,13 +243,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "only this specific bucket + execution role must not be changed",
-      "explicacion": "Quien puede pedir el taxi se escribe en la lista de la central (politica de recursos), no en la credencial del taxi. La lista nombra al servicio S3 y lo limita al bucket y la cuenta indicados.",
+      "explicacion": "🏠 Imagínalo: en la central hay una lista de quién puede pedir este taxi. Se anota a S3, pero solo por esa bodega y de tu cuenta.\n⚙️ Paso a paso:\n1. Si S3 quiere llamar a la función → necesita permiso en la política basada en recursos (lista de quién puede invocarla).\n2. Si permites lambda:InvokeFunction a s3.amazonaws.com → S3 puede llamar.\n3. Si pones aws:SourceArn (el ARN, nombre único, del bucket) → solo ese bucket.\n4. Si pones aws:SourceAccount (tu número de cuenta) → solo de tu cuenta.\n5. Resultado → funciona la notificación y el rol de ejecución no cambia.\n✅ Por eso gana: autoriza solo a ese bucket sin tocar el rol.",
       "distractores": {
-        "B": "Cambia el rol de ejecucion, que el enunciado prohibe, y trata de lo que la funcion hace, no de quien la invoca.",
-        "C": "Permite que cualquiera invoque la funcion, justo lo contrario a limitar a un bucket.",
-        "D": "Con NONE la funcion queda publica y sin autenticar; tampoco limita el origen a un bucket."
+        "B": "⚠️ Trampa: Si eliges esto → das s3:GetObject al rol → no cumple porque cambia el rol, que está prohibido, y no permite que S3 invoque.",
+        "C": "Si eliges esto → permites a Principal \"*\" → no cumple porque cualquiera podría invocar la función.",
+        "D": "Si eliges esto → creas una function URL con AuthType NONE → no cumple porque queda pública sin autenticación."
       },
-      "regla": "Un servicio de AWS invoca una funcion -> politica de recursos con Principal del servicio y condiciones aws:SourceArn y aws:SourceAccount.",
+      "regla": "Un servicio invoca Lambda → política de recursos + aws:SourceArn + aws:SourceAccount.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/access-control-resource-based.html"
     },
     {
@@ -274,13 +274,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "NONE auth type + only IAM principals of the company's account",
-      "explicacion": "La ventanilla directa debe pedir credencial del club (AWS_IAM), y el cartel que decia 'publica' en la lista de la central tiene que quitarse; si no, la funcion sigue concediendo acceso a cualquiera.",
+      "explicacion": "🏠 Imagínalo: la parada del taxi atiende a cualquiera y además hay un letrero que lo autoriza. Hay que pedir credencial y quitar el letrero.\n⚙️ Paso a paso:\n1. Si cambias el tipo de autenticación a AWS_IAM → cada llamada a la function URL (dirección web de la función) debe ir firmada con IAM.\n2. Si quitas la concesión pública de la política de recursos → desaparece el permiso para anónimos.\n3. Si el principal de tu cuenta tiene permiso → sigue invocando.\n4. Resultado → solo identidades IAM de la empresa la llaman.\n✅ Por eso ganan: una exige identidad y la otra quita el permiso abierto.",
       "distractores": {
-        "C": "Adjuntar la funcion a una VPC no cambia quien puede llamar a su function URL.",
-        "D": "Cambiar la direccion es seguridad por oscuridad: la nueva URL sigue siendo publica.",
-        "E": "Con concurrencia reservada en cero nadie puede invocar la funcion, tampoco los principales autorizados."
+        "C": "Si eliges esto → metes la función en una VPC → no cumple porque no cambia quién puede usar su URL.",
+        "D": "⚠️ Trampa: Si eliges esto → recreas la URL con otra dirección → no cumple porque sigue siendo pública para quien la conozca.",
+        "E": "Si eliges esto → pones la concurrencia reservada en cero → no cumple porque nadie podría invocarla, ni los autorizados."
       },
-      "regla": "Function URL solo para principales de IAM -> AuthType AWS_IAM y sin concesion publica en la politica de recursos.",
+      "regla": "Function URL privada → AuthType AWS_IAM + quitar el permiso público.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html"
     },
     {
@@ -303,13 +303,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "prevent ... rather than detecting the problem afterwards",
-      "explicacion": "Las condiciones lambda:VpcIds, lambda:SubnetIds y lambda:SecurityGroupIds permiten exigir el pase del condominio desde el momento de crear o cambiar la funcion; negar cuando la clave falta impide hacerlo sin pase.",
+      "explicacion": "🏠 Imagínalo: la central no deja registrar ni modificar un taxi que no traiga su pase de entrada al condominio.\n⚙️ Paso a paso:\n1. Si usas condiciones como lambda:VpcIds, lambda:SubnetIds o lambda:SecurityGroupIds → la política sabe si piden una VPC (red privada).\n2. Si niegas crear o actualizar la configuración cuando falta → no se puede dejar sin VPC.\n3. Si la pones como IAM o SCP (límite de la organización) → se aplica antes de que exista.\n4. Resultado → se previene, no solo se detecta.\n✅ Por eso gana: bloquea en el momento de crear o cambiar la función.",
       "distractores": {
-        "B": "Una regla de Config detecta despues de que la funcion existe; el enunciado pide prevenir.",
-        "C": "Inspector busca vulnerabilidades en dependencias y codigo; no controla la configuracion de red.",
-        "D": "Esa politica solo da permisos para crear interfaces de red; no obliga a adjuntar la funcion a una VPC."
+        "B": "⚠️ Trampa: Si eliges esto → usas una regla de AWS Config → no cumple porque informa cuando la función ya existe.",
+        "C": "Si eliges esto → activas Inspector para Lambda → no cumple porque busca vulnerabilidades; no controla la red.",
+        "D": "Si eliges esto → pides AWSLambdaVPCAccessExecutionRole → no cumple porque da permisos de red, pero no obliga a usar VPC."
       },
-      "regla": "Exigir que las funciones esten en una VPC -> condiciones lambda:VpcIds, SubnetIds y SecurityGroupIds en una politica de IAM o SCP (preventivo); Config solo detecta.",
+      "regla": "Obligar Lambda en VPC → Deny si falta lambda:VpcIds. Config solo detecta.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html"
     },
     {
@@ -334,13 +334,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "centrally managed with automatic rotation + read only when needed",
-      "explicacion": "La caja fuerte cambia sola la combinacion (Secrets Manager con rotacion) y la credencial del taxi solo abre esa caja y ninguna otra, asi que el taxi pide la combinacion cuando la necesita en lugar de llevarla escrita en el tablero.",
+      "explicacion": "🏠 Imagínalo: la combinación ya no va escrita en el tablero del taxi: está en una caja fuerte que la cambia sola, y el taxi solo abre esa.\n⚙️ Paso a paso:\n1. Si guardas la contraseña en AWS Secrets Manager (caja fuerte de secretos) → se administra en un solo lugar.\n2. Si activas la rotación → cambia sola cada cierto tiempo.\n3. Si el rol permite secretsmanager:GetSecretValue solo en ese secreto → la función no ve otros.\n4. Si la función la pide al ejecutarse → ya no está en la variable de entorno.\n5. Resultado → central, con rotación y leída solo al necesitarla.\n✅ Por eso ganan: una guarda y rota el secreto y la otra deja que solo esta función lo lea.",
       "distractores": {
-        "C": "Base64 no es cifrado: se revierte al instante y sigue visible en la consola.",
-        "D": "La capa se comparte entre funciones, queda en el paquete de codigo y no se rota.",
-        "E": "La politica de recursos define quien invoca la funcion y no es un lugar para contrasenas."
+        "C": "⚠️ Trampa: Si eliges esto → la codificas en Base64 → no cumple porque no es cifrado: se revierte al instante.",
+        "D": "Si eliges esto → la metes en una capa (paquete compartido) → no cumple porque la ven otras funciones y no rota.",
+        "E": "Si eliges esto → la pones en la política de recursos → no cumple porque esa política dice quién invoca; no guarda secretos."
       },
-      "regla": "Credenciales para una funcion -> Secrets Manager con rotacion y permiso GetSecretValue acotado a ese secreto en el rol de ejecucion; no variables de entorno.",
+      "regla": "Contraseña de una función → Secrets Manager con rotación + GetSecretValue solo de ese secreto.",
       "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-envvars.html"
     }
   ],

@@ -191,13 +191,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "ONLY from that VPC ... even with valid IAM credentials",
-      "explicacion": "La bodega misma dice 'solo recibo gente que llegue por tuneles de este condominio'. La direccion de calle (aws:SourceIp) no sirve para quien entra por el tunel, y las reglas de la casa o del rol no limitan a quien llega a la bodega desde otro lado con credenciales validas.",
+      "explicacion": "🏠 Imagínalo: la bodega pone un letrero: solo atiendo a quien llegue por el túnel de mi condominio, aunque traiga buena credencial.\n⚙️ Paso a paso:\n1. Si las instancias llegan por el endpoint de gateway (túnel privado a S3) → la petición lleva el ID de la VPC.\n2. Si la bucket policy niega cuando aws:SourceVpc no es esa VPC → todo lo de fuera se rechaza.\n3. Si alguien usa credenciales válidas desde internet → el Deny gana igual.\n4. Resultado → al bucket solo se entra desde esa VPC.\n✅ Por eso gana: la condición revisa la VPC de origen en el propio bucket.",
       "distractores": {
-        "B": "aws:SourceIp no se puede usar en solicitudes a S3 que pasan por un endpoint de VPC (se usaria aws:VpcSourceIp).",
-        "C": "Una politica del rol de las instancias no restringe a otras identidades con credenciales validas que accedan al bucket desde fuera.",
-        "D": "Un security group controla el trafico de las instancias, no quien puede acceder al bucket desde internet."
+        "B": "⚠️ Trampa: Si eliges esto → filtras con aws:SourceIp y el rango de la VPC → no cumple porque por un endpoint esa clave no llega (ahí sería aws:VpcSourceIp); negarías tus apps.",
+        "C": "Si eliges esto → pones la restricción en el rol de la instancia → no cumple porque otras identidades válidas seguirían entrando desde fuera.",
+        "D": "Si eliges esto → usas un security group (firewall de la instancia) → no cumple porque no controla quién llega al bucket."
       },
-      "regla": "Bucket accesible solo desde la VPC -> bucket policy Deny con aws:SourceVpc o aws:SourceVpce; aws:SourceIp no funciona por el endpoint.",
+      "regla": "Bucket solo desde mi VPC → Deny en bucket policy con aws:SourceVpc o aws:SourceVpce.",
       "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/example-bucket-policies-vpc-endpoint.html"
     },
     {
@@ -222,13 +222,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "only two specific S3 buckets ... no other route to the internet",
-      "explicacion": "El tunel privado lleva una lista que dice a que bodegas se puede llegar, y las casas interiores no tienen otra salida a la calle. Sin esas dos piezas, el tunel permite todo o hay otro camino por donde salir.",
+      "explicacion": "🏠 Imagínalo: las casas interiores no tienen salida a la calle, y el túnel privado solo lleva a dos bodegas de la lista.\n⚙️ Paso a paso:\n1. Si creas un endpoint de gateway de S3 → se llega a S3 sin pasar por internet.\n2. Si su política (endpoint policy) permite solo los ARN (nombres únicos) de dos buckets → no se alcanza otro.\n3. Si las route tables (mapas de rutas) no tienen internet gateway ni NAT (puertas de salida a internet) → no hay otra salida.\n4. Resultado → ruta privada solo a esos dos buckets.\n✅ Por eso ganan: una limita los destinos del túnel y la otra quita cualquier otro camino.",
       "distractores": {
-        "C": "La politica de endpoint por defecto permite acceso total; el rol no impide copiar datos a buckets ajenos que el rol pueda escribir.",
-        "D": "Los security groups no tienen reglas de denegacion.",
-        "E": "No se identifica el origen privado por la IP del NAT, y no limita a que buckets llegan las instancias."
+        "C": "⚠️ Trampa: Si eliges esto → dejas la política por defecto y confías en el rol → no cumple porque el túnel permite llegar a cualquier bucket.",
+        "D": "Si eliges esto → agregas reglas de negar al security group → no cumple porque los security groups no tienen reglas de denegación.",
+        "E": "Si eliges esto → filtras por la IP pública del NAT → no cumple porque el NAT es justo una salida a internet."
       },
-      "regla": "Acceso privado a solo ciertos buckets -> endpoint de gateway con politica que limita los recursos + subredes sin ruta a internet; el default del endpoint permite todo.",
+      "regla": "Solo ciertos buckets y sin internet → endpoint de gateway con política + subredes sin salida.",
       "fuente": "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html"
     },
     {
@@ -251,13 +251,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "ACCEPT inbound ... REJECT outbound reply",
-      "explicacion": "La garita de la calle (NACL) es sin estado: revisa la ida y la vuelta por separado y la vuelta no esta permitida. El portero de la casa (security group) recuerda la entrada y deja salir la respuesta aunque no tenga regla de salida.",
+      "explicacion": "🏠 Imagínalo: el portero de la casa recuerda a quién dejó entrar y lo deja salir. La garita de la calle no recuerda y revisa la salida aparte.\n⚙️ Paso a paso:\n1. Si el log marca ACCEPT de entrada → security group y network ACL dejaron pasar el ping.\n2. Si el security group tiene estado (recuerda conexiones) → la respuesta sale sin regla de salida.\n3. Si la network ACL es sin estado y no permite ICMP (el protocolo del ping) de salida → rechaza la respuesta.\n4. Resultado → por eso se ve REJECT a la vuelta.\n✅ Por eso gana: solo la network ACL puede frenar la respuesta a algo ya aceptado.",
       "distractores": {
-        "B": "El security group es con estado: la respuesta a trafico permitido sale aunque las reglas de salida no la permitan.",
-        "C": "Si no hubiera ruta, la solicitud de entrada no habria llegado a la instancia como ACCEPT.",
-        "D": "La solicitud de entrada llego a la interfaz de red de la instancia; el problema esta en la respuesta."
+        "B": "⚠️ Trampa: Si eliges esto → culpas a la regla de salida del security group → no cumple porque tiene estado y la respuesta sale igual.",
+        "C": "Si eliges esto → culpas a la ruta al internet gateway → no cumple porque la solicitud entró y el REJECT es de un filtro.",
+        "D": "Si eliges esto → culpas a la falta de IP fija (Elastic IP) → no cumple porque la solicitud sí llegó a la instancia."
       },
-      "regla": "ACCEPT de entrada + REJECT de la respuesta -> NACL (sin estado) sin regla de salida; el security group con estado no es la causa.",
+      "regla": "ACCEPT de entrada y REJECT de la respuesta → network ACL sin regla de salida.",
       "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-records-examples.html"
     },
     {
@@ -282,13 +282,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "based on configuration ... reachable from the VPC edges",
-      "explicacion": "La ronda de las puertas olvidadas (Network Access Analyzer) y el inspector de obras (Inspector) leen la configuracion y dicen que se puede alcanzar. El registro de la garita solo cuenta lo que ya paso.",
+      "explicacion": "🏠 Imagínalo: una ronda recorre el condominio con los planos buscando puertas olvidadas, y un inspector revisa a qué casas se puede llegar.\n⚙️ Paso a paso:\n1. Si usas Network Access Analyzer con All-IGW-Ingress → halla rutas desde los internet gateways (puertas a internet) a tus recursos.\n2. Si usas Amazon Inspector (network reachability, alcance de red) → marca puertos TCP o UDP alcanzables en EC2.\n3. Si ambos leen la configuración → no hace falta que haya habido tráfico.\n4. Resultado → ves la exposición antes de que la aprovechen.\n✅ Por eso ganan: una cubre las rutas y la otra los puertos de las instancias.",
       "distractores": {
-        "C": "Los flow logs muestran trafico que ocurrio, no rutas posibles segun la configuracion.",
-        "D": "Macie descubre datos sensibles en S3; no analiza rutas de red.",
-        "E": "Detective investiga actividad ya detectada con registros; no evalua la configuracion de red."
+        "C": "⚠️ Trampa: Si eliges esto → consultas VPC Flow Logs con Athena → no cumple porque muestra tráfico que ocurrió, no caminos posibles.",
+        "D": "Si eliges esto → usas Macie → no cumple porque busca datos sensibles en S3; no analiza rutas.",
+        "E": "Si eliges esto → usas Detective → no cumple porque investiga actividad; no evalúa la configuración de red."
       },
-      "regla": "Exposicion segun configuracion -> Network Access Analyzer (rutas) e Inspector (alcance de red de EC2); trafico real -> Flow Logs.",
+      "regla": "Exposición según configuración → Network Access Analyzer + Inspector. Tráfico real → Flow Logs.",
       "fuente": "https://docs.aws.amazon.com/inspector/latest/user/findings-types.html"
     },
     {
@@ -311,13 +311,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "must not communicate ... both must reach shared services",
-      "explicacion": "En la rotonda central cada carril tiene su propio mapa: produccion y desarrollo ven en su mapa solo la lavanderia (servicios compartidos), y la lavanderia ve a los dos. Asi se segmenta en la fuente, sin parches por condominio.",
+      "explicacion": "🏠 Imagínalo: la rotonda central da un mapa distinto según de dónde vienes: desde producción y desarrollo solo se ve el camino a servicios compartidos.\n⚙️ Paso a paso:\n1. Si creas una route table del Transit Gateway (concentrador de VPC) para producción y desarrollo con solo servicios compartidos → no se ven entre sí.\n2. Si servicios compartidos usa otra tabla con ambas rutas → puede llegar a las dos.\n3. Si cambias la asociación (qué tabla usa cada conexión) → todo se controla en el centro.\n4. Resultado → aislados entre sí y conectados a lo común.\n✅ Por eso gana: segmenta en el propio transit gateway, sin reglas en cada VPC.",
       "distractores": {
-        "B": "Obliga a mantener reglas dentro de cada VPC y deja la ruta abierta en la rotonda; el requisito pide control central en el transit gateway.",
-        "C": "Un peering por cada par no es la solucion central: no elimina la necesidad de bloquear la ruta entre produccion y desarrollo y pierde el punto unico de control.",
-        "D": "Mantener la tabla por defecto permite que todos se alcancen; bloquear con security groups es un control por recurso, no la segmentacion central en el transit gateway."
+        "B": "⚠️ Trampa: Si eliges esto → niegas rangos con network ACL en cada VPC → no cumple porque pidieron control central sin reglas por VPC.",
+        "C": "Si eliges esto → usas VPC peering (conexión directa de dos VPC) y quitas el gateway → no cumple porque abandona el punto central.",
+        "D": "Si eliges esto → confías en los security groups → no cumple porque la tabla por defecto sigue uniendo todo y el control no es central."
       },
-      "regla": "Segmentar con Transit Gateway -> tablas de rutas separadas con asociacion y propagacion controladas; la tabla por defecto conecta todo con todo.",
+      "regla": "Aislar VPC en un Transit Gateway → tablas de rutas separadas.",
       "fuente": "https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html"
     }
   ],

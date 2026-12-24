@@ -196,13 +196,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "denied automatically ... enforced on the file system itself",
-      "explicacion": "El reglamento de la biblioteca puede exigir el precinto de viaje: un Deny cuando la conexión no es segura (aws:SecureTransport = false). Los clientes sin TLS pierden acceso hasta que remonten con TLS.",
+      "explicacion": "🏠 Imagínalo: una biblioteca compartida con un reglamento en la entrada: nadie saca ni deja libros si no viajan en un sobre sellado.\n⚙️ Paso a paso:\n1. Si pones una política en el sistema de archivos (reglamento propio de Amazon EFS) → la regla se aplica ahí mismo, para todos.\n2. Si niega cuando aws:SecureTransport es false (conexión sin TLS, sin cifrar) → esos clientes quedan fuera.\n3. Si montas de nuevo con el ayudante de montaje de EFS usando TLS → el tráfico NFS (archivos por red) viaja cifrado.\n4. Resultado → solo entra tráfico cifrado y el resto se niega solo.\n✅ Por eso gana: obliga el cifrado en tránsito desde el propio sistema de archivos y con poco trabajo.",
       "distractores": {
-        "B": "La llave KMS protege los datos en reposo, no el tráfico entre clientes y el sistema de archivos.",
-        "C": "El puerto 2049 es el del tráfico NFS tanto con TLS como sin él; no distingue si va cifrado.",
-        "D": "Los access points y el lifecycle no obligan al cifrado en tránsito."
+        "B": "Si eliges esto → creas una llave KMS (servicio de llaves) → no cumple porque protege los datos guardados, no los que viajan por la red.",
+        "C": "⚠️ Trampa: Si eliges esto → abres solo el puerto 2049 → no cumple porque NFS usa ese puerto con TLS y sin TLS; no niega lo que va sin cifrar.",
+        "D": "Si eliges esto → creas access points (entradas por aplicación) y ciclo de vida → no cumple porque ninguno obliga a cifrar en tránsito."
       },
-      "regla": "Exigir TLS en EFS -> política del sistema de archivos con Deny y aws:SecureTransport = false; la llave KMS es solo en reposo.",
+      "regla": "Exigir TLS en EFS → política del sistema de archivos: Deny si aws:SecureTransport = false.",
       "fuente": "https://docs.aws.amazon.com/efs/latest/ug/encryption-in-transit.html"
     },
     {
@@ -227,13 +227,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "attacker with administrator credentials deleted the recovery points in the same account",
-      "explicacion": "La copia en la bóveda de otra empresa del grupo saca los respaldos del alcance del atacante, y el candado compliance impide que alguien, aun con permisos de administrador, los borre antes de tiempo. Ambos juntos son la defensa en profundidad.",
+      "explicacion": "🏠 Imagínalo: un ladrón con las llaves quemó los libros y sus fotocopias. Ahora las copias van a otra sede, bajo un candado que nadie abre antes de tiempo.\n⚙️ Paso a paso:\n1. Si copias los puntos de recuperación (respaldos) a la cuenta de recuperación → el atacante de producción no los alcanza (AWS Backup).\n2. Si esa bóveda usa su propia llave de cifrado → no depende de la llave de producción.\n3. Si la bloqueas con Vault Lock en modo compliance (candado que nadie quita) → ni un administrador borra antes del plazo.\n4. Si das un periodo de gracia → puedes validar el candado antes de que quede fijo.\n5. Resultado → los respaldos sobreviven a un administrador comprometido.\n✅ Por eso ganan: una acción saca las copias de la cuenta atacada y la otra impide borrarlas.",
       "distractores": {
-        "C": "En governance, quien tenga permisos suficientes puede quitar el bloqueo; un administrador comprometido lo haría.",
-        "D": "El cifrado y la rotación protegen la confidencialidad, no evitan el borrado de los puntos de recuperación.",
-        "E": "Una retención más larga en la misma cuenta no impide que un administrador borre los recovery points."
+        "C": "⚠️ Trampa: Si eliges esto → usas modo governance → no cumple porque quien tenga permisos suficientes puede quitar el candado, como el atacante con permisos de administrador.",
+        "D": "Si eliges esto → cifras con tu llave y la rotas cada año → no cumple porque cifrar oculta los datos, pero no impide borrarlos.",
+        "E": "Si eliges esto → guardas más tiempo en la misma cuenta → no cumple porque el administrador de ahí puede borrar igual."
       },
-      "regla": "Respaldos a prueba de administrador comprometido -> copia a otra cuenta + Vault Lock compliance (o logically air-gapped vault); governance y misma cuenta no bastan.",
+      "regla": "Respaldos a prueba de administrador → copia a otra cuenta + Vault Lock compliance (o bóveda air-gapped).",
       "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html"
     },
     {
@@ -256,13 +256,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "restore the backups even if the vault-owning account becomes inaccessible",
-      "explicacion": "La bóveda aislada que se comparte con otra empresa del grupo permite sacar las fotocopias desde allí aunque la oficina original quede cerrada; la aprobación de varias partes ayuda a recuperarlas sin la cuenta dueña.",
+      "explicacion": "🏠 Imagínalo: las fotocopias están en una bóveda aislada que otra sede ya puede abrir. Si la oficina original queda clausurada, igual se recuperan.\n⚙️ Paso a paso:\n1. Si guardas los respaldos en una bóveda lógicamente aislada (logically air-gapped vault) → quedan separados y protegidos (AWS Backup).\n2. Si la compartes con otra cuenta usando AWS RAM (servicio para compartir recursos) → esa cuenta puede restaurar.\n3. Si sumas aprobación de varias personas (multi-party approval) → puedes llegar a la bóveda aun sin la cuenta dueña.\n4. Resultado → restauras desde otra cuenta aunque producción esté bloqueada.\n✅ Por eso gana: es la única que permite restaurar desde fuera de la cuenta bloqueada.",
       "distractores": {
-        "B": "El root de la cuenta bloqueada es justamente el acceso que no está disponible.",
-        "C": "Copiar a la misma cuenta deja el respaldo dentro del mismo límite de compromiso.",
-        "D": "Aun bloqueado en governance, el vault sigue perteneciendo a la cuenta inaccesible y no se puede restaurar desde otra cuenta por sí mismo."
+        "B": "Si eliges esto → permites al usuario root de producción → no cumple porque esa cuenta está bloqueada; es justo el acceso que falta.",
+        "C": "Si eliges esto → copias snapshots (fotos del disco) en la misma cuenta → no cumple porque quedan dentro de la cuenta bloqueada.",
+        "D": "⚠️ Trampa: Si eliges esto → retienes más con candado governance → no cumple porque la bóveda sigue en la cuenta inaccesible; retener no es compartir."
       },
-      "regla": "Restaurar desde otra cuenta aunque se pierda la dueña -> logically air-gapped vault compartido (RAM) con MPA; no basta con otra retención o el root de la cuenta comprometida.",
+      "regla": "Restaurar sin la cuenta dueña → logically air-gapped vault compartido (RAM) + multi-party approval.",
       "fuente": "https://docs.aws.amazon.com/aws-backup/latest/devguide/logicallyairgappedvault.html"
     },
     {
@@ -285,13 +285,13 @@
       },
       "correctas": ["B"],
       "palabra_decisiva": "existing file system created without encryption",
-      "explicacion": "A la biblioteca ya construida no se le puede poner el candado después: se decide al crearla. Se abre una nueva con candado y llave propia y se copia el contenido.",
+      "explicacion": "🏠 Imagínalo: la biblioteca se construyó sin candado en los estantes y no se puede añadir después. Se abre una nueva con candado y se trasladan los libros.\n⚙️ Paso a paso:\n1. Si el cifrado en reposo (datos guardados) solo se elige al crear → el sistema actual no se puede convertir (Amazon EFS).\n2. Si creas uno nuevo cifrado con tu llave KMS (customer managed key) → la empresa controla la llave.\n3. Si replicas los datos al nuevo → el original sigue intacto mientras copias.\n4. Resultado → datos cifrados, sin cambiar su contenido y con poco riesgo de pérdida.\n✅ Por eso gana: es la única forma de cifrar esos datos y conserva el original mientras copias.",
       "distractores": {
-        "A": "La configuración de cifrado no se puede cambiar tras crear el sistema de archivos EFS.",
-        "C": "aws:SecureTransport protege el tráfico (tránsito), no cifra los datos guardados.",
-        "D": "Mover entre Regiones no cambia la configuración de cifrado de ese sistema de archivos."
+        "A": "⚠️ Trampa: Si eliges esto → intentas activar el cifrado en la consola → no cumple porque EFS no permite cambiarlo después de creado.",
+        "C": "Si eliges esto → exiges aws:SecureTransport → no cumple porque cifra lo que viaja por la red, no lo que ya está guardado.",
+        "D": "Si eliges esto → mueves el sistema a otra Región → no cumple porque cambiar de lugar no lo cifra por sí solo."
       },
-      "regla": "EFS sin cifrado en reposo -> no se modifica: crear uno nuevo cifrado (customer managed key si se exige control) y replicar los datos.",
+      "regla": "EFS sin cifrado en reposo → no se edita: nuevo EFS cifrado y replicar los datos.",
       "fuente": "https://docs.aws.amazon.com/efs/latest/ug/encryption-at-rest.html"
     },
     {
@@ -316,13 +316,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "its own directory + fixed POSIX user and group",
-      "explicacion": "Cada aplicación entra por su estantería con llave propia (access point), que impone su pasillo y su identidad, y el reglamento IAM obliga a usar justamente esa estantería, de modo que nadie entre por otra.",
+      "explicacion": "🏠 Imagínalo: cada sección de la biblioteca tiene su propia puerta: lleva solo a su estante y te pone el carnet que corresponde, traigas el que traigas.\n⚙️ Paso a paso:\n1. Si creas un access point (entrada propia) por aplicación → cada una ve su carpeta como raíz (Amazon EFS).\n2. Si el access point impone usuario y grupo POSIX (identidad de Linux) → los archivos quedan con ese dueño fijo.\n3. Si la política IAM de cada rol exige usar su access point → no puede entrar por otra puerta.\n4. Resultado → cada aplicación lee y escribe solo lo suyo, en un solo sistema de archivos.\n✅ Por eso ganan: una acción crea la puerta con carpeta e identidad fijas y la otra obliga a usarla.",
       "distractores": {
-        "C": "Funciona, pero es mucho más trabajo y costo; los access points resuelven el aislamiento en un solo sistema de archivos.",
-        "D": "Un security group controla la red hacia el mount target, no qué directorio se ve ni qué identidad POSIX se usa.",
-        "E": "El lifecycle mueve archivos entre clases de almacenamiento y no restringe el acceso."
+        "C": "⚠️ Trampa: Si eliges esto → creas tres sistemas de archivos → no cumple porque pide más trabajo y ya existe uno compartido que se puede separar.",
+        "D": "Si eliges esto → usas un security group (firewall) por aplicación → no cumple porque controla la red, no la carpeta ni el usuario POSIX.",
+        "E": "Si eliges esto → activas el ciclo de vida a Infrequent Access → no cumple porque solo abarata archivos poco usados; no restringe el acceso."
       },
-      "regla": "Varias aplicaciones en un mismo EFS con aislamiento de directorio e identidad POSIX -> access point por aplicación + IAM que exija usarlo; los security groups no limitan directorios.",
+      "regla": "Varias apps en un EFS → un access point por app + IAM que obligue a usarlo.",
       "fuente": "https://docs.aws.amazon.com/efs/latest/ug/efs-access-points.html"
     }
   ],

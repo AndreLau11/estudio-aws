@@ -214,13 +214,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "created without specifying a security policy + TLS 1.2 or later",
-      "explicacion": "En el restaurante, el reglamento de la puerta lo escribe el listener. Cuando el listener se crea por CloudFormation sin elegir reglamento, queda el antiguo ELBSecurityPolicy-2016-08, que acepta TLS 1.0, 1.1 y 1.2. Se corrige cambiando el reglamento del listener a uno de TLS 1.2 o superior.",
+      "explicacion": "🏠 Imagínalo: el anfitrión del restaurante tiene un reglamento de entrada. Si nadie elige uno, usa el viejo, que aún deja pasar identificaciones antiguas.\n⚙️ Paso a paso:\n1. Si el listener (puerta que recibe conexiones) se creó con CloudFormation sin política → queda ELBSecurityPolicy-2016-08.\n2. Si esa política acepta TLS 1.0, 1.1 y 1.2 (versiones del cifrado en el viaje) → las antiguas siguen entrando.\n3. Si cambias a ELBSecurityPolicy-TLS13-1-2-2021-06 → solo acepta TLS 1.2 y 1.3.\n4. Resultado → todas las conexiones usan TLS 1.2 o superior.\n✅ Por eso gana: la versión mínima de TLS se decide en la política del listener.",
       "distractores": {
-        "B": "WAF inspecciona el contenido HTTP, no negocia ni bloquea versiones de TLS; eso lo define la politica del listener.",
-        "C": "TLS 1.0 y 1.2 usan el mismo puerto; una NACL no distingue la version del protocolo.",
-        "D": "El tamano de la clave del certificado no cambia las versiones de TLS que acepta el listener."
+        "B": "⚠️ Trampa: Si eliges esto → bloqueas versiones con AWS WAF (filtro web) → no cumple porque WAF revisa las solicitudes; no negocia la versión de TLS.",
+        "C": "Si eliges esto → niegas un puerto en la network ACL → no cumple porque todas las versiones de TLS usan el mismo puerto.",
+        "D": "Si eliges esto → usas un certificado de 4096 bits → no cumple porque el tamaño de la clave no cambia las versiones aceptadas."
       },
-      "regla": "Version minima de TLS en un balanceador -> politica de seguridad del listener; WAF y NACL no negocian TLS.",
+      "regla": "TLS mínimo en un balanceador → política de seguridad del listener.",
       "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html"
     },
     {
@@ -245,13 +245,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "http:// links time out + bypass the AWS WAF web ACL",
-      "explicacion": "La puerta lateral (HTTP:80) no existe, por eso los enlaces http:// se quedan esperando: se abre y se usa solo para llevar al cliente a la puerta con cerradura. Y cada seccion debe aceptar solo a quien traiga el anfitrion (referencia al security group del ALB); asi nadie se salta la revision de la puerta.",
+      "explicacion": "🏠 Imagínalo: falta la puerta principal que guía a los despistados y sobra una puerta trasera a la cocina. Se pone un letrero y la cocina solo recibe al anfitrión.\n⚙️ Paso a paso:\n1. Si agregas un listener HTTP:80 con redirección → quien use http:// es enviado a https://.\n2. Si el security group (firewall) de las instancias acepta 8080 solo desde el del balanceador → nadie entra directo.\n3. Si todo pasa por el balanceador → AWS WAF (filtro web) revisa cada solicitud.\n4. Resultado → no hay esperas y no se puede saltar el filtro.\n✅ Por eso ganan: una arregla los enlaces http y la otra cierra el atajo al puerto 8080.",
       "distractores": {
-        "C": "AWS WAF no se asocia a un Network Load Balancer; cambiarlo quitaria la proteccion en lugar de ponerla.",
-        "D": "Las IP elasticas publicas en las instancias amplian su exposicion en lugar de reducirla; la forma correcta es referenciar el security group del balanceador.",
-        "E": "Los health checks no controlan quien se conecta al puerto; el control es el security group."
+        "C": "⚠️ Trampa: Si eliges esto → cambias a un Network Load Balancer → no cumple porque AWS WAF no se asocia a él y perderías el filtro.",
+        "D": "Si eliges esto → das IP fijas públicas a las instancias → no cumple porque las expones más en vez de esconderlas.",
+        "E": "Si eliges esto → apagas los health checks (pruebas de salud) → no cumple porque no controlan quién se conecta al puerto."
       },
-      "regla": "Forzar HTTPS -> redirect en el listener 80; evitar el bypass del balanceador -> el destino solo acepta el security group del balanceador.",
+      "regla": "Forzar HTTPS → redirección en el 80. Sin atajos → destino acepta solo al balanceador.",
       "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-update-security-groups.html"
     },
     {
@@ -274,13 +274,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "stopped before they reach the instances + cannot change the application code",
-      "explicacion": "El anfitrion pide el carnet del club antes de dejar pasar a nadie. La accion authenticate-oidc del listener HTTPS comprueba la identidad en el balanceador y solo reenvia a las mesas a quien ya esta verificado, sin tocar el codigo.",
+      "explicacion": "🏠 Imagínalo: el anfitrión pide el carnet antes de sentar a nadie. Los meseros solo ven clientes ya verificados.\n⚙️ Paso a paso:\n1. Si agregas authenticate-oidc (iniciar sesión con un proveedor OpenID Connect) a la regla HTTPS → el balanceador verifica la identidad.\n2. Si no ha iniciado sesión → lo manda al proveedor corporativo y no llega a la instancia.\n3. Si ya se autenticó → la acción forward lo reenvía a la aplicación.\n4. Resultado → los anónimos se frenan antes y el código no cambia.\n✅ Por eso gana: autentica en el balanceador sin tocar la aplicación.",
       "distractores": {
-        "B": "Exigiria cambiar el codigo y dejaria que las solicitudes no autenticadas lleguen hasta las instancias.",
-        "C": "Una regla basada en tasa cuenta solicitudes; no autentica a nadie y un encabezado presente no prueba identidad.",
-        "D": "Un NLB no lee HTTP ni tiene acciones de autenticacion; solo reparte conexiones."
+        "B": "⚠️ Trampa: Si eliges esto → validas los tokens en la aplicación → no cumple porque hay que cambiar código y la solicitud ya llegó a la instancia.",
+        "C": "Si eliges esto → bloqueas con WAF lo que no trae encabezado Authorization → no cumple porque un encabezado cualquiera no prueba identidad.",
+        "D": "Si eliges esto → cambias a un Network Load Balancer → no cumple porque no entiende HTTP ni puede autenticar usuarios."
       },
-      "regla": "Autenticar en el balanceador sin cambiar la app -> authenticate-oidc o authenticate-cognito en un listener HTTPS de un ALB.",
+      "regla": "Autenticar sin tocar la app → authenticate-oidc en el listener HTTPS del ALB.",
       "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html"
     },
     {
@@ -305,13 +305,13 @@
       },
       "correctas": ["A", "B"],
       "palabra_decisiva": "bucket policy only allows the security team + default encryption with AWS KMS",
-      "explicacion": "La libreta del anfitrion llega a la bodega solo si la bodega le deja escribir (bucket policy para el servicio de ELB) y si acepta el sello mas sencillo, SSE-S3. Una bodega que solo deja entrar al equipo de seguridad y exige un sello KMS rechaza las hojas.",
+      "explicacion": "🏠 Imagínalo: el anfitrión quiere guardar su libreta en la bodega, pero la bodega no le deja entrar ni acepta ese tipo de caja cerrada.\n⚙️ Paso a paso:\n1. Si los access logs (registro de cada solicitud) no aparecen → Elastic Load Balancing (ELB) no pudo escribirlos.\n2. Si la bucket policy solo deja al equipo de seguridad → falta permiso para el servicio.\n3. Si el bucket cifra con AWS KMS → falla, porque estos logs solo admiten SSE-S3 (llaves que maneja S3).\n4. Resultado → corrigiendo permiso y cifrado, los logs llegan.\n✅ Por eso ganan: son las dos cosas del bucket que impiden la entrega.",
       "distractores": {
-        "C": "Un ALB no usa un rol de IAM para entregar logs; el permiso se concede en la bucket policy del bucket.",
-        "D": "Los logs de acceso existen para el ALB; el enunciado ya dice que se habilitaron.",
-        "E": "La entrega la hace el servicio de Elastic Load Balancing, no el trafico de salida del balanceador a traves de su security group."
+        "C": "⚠️ Trampa: Si eliges esto → culpas a un rol de IAM del balanceador → no cumple porque no usa rol; el permiso va en la bucket policy.",
+        "D": "Si eliges esto → crees que solo el NLB tiene access logs → no cumple porque el ALB sí los tiene y ya se habilitaron.",
+        "E": "Si eliges esto → culpas al security group del ALB → no cumple porque la entrega la hace el servicio, no el tráfico de salida."
       },
-      "regla": "Logs de acceso del ALB que no llegan -> bucket policy que permita escribir a ELB y cifrado del bucket en SSE-S3.",
+      "regla": "Logs del ALB que no llegan → bucket policy para ELB + cifrado SSE-S3.",
       "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/enable-access-logging.html"
     },
     {
@@ -334,13 +334,13 @@
       },
       "correctas": ["A"],
       "palabra_decisiva": "SQL injection + managed rule groups + Network Load Balancer",
-      "explicacion": "La revision de lo que trae cada visitante la hace el servicio de seguridad de la ciudad (WAF) y solo se pega al anfitrion que lee el pedido. La puerta giratoria (NLB) no figura entre los recursos a los que se asocia WAF; se coloca un ALB y se le asocia el web ACL con las reglas administradas.",
+      "explicacion": "🏠 Imagínalo: la puerta giratoria no lee los pedidos. Para revisarlos hace falta un anfitrión que sí lea, con el inspector a su lado.\n⚙️ Paso a paso:\n1. Si el NLB (balanceador de capa de red) solo reparte conexiones → no lee la solicitud HTTP.\n2. Si pones un Application Load Balancer (lee HTTP) delante de la aplicación → se puede inspeccionar.\n3. Si le asocias una web ACL de AWS WAF con las reglas administradas para SQL → bloquea la SQL injection (órdenes coladas a la base de datos).\n4. Resultado → cargas maliciosas bloqueadas sin mover la aplicación.\n✅ Por eso gana: permite usar las reglas administradas, que el NLB no admite.",
       "distractores": {
-        "B": "AWS WAF no se asocia a un Network Load Balancer; la asociacion no esta disponible.",
-        "C": "Revisar logs es deteccion posterior; no bloquea las cargas.",
-        "D": "Una NACL trabaja con IP, puertos y protocolo; no lee el contenido de las solicitudes HTTP."
+        "B": "⚠️ Trampa: Si eliges esto → asocias WAF al NLB → no cumple porque AWS WAF no se puede asociar a un Network Load Balancer.",
+        "C": "Si eliges esto → revisas logs cada día → no cumple porque avisa tarde y no bloquea nada.",
+        "D": "Si eliges esto → niegas la firma en una network ACL → no cumple porque solo mira IP, puertos y protocolo, no el contenido."
       },
-      "regla": "Reglas de WAF (SQLi, XSS, tasa) -> ALB, CloudFront o API Gateway; un NLB no admite web ACL.",
+      "regla": "Bloquear SQL injection → WAF en ALB, CloudFront o API Gateway. NLB no admite WAF.",
       "fuente": "https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html"
     }
   ],
