@@ -25,11 +25,12 @@ function stepper(S, actual) {
   const ai = PASOS.findIndex(p => p[0] === actual);
   return '<div class="steps">' + PASOS.map(([k, lb], i) => '<button class="step ' + (i === ai ? 'on' : (i <= S.ms.max ? 'done' : '')) + '" data-paso="' + k + '"' + (i <= S.ms.max && i !== ai ? '' : ' disabled') + '>' + lb + '</button>').join('') + '</div>';
 }
-function cabecera(S, actual) {
-  return '<div class="row sp" style="margin-top:0"><div class="chips"><span class="chip">' + esc(S.L.titulo) + '</span><span class="chip">🏙️ ' + esc(S.L.imagen) + '</span></div><button class="btn ghost sm" id="bVolver">← Recorrido</button></div>' + stepper(S, actual);
+function cabecera(S, actual, pomo) {
+  return '<div class="row sp" style="margin-top:0"><div class="chips"><span class="chip">' + esc(S.L.titulo) + '</span><span class="chip">🏙️ ' + esc(S.L.imagen) + '</span></div><div class="row cab-b">' + (pomo ? EA.Pomo.boton() : '') + '<button class="btn ghost sm" id="bVolver">← Recorrido</button></div></div>' + stepper(S, actual);
 }
 function ligar(S) {
   const bv = EA.$('#bVolver'); if (bv) bv.onclick = volver;
+  EA.Pomo.wireBoton(S);
   EA.$$('.step.done').forEach(b => b.onclick = () => ir(S, b.dataset.paso));
 }
 function marca(S, paso) {
@@ -37,6 +38,10 @@ function marca(S, paso) {
   S.ms.paso = paso; S.ms.max = Math.max(S.ms.max || 0, i); EA.guardar();
 }
 function ir(S, paso, pos) {
+  if (EA.Pomo.paso(S, () => irYa(S, paso, pos))) return;
+  irYa(S, paso, pos);
+}
+function irYa(S, paso, pos) {
   window.scrollTo(0, 0);
   if (paso === 'cal') return cal(S);
   if (paso === 'tarj') { if (pos != null) S.ms.pos = pos; return tarj(S); }
@@ -72,10 +77,12 @@ function portada(S) {
     '<div class="analog"><h4>🏙️ En la ciudad</h4><b>' + esc(L.imagen) + '</b></div>' +
     '<p><b>Al terminar podrás:</b> ' + esc(L.objetivo) + '</p>' +
     (L.tareas_guia && L.tareas_guia.length ? '<details><summary class="hint">Qué cubre de la guía oficial</summary><ul class="small">' + L.tareas_guia.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></details>' : '') +
+    EA.Pomo.opcion() +
     '<div class="row"><button class="btn" id="go">' + (dom ? 'Repasar la lección' : continuar ? 'Continuar la lección' : 'Empezar la lección') + '</button>' +
     (dom ? '' : '<button class="btn ghost" id="dir">Ya lo sé: examen directo</button>') + '</div>' +
     (ms.mejor ? '<p class="hint">Mejor mini examen: ' + ms.mejor + ' %</p>' : '') + '</div>';
   ligar(S);
+  EA.Pomo.wireOpcion();
   EA.$('#go').onclick = () => {
     if (dom) return ir(S, 'tarj', 0);
     reanudar(S);
@@ -135,7 +142,7 @@ function tarj(S) {
   const tj = it.tj, L = S.L;
   const nT = L.tarjetas.length, iT = L.tarjetas.findIndex(x => x.id === tj.id) + 1;
   const leida = !!ms.leidas[tj.id];
-  main().innerHTML = '<div class="card">' + cabecera(S, 'tarj') + '<div class="chips"><span class="chip">Tarjeta ' + iT + '/' + nT + '</span></div>' +
+  main().innerHTML = '<div class="card">' + cabecera(S, 'tarj', true) + '<div class="chips"><span class="chip">Tarjeta ' + iT + '/' + nT + '</span></div>' +
     '<h2>' + esc(tj.titulo) + '</h2>' +
     '<div class="analog"><h4>🏙️ Primero, la ciudad: ' + esc(L.imagen) + '</h4>' + t(tj.analogia) + '</div>' +
     '<div id="conc"' + (leida ? '' : ' hidden') + '>' + tecnico(tj) +
@@ -153,7 +160,7 @@ function tarj(S) {
     if (!ms.leidas[tj.id]) { ms.leidas[tj.id] = 1; EA.tocar(); EA.xp(2, e.target); EA.guardar(); }
     EA.enfocar(EA.$('#conc'));
   };
-  EA.$('#sig').onclick = () => { SND.tap(); ms.pos++; EA.guardar(); ir(S, 'tarj'); };
+  EA.$('#sig').onclick = () => { SND.tap(); EA.Pomo.vio(S, tj); ms.pos++; EA.guardar(); ir(S, 'tarj'); };
 }
 
 // ---------- 3. Pares ----------
@@ -161,7 +168,7 @@ function pares(S) {
   marca(S, 'pares');
   EA.marcaDia('leccion'); // rutina: terminar las tarjetas cuenta como leccion del dia
   const L = S.L;
-  main().innerHTML = '<div class="card">' + cabecera(S, 'pares') + '<h2>Pares que se confunden</h2><p class="hint">En el examen suelen ofrecerte dos opciones parecidas. Mira en qué se distinguen.</p>' +
+  main().innerHTML = '<div class="card">' + cabecera(S, 'pares', true) + '<h2>Pares que se confunden</h2><p class="hint">En el examen suelen ofrecerte dos opciones parecidas. Mira en qué se distinguen.</p>' +
     L.pares.map(p => '<div class="analog"><div class="pair"><div><b>' + esc(p.a) + '</b>' + esc(p.a_es) + '</div><div><b>' + esc(p.b) + '</b>' + esc(p.b_es) + '</div></div><div class="key">' + esc(p.como_distinguir) + '</div></div>').join('') +
     '<div class="row"><button class="btn ghost" id="ant">← Tarjetas</button><button class="btn" id="go">Ir al mini examen →</button></div></div>';
   ligar(S);
@@ -181,6 +188,7 @@ function resultadoMini(S, res) {
   const ms = S.ms, L = S.L;
   ms.intentos = (ms.intentos || 0) + 1; ms.mejor = Math.max(ms.mejor || 0, res.pct);
   EA.Cola.entrarLeccion(S.id); // colas (solo SCS): las reglas de la leccion entran a la noche y a la semana, apruebe o no (tambien con examen directo)
+  EA.Pomo.finMini();
   EA.marcaDia('leccion'); // rutina: un mini examen terminado cuenta como leccion del dia (guarda)
   window.scrollTo(0, 0);
   if (res.pct >= 80) return dominado(S, res);

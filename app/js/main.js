@@ -6,6 +6,7 @@ const EA = window.EA;
 let pantalla = 'perfiles'; // ultima pantalla pedida con EA.ir (sin contar la de carga)
 EA.ir = (nombre) => {
   if (nombre !== 'cargando') pantalla = nombre;
+  if (EA.Pomo) EA.Pomo.fuera(); // fuera de la lección el pomodoro se detiene
   EA.limpiar();
   EA.hud();
   EA.avisoStorage();
