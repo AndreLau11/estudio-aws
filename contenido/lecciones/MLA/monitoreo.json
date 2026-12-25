@@ -1,0 +1,452 @@
+{
+  "modulo": "monitoreo",
+  "examen": "MLA",
+  "orden": 21,
+  "titulo": "Vigilar ML e IA en producción: endpoints, flujos, agentes y auditoría",
+  "imagen": "Sala de control de la ciudad",
+  "dominios": ["MLA-4"],
+  "objetivo": "Saber qué medidor, grabación o acta mirar cuando un endpoint, un flujo o un agente falla, y dejar rastro de quién hizo qué con los modelos.",
+  "tareas_guia": [
+    "Task 4.1 Monitorear la inferencia: observabilidad de IA generativa, flujos de datos y agentes",
+    "Task 4.2 Diagnosticar recursos con CloudWatch, AgentCore Observability y X-Ray, armar tableros y vigilar el consumo de agentes",
+    "Task 4.3 Registrar y auditar los sistemas de ML con CloudTrail y AWS Config"
+  ],
+  "calentamiento": [
+    {
+      "id": "monitoreo-mla-c1",
+      "pregunta": "El pedido tarda mucho en salir de la ventanilla del taller. ¿Qué querrías saber primero?",
+      "opciones": {"A": "Si tarda el artesano o la ventanilla", "B": "Cuántas letras tiene el pedido", "C": "De qué color es el taller"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: un cronómetro para el artesano y otro para el mostrador.\n✅ Respuesta: separar ambos tiempos dice dónde está el atasco."
+    },
+    {
+      "id": "monitoreo-mla-c2",
+      "pregunta": "Una tarea larga falló de madrugada y nadie se enteró hasta mediodía. ¿Qué pondrías?",
+      "opciones": {"A": "Una persona mirando toda la noche", "B": "Un aviso que sale solo al cambiar el estado", "C": "Un informe cada viernes"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la propia máquina toca el timbre cuando cambia de estado.\n✅ Respuesta: el aviso por evento llega al momento, sin nadie preguntando."
+    },
+    {
+      "id": "monitoreo-mla-c3",
+      "pregunta": "Un empleado robot hizo diez pasos y entregó mal el encargo. ¿Qué necesitas ver?",
+      "opciones": {"A": "Solo el resultado final", "B": "El total de encargos del mes", "C": "El recorrido paso por paso"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: el GPS marca cada parada del recorrido.\n✅ Respuesta: viendo cada paso encuentras cuál se torció."
+    },
+    {
+      "id": "monitoreo-mla-c4",
+      "pregunta": "El auditor pregunta quién usó la ventanilla de modelos el martes. ¿Dónde debe haber quedado?",
+      "opciones": {"A": "En un libro de actas activado para eso", "B": "En el medidor de temperatura", "C": "En la memoria del portero"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el libro de actas solo anota cada uso de la ventanilla si lo pides.\n✅ Respuesta: sin esa casilla marcada no queda el detalle."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "monitoreo-mla-t1",
+      "titulo": "Repaso en el taller de modelos",
+      "analogia": "🏠 Imagínalo: la misma sala de control vigila ahora el taller de modelos, con medidores, grabaciones, libro de actas e inventario.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres saber cuánto falla o tarda un endpoint (la ventanilla que responde) → miras CloudWatch Metrics.\n2. Si quieres saber qué dijo el contenedor al fallar → buscas en CloudWatch Logs.\n3. Si quieres saber quién creó o borró un recurso → abres CloudTrail.\n4. Si quieres saber si quedó bien configurado → revisas AWS Config.\n✅ En corto: cuánto es métrica, qué dijo es log, quién es CloudTrail, cómo está es Config.",
+      "tecnico": {
+        "base": [
+          "CloudWatch Metrics → cuánto: peticiones, errores, demora y uso de la máquina.",
+          "CloudWatch Logs → qué escribió tu código o tu contenedor.",
+          "CloudTrail → quién llamó a la API, cuándo y desde dónde.",
+          "AWS Config → cómo está configurado el recurso y si cumple tus reglas."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"quién lo hizo\" → CloudTrail; si dice \"qué error imprimió el contenedor\" → CloudWatch Logs.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/monitoring-cloudwatch.html"
+    },
+    {
+      "id": "monitoreo-mla-t2",
+      "titulo": "Medidores de las peticiones: dos cronómetros",
+      "analogia": "🏠 Imagínalo: en la ventanilla hay dos cronómetros. Uno mide cuánto trabaja el artesano y otro cuánto añade el mostrador.",
+      "concepto": "⚙️ Paso a paso:\n1. Si sube ModelLatency (demora del modelo) → el problema está en el contenedor o en el propio modelo.\n2. Si sube OverheadLatency (lo que añade SageMaker AI) → la demora está fuera del modelo.\n3. Si suben los errores Invocation4XXErrors → la petición viene mal formada o sin permiso.\n4. Si suben los errores Invocation5XXErrors → falla el lado del servidor, a menudo el contenedor.\n✅ En corto: dos cronómetros separan culpa del modelo y culpa de la plataforma; 4XX es el cliente, 5XX el servidor.",
+      "tecnico": {
+        "base": [
+          "Espacio AWS/SageMaker → métricas de las peticiones a cada variante del endpoint.",
+          "Invocations → cuántas peticiones llegan.",
+          "ModelLatency → tiempo que tarda el contenedor en responder.",
+          "OverheadLatency → tiempo que añade SageMaker AI además del modelo.",
+          "Invocation4XXErrors e Invocation5XXErrors → errores del que pide y errores del servidor."
+        ],
+        "detalle": ["Unidad → las demoras se publican en microsegundos, no en milisegundos."]
+      },
+      "clave_examen": "Si el enunciado dice \"saber si la demora es del modelo\" → comparar ModelLatency con OverheadLatency.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/monitoring-cloudwatch.html"
+    },
+    {
+      "id": "monitoreo-mla-t3",
+      "titulo": "Medidores de la máquina: CPU, memoria y GPU",
+      "analogia": "🏠 Imagínalo: cada mesa del taller ya trae sus medidores de fábrica. No hace falta instalar nada dentro.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el endpoint está encendido → SageMaker AI publica CPU, memoria, disco y GPU de sus instancias.\n2. Si la GPU (chip de cálculo) está casi ociosa y pagas mucho → la instancia es demasiado grande.\n3. Si la memoria de GPU está al límite → el modelo o el lote no caben bien.\n4. Si entrenas un modelo → miras los mismos medidores del trabajo para ver qué se satura.\n✅ En corto: en SageMaker AI la memoria y la GPU ya salen solas; en un EC2 propio haría falta el agente.",
+      "tecnico": {
+        "base": [
+          "/aws/sagemaker/Endpoints → CPUUtilization, MemoryUtilization, DiskUtilization de las instancias.",
+          "GPUUtilization y GPUMemoryUtilization → uso del chip y de su memoria.",
+          "/aws/sagemaker/TrainingJobs → los mismos medidores durante el entrenamiento."
+        ],
+        "detalle": ["Varias GPU o núcleos → el porcentaje suma hasta 100 por cada uno; existen versiones normalizadas de 0 a 100."]
+      },
+      "clave_examen": "Si el enunciado dice \"uso de GPU o memoria del endpoint, sin agentes\" → métricas de instancia en CloudWatch.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/monitoring-cloudwatch.html"
+    },
+    {
+      "id": "monitoreo-mla-t4",
+      "titulo": "Grabaciones de SageMaker AI",
+      "analogia": "🏠 Imagínalo: cada área del taller graba en su propia cinta: la ventanilla, el entrenamiento y la preparación.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el contenedor escribe en la salida → queda en un grupo de logs de CloudWatch según el tipo de trabajo.\n2. Si buscas un error entre miles de líneas → consultas con Logs Insights (el buscador de logs).\n3. Si quieres ver la exactitud como curva → defines una expresión regular (un patrón de texto) que la extraiga del log.\n4. Si un error debe avisar → creas un metric filter y una alarma sobre él.\n✅ En corto: el log guarda el detalle y un patrón lo convierte en medidor.",
+      "tecnico": {
+        "base": [
+          "/aws/sagemaker/Endpoints/[nombre] → logs de cada endpoint.",
+          "/aws/sagemaker/TrainingJobs → logs de entrenamiento.",
+          "/aws/sagemaker/ProcessingJobs y TransformJobs → preparación y predicción por lotes."
+        ],
+        "opcional": [
+          "Definiciones de métricas → patrones que sacan valores del log de entrenamiento.",
+          "Metric filter más alarma → aviso cuando aparece una frase de error."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"ver la métrica que imprime el script de entrenamiento\" → definiciones de métricas con expresión regular.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/logging-cloudwatch.html"
+    },
+    {
+      "id": "monitoreo-mla-t5",
+      "titulo": "Vigilar flujos: que el estado avise solo",
+      "analogia": "🏠 Imagínalo: cada máquina del taller toca el timbre cuando termina o se traba, y la sala decide a quién avisar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un entrenamiento, proceso o pipeline cambia de estado → SageMaker AI envía un evento a Amazon EventBridge (el repartidor de avisos).\n2. Si la regla filtra el estado Failed → solo pasan los fallos.\n3. Si el destino es un tema de SNS → el equipo recibe el correo o mensaje.\n4. Si el destino es una función Lambda → se puede reaccionar sin intervención humana.\n✅ En corto: no preguntes cada minuto; deja que el cambio de estado avise.",
+      "tecnico": {
+        "orden": [
+          "Evento → SageMaker AI lo envía al cambiar el estado de trabajos, endpoints y pipelines.",
+          "Regla de EventBridge → elige por tipo de evento y estado.",
+          "Destino → SNS, Lambda u otro servicio."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"avisar cuando falle el pipeline, con el menor esfuerzo\" → regla de EventBridge hacia SNS.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/automating-sagemaker-with-eventbridge.html"
+    },
+    {
+      "id": "monitoreo-mla-t6",
+      "titulo": "El tablero de IA generativa en CloudWatch",
+      "analogia": "🏠 Imagínalo: la sala estrena una pared propia para los modelos, con sus medidores y el recorrido de cada pedido.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas modelos de Amazon Bedrock → el tablero de invocaciones muestra uso, tokens, errores y demora.\n2. Si activas el registro de invocaciones → ves también lo que entró y lo que salió.\n3. Si tus agentes emiten trazas → sigues cada petición de extremo a extremo.\n4. Si usas alarmas y tableros de siempre → funcionan igual sobre estos datos.\n✅ En corto: CloudWatch generative AI observability junta modelos y agentes en una sola vista.",
+      "tecnico": {
+        "base": [
+          "CloudWatch generative AI observability → vistas listas para modelos y agentes.",
+          "Model Invocations → tokens, uso de modelos y tabla de invocaciones."
+        ],
+        "opcional": [
+          "Registro de invocaciones de Bedrock → guarda las peticiones y respuestas; se cobra el almacenamiento.",
+          "Trazas de agentes → muestran cada paso y dónde se pierde el tiempo."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"vista lista de tokens y trazas de modelos y agentes\" → CloudWatch generative AI observability.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/GenAI-observability.html"
+    },
+    {
+      "id": "monitoreo-mla-t7",
+      "titulo": "AgentCore Observability: seguir al agente",
+      "analogia": "🏠 Imagínalo: al empleado robot se le pone un GPS que anota cada visita, cada herramienta que pidió y cuánto tardó.",
+      "concepto": "⚙️ Paso a paso:\n1. Si es la primera vez → activas Transaction Search de CloudWatch, una sola vez por cuenta.\n2. Si quieres trazas de tu código → agregas el SDK de ADOT (la versión de AWS de OpenTelemetry) al agente.\n3. Si arrancas el agente con la instrumentación automática → salen los pasos sin reescribirlo.\n4. Si miras el tablero → ves sesiones, trazas y tramos (cada paso de una traza).\n✅ En corto: activar la búsqueda de trazas e instrumentar el agente.",
+      "tecnico": {
+        "orden": [
+          "Transaction Search → se activa una vez para ver métricas, tramos y trazas.",
+          "ADOT SDK → se agrega a las dependencias del agente.",
+          "Instrumentación automática → arrancar el código con opentelemetry-instrument."
+        ],
+        "detalle": [
+          "Métricas propias de AgentCore → salen por defecto, aun sin instrumentar tu código.",
+          "Agentes fuera de AgentCore → también pueden enviar sus datos con ADOT."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"ver cada paso y herramienta que usa el agente\" → AgentCore Observability con trazas OpenTelemetry.",
+      "fuente": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-configure.html"
+    },
+    {
+      "id": "monitoreo-mla-t8",
+      "titulo": "Fallas y consumo de un agente",
+      "analogia": "🏠 Imagínalo: la sala cuenta cuántos encargos del robot terminan mal, cuántos quedan a medias y cuánta energía gasta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si suben SystemErrors → falla la plataforma; si suben UserErrors → falla la petición.\n2. Si sube Throttles → se está superando un cupo y AWS está frenando.\n3. Si una herramienta falla → el tramo de esa llamada en la traza lo muestra.\n4. Si la respuesta llega cortada → revisas el motivo de parada, por ejemplo max_tokens (tope de salida).\n✅ En corto: errores, frenos, herramientas y cortes se miran por separado.",
+      "tecnico": {
+        "base": [
+          "Métricas del runtime → invocaciones, sesiones, demora, SystemErrors, UserErrors y Throttles.",
+          "Trazas → cada llamada a herramienta aparece como un tramo con su duración y su error."
+        ],
+        "opcional": [
+          "Logs de uso de recursos → horas de vCPU y de memoria por sesión, con detalle por segundo."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"cuánta CPU y memoria gasta cada sesión del agente\" → métricas y logs de uso de AgentCore Runtime.",
+      "fuente": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-runtime-metrics.html"
+    },
+    {
+      "id": "monitoreo-mla-t9",
+      "titulo": "Tableros y lecturas raras",
+      "analogia": "🏠 Imagínalo: una sola pared junta los medidores de la ventanilla, y uno de ellos aprende cómo es un día normal.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres ver demora, errores y GPU juntos → armas un CloudWatch Dashboard.\n2. Si el promedio se ve bien pero algunos sufren → miras el percentil p99 (el 1 % más lento).\n3. Si el tráfico cambia según la hora → usas anomaly detection, que aprende la banda normal.\n4. Si algo sale de la banda → la alarma avisa sin que fijes un número a mano.\n✅ En corto: tablero para mirar, percentil para los lentos, banda aprendida para lo raro.",
+      "tecnico": {
+        "base": [
+          "Dashboard → varias métricas y consultas de logs en una sola pantalla.",
+          "Percentiles → p90 o p99 muestran la cola lenta que el promedio esconde."
+        ],
+        "opcional": ["Anomaly detection → banda esperada según la historia; se cobra la alarma."]
+      },
+      "clave_examen": "Si el enunciado dice \"el tráfico varía y no hay un umbral fijo\" → anomaly detection de CloudWatch.",
+      "fuente": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Anomaly_Detection.html"
+    },
+    {
+      "id": "monitoreo-mla-t10",
+      "titulo": "El libro de actas de SageMaker AI",
+      "analogia": "🏠 Imagínalo: el libro anota siempre quién abrió o cerró una ventanilla. Cada consulta hecha en ella solo si lo pides.",
+      "concepto": "⚙️ Paso a paso:\n1. Si alguien crea, cambia o borra un endpoint → CloudTrail lo anota como evento de gestión.\n2. Si quieres saber quién invocó el endpoint → activas eventos de datos en un trail (copia permanente).\n3. Si miras el historial de 90 días de la consola → no aparecen los eventos de datos.\n4. Si activas los eventos de datos → se cobran aparte porque son muchos.\n✅ En corto: gestión viene sola; invocaciones hay que pedirlas.",
+      "tecnico": {
+        "base": [
+          "Eventos de gestión → crear, actualizar y borrar recursos de SageMaker AI.",
+          "Event history → últimos 90 días, sin eventos de datos."
+        ],
+        "opcional": [
+          "Eventos de datos para AWS::SageMaker::Endpoint → anota InvokeEndpoint e InvokeEndpointAsync; se cobra aparte."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"qué identidad invocó el endpoint\" → eventos de datos de CloudTrail.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/logging-using-cloudtrail.html"
+    },
+    {
+      "id": "monitoreo-mla-t11",
+      "titulo": "Config: que el taller cumpla las reglas",
+      "analogia": "🏠 Imagínalo: el inventario pasa revista a cada mesa del taller y marca en rojo la que no cumple.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un notebook (cuaderno de trabajo en la nube) tiene internet directo → una regla administrada lo marca.\n2. Si la configuración de un endpoint no usa una llave KMS (de cifrado) → otra regla lo marca.\n3. Si quieres ver cómo cambió → Config guarda el historial del recurso.\n4. Si quieres que alguien se entere → el cambio de cumplimiento puede disparar un aviso.\n✅ En corto: CloudTrail dice quién lo cambió; Config dice si quedó bien.",
+      "tecnico": {
+        "base": [
+          "Regla administrada → comprobación ya escrita por AWS.",
+          "sagemaker-notebook-no-direct-internet-access → marca notebooks con internet directo.",
+          "sagemaker-endpoint-configuration-kms-key-configured → marca configuraciones de endpoint sin llave KMS."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"comprobar de forma continua que los recursos cumplen\" → reglas de AWS Config.",
+      "fuente": "https://docs.aws.amazon.com/config/latest/developerguide/sagemaker-notebook-no-direct-internet-access.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "monitoreo-mla-p1",
+      "despues_de": "monitoreo-mla-t2",
+      "pregunta_libre": "La ventanilla tarda el doble que ayer. ¿Qué dos cronómetros comparas y qué concluyes con cada uno?",
+      "respuesta": "✅ Respuesta corta: ModelLatency y OverheadLatency.\n⚙️ Paso a paso:\n1. Sube ModelLatency → revisa el contenedor, el modelo o la instancia.\n2. Sube OverheadLatency → la demora está en lo que añade la plataforma.",
+      "nucleo": "ModelLatency es el modelo; OverheadLatency es lo que añade SageMaker AI"
+    },
+    {
+      "id": "monitoreo-mla-p2",
+      "despues_de": "monitoreo-mla-t5",
+      "pregunta_libre": "Quieres que el equipo reciba un correo apenas falle un entrenamiento. ¿Qué piezas unes?",
+      "respuesta": "✅ Respuesta corta: Evento de SageMaker AI, regla de EventBridge y tema de SNS.\n⚙️ Paso a paso:\n1. El trabajo cambia a Failed → sale un evento.\n2. La regla filtra ese estado → publica en SNS.\n3. SNS → envía el correo.",
+      "nucleo": "Evento de cambio de estado, EventBridge y SNS"
+    },
+    {
+      "id": "monitoreo-mla-p3",
+      "despues_de": "monitoreo-mla-t7",
+      "pregunta_libre": "Tu agente corre en AgentCore y no ves sus pasos. ¿Qué dos cosas preparas?",
+      "respuesta": "✅ Respuesta corta: Activar Transaction Search e instrumentar el agente con ADOT.\n⚙️ Paso a paso:\n1. Transaction Search → permite ver tramos y trazas.\n2. ADOT en el código → el agente emite cada paso y cada herramienta.",
+      "nucleo": "Transaction Search activado y agente instrumentado"
+    },
+    {
+      "id": "monitoreo-mla-p4",
+      "despues_de": "monitoreo-mla-t10",
+      "pregunta_libre": "¿Por qué no encuentras quién invocó el endpoint en el historial de la consola?",
+      "respuesta": "✅ Respuesta corta: Porque invocar es un evento de datos y ese historial no los guarda.\n⚙️ Paso a paso:\n1. Creas o usas un trail → guarda actas de forma permanente.\n2. Activas eventos de datos del endpoint → cada invocación queda anotada con su identidad.",
+      "nucleo": "Invocar es evento de datos: hay que activarlo en un trail"
+    }
+  ],
+  "pares": [
+    {
+      "a": "ModelLatency",
+      "b": "OverheadLatency",
+      "a_es": "El cronómetro del artesano",
+      "b_es": "El cronómetro del mostrador",
+      "como_distinguir": "Si tarda el contenedor o el modelo → ModelLatency; si es lo que añade SageMaker AI alrededor → OverheadLatency."
+    },
+    {
+      "a": "CloudTrail",
+      "b": "AWS Config",
+      "a_es": "El libro de actas de quién hizo cada cosa",
+      "b_es": "El inventario que dice cómo está y si cumple",
+      "como_distinguir": "Si pregunta quién hizo la llamada → CloudTrail; si pregunta si el recurso cumple una regla → AWS Config."
+    },
+    {
+      "a": "Métricas de la máquina",
+      "b": "Métricas de las peticiones",
+      "a_es": "Qué tan cargada está la mesa de trabajo",
+      "b_es": "Cómo le va a cada pedido de la ventanilla",
+      "como_distinguir": "Si pide CPU, memoria o GPU → espacio /aws/sagemaker/Endpoints; si pide errores o demora → espacio AWS/SageMaker."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "monitoreo-mla-m1",
+      "dominio": "MLA-4",
+      "seleccion": 1,
+      "enunciado": "A real-time Amazon SageMaker AI endpoint has become slower over the past week. The ML engineer must determine whether the extra time is spent inside the model container or is added by SageMaker AI around it. The team wants to use data that is already collected, without changing the container code. Which approach should the engineer use?",
+      "enunciado_es": "Un endpoint de SageMaker AI en tiempo real está más lento desde hace una semana. El ingeniero de ML debe saber si el tiempo extra se gasta dentro del contenedor del modelo o lo añade SageMaker AI alrededor. El equipo quiere usar datos que ya se recogen, sin cambiar el código. ¿Qué enfoque debe usar?",
+      "opciones": {
+        "A": "Compare the CPU and memory utilization metrics of the endpoint instances in CloudWatch",
+        "B": "Compare the ModelLatency and OverheadLatency metrics of the endpoint in CloudWatch",
+        "C": "Compare the timestamps of the InvokeEndpoint data events recorded by AWS CloudTrail",
+        "D": "Review the configuration timeline of the endpoint resource recorded by AWS Config"
+      },
+      "opciones_es": {
+        "A": "Comparar el uso de CPU y memoria de las instancias del endpoint en CloudWatch",
+        "B": "Comparar las métricas ModelLatency y OverheadLatency del endpoint en CloudWatch",
+        "C": "Comparar las horas de los eventos de datos InvokeEndpoint en AWS CloudTrail",
+        "D": "Revisar la línea de tiempo de configuración del endpoint en AWS Config"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "inside the model container or is added by SageMaker AI",
+      "explicacion": "🏠 Imagínalo: un cronómetro mide al artesano y otro mide lo que añade el mostrador.\n⚙️ Paso a paso:\n1. Si SageMaker AI atiende peticiones → publica solo ModelLatency y OverheadLatency.\n2. Si sube la primera → el tiempo se gasta en el contenedor.\n3. Si sube la segunda → lo añade la plataforma.\n4. Resultado → sabes dónde está la demora sin tocar el código.\n✅ Por eso gana: esas dos métricas separan justo los dos tiempos y ya se recogen.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → verías si la máquina está cargada → no cumple porque no separa el tiempo del modelo del que añade la plataforma.",
+        "C": "Si eliges esto → verías cuándo se llamó → no cumple porque el acta no mide duraciones por parte y habría que haberla activado.",
+        "D": "Si eliges esto → verías cambios de configuración → no cumple porque el inventario no mide tiempos de respuesta."
+      },
+      "regla": "Modelo o plataforma → ModelLatency contra OverheadLatency.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/monitoring-cloudwatch.html"
+    },
+    {
+      "id": "monitoreo-mla-m2",
+      "dominio": "MLA-4",
+      "seleccion": 1,
+      "enunciado": "A nightly Amazon SageMaker Pipelines execution processes new data and retrains a model. When a run fails, the team often notices only the next afternoon. The team wants an email within minutes of any failed execution, with the least operational overhead and no code that repeatedly checks the pipeline status. What should the ML engineer configure?",
+      "enunciado_es": "Cada noche una ejecución de SageMaker Pipelines procesa datos nuevos y reentrena un modelo. Cuando falla, el equipo a menudo se entera por la tarde. Quiere un correo a los pocos minutos de cualquier fallo, con el menor esfuerzo operativo y sin código que consulte el estado una y otra vez. ¿Qué debe configurar el ingeniero?",
+      "opciones": {
+        "A": "A scheduled AWS Lambda function that lists the pipeline executions every five minutes",
+        "B": "A CloudTrail trail that stores pipeline API calls for a daily Amazon Athena query",
+        "C": "An Amazon EventBridge rule for failed pipeline executions that targets an Amazon SNS topic",
+        "D": "A CloudWatch alarm on the invocation error metrics of the model's real-time inference endpoint"
+      },
+      "opciones_es": {
+        "A": "Una función Lambda programada que liste las ejecuciones del pipeline cada cinco minutos",
+        "B": "Un trail de CloudTrail que guarde las llamadas para una consulta diaria en Athena",
+        "C": "Una regla de EventBridge para ejecuciones fallidas con un tema de SNS como destino",
+        "D": "Una alarma de CloudWatch sobre los errores de invocación del endpoint del modelo"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "no code that repeatedly checks",
+      "explicacion": "🏠 Imagínalo: la máquina toca el timbre al trabarse y la sala envía la carta.\n⚙️ Paso a paso:\n1. Si la ejecución cambia a Failed → SageMaker AI envía un evento a EventBridge.\n2. Si la regla coincide con ese estado → publica en el tema de SNS.\n3. Si el equipo está suscrito → recibe el correo.\n4. Resultado → aviso en minutos sin programar consultas.\n✅ Por eso gana: el evento ya existe y solo se configura, sin código propio.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → te enterarías a tiempo → no cumple porque es código que consulta una y otra vez y hay que mantenerlo.",
+        "B": "Si eliges esto → tendrías el rastro de llamadas → no cumple porque la consulta es diaria y no avisa en minutos.",
+        "D": "Si eliges esto → vigilarías la ventanilla → no cumple porque un fallo del pipeline no genera errores de invocación."
+      },
+      "regla": "Avisar un cambio de estado sin consultar → EventBridge más SNS.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/automating-sagemaker-with-eventbridge.html"
+    },
+    {
+      "id": "monitoreo-mla-m3",
+      "dominio": "MLA-4",
+      "seleccion": 2,
+      "enunciado": "A company runs a Python agent on Amazon Bedrock AgentCore Runtime. Some requests take very long, and engineers need to see each model call and tool call inside a single request, with the time spent in each step. The account has never been set up for tracing. Which actions should the ML engineer take? (Select TWO.)",
+      "enunciado_es": "Una empresa ejecuta un agente en Python sobre AgentCore Runtime. Algunas peticiones tardan mucho y los ingenieros necesitan ver cada llamada al modelo y a las herramientas dentro de una petición, con el tiempo de cada paso. La cuenta nunca se preparó para trazas. ¿Qué acciones debe hacer el ingeniero? (Elige DOS.)",
+      "opciones": {
+        "A": "Create a CloudTrail trail that records the management events of AgentCore",
+        "B": "Enable CloudWatch Transaction Search for the account",
+        "C": "Record the agent with AWS Config",
+        "D": "Add the AWS Distro for OpenTelemetry SDK and run the agent with auto-instrumentation",
+        "E": "Create a CloudWatch alarm on the total number of invocations and sessions of the agent runtime"
+      },
+      "opciones_es": {
+        "A": "Crear un trail de CloudTrail que registre los eventos de gestión de AgentCore",
+        "B": "Activar Transaction Search de CloudWatch en la cuenta",
+        "C": "Registrar el agente con AWS Config",
+        "D": "Agregar el SDK de ADOT y ejecutar el agente con instrumentación automática",
+        "E": "Crear una alarma de CloudWatch sobre el total de invocaciones y sesiones del agente"
+      },
+      "correctas": ["B", "D"],
+      "palabra_decisiva": "each model call and tool call inside a single request",
+      "explicacion": "🏠 Imagínalo: primero se enciende el mapa de la sala y después se le pone GPS al robot.\n⚙️ Paso a paso:\n1. Si activas Transaction Search → CloudWatch puede mostrar tramos y trazas.\n2. Si instrumentas el agente con ADOT → cada llamada al modelo y a la herramienta queda como un tramo.\n3. Si abres la traza → ves cuánto tardó cada paso.\n4. Resultado → encuentras el paso lento de cada petición.\n✅ Por eso gana: B y D: una habilita ver las trazas y la otra las genera.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → sabrías quién configuró el agente → no cumple porque las actas de gestión no muestran los pasos de una petición.",
+        "C": "Si eliges esto → guardarías el historial de configuración → no cumple porque no mide pasos ni tiempos.",
+        "E": "Si eliges esto → sabrías si sube el tráfico → no cumple porque un total no desglosa una petición."
+      },
+      "regla": "Pasos de un agente → Transaction Search más instrumentación OpenTelemetry.",
+      "fuente": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-configure.html"
+    },
+    {
+      "id": "monitoreo-mla-m4",
+      "dominio": "MLA-4",
+      "seleccion": 1,
+      "enunciado": "An insurance company serves a claims model from an Amazon SageMaker AI endpoint. Auditors require a durable record showing which IAM identity called the endpoint and at what time, for every request. A CloudTrail trail already stores management events in Amazon S3. What should the ML engineer do to meet the requirement?",
+      "enunciado_es": "Una aseguradora sirve un modelo de reclamos desde un endpoint de SageMaker AI. Los auditores exigen un registro duradero de qué identidad de IAM llamó al endpoint y a qué hora, en cada petición. Un trail de CloudTrail ya guarda los eventos de gestión en S3. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Add data events for SageMaker endpoint resources to the existing trail",
+        "B": "Search the CloudTrail Event history for InvokeEndpoint calls every ninety days",
+        "C": "Save the CloudWatch Logs group of the endpoint container with no expiration",
+        "D": "Chart the Invocations metric on a dashboard"
+      },
+      "opciones_es": {
+        "A": "Agregar al trail existente los eventos de datos de los endpoints de SageMaker",
+        "B": "Buscar las llamadas InvokeEndpoint en el Event history de CloudTrail cada noventa días",
+        "C": "Guardar sin vencimiento el grupo de logs del contenedor del endpoint",
+        "D": "Graficar la métrica Invocations en un tablero"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "which IAM identity called the endpoint",
+      "explicacion": "🏠 Imagínalo: el libro de actas solo anota cada consulta en la ventanilla si marcas esa casilla.\n⚙️ Paso a paso:\n1. Si InvokeEndpoint es un evento de datos → el trail no lo guarda por defecto.\n2. Si agregas los eventos de datos del endpoint → cada llamada queda con identidad y hora.\n3. Si el trail escribe en S3 → el registro es duradero.\n4. Resultado → el auditor ve quién llamó y cuándo.\n✅ Por eso gana: es la única que registra la identidad de cada petición.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → revisarías las actas recientes → no cumple porque ese historial no guarda eventos de datos.",
+        "C": "Si eliges esto → conservarías lo que imprime el contenedor → no cumple porque el contenedor no conoce la identidad de IAM.",
+        "D": "Si eliges esto → verías cuántas llamadas hubo → no cumple porque un contador no dice quién las hizo."
+      },
+      "regla": "Quién invocó un endpoint → eventos de datos de CloudTrail.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/logging-using-cloudtrail.html"
+    },
+    {
+      "id": "monitoreo-mla-m5",
+      "dominio": "MLA-4",
+      "seleccion": 1,
+      "enunciado": "A security team states that no Amazon SageMaker AI notebook instance may have direct internet access. Data scientists create new instances often. The team needs continuous evaluation of existing and new instances, a history of each instance's compliance, and as little custom code as possible. Which solution meets these requirements?",
+      "enunciado_es": "Seguridad exige que ningún notebook de SageMaker AI tenga acceso directo a internet. Los científicos de datos crean instancias a menudo. Se necesita evaluar de forma continua las actuales y las nuevas, con historial de cumplimiento de cada una y el menor código propio posible. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "An EventBridge rule that emails the team whenever CloudTrail shows a new notebook",
+        "B": "A weekly AWS Lambda script that describes every notebook instance and writes a report",
+        "C": "A CloudWatch alarm on the network traffic metrics of every one of the SageMaker notebook instances",
+        "D": "The AWS Config managed rule that checks notebook instances for direct internet access"
+      },
+      "opciones_es": {
+        "A": "Una regla de EventBridge que envíe correo cuando CloudTrail muestre un notebook nuevo",
+        "B": "Un script semanal en Lambda que describa cada notebook y escriba un informe",
+        "C": "Una alarma de CloudWatch sobre el tráfico de red de cada notebook",
+        "D": "La regla administrada de AWS Config que revisa el acceso directo a internet"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "continuous evaluation",
+      "explicacion": "🏠 Imagínalo: el inventario pasa revista a cada mesa y guarda cuándo cumplió y cuándo no.\n⚙️ Paso a paso:\n1. Si activas la regla administrada → Config revisa los notebooks existentes.\n2. Si aparece uno nuevo o cambia → lo vuelve a evaluar.\n3. Si incumple → queda marcado con su historial.\n4. Resultado → vigilancia continua sin escribir código.\n✅ Por eso gana: la regla ya está escrita y guarda la historia de cumplimiento.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → sabrías que nació un notebook → no cumple porque no evalúa su configuración ni guarda el cumplimiento.",
+        "B": "Si eliges esto → tendrías una foto semanal → no cumple porque no es continua y es código propio.",
+        "C": "Si eliges esto → verías tráfico → no cumple porque el tráfico no dice cómo está configurado el acceso."
+      },
+      "regla": "Cumplimiento continuo de un recurso → regla administrada de AWS Config.",
+      "fuente": "https://docs.aws.amazon.com/config/latest/developerguide/sagemaker-notebook-no-direct-internet-access.html"
+    }
+  ],
+  "avance_siguiente": {"modulo": "costo-rendimiento-genai", "pregunta": "La sala ve que la imprenta de modelos gasta cada vez más hojas. ¿Cómo pones un tope y bajas la cuenta sin empeorar el resultado?"},
+  "reglas": [
+    "Demora del modelo o de la plataforma → ModelLatency contra OverheadLatency.",
+    "CPU, memoria y GPU de un endpoint → métricas de instancia, sin instalar agente.",
+    "Aviso por fallo de un trabajo o pipeline → evento en EventBridge hacia SNS.",
+    "Pasos de un agente → Transaction Search más OpenTelemetry (ADOT).",
+    "Quién invocó el endpoint → eventos de datos de CloudTrail.",
+    "Recurso que incumple y su historial → regla de AWS Config."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/monitoring-cloudwatch.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/logging-cloudwatch.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/automating-sagemaker-with-eventbridge.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/logging-using-cloudtrail.html",
+    "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-configure.html",
+    "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-runtime-metrics.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/GenAI-observability.html"
+  ]
+}

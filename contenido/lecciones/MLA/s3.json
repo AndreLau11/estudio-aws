@@ -1,0 +1,454 @@
+{
+  "modulo": "s3",
+  "examen": "MLA",
+  "orden": 1,
+  "titulo": "Dónde guardar los datos de ML y cómo los lee el entrenamiento",
+  "imagen": "Bodega de casilleros",
+  "dominios": ["MLA-1"],
+  "objetivo": "Elegir dónde viven los datos de un modelo, sacarlos de otras fuentes, hacer que el entrenamiento los lea rápido y resolver problemas de espacio o velocidad.",
+  "tareas_guia": [
+    "Task 1.1 Extraer datos de fuentes como S3, EBS, EFS, RDS, DynamoDB y OpenSearch Service",
+    "Task 1.1 Decidir y configurar el almacenamiento según costo, rendimiento, estructura y cumplimiento",
+    "Task 1.1 Resolver problemas de ingesta y almacenamiento de capacidad y escala",
+    "Task 1.1 Ingerir y guardar datos de varios tipos (texto, imágenes, audio)"
+  ],
+  "calentamiento": [
+    {
+      "id": "s3-c1",
+      "pregunta": "Antes de empezar, un obrero trae todas las cajas de la bodega a su mesa y tarda una hora. ¿Qué lo ayudaría?",
+      "opciones": {"A": "Traer cada caja solo cuando la va a usar", "B": "Comprar una mesa más bonita", "C": "Traer las cajas dos veces para estar seguro"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el obrero empieza ya y va pidiendo cada caja a la bodega cuando le toca.\n⚙️ Paso a paso:\n1. Si las cajas llegan bajo demanda → no espera la hora inicial.\n2. Si el entrenamiento lee así desde S3 → arranca antes (modo Fast File).\n✅ Por eso gana: pedir cada caja cuando se usa quita la espera del principio."
+    },
+    {
+      "id": "s3-c2",
+      "pregunta": "Tienes un millón de sobres diminutos y se te va el día abriéndolos. ¿Qué harías?",
+      "opciones": {"A": "Guardar los sobres en más bodegas", "B": "Juntarlos en pocas cajas grandes", "C": "Ponerles etiquetas de colores"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: abrir un sobre cuesta casi lo mismo que abrir una caja grande.\n⚙️ Paso a paso:\n1. Si hay muchos archivos pequeños → el tiempo se va en pedirlos uno por uno.\n2. Si los juntas en archivos grandes → hay pocas peticiones y se lee de corrido.\n✅ Por eso gana: pocas cajas grandes se abren mucho más rápido que un millón de sobres."
+    },
+    {
+      "id": "s3-c3",
+      "pregunta": "Varios obreros, en barrios distintos, deben abrir y editar los mismos papeles a la vez, como una carpeta. ¿Qué les conviene?",
+      "opciones": {"A": "Un maletero en el carro de uno solo", "B": "Una fotocopia distinta para cada quien", "C": "Una biblioteca compartida a la que todos entran"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: la biblioteca pública deja entrar a muchos lectores al mismo tiempo.\n⚙️ Paso a paso:\n1. Si varios equipos montan la misma carpeta → todos ven los mismos archivos (Amazon EFS).\n2. Si usaran el maletero de un carro → solo ese carro lo aprovecharía (Amazon EBS).\n✅ Por eso gana: la biblioteca compartida evita copias y deja trabajar a todos."
+    },
+    {
+      "id": "s3-c4",
+      "pregunta": "Necesitas todas las fichas del archivero, pero la secretaria no puede dejar de atender. ¿Qué pides?",
+      "opciones": {"A": "Que copie las fichas entre cliente y cliente", "B": "Sacar la copia desde una foto ya tomada del archivero", "C": "Cerrar la oficina un día entero"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la copia sale de la foto guardada y la secretaria ni se entera.\n⚙️ Paso a paso:\n1. Si exportas desde una copia de respaldo → la base en uso no hace el trabajo.\n2. Si el resultado cae en la bodega S3 → queda listo para entrenar.\n✅ Por eso gana: trabajar sobre la foto no frena a quien atiende al público."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "s3-t1",
+      "titulo": "La bodega guarda cualquier tipo de dato",
+      "analogia": "🏠 Imagínalo: en la bodega de casilleros entran igual cartas, fotos y cintas de audio. Cada una va en su caja con etiqueta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tienes texto, imágenes, audio o video → guardas cada archivo como objeto en un bucket (Amazon S3).\n2. Si las etiquetas siguen un orden, como fotos/gatos/ → listas y entrenas solo con ese pasillo (prefijo).\n3. Si el entrenamiento necesita una lista exacta de archivos → se la das en un manifiesto (archivo que enumera cada caja).\n4. Si vas a entrenar en una Región → los datos deben estar en esa misma Región.\n✅ En corto: S3 es el depósito normal de los datos de ML; los demás depósitos se usan cuando hay una razón.",
+      "tecnico": {
+        "base": [
+          "Objeto → cada archivo (texto, imagen, audio) con su key en un bucket de Amazon S3.",
+          "Prefijo → el principio común de las keys; define qué parte usa un trabajo.",
+          "Manifiesto → lista de archivos exactos que un trabajo de entrenamiento debe leer.",
+          "Región → SageMaker AI exige los datos en la misma Región que el entrenamiento."
+        ],
+        "detalle": [
+          "Vectores para búsqueda por parecido → existen S3 Vectors; se estudian en su módulo."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"almacenar texto, imágenes y audio para entrenar, barato y sin límite\" → Amazon S3.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-access-training-data.html"
+    },
+    {
+      "id": "s3-t2",
+      "titulo": "Bodega, biblioteca, sala rápida o maletero",
+      "analogia": "🏠 Imagínalo: la bodega guarda mucho y barato. La biblioteca se comparte, la sala rápida es para investigar deprisa y el maletero es de un solo carro.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres almacén barato y sin límite para todo → la bodega (Amazon S3).\n2. Si varios equipos Linux comparten la misma carpeta → la biblioteca pública (Amazon EFS).\n3. Si necesitas leer miles de archivos a toda velocidad → la sala de lectura ultra rápida (Amazon FSx for Lustre).\n4. Si un solo servidor necesita su disco → el maletero de un solo carro (Amazon EBS).\n✅ En corto: primero mira quién lee y a qué velocidad; después, cuánto cuesta.",
+      "tecnico": {
+        "base": [
+          "Amazon S3 → objetos, barato, sin límite; fuente normal de entrenamiento.",
+          "Amazon EFS → sistema de archivos compartido entre muchos equipos y zonas.",
+          "Amazon FSx for Lustre → sistema de archivos de altísimo rendimiento para ML y cómputo intensivo.",
+          "Amazon EBS → volumen de disco de una instancia."
+        ],
+        "detalle": [
+          "Los tres que acepta el entrenamiento de SageMaker AI como fuente → S3, EFS y FSx for Lustre."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"compartido entre varias instancias como carpeta\" → EFS; si añade \"máximo rendimiento para entrenamiento\" → FSx for Lustre.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-access-training-data.html"
+    },
+    {
+      "id": "s3-t3",
+      "titulo": "Sacar datos de una base sin cargarla",
+      "analogia": "🏠 Imagínalo: para copiar el archivero o la pared de casilleros, se trabaja sobre una foto guardada, no sobre lo que la gente está usando.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los datos están en RDS → exportas una foto (snapshot) a S3 en Parquet (formato por columnas), sin afectar la base activa.\n2. Si están en DynamoDB → activas la recuperación a un punto en el tiempo (PITR) y exportas a S3, sin gastar capacidad de lectura.\n3. Si están en OpenSearch Service (el buscador) → los lees con consultas paginadas desde un trabajo de datos.\n4. Si solo necesitas cambios continuos → usas un flujo, no una exportación (DynamoDB Streams).\n✅ En corto: exportar desde la copia protege la base de producción.",
+      "tecnico": {
+        "base": [
+          "Exportar un snapshot de RDS → datos en Apache Parquet en S3; no toca la base activa.",
+          "Exportar DynamoDB a S3 → necesita PITR (recuperación a un punto en el tiempo); no consume unidades de lectura.",
+          "OpenSearch Service → origen consultable; se extrae con consultas desde un proceso propio."
+        ],
+        "detalle": [
+          "La exportación de DynamoDB sale en DynamoDB JSON o Amazon Ion, completa o incremental.",
+          "La exportación de RDS usa un rol de IAM y una clave de KMS."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"datos de DynamoDB o RDS para ML sin afectar producción\" → exportación a S3 (PITR o snapshot).",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataExport.HowItWorks.html"
+    },
+    {
+      "id": "s3-t4",
+      "titulo": "Cómo entra la caja al taller: File o Fast File",
+      "analogia": "🏠 Imagínalo: un obrero puede traer todas las cajas antes de empezar, o pedir cada caja cuando le toca.",
+      "concepto": "⚙️ Paso a paso:\n1. Si no eliges nada → SageMaker AI descarga todo el conjunto antes de entrenar (modo File).\n2. Si usas File → el disco de la instancia debe tener espacio para todo.\n3. Si eliges Fast File → el entrenamiento arranca ya y lee de S3 a medida que lo pide.\n4. Si los archivos son grandes y se leen de corrido → Fast File rinde mejor.\n✅ En corto: File para conjuntos chicos; Fast File para grandes sin esperar la descarga.",
+      "tecnico": {
+        "base": [
+          "Modo File (por defecto) → descarga completa antes de empezar; guía: conjuntos de menos de 50 a 100 GB.",
+          "Modo Fast File → transmite desde S3 bajo demanda, como si fueran archivos locales.",
+          "Fast File solo acepta prefijos de S3, no manifiestos."
+        ],
+        "detalle": [
+          "Modo Pipe → también transmite; hoy lo reemplaza en gran parte Fast File.",
+          "Fast File permite lectura aleatoria, pero rinde mejor leyendo en orden."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"el entrenamiento tarda en arrancar por la descarga\" → modo Fast File.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-access-training-data.html"
+    },
+    {
+      "id": "s3-t5",
+      "titulo": "Muchos archivos pequeños: júntalos",
+      "analogia": "🏠 Imagínalo: en vez de un millón de sobres sueltos en la bodega, los empacas en pocas cajas grandes.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tienes millones de imágenes diminutas → el tiempo se va en pedir cada archivo.\n2. Si las agrupas en archivos grandes, de unos 150 MB → hay menos pedidos y lectura de corrido.\n3. Si usas PyTorch o TensorFlow → el formato es WebDataset o TFRecord (contenedores de muchos ejemplos).\n4. Si usas RecordIO → es el mismo truco para otros entrenamientos.\n✅ En corto: menos archivos y más grandes dan entrenamiento más rápido.",
+      "tecnico": {
+        "base": [
+          "Archivo pequeño → menos de unos 50 MB; miles de ellos alargan la descarga.",
+          "Contenedores → TFRecord (TensorFlow), WebDataset (PyTorch), RecordIO (MXNet).",
+          "Tamaño orientativo → cerca de 150 MB por archivo."
+        ],
+        "detalle": [
+          "Si no puedes reempacarlos → la documentación sugiere FSx for Lustre."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"millones de imágenes pequeñas y el entrenamiento espera datos\" → agrupar en archivos grandes (o FSx for Lustre si no se puede).",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-access-training-data-best-practices.html"
+    },
+    {
+      "id": "s3-t6",
+      "titulo": "La sala de lectura rápida unida a la bodega",
+      "analogia": "🏠 Imagínalo: un cordón une la sala de lectura ultra rápida con la bodega. El libro baja a la sala cuando alguien lo pide.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas un FSx for Lustre ligado a un bucket → ves los objetos como archivos (data repository association).\n2. Si un entrenamiento los pide la primera vez → los trae de S3, y esa primera lectura es más lenta.\n3. Si los vuelven a pedir, en más épocas o trabajos → salen rápido desde la sala.\n4. Si el acceso es aleatorio o hay muchos archivos sueltos → aguanta mucho mejor que leer directo de la bodega.\n✅ En corto: FSx for Lustre acelera y S3 sigue siendo la copia principal.",
+      "tecnico": {
+        "base": [
+          "FSx for Lustre → hasta cientos de GB por segundo y millones de operaciones por segundo.",
+          "Enlace con S3 → los objetos aparecen como archivos y se cargan al pedirlos.",
+          "Época → una pasada completa del entrenamiento por los datos."
+        ],
+        "detalle": [
+          "El entrenamiento debe conectarse a la VPC (tu red privada) del sistema de archivos.",
+          "Para conjuntos pequeños y secuenciales suele sobrar: Fast File es más simple."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"datos en S3, muchos trabajos o épocas, máximo rendimiento\" → FSx for Lustre ligado al bucket.",
+      "fuente": "https://docs.aws.amazon.com/fsx/latest/LustreGuide/fsx-data-repositories.html"
+    },
+    {
+      "id": "s3-t7",
+      "titulo": "Si los datos ya están en la biblioteca, léelos de ahí",
+      "analogia": "🏠 Imagínalo: si los libros ya están en la biblioteca compartida, el investigador entra ahí. No los muda primero a la bodega.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una app de anotación ya escribe en EFS → apuntas el canal de datos del entrenamiento a ese sistema de archivos.\n2. Si evitas copiar a otro lado → ahorras tiempo y no hay dos copias que mantener.\n3. Si va lento → revisas el rendimiento del sistema de archivos (modo de caudal Elastic).\n4. Si la biblioteca no alcanza → pasas a una sala más rápida (FSx for Lustre).\n✅ En corto: el mejor traslado es el que no haces.",
+      "tecnico": {
+        "base": [
+          "Canal de datos → la entrada que un trabajo de entrenamiento declara; puede ser S3, EFS o FSx for Lustre.",
+          "Amazon EFS → compartido entre muchos equipos; útil si ya hay procesos que escriben ahí."
+        ],
+        "detalle": [
+          "Modo de caudal Elastic → el rendimiento sube y baja solo con la carga."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"los datos ya están en EFS y no se quieren copiar\" → canal de entrenamiento sobre EFS.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-access-training-data-best-practices.html"
+    },
+    {
+      "id": "s3-t8",
+      "titulo": "Se llenó el disco: \"No space left on device\"",
+      "analogia": "🏠 Imagínalo: la mesa del taller es chica y las cajas no caben. O agrandas la mesa, o dejas de traerlas todas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el trabajo falla sin espacio en modo File → el volumen de la instancia no alcanza para todo.\n2. Si subes el tamaño del volumen de almacenamiento → caben los datos (VolumeSizeInGB).\n3. Si prefieres no descargar → cambias a Fast File y los lees desde S3.\n4. Si usas varias instancias → puedes repartir los archivos entre ellas (ShardedByS3Key).\n✅ En corto: es un problema de disco, no de memoria ni de la bodega.",
+      "tecnico": {
+        "base": [
+          "VolumeSizeInGB → tamaño del disco de almacenamiento del trabajo en instancias que usan EBS.",
+          "Modo File → el conjunto entero debe caber en ese disco.",
+          "ShardedByS3Key → cada instancia recibe solo una parte de los archivos."
+        ],
+        "detalle": [
+          "Algunas instancias traen disco local propio y ahí el tamaño no se elige igual."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"No space left on device\" en el entrenamiento → más volumen (VolumeSizeInGB) o modo de transmisión.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_ResourceConfig.html"
+    },
+    {
+      "id": "s3-t9",
+      "titulo": "Cuando muchos piden cajas a la vez",
+      "analogia": "🏠 Imagínalo: si cien obreros piden cajas del mismo pasillo, el encargado pide ir más despacio. Con varios pasillos atiende mucho más.",
+      "concepto": "⚙️ Paso a paso:\n1. Si muchos equipos leen a la vez y ves errores 503 (Slow Down) → reparte las keys en varios prefijos.\n2. Si un prefijo recibe tráfico nuevo → S3 escala poco a poco; mientras tanto, reintenta con espera creciente.\n3. Si subes un archivo enorme → súbelo en partes (multipart upload).\n4. Si lo mandas desde lejos → usa la entrega por el kiosco cercano (Transfer Acceleration).\n✅ En corto: más prefijos, reintentos y partes resuelven la mayoría de los atascos.",
+      "tecnico": {
+        "base": [
+          "Por prefijo particionado → al menos 3,500 escrituras o 11,000 lecturas (GET/HEAD) por segundo.",
+          "503 Slow Down → S3 todavía está escalando; reintenta con backoff (espera creciente).",
+          "Multipart upload → partes en paralelo, con reintento por parte."
+        ],
+        "detalle": [
+          "Latencia muy baja en una sola zona → existe S3 Express One Zone (bodega de un solo barrio)."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"503 Slow Down al leer o escribir mucho\" → más prefijos y reintentos con backoff.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html"
+    },
+    {
+      "id": "s3-t10",
+      "titulo": "Datos sensibles: cumplimiento en el depósito",
+      "analogia": "🏠 Imagínalo: las cajas con datos de personas llevan candado, bodega en la ciudad permitida y portón cerrado a la calle.",
+      "concepto": "⚙️ Paso a paso:\n1. Si exigen controlar la llave y ver quién la usa → cifras con una llave de KMS tuya (SSE-KMS).\n2. Si la ley pide quedarse en un país → eliges el bucket en esa Región y no lo copias fuera.\n3. Si nadie debe verlo desde internet → activas el candado general (Block Public Access).\n4. Si no puede borrarse antes de un plazo → sellas los objetos (Object Lock).\n✅ En corto: cifrado, ubicación, acceso y retención son cuatro controles distintos.",
+      "tecnico": {
+        "base": [
+          "SSE-KMS → cifrado del lado del servidor con llave de AWS KMS; con llave propia controlas permisos y ves su uso.",
+          "Región → el dato se queda donde está el bucket salvo que lo repliques.",
+          "Block Public Access → impide dejar el bucket abierto al público.",
+          "Object Lock → protege versiones contra borrado durante un plazo."
+        ],
+        "detalle": [
+          "Tapar datos personales dentro de los archivos se ve en el módulo de calidad de datos."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"auditar el uso de la llave de cifrado\" → SSE-KMS con llave administrada por el cliente.",
+      "fuente": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "s3-p1",
+      "despues_de": "s3-t3",
+      "pregunta_libre": "Quieres entrenar con todos los pedidos que están en DynamoDB, sin frenar la tienda. ¿Qué activas y qué haces?",
+      "respuesta": "✅ Respuesta corta: activas PITR (recuperación a un punto en el tiempo) y exportas la tabla a S3.\n⚙️ Paso a paso:\n1. PITR → la base guarda copias continuas.\n2. Exportación a S3 → sale de esas copias, sin consumir capacidad de lectura.\n3. Entrenamiento → lee los archivos desde la bodega.",
+      "nucleo": "PITR y exportar a S3"
+    },
+    {
+      "id": "s3-p2",
+      "despues_de": "s3-t4",
+      "pregunta_libre": "Un trabajo entrena con 20 GB y otro con 2 TB en archivos grandes. ¿Qué modo de entrada usas en cada uno y por qué?",
+      "respuesta": "✅ Respuesta corta: File para los 20 GB y Fast File para los 2 TB.\n⚙️ Paso a paso:\n1. 20 GB → se descargan pronto y File es lo más simple.\n2. 2 TB → descargar todo retrasa el arranque y pide mucho disco.\n3. Archivos grandes leídos en orden → Fast File rinde bien.",
+      "nucleo": "Chico: File; grande: Fast File"
+    },
+    {
+      "id": "s3-p3",
+      "despues_de": "s3-t6",
+      "pregunta_libre": "¿En qué caso vale la pena crear un FSx for Lustre en vez de usar Fast File directo desde S3?",
+      "respuesta": "✅ Respuesta corta: con muchos archivos pequeños, lectura aleatoria o el mismo dato usado muchas veces con alta velocidad.\n⚙️ Paso a paso:\n1. Fast File → sencillo, sin crear sistema de archivos ni red.\n2. FSx for Lustre → más rápido en lectura aleatoria y archivos sueltos.\n3. Precio de esa ventaja → hay que crearlo, conectarlo a la VPC y esperar la primera carga.",
+      "nucleo": "Archivos chicos o acceso aleatorio: Lustre"
+    },
+    {
+      "id": "s3-p4",
+      "despues_de": "s3-t8",
+      "pregunta_libre": "El entrenamiento falla porque no hay espacio en disco. Nombra dos arreglos distintos.",
+      "respuesta": "✅ Respuesta corta: subir VolumeSizeInGB o pasar a Fast File.\n⚙️ Paso a paso:\n1. Más volumen → caben los datos que se descargan.\n2. Fast File → no se descargan, se leen desde S3.\n3. Más memoria RAM → no arregla nada, porque falta disco.",
+      "nucleo": "Más volumen o no descargar"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Modo File",
+      "b": "Modo Fast File",
+      "a_es": "Traer todas las cajas antes de empezar",
+      "b_es": "Pedir cada caja cuando toca",
+      "como_distinguir": "Si el conjunto es chico → File; si es grande y molesta esperar la descarga o falta disco → Fast File."
+    },
+    {
+      "a": "Fast File",
+      "b": "FSx for Lustre",
+      "a_es": "Leer directo de la bodega, sin montar nada",
+      "b_es": "La sala de lectura ultra rápida unida a la bodega",
+      "como_distinguir": "Si los archivos son grandes y se leen en orden → Fast File; si son muchos, pequeños o aleatorios → FSx for Lustre."
+    },
+    {
+      "a": "Exportar DynamoDB a S3",
+      "b": "Recorrer la tabla (Scan)",
+      "a_es": "Copiar la pared desde sus fotos, sin usar ventanillas",
+      "b_es": "Caminar toda la pared usando ventanillas",
+      "como_distinguir": "Si piden toda la tabla sin gastar capacidad de lectura → exportación a S3; Scan sí consume."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "s3-m1",
+      "dominio": "MLA-1",
+      "seleccion": 1,
+      "enunciado": "A team trains a model on 800 GB of data stored in Amazon S3 as files of about 300 MB, which the training script reads sequentially. Each SageMaker AI training job spends a long time downloading data before the first epoch starts. The team wants to shorten startup time with the smallest change and no new infrastructure. What should the team do?",
+      "enunciado_es": "Un equipo entrena un modelo con 800 GB guardados en Amazon S3 en archivos de unos 300 MB, que el script lee en orden. Cada trabajo de entrenamiento de SageMaker AI pasa mucho tiempo descargando antes de la primera época. Quieren acortar el arranque con el menor cambio y sin infraestructura nueva. ¿Qué deben hacer?",
+      "opciones": {
+        "A": "Create an Amazon FSx for Lustre file system linked to the bucket and train from it",
+        "B": "Set the input mode of the training data channel to FastFile",
+        "C": "Increase the storage volume size of the training instances so the download fits comfortably",
+        "D": "Copy the dataset to an Amazon EFS file system and point the channel to it"
+      },
+      "opciones_es": {
+        "A": "Crear un sistema Amazon FSx for Lustre ligado al bucket y entrenar desde ahí",
+        "B": "Poner el modo de entrada del canal de datos en FastFile",
+        "C": "Subir el tamaño del volumen de las instancias para que la descarga quepa holgada",
+        "D": "Copiar los datos a un sistema Amazon EFS y apuntar el canal hacia él"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "smallest change and no new infrastructure",
+      "explicacion": "🏠 Imagínalo: el obrero deja de traer todas las cajas y pide cada una cuando le toca.\n⚙️ Paso a paso:\n1. Si el canal usa FastFile → el entrenamiento arranca sin descargar todo (modo Fast File).\n2. Si los archivos son grandes y se leen en orden → la transmisión desde S3 rinde bien.\n3. Resultado → arranque corto cambiando un solo ajuste.\n✅ Por eso gana: B solo cambia el modo de entrada y no crea recursos.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → tendrías gran velocidad → no cumple porque exige crear un sistema de archivos y conectarlo a tu red.",
+        "C": "Si eliges esto → habría más disco → no cumple porque la descarga completa sigue ocurriendo antes de empezar.",
+        "D": "Si eliges esto → tendrías otra copia que mantener → no cumple porque piden no sumar infraestructura."
+      },
+      "regla": "Arranque lento por descarga, con archivos grandes → modo Fast File.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-access-training-data.html"
+    },
+    {
+      "id": "s3-m2",
+      "dominio": "MLA-1",
+      "seleccion": 1,
+      "enunciado": "A vision team keeps millions of 20 KB images in Amazon S3 as the master copy. Many training jobs read the same images for dozens of epochs in random order, and the GPUs sit idle waiting for data. The producers cannot repackage the files. The team needs the highest read throughput, without each job downloading the whole dataset first and with the master copy staying in S3. Which solution meets these requirements?",
+      "enunciado_es": "Un equipo de visión guarda millones de imágenes de 20 KB en Amazon S3 como copia principal. Muchos trabajos leen las mismas imágenes durante decenas de épocas en orden aleatorio y las GPU esperan datos. No se pueden reempacar los archivos. Se necesita el mayor rendimiento de lectura, sin que cada trabajo descargue todo antes y dejando la copia principal en S3. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Keep File mode and attach a much larger storage volume to every training instance",
+        "B": "Switch the training channel to Fast File mode and read the objects directly from Amazon S3",
+        "C": "Put the images on one Amazon EBS volume and attach it to all training instances with Multi-Attach",
+        "D": "Train from an Amazon FSx for Lustre file system linked to the S3 bucket"
+      },
+      "opciones_es": {
+        "A": "Seguir en modo File y poner un volumen mucho más grande en cada instancia",
+        "B": "Pasar el canal a Fast File y leer los objetos directo de Amazon S3",
+        "C": "Poner las imágenes en un volumen Amazon EBS y conectarlo a todas con Multi-Attach",
+        "D": "Entrenar desde un sistema Amazon FSx for Lustre ligado al bucket de S3"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "random order",
+      "explicacion": "🏠 Imagínalo: la sala de lectura ultra rápida, unida a la bodega, sirve los sobres sueltos una y otra vez.\n⚙️ Paso a paso:\n1. Si ligas FSx for Lustre al bucket → los objetos se ven como archivos (data repository association).\n2. Si las épocas vuelven a pedirlos → salen de la sala rápida, aun en orden aleatorio.\n3. Resultado → las GPU dejan de esperar y S3 sigue siendo la copia principal.\n✅ Por eso gana: D soporta muchos archivos pequeños y lectura aleatoria a gran velocidad.",
+      "distractores": {
+        "A": "Si eliges esto → cada trabajo descargaría millones de archivos → no cumple porque cada trabajo volvería a descargar todo antes de empezar.",
+        "B": "⚠️ Trampa: Si eliges esto → arrancaría antes → no cumple porque con archivos diminutos y lectura aleatoria el rendimiento baja.",
+        "C": "Si eliges esto → pondrías un disco compartido limitado → no cumple porque Multi-Attach es de una sola zona y requiere software de clúster."
+      },
+      "regla": "Muchos archivos diminutos, acceso aleatorio y sin reempacar → FSx for Lustre ligado a S3.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-access-training-data-best-practices.html"
+    },
+    {
+      "id": "s3-m3",
+      "dominio": "MLA-1",
+      "seleccion": 1,
+      "enunciado": "Data scientists need a complete copy of a large Amazon DynamoDB table in Amazon S3 every week to build training datasets. The table serves a busy production application with provisioned capacity, and the export must not consume its read capacity. The team does not want to write or maintain extraction code. What should the team do?",
+      "enunciado_es": "Los científicos de datos necesitan cada semana una copia completa en Amazon S3 de una tabla grande de Amazon DynamoDB para armar datos de entrenamiento. La tabla atiende una aplicación de producción con capacidad aprovisionada y la copia no debe consumir su lectura. No quieren escribir ni mantener código de extracción. ¿Qué deben hacer?",
+      "opciones": {
+        "A": "Enable point-in-time recovery and use the DynamoDB export to Amazon S3 feature on a schedule",
+        "B": "Run a scheduled AWS Lambda function that scans the table and writes the items to Amazon S3",
+        "C": "Turn on DynamoDB Streams and send the changes to Amazon S3 with Amazon Data Firehose",
+        "D": "Run a weekly AWS Glue job that reads the table with parallel scans and saves Parquet files"
+      },
+      "opciones_es": {
+        "A": "Activar la recuperación a un punto en el tiempo y programar la exportación de DynamoDB a Amazon S3",
+        "B": "Ejecutar una función AWS Lambda programada que recorra la tabla y escriba en Amazon S3",
+        "C": "Activar DynamoDB Streams y mandar los cambios a Amazon S3 con Amazon Data Firehose",
+        "D": "Ejecutar cada semana un job de AWS Glue que lea la tabla en paralelo y guarde Parquet"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "must not consume its read capacity",
+      "explicacion": "🏠 Imagínalo: la pared de casilleros se copia desde sus fotos, sin usar las ventanillas.\n⚙️ Paso a paso:\n1. Si activas PITR → DynamoDB guarda copias continuas (recuperación a un punto en el tiempo).\n2. Si pides la exportación a S3 → sale de esas copias, sin gastar unidades de lectura.\n3. Resultado → copia completa semanal sin código de extracción y sin afectar a la aplicación.\n✅ Por eso gana: A es una función administrada que no toca la capacidad de lectura.",
+      "distractores": {
+        "B": "Si eliges esto → la función recorrería toda la tabla → no cumple porque un Scan consume capacidad de lectura y es código propio.",
+        "C": "⚠️ Trampa: Si eliges esto → llegarían solo los cambios nuevos → no cumple porque no entrega la copia completa de la tabla.",
+        "D": "Si eliges esto → tendrías Parquet cómodo → no cumple porque los recorridos en paralelo gastan capacidad de lectura."
+      },
+      "regla": "Copia completa de DynamoDB sin tocar lectura → exportación a S3 con PITR.",
+      "fuente": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataExport.HowItWorks.html"
+    },
+    {
+      "id": "s3-m4",
+      "dominio": "MLA-1",
+      "seleccion": 1,
+      "enunciado": "An analytics team wants several years of order tables from an Amazon RDS for PostgreSQL database in a columnar format in Amazon S3 for model training. The database is heavily used, and queries against it are not acceptable. Nightly automated backups already exist. The team wants the least operational effort and no extraction scripts. Which solution meets these requirements?",
+      "enunciado_es": "Un equipo quiere varios años de tablas de pedidos de una base Amazon RDS for PostgreSQL en formato por columnas en Amazon S3 para entrenar. La base está muy usada y no se aceptan consultas contra ella. Ya hay respaldos automáticos cada noche. Quieren el menor esfuerzo operativo y sin scripts de extracción. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Run an AWS Glue job every hour that queries the primary database over JDBC and writes Parquet",
+        "B": "Create a read replica and schedule a script that dumps the tables to CSV files",
+        "C": "Export a DB snapshot to Amazon S3",
+        "D": "Copy the latest snapshot to another Region and restore it as a second database"
+      },
+      "opciones_es": {
+        "A": "Correr cada hora un job de AWS Glue que consulte la base principal por JDBC y escriba Parquet",
+        "B": "Crear una réplica de lectura y programar un script que vuelque las tablas a CSV",
+        "C": "Exportar un snapshot ya guardado de la base de datos directamente a Amazon S3",
+        "D": "Copiar el último snapshot a otra Región y restaurarlo como una segunda base"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "queries against it are not acceptable",
+      "explicacion": "🏠 Imagínalo: se copia la foto guardada del archivero, sin molestar a la secretaria.\n⚙️ Paso a paso:\n1. Si exportas un snapshot → RDS saca los datos de la copia, no de la base activa (exportación a S3).\n2. Si termina la exportación → los archivos quedan en Apache Parquet, por columnas.\n3. Resultado → historial listo en S3 sin consultas ni scripts.\n✅ Por eso gana: C usa los respaldos existentes y entrega formato por columnas sin programar.",
+      "distractores": {
+        "A": "Si eliges esto → la base principal recibiría consultas → no cumple porque el enunciado las prohíbe.",
+        "B": "⚠️ Trampa: Si eliges esto → evitarías cargar la base principal → no cumple porque produce CSV y deja un script que mantener.",
+        "D": "Si eliges esto → tendrías otra base completa que pagar → no cumple porque no genera ningún archivo en S3."
+      },
+      "regla": "Historial de RDS a S3 sin tocar producción → exportar el snapshot (sale en Parquet).",
+      "fuente": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ExportSnapshot.html"
+    },
+    {
+      "id": "s3-m5",
+      "dominio": "MLA-1",
+      "seleccion": 2,
+      "enunciado": "A SageMaker AI training job uses File mode on EBS-backed instances. After the Amazon S3 dataset grew to 900 GB of large files, the job fails with \"No space left on device\" before training starts. The team wants a small configuration change and will keep the same data location. Which TWO changes can each resolve the error? (Select TWO.)",
+      "enunciado_es": "Un entrenamiento de SageMaker AI usa el modo File en instancias con discos EBS. Cuando los datos en Amazon S3 llegaron a 900 GB en archivos grandes, el trabajo falla con \"No space left on device\" antes de entrenar. Quieren un cambio de configuración pequeño y dejar los datos donde están. ¿Qué DOS cambios resuelven cada uno el error? (Elige DOS.)",
+      "opciones": {
+        "A": "Choose a memory-optimized instance type with far more RAM",
+        "B": "Increase the VolumeSizeInGB value in the resource configuration",
+        "C": "Enable S3 Transfer Acceleration on the dataset bucket",
+        "D": "Change the input mode of the data channel to FastFile",
+        "E": "Distribute the objects across many more S3 prefixes"
+      },
+      "opciones_es": {
+        "A": "Elegir una instancia optimizada en memoria con mucha más RAM",
+        "B": "Subir el valor de VolumeSizeInGB en la configuración de recursos",
+        "C": "Activar S3 Transfer Acceleration en el bucket de datos",
+        "D": "Cambiar el modo de entrada del canal de datos a FastFile",
+        "E": "Repartir los objetos en muchos más prefijos de S3"
+      },
+      "correctas": ["B", "D"],
+      "palabra_decisiva": "No space left on device",
+      "explicacion": "🏠 Imagínalo: la mesa del taller es chica: o la agrandas o dejas de traer todas las cajas.\n⚙️ Paso a paso:\n1. Si subes VolumeSizeInGB → el disco alcanza para el conjunto descargado (ResourceConfig).\n2. Si cambias a FastFile → los archivos se leen desde S3 y no llenan el disco.\n3. Resultado → cualquiera de los dos quita el error sin mover los datos.\n✅ Por eso gana: B y D: ambas atacan la falta de espacio en disco.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → tendrías más memoria → no cumple porque lo que falta es espacio en disco.",
+        "C": "Si eliges esto → acelerarías cargas desde lejos → no cumple porque no cambia cuánto se descarga al disco.",
+        "E": "Si eliges esto → subirías el ritmo de peticiones posible → no cumple porque los mismos 900 GB seguirían bajando al disco."
+      },
+      "regla": "Sin espacio en modo File → más volumen o pasar a Fast File.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-access-training-data.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "analitica",
+    "pregunta": "La bodega ya guarda lo de ayer. ¿Cómo entran a la planta las piezas que llegan ahora mismo y alimentan al modelo?"
+  },
+  "reglas": [
+    "Texto, imágenes y audio para ML, barato y sin límite → Amazon S3.",
+    "Copiar DynamoDB o RDS sin afectar producción → exportación a S3 (PITR o snapshot).",
+    "Descarga inicial lenta o disco lleno → modo Fast File.",
+    "Muchos archivos pequeños → agrupar en archivos grandes; si no se puede, FSx for Lustre.",
+    "Datos ya en EFS → entrenar directo desde EFS, sin copiar.",
+    "503 Slow Down → repartir en prefijos y reintentar con backoff."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/model-access-training-data.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/model-access-training-data-best-practices.html",
+    "https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html",
+    "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ExportSnapshot.html",
+    "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataExport.HowItWorks.html"
+  ]
+}

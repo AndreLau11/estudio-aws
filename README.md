@@ -18,6 +18,8 @@ HTML + CSS + JavaScript sin dependencias ni CDNs. Funciona abriendo el archivo d
 | DevOps Engineer – Professional | DOP-C02 | 19 | Activo (banco de práctica y medición en frío pendientes) |
 | Data Engineer – Associate | DEA-C01 | 19 | Activo (banco de práctica y medición en frío pendientes) |
 | Generative AI Developer – Professional | AIP-C01 | 20 | Activo (banco de práctica y medición en frío pendientes) |
+| Machine Learning Engineer – Associate | MLA-C02 | 25 | Activo (banco de práctica y medición en frío pendientes) |
+| AI Business Strategist | AIB-C01 | 15 | Activo (banco de práctica y medición en frío pendientes) |
 
 ## Cómo usarla
 
