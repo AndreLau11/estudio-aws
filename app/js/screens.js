@@ -266,7 +266,7 @@ P0.guia = () => {
     ]) +
     paso(2, 'Repaso de hoy', [
       'Es <b>tu único repaso</b>: ahí vuelven las preguntas que ya respondiste, justo cuando toca.',
-      'Repetición espaciada: al acertar vuelve a los <b>1, 3, 7, 14 y 30 días</b>; si fallas, o aciertas diciendo «Dudo» o «No sé», vuelve a <b>1 día</b>. Además, esa pregunta entra a tu repaso nocturno y al semanal.',
+      'Repetición espaciada: al acertar vuelve cerca de los <b>1, 3, 7, 14 y 30 días</b>: más tarde si nunca la fallas y vas seguro, antes si te cuesta. Si fallas, o aciertas diciendo «Dudo» o «No sé», vuelve <b>mañana</b>. Con fecha de examen, todo te toca antes de ese día. Además, esa pregunta entra a tu repaso nocturno y al semanal.',
       'Hazlo <b>cada día, primero</b>. Cada tanda trae hasta 10 preguntas.'
     ]) +
     paso(3, 'Cheat-sheet', [
@@ -419,6 +419,7 @@ P0.inicio = () => {
   EA.Semana.tomar();
   const est = R.estado(), seg = Seguir.calc(est), mio = R.miExamen();
   h += Seguir.html(seg);
+  if (mio) h += '<button class="btn ghost cinco" id="cinco">⏱ Solo tengo 5 minutos</button>';
   if (EA.rachaEnRiesgo()) h += '<div class="streakwarn">🔥 Tu racha de ' + rv + ' días se pierde hoy si no estudias algo. ' + (P.racha.congelador ? '(Tienes ❄️ un congelador por si falla un día)' : '') + '</div>';
   if (mio) h += Dia.html(est) + miExamenHtml(mio); else h += examenesPorNivel(ex, mio);
   if (EA.Repaso.relampagoPendiente()) h += '<div class="card" style="border-color:var(--gold)"><h3>⚡ Regreso relámpago</h3><p>Llevas ' + EA.diasEntre(P.ultimaVisita, EA.hoy()) + ' días sin entrar. Calienta con 3 preguntas que habías fallado.</p><div class="row"><button class="btn" id="rel">Empezar (2 min)</button></div></div>';
@@ -444,6 +445,7 @@ P0.inicio = () => {
   const det = EA.$('#masex'); if (mio) det.addEventListener('toggle', () => { EA.ui.masex = det.open; }); // recuerda si la dejó abierta
   recuerdaSecciones(main());
   if (EA.$('#diaFecha')) EA.$('#diaFecha').onclick = () => { SND.tap(); const d = EA.$('[data-sec="rutina"]'), f = EA.$('#plForm'); d.open = true; if (f) f.hidden = false; EA.enfocar(d); };
+  if (EA.$('#cinco')) EA.$('#cinco').onclick = () => { SND.tap(); EA.Goat.cinco(); };
   R.wire(EA.$('#rutina'));
   EA.Extra.Plan.wire();
   EA.Buscar.wire();
@@ -604,7 +606,7 @@ function tabRepaso(body) {
   const porMod = {};
   due.forEach(d => { const k = (d.mods && d.mods[0]) || '?'; porMod[k] = (porMod[k] || 0) + 1; });
   const dias = Object.keys(prox).map(Number).sort((a, b) => a - b);
-  body.innerHTML = '<h2>Repaso de hoy</h2><p class="hint">Es tu único repaso: hazlo cada día, primero. Al acertar, la pregunta vuelve a los 1, 3, 7, 14 y 30 días; si fallas, vuelve a 1 día.</p><div class="card"><div class="row sp" style="margin-top:0"><div><div class="big">' + due.length + '</div><div class="hint">pendientes hoy</div></div><button class="btn" id="go"' + (due.length ? '' : ' disabled') + '>Repasar ahora</button></div>' +
+  body.innerHTML = '<h2>Repaso de hoy</h2><p class="hint">Es tu único repaso: hazlo cada día, primero. Al acertar, la pregunta vuelve cada vez más tarde, según cuánto te cuesta; si fallas o dudas, vuelve mañana.</p><div class="card"><div class="row sp" style="margin-top:0"><div><div class="big">' + due.length + '</div><div class="hint">pendientes hoy</div></div><button class="btn" id="go"' + (due.length ? '' : ' disabled') + '>Repasar ahora</button></div>' +
     (due.length ? '<div class="hint" style="margin-top:8px">' + Object.keys(porMod).map(k => esc(EA.modNombre(k)) + ': ' + porMod[k]).join(' · ') + '</div>' : '<p class="hint">Cuando respondas preguntas, las que toque repasar aparecerán aquí: 1, 3, 7, 14 y 30 días después. Si fallas una, vuelve a 1 día.</p>') + '</div>' +
     thCard() +
     '<div class="card"><h3>Lo que viene</h3>' + (dias.length ? dias.map(d => '<div class="hint">' + (d === 1 ? 'Mañana' : 'En ' + d + ' días') + ': <b>' + prox[d] + '</b></div>').join('') : '<div class="hint">Nada programado en los próximos 14 días.</div>') + '</div>' +
