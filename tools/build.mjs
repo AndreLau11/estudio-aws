@@ -89,6 +89,18 @@ const ORDEN = {
     'almacen-vectorial', 'rag-conocimiento', 'agentes-ia', 'orquestacion', 'lambda', 'api-gateway',
     'cicd', 'desarrollo-asistido-ia', 'seguridad-ia', 'evaluacion-fm', 'ia-responsable', 'cumplimiento-auditoria',
     'costo-rendimiento-genai', 'monitoreo'
+  ],
+  MLA: [
+    's3', 'analitica', 'transformacion-datos', 'caracteristicas-ml', 'calidad-datos-ml', 'ia-ml',
+    'algoritmos-ml', 'entrenamiento-ml', 'ciclo-vida-ml', 'vigilancia-modelos', 'seleccion-modelos', 'entrenar-ajustar-fm',
+    'almacen-vectorial', 'rag-conocimiento', 'evaluacion-fm', 'despliegue-inferencia', 'escalado-balanceo', 'orquestacion',
+    'cicd', 'agentes-ia', 'monitoreo', 'costo-rendimiento-genai', 'iam', 'vpc',
+    'seguridad-ia'
+  ],
+  AIB: [
+    'fundamentos-ia-ml', 'conceptos-genai', 'agentes-ia', 'ciclo-vida-ml', 'lago-datos', 'estrategia-ia',
+    'costos-soporte', 'seleccion-modelos', 'ventaja-competitiva', 'preparacion-ia', 'ia-responsable', 'seguridad-ia',
+    'cumplimiento-auditoria', 'cambio-personas', 'escalar-ia'
   ]
 };
 
@@ -103,7 +115,9 @@ const CANT = {
   SAP: { calentamiento: [4, 4], tarjetas: [8, 14], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   DOP: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   DEA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
-  AIP: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] }
+  AIP: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  MLA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  AIB: { calentamiento: [4, 4], tarjetas: [6, 10], practica: [3, 4], pares: [1, 3], mini: [5, 5], reglas: [3, 6] }
 };
 const rng = ([a, b]) => (a === b ? String(a) : a + '-' + b);
 const fuera = (n, [a, b]) => n < a || n > b;
