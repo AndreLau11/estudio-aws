@@ -9,7 +9,7 @@ const mapa = s => { const o = Object.create(null); s.trim().split(/\s*[|\n]\s*/)
 // ---------- 1. Tildes ----------
 // Palabras que solo existen con tilde o eñe: sin ella la voz acentúa mal. Las dudosas (esta, si, que, costo, paso...) no van.
 const TILDES = Object.create(null);
-('más región regiones= clúster pública público públicas públicos fábrica fábricas cuál cuáles réplica réplicas según después línea líneas anfitrión ítem ítems válida válido válidas válidos ' +
+('más tecnología tecnologías ingeniería región regiones= clúster pública público públicas públicos fábrica fábricas cuál cuáles réplica réplicas según después línea líneas anfitrión ítem ítems válida válido válidas válidos ' +
 'además código códigos rápido rápida rápidas rápidos guía guías túnel túneles también automática automático automáticas automáticos automáticamente mínimo mínima mínimos límite límites ahí día días tráfico ' +
 'módulo módulos así estándar estándares máximo máxima telefónica almacén único única únicos únicas dueño dueña dueños cajón año años aún demás ningún algún tamaño tamaños contraseña contraseñas camión diseño ' +
 'físico física físicos físicas básico básica básicos catálogo catálogos órdenes bóveda bóvedas gráfica gráficas señal= señales buzón membresía membresías cómputo común raíz pequeño pequeña pequeños pequeñas ' +
