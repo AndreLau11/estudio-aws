@@ -179,12 +179,16 @@ function paso(S) {
 function pregunta(S, q) {
   const cfg = S.cfg, nota = cfg.nota !== false;
   let sel = [], conf = null, lastBtn = null;
+  const tapar = cfg.tipo === 'mini'; // mini examen: primero piensas la respuesta, luego ves las opciones
   const v = vista(q); // orden barajado fijo mientras la pregunta esta en pantalla (el boton ES no lo cambia)
   main().innerHTML = '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><span></span><button class="btn ghost sm" id="qSalir">✕ Salir</button></div>' +
-    chipsQ(cfg, q, S.pos + 1, S.items.length) + (cfg.ayuda && S.pos === 0 ? '<div class="hint ayuda">' + esc(cfg.ayuda) + '</div>' : '') + htmlRecuerdo(q, v) + htmlEnun(q) + htmlOpciones(q, v) +
+    chipsQ(cfg, q, S.pos + 1, S.items.length) + (cfg.ayuda && S.pos === 0 ? '<div class="hint ayuda">' + esc(cfg.ayuda) + '</div>' : '') + (tapar ? '' : htmlRecuerdo(q, v)) + htmlEnun(q) +
+    (tapar ? '<div id="tapadas"><p class="hint">Piensa primero tu respuesta. Después mira las opciones.</p><div class="row acciones"><button class="btn" id="verOps">Ver opciones</button></div></div>' : '') +
+    '<div id="ops"' + (tapar ? ' hidden' : '') + '>' + (tapar ? htmlRecuerdo(q, v) : '') + htmlOpciones(q, v) +
     '<div class="hint" id="cfhint" style="margin-top:10px">' + (q.n > 1 ? 'Elige ' + q.n + ' opciones' : 'Elige una opción') + ' y luego responde diciendo qué tan seguro estás:</div>' +
-    '<div class="row acciones" id="cfs">' + [['seguro', '💪 Seguro'], ['dudo', '🤔 Dudo'], ['no se', '🤷 No sé']].map(([c, tx]) => '<button class="btn cf" data-c="' + c + '" disabled>' + tx + '</button>').join('') + '</div></div>';
+    '<div class="row acciones" id="cfs">' + [['seguro', '💪 Seguro'], ['dudo', '🤔 Dudo'], ['no se', '🤷 No sé']].map(([c, tx]) => '<button class="btn cf" data-c="' + c + '" disabled>' + tx + '</button>').join('') + '</div></div></div>';
   const card = document.getElementById('qc');
+  if (tapar) EA.$('#verOps').onclick = () => { SND.tap(); EA.$('#tapadas').remove(); EA.$('#ops').hidden = false; EA.$('.opt', card).focus({ preventScroll: true }); };
   activarES(card, q);
   EA.$('#qSalir').onclick = async () => { if (await EA.confirmar('¿Salir? Lo ya respondido queda guardado.')) (cfg.salir || salirDef)(); };
   const chk = () => {

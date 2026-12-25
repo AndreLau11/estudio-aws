@@ -270,4 +270,5 @@ Downloads\EstudioAWS-v9.zip (1212 KB). Pendiente SCS: decision ordenar/relaciona
 - [x] Vigencia 2026-12-24: AWS Lambda permite 30 min (no 15); corregido en AIP/analitica y SAP/agentes-ia. Ninguna respuesta cambio.
 - [ ] MLA y AIB pendiente: banco de practica cuando Hector pase simulacros; medicion en frio con su OK. POR CONFIRMAR: minutos y precio del MLA-C02 estandar; numero de preguntas del AIB estandar (65 es valor de trabajo); ISO/IEC 42001 y 23053 contra iso.org; si el examen aun pregunta servicios cerrados a clientes nuevos (Clarify, Model Monitor, Ground Truth).
 - [x] Repaso a medida (2026-12-25): escalones 1/3/7/14/30 x1,5 si nunca fallada y seguro, x0,6 si cuesta; fallo baja 2 escalones, duda baja 1; con fecha de examen lo que caeria despues se reparte en los 7 dias previos (SRS.toca, sin cambiar lo guardado). Boton «Solo tengo 5 minutos» en el inicio. Prueba t32.
-- [ ] Ideas consultadas por Hector: pomodoro automatico y repaso en audio con pregunta y respuesta (pendientes de su si).
+- [x] Pomodoro por leccion (2026-12-25, js/pomo.js): opcional, 20 min de estudio + 3 preguntas de lo recien visto (tope 5 min) + 5 de descanso (15 cada 4 rondas); no corta tarjetas y se detiene fuera de la leccion. Mini examenes: opciones ocultas hasta «Ver opciones». Prueba t33.
+- [ ] Idea sin aprobar: repaso en audio con pregunta y respuesta.
