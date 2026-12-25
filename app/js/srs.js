@@ -1,4 +1,4 @@
-/* EstudioAWS - motor de repaso espaciado (1->3->7->14->30 dias) y calculo de progreso */
+/* EstudioAWS - motor de repaso espaciado (escalones 1->3->7->14->30 dias, ajustados a cada pregunta y a la fecha del examen) y calculo de progreso */
 (function () {
 'use strict';
 const EA = window.EA;
@@ -6,23 +6,40 @@ const NIV = [1, 3, 7, 14, 30];
 
 const SRS = EA.SRS = {
   NIV,
+  // Dias hasta el proximo repaso: el escalon, mas largo si nunca la fallaste y vas seguro, mas corto si te cuesta
+  espera(it) {
+    const d = NIV[it.nivel], fallos = it.vistas - it.aciertos;
+    if (!it.nivel) return d;
+    if (fallos >= 2 && it.aciertos < fallos * 2) return Math.round(d * .6);
+    return fallos === 0 && it.conf === 'seguro' ? Math.round(d * 1.5) : d;
+  },
+  // Dia en que toca. Con fecha de examen, lo que caeria despues se adelanta a uno de los 7 dias previos (repartido por pregunta),
+  // salvo que la hayas repasado menos de 3 dias antes de ese dia. No cambia lo guardado: si quitas la fecha, todo vuelve a su plazo.
+  toca(id, it) {
+    const p = EA.P.plan;
+    if (!p || p.ex !== EA.exId || !it.prox || it.prox < p.fecha || EA.diasEntre(EA.hoy(), p.fecha) < 0) return it.prox;
+    let n = 0; for (const c of id) n = (n * 31 + c.charCodeAt(0)) % 9973;
+    const dia = EA.sumaDias(p.fecha, -1 - n % 7);
+    return EA.diasEntre(it.fecha, dia) >= 3 ? dia : it.prox;
+  },
   vista(id) { const it = EA.P.items[id]; return !!(it && it.vistas > 0); },
-  // Registra un resultado. ex: {conf, dudoso}. Acierto avanza (si estaba vencida o es nueva), fallo vuelve a 1 dia.
+  // Registra un resultado. ex: {conf, dudoso}. Acierto avanza (si estaba vencida o es nueva); fallo vuelve en 1 dia y baja 2 escalones
+  // (una sola vez al dia); acierto con duda vuelve en 1 dia y baja 1.
   reg(id, ok, ex) {
     ex = ex || {};
     const P = EA.P, h = EA.hoy();
     let it = P.items[id];
     if (!it) it = P.items[id] = { vistas: 0, aciertos: 0, nivel: 0, prox: h, ultimo: null, tipo_error: null, razon: '', fecha: h, conf: null };
-    const nuevo = it.vistas === 0;
+    const nuevo = it.vistas === 0, tocaba = SRS.toca(id, it) <= h, yaBajo = it.fecha === h && it.ultimo === 'fail';
     // Pregunta reservada (medicion en frio) fallada: pasa al repaso normal desde ahora (una vez liberada, se queda).
     if (!ok && EA.Q[id] && EA.Q[id].med) it.rep = true;
     it.vistas++; if (ok) it.aciertos++;
     it.ultimo = ok ? 'ok' : 'fail'; it.fecha = h;
     if (ex.conf) it.conf = ex.conf;
-    if (!ok) { it.nivel = 0; it.prox = EA.sumaDias(h, NIV[0]); }
-    else if (ex.dudoso) { it.nivel = 0; it.prox = EA.sumaDias(h, NIV[0]); }
+    if (!ok) { it.nivel = yaBajo ? it.nivel : Math.max(0, it.nivel - 2); it.prox = EA.sumaDias(h, NIV[0]); }
+    else if (ex.dudoso) { it.nivel = Math.max(0, it.nivel - (tocaba ? 1 : 0)); it.prox = EA.sumaDias(h, NIV[0]); }
     else if (nuevo) { it.nivel = 0; it.prox = EA.sumaDias(h, NIV[0]); }
-    else if (it.prox <= h) { it.nivel = Math.min(it.nivel + 1, NIV.length - 1); it.prox = EA.sumaDias(h, NIV[it.nivel]); }
+    else if (tocaba) { it.nivel = Math.min(it.nivel + 1, NIV.length - 1); it.prox = EA.sumaDias(h, SRS.espera(it)); }
     P.total.resp++; if (ok) P.total.ok++;
     // Colas automaticas (solo examenes en EA.COLAS): fallada, o acertada con "Dudo"/"No se", entra al repaso nocturno y al semanal.
     // ex.sinCola lo pone el propio repaso nocturno/semanal al registrar su fallo (ahi la cola ya se maneja aparte).
@@ -55,8 +72,8 @@ const SRS = EA.SRS = {
     const P = EA.P, h = EA.hoy();
     return Object.keys(P.items).filter(id => {
       const it = P.items[id], def = EA.item(id);
-      return def && def.tipo === 'q' && !def.fuera && SRS.libre(def, it) && it.prox && it.prox <= h;
-    }).sort((a, b) => P.items[a].prox.localeCompare(P.items[b].prox)).map(id => EA.item(id));
+      return def && def.tipo === 'q' && !def.fuera && SRS.libre(def, it) && it.prox && SRS.toca(id, it) <= h;
+    }).sort((a, b) => SRS.toca(a, P.items[a]).localeCompare(SRS.toca(b, P.items[b]))).map(id => EA.item(id));
   },
   fallados() {
     const P = EA.P;
@@ -67,7 +84,7 @@ const SRS = EA.SRS = {
     const P = EA.P, h = EA.hoy(), r = {};
     Object.keys(P.items).forEach(id => {
       const d = EA.item(id); if (!d || d.tipo !== 'q' || d.fuera || !SRS.libre(d, P.items[id])) return;
-      const dd = EA.diasEntre(h, P.items[id].prox);
+      const dd = EA.diasEntre(h, SRS.toca(id, P.items[id]));
       if (dd > 0 && dd <= dias) r[dd] = (r[dd] || 0) + 1;
     });
     return r;
