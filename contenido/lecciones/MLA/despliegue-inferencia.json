@@ -1,0 +1,537 @@
+{
+ "modulo": "despliegue-inferencia",
+ "examen": "MLA",
+ "orden": 16,
+ "titulo": "Desplegar modelos: tipos de inferencia, contenedores y destinos",
+ "imagen": "Estación de trenes",
+ "dominios": [
+  "MLA-3"
+ ],
+ "objetivo": "Elegir cómo y dónde servir un modelo según el tamaño del pedido, la prisa, el tráfico y el costo, y publicarlo en SageMaker AI o Amazon Bedrock.",
+ "tareas_guia": [
+  "Task 3.1 Elegir la infraestructura de despliegue: destino de cómputo, estrategia de inferencia, varios modelos o contenedores, modelos fundacionales y modelos creados fuera de AWS",
+  "Task 3.2 Crear contenedores y desplegar y hospedar modelos por código"
+ ],
+ "calentamiento": [
+  {
+   "id": "despliegue-inferencia-c1",
+   "pregunta": "En la estación llegan pasajeros sueltos todo el día y ninguno puede esperar. ¿Qué les pones?",
+   "opciones": {
+    "A": "Un tren urbano que pasa siempre",
+    "B": "El tren de carga de la noche",
+    "C": "La consigna de equipaje"
+   },
+   "correctas": [
+    "A"
+   ],
+   "explicacion": "🏠 Imagínalo: un andén con un tren urbano que siempre está en servicio.\n⚙️ Paso a paso:\n1. Si la gente llega a cualquier hora y quiere salir ya → necesitas un tren siempre encendido (endpoint en tiempo real).\n2. Si esperas al tren de la noche → la respuesta llega horas después.\n✅ Por eso gana: es el único que atiende al momento; los otros dos hacen esperar."
+  },
+  {
+   "id": "despliegue-inferencia-c2",
+   "pregunta": "Alguien trae un baúl enorme que tarda casi una hora en revisarse. ¿Qué le ofreces?",
+   "opciones": {
+    "A": "Que lo suba al tren urbano",
+    "B": "Dejarlo en consigna y avisarle cuando esté",
+    "C": "Que lo parta a mano en mil bolsas"
+   },
+   "correctas": [
+    "B"
+   ],
+   "explicacion": "🏠 Imagínalo: la consigna recibe el baúl, lo pone en fila y avisa al terminar.\n⚙️ Paso a paso:\n1. Si el pedido es muy grande y lento → nadie debe quedarse esperando en el andén.\n2. Si se deja en una fila y se avisa después → es inferencia asíncrona.\n✅ Por eso gana: la consigna acepta bultos grandes y lentos; el tren urbano corta la espera enseguida."
+  },
+  {
+   "id": "despliegue-inferencia-c3",
+   "pregunta": "Hay que mover todo el almacén de una vez y nadie tiene prisa. ¿Qué usas?",
+   "opciones": {
+    "A": "Un taxi por cada caja",
+    "B": "El tren urbano, caja por caja",
+    "C": "El tren de carga de la noche"
+   },
+   "correctas": [
+    "C"
+   ],
+   "explicacion": "🏠 Imagínalo: un tren de carga sale, lo lleva todo y vuelve a la cochera.\n⚙️ Paso a paso:\n1. Si tienes millones de registros juntos → conviene un trabajo que los procese de una vez.\n2. Si al terminar se apaga → no pagas por nada encendido (batch transform).\n✅ Por eso gana: mueve todo junto y no deja nada encendido."
+  },
+  {
+   "id": "despliegue-inferencia-c4",
+   "pregunta": "Tienes cientos de líneas pequeñas que casi nadie usa. ¿Qué haces para no pagar cientos de andenes?",
+   "opciones": {
+    "A": "Un andén propio para cada línea",
+    "B": "Un andén compartido que trae el tren cuando lo piden",
+    "C": "Cerrar las líneas poco usadas"
+   },
+   "correctas": [
+    "B"
+   ],
+   "explicacion": "🏠 Imagínalo: un solo andén atiende muchas líneas y trae el tren que le pidan.\n⚙️ Paso a paso:\n1. Si muchos modelos parecidos se usan poco → comparten las mismas máquinas.\n2. Si piden uno que no está cargado → se trae en ese momento y tarda un poco más (endpoint multimodelo).\n✅ Por eso gana: se paga un andén en vez de cientos y ninguna línea se cierra."
+  }
+ ],
+ "tarjetas": [
+  {
+   "id": "despliegue-inferencia-t1",
+   "titulo": "Cuatro formas de pedir el viaje",
+   "analogia": "🏠 Imagínalo: la estación ofrece tren urbano, tren que sale solo con pasajeros, consigna y tren de carga. Cada pasajero tiene el suyo.",
+   "concepto": "⚙️ Paso a paso:\n1. Si la respuesta debe llegar al momento y hay tráfico constante → endpoint en tiempo real.\n2. Si hay ratos sin tráfico y se tolera un primer pedido lento → Serverless Inference.\n3. Si el pedido es muy grande o tarda muchos minutos → inferencia asíncrona.\n4. Si tienes todo el lote junto y no hace falta un servicio encendido → batch transform.\n✅ En corto: primero mira tamaño, demora y tráfico; después eliges.",
+   "tecnico": {
+    "base": [
+     "Tiempo real → respuesta inmediata, instancias encendidas.",
+     "Serverless → sin instancias que administrar, con arranque en frío (demora del primer pedido).",
+     "Asíncrona → cola de pedidos, carga de hasta 1 GB y hasta 1 hora de proceso.",
+     "Batch transform → procesa un conjunto de datos completo y se apaga."
+    ]
+   },
+   "clave_examen": "Si el enunciado dice \"intermitente\" y \"carga pequeña\" → Serverless; \"carga enorme\" o \"minutos de proceso\" → asíncrona; \"todo el dataset\" → batch transform.",
+   "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model.html"
+  },
+  {
+   "id": "despliegue-inferencia-t2",
+   "titulo": "Tiempo real: tres piezas para abrir un andén",
+   "analogia": "🏠 Imagínalo: antes de abrir un andén registras el tren, decides cuántas locomotoras lleva y por último abres la puerta al público.",
+   "concepto": "⚙️ Paso a paso:\n1. Si ya entrenaste → creas el modelo (artefactos en S3 más imagen de contenedor) (CreateModel).\n2. Si defines instancia y cantidad → guardas la configuración del endpoint (CreateEndpointConfig).\n3. Si abres el servicio → queda un endpoint HTTPS que responde al momento (CreateEndpoint).\n4. Si lo automatizas → usas Boto3, la CLI o el SageMaker Python SDK, sin tocar la consola.\n✅ En corto: modelo, configuración y endpoint, en ese orden.",
+   "tecnico": {
+    "orden": [
+     "Modelo → dónde están los artefactos y con qué imagen se sirven.",
+     "Configuración del endpoint → variantes, tipo y número de instancias.",
+     "Endpoint → la dirección que se invoca (InvokeEndpoint)."
+    ],
+    "opcional": [
+     "Varias variantes con pesos → repartir el tráfico entre modelos."
+    ],
+    "detalle": [
+     "Contenedor → debe responder en 60 segundos como máximo en tiempo real.",
+     "Costo → las instancias se cobran mientras el endpoint exista, haya pedidos o no."
+    ]
+   },
+   "clave_examen": "Si el enunciado dice \"milisegundos\" o \"respuesta inmediata\" con tráfico estable → endpoint en tiempo real.",
+   "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/realtime-endpoints-deploy-models.html"
+  },
+  {
+   "id": "despliegue-inferencia-t3",
+   "titulo": "Serverless Inference: el tren que sale cuando hay pasajeros",
+   "analogia": "🏠 Imagínalo: el tren descansa en la cochera. Sale cuando llega alguien, y el primero espera a que arranque.",
+   "concepto": "⚙️ Paso a paso:\n1. Si no quieres elegir instancias → eliges memoria (1 a 6 GB) y concurrencia máxima (Serverless Inference).\n2. Si no llegan pedidos → no pagas cómputo.\n3. Si el primer pedido no puede esperar → activas capacidad ya caliente (Provisioned Concurrency), que se paga aparte.\n4. Si el modelo necesita GPU → este tipo no sirve.\n✅ En corto: ideal para tráfico intermitente, modelos pequeños y sin GPU.",
+   "tecnico": {
+    "base": [
+     "Memoria → de 1024 MB a 6144 MB en saltos de 1 GB.",
+     "Cobro → por el cómputo que usa cada pedido y por los datos procesados.",
+     "Arranque en frío → demora cuando estaba apagado."
+    ],
+    "opcional": [
+     "Provisioned Concurrency → mantiene capacidad lista; se cobra mientras esté activa."
+    ],
+    "detalle": [
+     "No admite → GPU, endpoint multimodelo, configuración de VPC ni varias variantes de producción."
+    ]
+   },
+   "clave_examen": "Si el enunciado dice \"tráfico intermitente\", \"tolera arranque en frío\" y \"sin administrar infraestructura\" → Serverless Inference.",
+   "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/serverless-endpoints.html"
+  },
+  {
+   "id": "despliegue-inferencia-t4",
+   "titulo": "Inferencia asíncrona: la consigna de equipaje",
+   "analogia": "🏠 Imagínalo: dejas el baúl, te dan un resguardo, haces fila y te avisan cuando puedes recogerlo.",
+   "concepto": "⚙️ Paso a paso:\n1. Si el pedido es grande → lo subes a S3 y envías solo su dirección (InvokeEndpointAsync).\n2. Si hay muchos pedidos → esperan en una cola interna.\n3. Si termina → el resultado queda en S3 y puede avisar por Amazon SNS (mensajes de aviso).\n4. Si no hay pedidos → el autoescalado puede bajar a cero instancias.\n✅ En corto: cargas de hasta 1 GB y procesos de hasta 1 hora, sin esperar en línea.",
+   "tecnico": {
+    "orden": [
+     "Entrada → el archivo se deja en S3.",
+     "Cola → el endpoint atiende cuando hay capacidad.",
+     "Salida → el resultado se escribe en S3."
+    ],
+    "opcional": [
+     "Aviso por SNS → éxito o error.",
+     "Escalado a cero → se configura con Application Auto Scaling."
+    ]
+   },
+   "clave_examen": "Si el enunciado dice \"archivos de cientos de MB\" o \"proceso de muchos minutos\", casi en tiempo real → inferencia asíncrona.",
+   "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html"
+  },
+  {
+   "id": "despliegue-inferencia-t5",
+   "titulo": "Batch transform: el tren de carga de la noche",
+   "analogia": "🏠 Imagínalo: un tren sale de noche, carga todo el almacén, lo entrega y vuelve a la cochera.",
+   "concepto": "⚙️ Paso a paso:\n1. Si tienes un conjunto de datos en S3 → creas un trabajo de transformación (batch transform).\n2. Si el trabajo corre → levanta instancias, reparte los archivos y predice.\n3. Si termina → guarda los resultados en S3 y apaga las instancias.\n4. Si no necesitas un servicio siempre encendido → te ahorras el endpoint.\n✅ En corto: muchas predicciones juntas, sin endpoint.",
+   "tecnico": {
+    "base": [
+     "Entrada y salida → en Amazon S3.",
+     "Instancias → solo existen mientras dura el trabajo.",
+     "Uso típico → puntuar tablas completas cada día o cada semana."
+    ]
+   },
+   "clave_examen": "Si el enunciado dice \"todo el dataset\", \"por la noche\" o \"no se necesita endpoint\" → batch transform.",
+   "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/batch-transform.html"
+  },
+  {
+   "id": "despliegue-inferencia-t6",
+   "titulo": "Endpoint multimodelo: un andén, muchas líneas",
+   "analogia": "🏠 Imagínalo: un solo andén atiende cientos de líneas. El tren de cada una se trae cuando alguien lo pide.",
+   "concepto": "⚙️ Paso a paso:\n1. Si tienes muchos modelos del mismo framework → los dejas en una carpeta de S3.\n2. Si llega un pedido para uno → SageMaker lo carga en memoria y responde (multi-model endpoint).\n3. Si falta memoria → descarga los menos usados.\n4. Si piden uno descargado → esa respuesta tarda más (arranque en frío).\n✅ En corto: un contenedor compartido para muchos modelos parecidos y poco usados.",
+   "tecnico": {
+    "base": [
+     "Mismo framework → comparten un contenedor de servicio.",
+     "Carga bajo demanda → desde S3 al primer pedido.",
+     "Sirve con CPU o GPU → según los modelos."
+    ],
+    "detalle": [
+     "Para agregar un modelo → copias el archivo a S3, sin actualizar el endpoint."
+    ]
+   },
+   "clave_examen": "Si el enunciado dice \"cientos de modelos\", \"mismo framework\" y \"bajo costo\" → endpoint multimodelo.",
+   "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/multi-model-endpoints.html"
+  },
+  {
+   "id": "despliegue-inferencia-t7",
+   "titulo": "Varios contenedores: vagones enganchados o separados",
+   "analogia": "🏠 Imagínalo: un tren lleva varios vagones distintos. Puedes recorrerlos en fila o entrar directo a uno.",
+   "concepto": "⚙️ Paso a paso:\n1. Si cada modelo usa un framework distinto → cada uno va en su contenedor (multi-container endpoint).\n2. Si quieres preparar, predecir y dar formato en un solo pedido → los encadenas (inference pipeline).\n3. Si quieres llamar a uno solo → usas invocación directa.\n✅ En corto: en serie para un flujo; directa para ahorrar compartiendo máquina.",
+   "tecnico": {
+    "base": [
+     "Invocación en serie → de 2 a 15 contenedores, la salida de uno entra al siguiente.",
+     "Invocación directa → eliges qué contenedor atiende el pedido."
+    ],
+    "detalle": [
+     "Todos los contenedores → corren en las mismas instancias.",
+     "El mismo preprocesamiento del entrenamiento → se puede reutilizar (Spark ML o scikit-learn)."
+    ]
+   },
+   "clave_examen": "Si el enunciado dice \"el mismo preprocesamiento antes del modelo, en una sola llamada\" → inference pipeline.",
+   "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/inference-pipelines.html"
+  },
+  {
+   "id": "despliegue-inferencia-t8",
+   "titulo": "Contenedores: el vagón donde viaja el modelo",
+   "analogia": "🏠 Imagínalo: hay vagones estándar ya equipados, y también puedes traer el tuyo si respeta las puertas de la estación.",
+   "concepto": "⚙️ Paso a paso:\n1. Si usas un framework común → tomas una imagen ya hecha (AWS Deep Learning Containers).\n2. Si necesitas algo propio → construyes tu imagen y la subes a Amazon ECR (registro de imágenes).\n3. Si SageMaker lo arranca → tu servidor debe atender /ping y /invocations en el puerto 8080.\n4. Si el modelo está en S3 como model.tar.gz → SageMaker lo descomprime en /opt/ml/model.\n✅ En corto: imagen lista si alcanza; propia si no, con las reglas de SageMaker AI.",
+   "tecnico": {
+    "orden": [
+     "Imagen en Amazon ECR → con el código que sirve el modelo.",
+     "model.tar.gz en S3 → los pesos, separados de la imagen.",
+     "Arranque → GET /ping confirma salud y POST /invocations recibe pedidos, puerto 8080."
+    ],
+    "opcional": [
+     "Imagen preparada por AWS más tu script → se evita construir desde cero."
+    ],
+    "detalle": [
+     "Acceso a /opt/ml/model → solo de lectura."
+    ]
+   },
+   "clave_examen": "Si el enunciado dice \"biblioteca o lenguaje no soportado\" → contenedor propio en Amazon ECR.",
+   "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/your-algorithms-inference-code.html"
+  },
+  {
+   "id": "despliegue-inferencia-t9",
+   "titulo": "Destinos de cómputo: qué transporte contratar",
+   "analogia": "🏠 Imagínalo: según la carga contratas tren propio, taxi, camión de contenedores o convoy nocturno.",
+   "concepto": "⚙️ Paso a paso:\n1. Si quieres hosting de modelos con variantes y autoescalado → endpoint de SageMaker AI.\n2. Si el modelo es pequeño, sin GPU y por eventos → AWS Lambda (hasta 30 minutos y 10 GB de memoria).\n3. Si el equipo ya opera contenedores → Amazon ECS; si ya usa Kubernetes → Amazon EKS.\n4. Si son trabajos por lotes con cola propia → AWS Batch.\n✅ En corto: el destino lo deciden el hardware, la duración y lo que el equipo ya opera.",
+   "tecnico": {
+    "base": [
+     "SageMaker AI → hosting administrado para modelos.",
+     "AWS Lambda → sin GPU, por evento.",
+     "Amazon ECS o EKS → control de contenedores junto a otras aplicaciones.",
+     "AWS Batch → colas de trabajos que terminan."
+    ]
+   },
+   "clave_examen": "Si el enunciado dice \"el equipo ya usa Kubernetes\" → Amazon EKS; \"modelo liviano activado por eventos\" → Lambda.",
+   "fuente": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+  },
+  {
+   "id": "despliegue-inferencia-t10",
+   "titulo": "La locomotora: CPU, GPU o Inferentia",
+   "analogia": "🏠 Imagínalo: un tren liviano sube con una locomotora pequeña. Uno muy pesado necesita una potente.",
+   "concepto": "⚙️ Paso a paso:\n1. Si el modelo es clásico (árboles, lineal) → instancias de CPU suelen bastar.\n2. Si es una red grande o un modelo generativo → instancias con GPU.\n3. Si buscas menor costo por predicción en redes profundas → chips AWS Inferentia (instancias Inf2).\n4. Si usas Inferentia → preparas el modelo con el kit AWS Neuron.\n✅ En corto: la potencia sigue al peso del modelo; Inferentia cambia trabajo de compilación por ahorro.",
+   "tecnico": {
+    "base": [
+     "CPU → modelos pequeños y tráfico moderado.",
+     "GPU → aprendizaje profundo y modelos grandes.",
+     "AWS Inferentia → chip propio para inferencia; usa el SDK Neuron."
+    ]
+   },
+   "clave_examen": "Si el enunciado dice \"alto volumen de inferencia de deep learning al menor costo\" → Inferentia.",
+   "fuente": "https://docs.aws.amazon.com/dlami/latest/devguide/tutorial-inferentia.html"
+  },
+  {
+   "id": "despliegue-inferencia-t11",
+   "titulo": "Modelos hechos fuera de AWS",
+   "analogia": "🏠 Imagínalo: llega un tren de otra compañía. La estación lo adapta a sus vías sin volver a fabricarlo.",
+   "concepto": "⚙️ Paso a paso:\n1. Si es cualquier modelo propio → lo empaquetas en S3 con un contenedor y lo sirves (SageMaker AI).\n2. Si es un modelo abierto ajustado, de una arquitectura admitida → lo importas a Amazon Bedrock (Custom Model Import).\n3. Si lo importas a Bedrock → lo llamas sin elegir instancias.\n4. Si la arquitectura no está admitida → vuelves a SageMaker AI.\n✅ En corto: Bedrock para arquitecturas admitidas sin servidores; SageMaker AI para todo lo demás.",
+   "tecnico": {
+    "base": [
+     "Custom Model Import → acepta arquitecturas como Llama, Mistral, Qwen o Flan.",
+     "Origen → Amazon S3 o SageMaker AI."
+    ],
+    "detalle": [
+     "Cobro → por unidades de modelo (CMU) en ventanas de 5 minutos desde el primer pedido.",
+     "Tras un rato apagado → el primer pedido puede devolver ModelNotReadyException y hay que reintentar."
+    ]
+   },
+   "clave_examen": "Si el enunciado dice \"pesos ajustados fuera de Bedrock\" y \"sin administrar instancias\" → Custom Model Import.",
+   "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-customization-import-model.html"
+  },
+  {
+   "id": "despliegue-inferencia-t12",
+   "titulo": "Modelos fundacionales: cartelera, boletos y carriles",
+   "analogia": "🏠 Imagínalo: hay trenes ya armados en la cartelera. Viajas con boleto por viaje, reservas un vagón o compartes andén con carriles asignados.",
+   "concepto": "⚙️ Paso a paso:\n1. Si quieres un modelo abierto en tus instancias → lo publicas desde SageMaker JumpStart.\n2. Si está en Bedrock Marketplace → se despliega en un endpoint administrado por SageMaker AI.\n3. Si usas Bedrock → pagas por uso, o compras capacidad fija por hora (Provisioned Throughput).\n4. Si varios modelos comparten un endpoint → asignas a cada uno sus aceleradores y copias (inference components).\n✅ En corto: elige según quién administra las instancias y cómo quieres pagar.",
+   "tecnico": {
+    "base": [
+     "JumpStart → catálogo de modelos listos para SageMaker AI.",
+     "Bedrock Marketplace → modelos de terceros en endpoints de SageMaker AI.",
+     "Bajo demanda → pago por lo usado.",
+     "Provisioned Throughput → unidades de modelo por hora, con o sin compromiso."
+    ],
+    "opcional": [
+     "Inference components → cada modelo declara memoria, CPU, aceleradores y copias."
+    ]
+   },
+   "clave_examen": "Si el enunciado dice \"varios modelos grandes compartiendo GPU con recursos propios\" → inference components.",
+   "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/realtime-endpoints-deploy-models.html"
+  }
+ ],
+ "practica": [
+  {
+   "id": "despliegue-inferencia-p1",
+   "despues_de": "despliegue-inferencia-t1",
+   "pregunta_libre": "Un banco puntúa a todos sus clientes cada domingo. ¿Qué tipo de inferencia usas y por qué?",
+   "respuesta": "✅ Respuesta corta: Batch transform, porque es todo el conjunto de una vez y no hace falta un servicio encendido.\n⚙️ Paso a paso:\n1. Los datos están juntos → se leen desde S3.\n2. Nadie espera al momento → no hace falta endpoint.\n3. El trabajo termina → las instancias se apagan.",
+   "nucleo": "Lote completo sin endpoint → batch transform"
+  },
+  {
+   "id": "despliegue-inferencia-p2",
+   "despues_de": "despliegue-inferencia-t4",
+   "pregunta_libre": "Tu endpoint en tiempo real corta pedidos que tardan 10 minutos. ¿Qué cambias y cómo entrega el resultado?",
+   "respuesta": "✅ Respuesta corta: Pasas a inferencia asíncrona: el pedido va por S3 y el resultado queda en S3 con aviso opcional.\n⚙️ Paso a paso:\n1. Tiempo real corta a los 60 segundos → no sirve para 10 minutos.\n2. Asíncrona admite hasta 1 hora → el pedido espera en cola.\n3. El resultado se escribe en S3 → SNS puede avisar.",
+   "nucleo": "Proceso largo → asíncrona con S3"
+  },
+  {
+   "id": "despliegue-inferencia-p3",
+   "despues_de": "despliegue-inferencia-t7",
+   "pregunta_libre": "Explica con tus palabras en qué se diferencia un endpoint multimodelo de uno multicontenedor.",
+   "respuesta": "✅ Respuesta corta: El multimodelo comparte un contenedor entre muchos modelos; el multicontenedor lleva contenedores distintos.\n⚙️ Paso a paso:\n1. Muchos modelos del mismo framework → multimodelo, cargados a pedido.\n2. Frameworks distintos o pasos encadenados → multicontenedor.",
+   "nucleo": "Mismo framework o contenedores distintos"
+  },
+  {
+   "id": "despliegue-inferencia-p4",
+   "despues_de": "despliegue-inferencia-t11",
+   "pregunta_libre": "Tienes un Mistral ajustado en otra nube. ¿Cómo lo llevas a Bedrock y qué revisas antes?",
+   "respuesta": "✅ Respuesta corta: Con Custom Model Import desde S3, revisando que la arquitectura esté admitida.\n⚙️ Paso a paso:\n1. Subes los pesos a S3 → en el formato que pide el servicio.\n2. Confirmas la arquitectura admitida → Mistral está en la lista.\n3. Importas y llamas al modelo → sin elegir instancias.",
+   "nucleo": "S3, arquitectura admitida y Custom Model Import"
+  }
+ ],
+ "pares": [
+  {
+   "a": "Inferencia asíncrona",
+   "b": "Batch transform",
+   "a_es": "La consigna: cada bulto entra cuando llega y se avisa al terminar",
+   "b_es": "El tren de carga: todo junto y luego se apaga",
+   "como_distinguir": "Si los pedidos llegan sueltos durante el día → asíncrona; si ya tienes todo el lote junto → batch transform."
+  },
+  {
+   "a": "Serverless Inference",
+   "b": "Endpoint en tiempo real",
+   "a_es": "El tren que sale solo cuando hay pasajeros",
+   "b_es": "El tren urbano que pasa siempre",
+   "como_distinguir": "Si hay ratos sin tráfico y se tolera arranque en frío → Serverless; si necesitas GPU o latencia estable → tiempo real."
+  },
+  {
+   "a": "Endpoint multimodelo",
+   "b": "Pipeline de inferencia",
+   "a_es": "Un andén con muchas líneas parecidas",
+   "b_es": "Vagones en fila: cada uno hace un paso",
+   "como_distinguir": "Si son muchos modelos independientes → multimodelo; si son pasos de una misma predicción → pipeline de inferencia."
+  },
+  {
+   "a": "Bedrock bajo demanda",
+   "b": "Provisioned Throughput",
+   "a_es": "Boleto por viaje",
+   "b_es": "Vagón reservado que se paga por hora",
+   "como_distinguir": "Si el tráfico es variable o bajo → bajo demanda; si necesitas capacidad fija y garantizada → Provisioned Throughput."
+  }
+ ],
+ "mini_examen": [
+  {
+   "id": "despliegue-inferencia-m1",
+   "dominio": "MLA-3",
+   "seleccion": 1,
+   "enunciado": "A media company analyzes uploaded videos with its own model. Each file is up to 800 MB, and one inference can take 25 minutes. Uploads arrive at irregular times, sometimes with no files for many hours. Processing should start soon after each upload, and the company does not want to pay for idle instances. Which deployment option meets these requirements?",
+   "enunciado_es": "Una empresa de medios analiza videos con su propio modelo. Cada archivo pesa hasta 800 MB y una inferencia puede tardar 25 minutos. Llegan a horas irregulares, a veces nada en muchas horas. Deben empezar a procesarse pronto y no se quiere pagar instancias ociosas. ¿Qué opción de despliegue cumple?",
+   "opciones": {
+    "A": "A SageMaker real-time endpoint with target tracking auto scaling",
+    "B": "A SageMaker asynchronous endpoint that can scale in to zero",
+    "C": "A SageMaker Serverless Inference endpoint with 6 GB of memory",
+    "D": "A nightly scheduled SageMaker batch transform job"
+   },
+   "opciones_es": {
+    "A": "Un endpoint en tiempo real de SageMaker con autoescalado por seguimiento de objetivo",
+    "B": "Un endpoint asíncrono de SageMaker que puede bajar a cero",
+    "C": "Un endpoint Serverless Inference de SageMaker con 6 GB de memoria",
+    "D": "Un batch transform de SageMaker cada noche"
+   },
+   "correctas": [
+    "B"
+   ],
+   "palabra_decisiva": "800 MB files and 25 minutes, no idle cost",
+   "explicacion": "🏠 Imagínalo: la consigna de la estación recibe bultos grandes a cualquier hora y cierra cuando no hay fila.\n⚙️ Paso a paso:\n1. Si cada video se deja en S3 → se envía solo su dirección al endpoint asíncrono.\n2. Si tarda 25 minutos → cabe dentro del límite de una hora.\n3. Si no hay archivos → el autoescalado baja a cero instancias.\n4. Resultado → se procesa pronto y sin pagar máquinas ociosas.\n✅ Por eso gana: solo la opción asíncrona acepta archivos y tiempos tan grandes y además puede quedar en cero.",
+   "distractores": {
+    "A": "Si eliges esto → el pedido se corta al pasar 60 segundos → no cumple porque cada video tarda 25 minutos.",
+    "C": "⚠️ Trampa: Si eliges esto → no pagarías en reposo → no cumple porque Serverless no admite cargas de 800 MB ni 25 minutos.",
+    "D": "Si eliges esto → los videos esperarían hasta la noche → no cumple porque deben empezar pronto."
+   },
+   "regla": "Archivos enormes y procesos largos que llegan sueltos → inferencia asíncrona con escalado a cero.",
+   "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html"
+  },
+  {
+   "id": "despliegue-inferencia-m2",
+   "dominio": "MLA-3",
+   "seleccion": 1,
+   "enunciado": "A retailer trained one XGBoost demand model for each of its 400 stores. All models use the same framework, and each store requests predictions only a few times per hour. The team accepts a slower first response for a model that has not been used recently. It wants the lowest hosting cost and no endpoint changes when a new store opens. What should the team do?",
+   "enunciado_es": "Un comercio entrenó un modelo XGBoost de demanda para cada una de sus 400 tiendas. Todos usan el mismo framework y cada tienda pide pocas predicciones por hora. Se acepta una primera respuesta más lenta. Quiere el menor costo y no cambiar el endpoint al abrir una tienda. ¿Qué debe hacer?",
+   "opciones": {
+    "A": "Create one real-time endpoint for each store model",
+    "B": "Use one multi-container endpoint with direct invocation",
+    "C": "Create one Serverless Inference endpoint for each store model",
+    "D": "Host all of the models behind one multi-model endpoint"
+   },
+   "opciones_es": {
+    "A": "Crear un endpoint en tiempo real por cada modelo de tienda",
+    "B": "Usar un endpoint multicontenedor con invocación directa",
+    "C": "Crear un endpoint Serverless Inference por cada modelo de tienda",
+    "D": "Alojar todos los modelos detrás de un endpoint multimodelo"
+   },
+   "correctas": [
+    "D"
+   ],
+   "palabra_decisiva": "same framework, 400 models, lowest cost",
+   "explicacion": "🏠 Imagínalo: un solo andén atiende las 400 líneas y trae el tren de cada tienda cuando lo piden.\n⚙️ Paso a paso:\n1. Si los 400 archivos se guardan en una carpeta de S3 → un endpoint multimodelo puede cargarlos.\n2. Si una tienda pide predicción → su modelo se carga y queda en memoria.\n3. Si abre una tienda → basta copiar su modelo a S3.\n4. Resultado → pocas instancias compartidas en vez de 400 servicios.\n✅ Por eso gana: comparte máquinas entre modelos del mismo framework y agrega modelos sin tocar el endpoint.",
+   "distractores": {
+    "A": "Si eliges esto → pagarías 400 flotas casi vacías → no cumple porque se pide el menor costo.",
+    "B": "⚠️ Trampa: Si eliges esto → compartirías una máquina → no cumple porque admite hasta 15 contenedores, no 400 modelos.",
+    "C": "Si eliges esto → administrarías 400 endpoints → no cumple porque cada tienda nueva exige crear otro."
+   },
+   "regla": "Cientos de modelos del mismo framework y poco usados → endpoint multimodelo.",
+   "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/multi-model-endpoints.html"
+  },
+  {
+   "id": "despliegue-inferencia-m3",
+   "dominio": "MLA-3",
+   "seleccion": 1,
+   "enunciado": "A team fine-tuned a Llama model outside AWS and stored the weights in Amazon S3 in a supported format. An internal assistant for employees will call the model only occasionally. The team wants to invoke it through the Amazon Bedrock runtime API, and it does not want to choose, patch, or scale any instances. Which approach requires the LEAST operational effort?",
+   "enunciado_es": "Un equipo ajustó un modelo Llama fuera de AWS y guardó los pesos en S3 en un formato admitido. Un asistente interno lo llamará de vez en cuando. Quieren invocarlo con la API de ejecución de Bedrock y no elegir, parchear ni escalar instancias. ¿Qué enfoque exige MENOS esfuerzo operativo?",
+   "opciones": {
+    "A": "Import the weights with Amazon Bedrock Custom Model Import",
+    "B": "Deploy a Llama model listing from Amazon Bedrock Marketplace",
+    "C": "Run a new Amazon Bedrock model customization job on the weights",
+    "D": "Host the weights on a SageMaker GPU real-time endpoint"
+   },
+   "opciones_es": {
+    "A": "Importar los pesos con Amazon Bedrock Custom Model Import",
+    "B": "Desplegar un modelo Llama publicado en Amazon Bedrock Marketplace",
+    "C": "Ejecutar un nuevo trabajo de personalización de Bedrock sobre los pesos",
+    "D": "Alojarlos en un endpoint de SageMaker con GPU"
+   },
+   "correctas": [
+    "A"
+   ],
+   "palabra_decisiva": "outside AWS weights, no instances",
+   "explicacion": "🏠 Imagínalo: la estación adapta un tren de otra compañía a sus vías sin volver a fabricarlo.\n⚙️ Paso a paso:\n1. Si los pesos están en S3 y la arquitectura está admitida → se importan a Bedrock.\n2. Si queda importado → se llama con InvokeModel sin elegir instancias.\n3. Resultado → el asistente usa su propio modelo sin infraestructura que cuidar.\n✅ Por eso gana: es la única que usa esos pesos en Bedrock sin administrar instancias.",
+   "distractores": {
+    "B": "Si eliges esto → desplegarías el modelo de un proveedor → no cumple porque se necesitan los pesos propios ya ajustados.",
+    "C": "Si eliges esto → intentarías entrenar otra vez → no cumple porque el modelo ya está ajustado y solo falta alojarlo.",
+    "D": "⚠️ Trampa: Si eliges esto → funcionaría con tus instancias → no cumple porque pide no elegir ni escalar ninguna."
+   },
+   "regla": "Pesos propios de arquitectura admitida y cero instancias → Bedrock Custom Model Import.",
+   "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-customization-import-model.html"
+  },
+  {
+   "id": "despliegue-inferencia-m4",
+   "dominio": "MLA-3",
+   "seleccion": 1,
+   "enunciado": "Once a week, an insurer must score 30 million policy records that are already stored as files in Amazon S3. The results are needed by the next morning and are loaded into a reporting database. No application calls the model between weekly runs, and the company does not want any hosting resources to remain running. Which solution is MOST appropriate?",
+   "enunciado_es": "Una vez por semana, una aseguradora debe puntuar 30 millones de pólizas guardadas como archivos en S3. Los resultados se necesitan a la mañana siguiente y se cargan en una base de reportes. Ninguna aplicación llama al modelo entre corridas y no se quiere dejar nada encendido. ¿Qué solución es la MÁS adecuada?",
+   "opciones": {
+    "A": "A real-time endpoint that a Lambda function calls record by record",
+    "B": "An asynchronous endpoint that receives one request per record",
+    "C": "A SageMaker batch transform job over the files in S3",
+    "D": "A multi-model endpoint created and deleted weekly"
+   },
+   "opciones_es": {
+    "A": "Un endpoint en tiempo real que una función Lambda llama registro por registro",
+    "B": "Un endpoint asíncrono que recibe un pedido por cada registro",
+    "C": "Un trabajo batch transform de SageMaker sobre los archivos en S3",
+    "D": "Un endpoint multimodelo creado cada semana"
+   },
+   "correctas": [
+    "C"
+   ],
+   "palabra_decisiva": "weekly, all records, nothing running",
+   "explicacion": "🏠 Imagínalo: el tren de carga sale una vez, lleva todo el almacén y regresa a la cochera.\n⚙️ Paso a paso:\n1. Si las pólizas ya están en S3 → el trabajo las lee directamente.\n2. Si corre una vez por semana → levanta instancias solo para esa corrida.\n3. Si termina → deja resultados en S3 y apaga todo.\n4. Resultado → puntajes listos a la mañana sin nada encendido.\n✅ Por eso gana: procesa el lote completo y no deja ningún endpoint.",
+   "distractores": {
+    "A": "⚠️ Trampa: Si eliges esto → harías 30 millones de llamadas → no cumple porque deja un endpoint encendido y más código.",
+    "B": "Si eliges esto → crearías 30 millones de pedidos en cola → no cumple porque el lote ya está junto y sobra un endpoint.",
+    "D": "Si eliges esto → tendrías que crear, llamar y borrar el servicio → no cumple porque un trabajo por lotes ya lo hace solo."
+   },
+   "regla": "Todo el dataset de una vez y nada encendido después → batch transform.",
+   "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/batch-transform.html"
+  },
+  {
+   "id": "despliegue-inferencia-m5",
+   "dominio": "MLA-3",
+   "seleccion": 2,
+   "enunciado": "A data science team wrote its inference server in R with several custom system libraries. No prebuilt SageMaker image supports this stack. The team wants to host the model on a SageMaker real-time endpoint and will keep the trained model artifacts in Amazon S3. Which TWO actions are required to make the custom container work with SageMaker AI? (Select TWO.)",
+   "enunciado_es": "Un equipo escribió su servidor de inferencia en R con bibliotecas propias del sistema. Ninguna imagen preparada de SageMaker lo soporta. Quieren alojarlo en un endpoint en tiempo real y dejar los artefactos en S3. ¿Qué DOS acciones son necesarias para que el contenedor propio funcione con SageMaker AI? (Elige DOS.)",
+   "opciones": {
+    "A": "Wrap the R code in a Lambda function with a function URL",
+    "B": "Serve GET /ping and POST /invocations on port 8080",
+    "C": "Expose a /predict route over HTTPS on port 443",
+    "D": "Publish the container image to AWS CodeArtifact",
+    "E": "Push the container image to an Amazon ECR repository"
+   },
+   "opciones_es": {
+    "A": "Envolver el código R en una función Lambda con URL de función",
+    "B": "Atender GET /ping y POST /invocations en el puerto 8080",
+    "C": "Exponer una ruta /predict por HTTPS en el puerto 443",
+    "D": "Publicar la imagen del contenedor en AWS CodeArtifact",
+    "E": "Subir la imagen del contenedor a un repositorio de Amazon ECR"
+   },
+   "correctas": [
+    "B",
+    "E"
+   ],
+   "palabra_decisiva": "custom container for a SageMaker endpoint",
+   "explicacion": "🏠 Imagínalo: puedes traer tu propio vagón, si cabe en el depósito de la estación y sus puertas están donde la estación las busca.\n⚙️ Paso a paso:\n1. Si la imagen está en Amazon ECR → SageMaker puede descargarla.\n2. Si responde en /ping → la estación sabe que está sano.\n3. Si atiende /invocations en el puerto 8080 → recibe los pedidos.\n4. Resultado → el endpoint sirve el modelo en R.\n✅ Por eso gana: B y E: son el contrato del contenedor y el lugar de donde SageMaker lo toma.",
+   "distractores": {
+    "A": "Si eliges esto → cambiarías de destino de cómputo → no cumple porque se pide un endpoint de SageMaker.",
+    "C": "⚠️ Trampa: Si eliges esto → tu servidor escucharía en otro sitio → no cumple porque SageMaker llama a /invocations en el 8080.",
+    "D": "Si eliges esto → guardarías la imagen en un almacén de paquetes → no cumple porque las imágenes se toman de Amazon ECR."
+   },
+   "regla": "Contenedor propio en SageMaker AI → imagen en ECR con /ping y /invocations en el 8080.",
+   "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/your-algorithms-inference-code.html"
+  }
+ ],
+ "avance_siguiente": {
+  "modulo": "escalado-balanceo",
+  "pregunta": "El andén ya funciona, pero a las ocho llega una multitud. ¿Cómo decide el gerente cuántos meseros más llamar y con qué señal?"
+ },
+ "reglas": [
+  "Respuesta inmediata y tráfico estable → endpoint en tiempo real.",
+  "Tráfico intermitente, modelo pequeño y sin GPU → Serverless Inference.",
+  "Carga de cientos de MB o minutos de proceso → inferencia asíncrona.",
+  "Todo el dataset junto y sin servicio encendido → batch transform.",
+  "Muchos modelos del mismo framework → multimodelo; pasos encadenados → pipeline de inferencia.",
+  "Contenedor propio → Amazon ECR, puerto 8080, /ping y /invocations."
+ ],
+ "elementos_nuevos": {
+  "Componente de inferencia (inference component)": "El carril que cada tren recibe dentro del andén, con sus maquinistas y vagones asignados"
+ },
+ "fuentes": [
+  "https://docs.aws.amazon.com/sagemaker/latest/dg/deploy-model.html",
+  "https://docs.aws.amazon.com/sagemaker/latest/dg/realtime-endpoints-deploy-models.html",
+  "https://docs.aws.amazon.com/sagemaker/latest/dg/serverless-endpoints.html",
+  "https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html",
+  "https://docs.aws.amazon.com/sagemaker/latest/dg/batch-transform.html",
+  "https://docs.aws.amazon.com/sagemaker/latest/dg/multi-model-endpoints.html",
+  "https://docs.aws.amazon.com/sagemaker/latest/dg/inference-pipelines.html",
+  "https://docs.aws.amazon.com/sagemaker/latest/dg/your-algorithms-inference-code.html",
+  "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+  "https://docs.aws.amazon.com/dlami/latest/devguide/tutorial-inferentia.html",
+  "https://docs.aws.amazon.com/bedrock/latest/userguide/model-customization-import-model.html"
+ ]
+}

@@ -1,0 +1,444 @@
+{
+  "modulo": "entrenamiento-ml",
+  "examen": "MLA",
+  "orden": 8,
+  "titulo": "Entrenar y ajustar modelos en SageMaker AI",
+  "imagen": "Gimnasio con entrenador personal",
+  "dominios": ["MLA-2", "MLA-3"],
+  "objetivo": "Configurar un entrenamiento, ajustar sus hiperparámetros, evitar que el modelo memorice o se quede corto y reducir tiempo y costo sin perder el avance.",
+  "tareas_guia": [
+    "Task 2.1 Valorar el equilibrio entre desempeño del modelo, tiempo de entrenamiento y costo",
+    "Task 2.2 Configurar script mode, ajustar hiperparámetros, acortar el entrenamiento y evitar sobreajuste y subajuste",
+    "Task 2.3 Depurar problemas de convergencia del modelo",
+    "Task 3.3 Configurar trabajos de entrenamiento"
+  ],
+  "calentamiento": [
+    {
+      "id": "entrenamiento-ml-c1",
+      "pregunta": "Dominas una sola máquina del gimnasio y fuera de ella no puedes. ¿Qué te pasó?",
+      "opciones": {"A": "Memorizaste un caso y no sabes generalizar", "B": "Entrenaste demasiado poco", "C": "Te faltó apagar la luz"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: brillas en esa máquina y fallas en cualquier otra.\n⚙️ Paso a paso:\n1. Si el modelo acierta en los datos de entrenamiento y falla en los nuevos → hay sobreajuste.\n2. Si fallara en ambos → sería subajuste.\n✅ Por eso gana: dominar solo lo practicado es memorizar; entrenar poco fallaría también ahí."
+    },
+    {
+      "id": "entrenamiento-ml-c2",
+      "pregunta": "Subes el peso de golpe en cada serie y te lesionas. ¿Qué cambias?",
+      "opciones": {"A": "Subir aún más", "B": "Subir en pasos más pequeños", "C": "Dejar de medir"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: pasos enormes te hacen saltar de un lado a otro sin mejorar.\n⚙️ Paso a paso:\n1. Si la tasa de aprendizaje es muy alta → el error salta o crece.\n2. Si la bajas → el modelo avanza con pasos más estables.\n✅ Por eso gana: pasos pequeños estabilizan; subir más o no medir empeora."
+    },
+    {
+      "id": "entrenamiento-ml-c3",
+      "pregunta": "El gimnasio puede quitarte la máquina a cambio de cobrarte menos. ¿Cómo te proteges?",
+      "opciones": {"A": "No entrenando", "B": "Entrenando más rápido sin anotar", "C": "Anotando tu marca cada cierto tiempo"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: si te quitan la máquina, vuelves y sigues desde lo anotado.\n⚙️ Paso a paso:\n1. Si usas capacidad barata (Spot) → AWS puede interrumpirte.\n2. Si guardas puntos de control → reanudas sin empezar de cero.\n✅ Por eso gana: la libreta conserva tu avance; correr sin anotar lo pierde."
+    },
+    {
+      "id": "entrenamiento-ml-c4",
+      "pregunta": "Hay cajas demasiado pesadas en total para una persona y hay cuatro personas. ¿Qué haces?",
+      "opciones": {"A": "Repartir las cajas entre los cuatro", "B": "Dar todas a uno", "C": "Esperar a que pesen menos"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: cuatro personas cargan cuatro montones a la vez.\n⚙️ Paso a paso:\n1. Si hay muchísimos datos → cada GPU toma una parte (datos en paralelo).\n2. Si trabajan a la vez y comparten lo aprendido → terminas antes.\n✅ Por eso gana: repartir acorta el tiempo; cargar uno solo o esperar no."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "entrenamiento-ml-t1",
+      "titulo": "El trabajo de entrenamiento",
+      "analogia": "🏠 Imagínalo: reservas una sesión. Se abre la sala, entrenas con tus cosas y al salir se apaga la luz.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas un training job → eliges datos en S3, imagen de contenedor, instancias, rol y destino de salida.\n2. Si el trabajo termina → el modelo se guarda en S3 y las instancias se apagan.\n3. Si bajar todos los datos tarda mucho → usas Fast File mode, que los lee según se necesitan.\n4. Si fijas un tiempo máximo (stopping condition) → un trabajo atascado no corre sin fin.\n✅ En corto: pides recursos, entrenas, guardas y pagas solo mientras dura.",
+      "tecnico": {
+        "base": [
+          "Training job → datos, algoritmo o contenedor, instancias, rol, salida en S3 y límite de tiempo.",
+          "File mode → descarga todo antes de empezar. Fast File mode → empieza sin descargar todo.",
+          "Fuentes de datos → S3, EFS o FSx for Lustre."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice que la descarga de datos retrasa el inicio → Fast File mode.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-access-training-data.html"
+    },
+    {
+      "id": "entrenamiento-ml-t2",
+      "titulo": "Script mode: trae tu rutina",
+      "analogia": "🏠 Imagínalo: llegas con tu propia rutina escrita y usas las máquinas del gimnasio, sin construir un gimnasio nuevo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ningún algoritmo integrado sirve y ya tienes código → usas script mode.\n2. Si usas PyTorch, TensorFlow o scikit-learn → AWS pone el contenedor y tú el archivo .py.\n3. Si necesitas paquetes extra → agregas un requirements.txt.\n4. Si nada de eso alcanza → construyes tu propio contenedor y lo guardas en Amazon ECR.\n✅ En corto: algoritmo integrado, luego script mode, y contenedor propio al final.",
+      "tecnico": {
+        "orden": [
+          "Algoritmo integrado → sin código.",
+          "Script mode → tu script sobre un contenedor de framework administrado.",
+          "Contenedor propio → control total y lo mantienes tú."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"ya tiene un script\" de un framework conocido y \"cambios mínimos\" → script mode.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/algorithms-choose.html"
+    },
+    {
+      "id": "entrenamiento-ml-t3",
+      "titulo": "Época, paso, lote y tasa de aprendizaje",
+      "analogia": "🏠 Imagínalo: una vuelta completa a la rutina, cada serie, las repeticiones por serie y cuánto peso subes cada vez.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el modelo ve todos los datos una vez → completa una época.\n2. Si cada actualización usa un grupo de ejemplos → ese grupo es el lote y cada actualización, un paso.\n3. Si el lote es grande → hay menos pasos y más uso de memoria; muy grande puede generalizar peor.\n4. Si la tasa de aprendizaje es alta → salta; si es muy baja → avanza lentísimo.\n✅ En corto: épocas cuentan vueltas, lote cuenta ejemplos y tasa mide el tamaño del paso.",
+      "tecnico": {
+        "base": [
+          "Época → pasada completa. Paso → una actualización. Lote → ejemplos por paso.",
+          "Más épocas → aprende más, hasta que empieza a memorizar.",
+          "Lote pequeño → pasos ruidosos y poca memoria.",
+          "Falta de memoria en la GPU → baja el lote."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice que el error \"oscila o diverge\" → bajar la tasa de aprendizaje.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/distributed-training.html"
+    },
+    {
+      "id": "entrenamiento-ml-t4",
+      "titulo": "Sobreajuste y subajuste",
+      "analogia": "🏠 Imagínalo: dominar solo una máquina es memorizar. No haber entrenado lo suficiente es fallar hasta en ella.",
+      "concepto": "⚙️ Paso a paso:\n1. Si acierta en entrenamiento y falla en validación → sobreajuste.\n2. Si hay sobreajuste → más datos, regularización, dropout, modelo más simple o parada temprana.\n3. Si falla en ambos → subajuste.\n4. Si hay subajuste → modelo más capaz, mejores características, más épocas o menos regularización.\n✅ En corto: la brecha delata sobreajuste; fallar en todo delata subajuste.",
+      "tecnico": {
+        "base": [
+          "Sobreajuste → frenar la complejidad.",
+          "Subajuste → dar más capacidad o más señal.",
+          "Regularización L1 → anula pesos; L2 → los encoge.",
+          "Dropout → apaga neuronas al azar durante el entrenamiento."
+        ],
+        "detalle": [
+          "Olvido catastrófico → al ajustar un modelo, pierde lo que sabía; se ve en la lección de modelos fundacionales."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"alto en entrenamiento, bajo en validación\" → más regularización o parada temprana.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/xgboost_hyperparameters.html"
+    },
+    {
+      "id": "entrenamiento-ml-t5",
+      "titulo": "Cuando no converge: cómo depurar",
+      "analogia": "🏠 Imagínalo: si la marca salta sin control, miras tus anotaciones y el video de la sesión para ver dónde falla la técnica.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el error sube o da valores no numéricos → baja la tasa de aprendizaje y revisa la escala de los datos.\n2. Si el error casi no baja → sube la tasa o revisa etiquetas y características.\n3. Si quieres ver curvas, pesos y gradientes → TensorBoard en SageMaker AI.\n4. Si quieres comparar corridas y avisar → MLflow para métricas y alarmas de CloudWatch.\n✅ En corto: primero la curva de error, después los gradientes y los datos.",
+      "tecnico": {
+        "base": [
+          "TensorBoard → histogramas de pesos y gradientes (PyTorch o TensorFlow).",
+          "MLflow → métricas y parámetros por corrida.",
+          "CloudWatch → uso de CPU, GPU y memoria, con alarmas."
+        ],
+        "detalle": [
+          "SageMaker Debugger ya no admite clientes nuevos; puede salir en el examen y hoy se usan estas tres herramientas."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"gradientes que explotan o desaparecen\" → inspeccionarlos en TensorBoard.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/debugger-availability-change.html"
+    },
+    {
+      "id": "entrenamiento-ml-t6",
+      "titulo": "Ajuste automático de hiperparámetros (AMT)",
+      "analogia": "🏠 Imagínalo: el entrenador prueba muchas combinaciones de rutina y se queda con la que da mejor marca.",
+      "concepto": "⚙️ Paso a paso:\n1. Si defines rangos y una métrica → AMT lanza varios entrenamientos y elige el mejor.\n2. Si quieres probar todo lo posible con valores de lista → rejilla (grid); si quieres máximo paralelo → aleatoria (random).\n3. Si quieres aprender de las corridas anteriores → bayesiana; es más secuencial.\n4. Si el modelo reporta avance por época y quieres cortar malos → Hyperband.\n✅ En corto: paralelo, aleatoria; pocas corridas listas, bayesiana; ahorro, Hyperband.",
+      "tecnico": {
+        "base": [
+          "Grid → solo parámetros categóricos; prueba todas las combinaciones.",
+          "Random → corridas independientes, mucho paralelo.",
+          "Bayesian → usa resultados previos.",
+          "Hyperband → reparte recursos y detiene a los flojos."
+        ],
+        "detalle": [
+          "Rangos pequeños y pocos hiperparámetros aceleran; la tasa de aprendizaje suele buscarse en escala logarítmica.",
+          "Warm start → una búsqueda nueva parte de una anterior."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"muchos en paralelo y detener los malos pronto\" → Hyperband.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/automatic-model-tuning-how-it-works.html"
+    },
+    {
+      "id": "entrenamiento-ml-t7",
+      "titulo": "Entrenar menos tiempo",
+      "analogia": "🏠 Imagínalo: el entrenador corta la sesión cuando ya no mejoras. Y deja la sala abierta un rato para tu siguiente turno.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la métrica de validación deja de mejorar → parada temprana (early stopping).\n2. Si lanzas muchos trabajos cortos seguidos → managed warm pools reutiliza las instancias y arranca antes.\n3. Si ya hiciste una búsqueda parecida → warm start del ajuste la aprovecha.\n4. Si aun así es lento → usa instancias más potentes o reparte el trabajo.\n✅ En corto: corta lo inútil, reutiliza lo preparado y reparte lo grande.",
+      "tecnico": {
+        "base": [
+          "Early stopping → ahorra cómputo y ayuda contra el sobreajuste.",
+          "Warm pool → KeepAlivePeriodInSeconds; es un recurso que se cobra mientras espera."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice que cada trabajo espera mucho al arrancar entre pruebas → warm pools.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/train-warm-pools.html"
+    },
+    {
+      "id": "entrenamiento-ml-t8",
+      "titulo": "Entrenamiento distribuido: datos o modelo",
+      "analogia": "🏠 Imagínalo: en los relevos cada atleta carga parte de las cajas. Si una sola caja es demasiado pesada, se reparte su peso.",
+      "concepto": "⚙️ Paso a paso:\n1. Si hay muchísimos datos y el modelo cabe en una GPU → datos en paralelo: cada una copia el modelo.\n2. Si el modelo no cabe en una GPU → modelo en paralelo: se parte entre varias.\n3. Si usas las bibliotecas de SageMaker AI → optimizan la comunicación entre instancias de AWS.\n✅ En corto: muchos datos, repartes datos; modelo enorme, repartes modelo.",
+      "tecnico": {
+        "base": [
+          "Data parallel (SMDDP) → misma copia del modelo, distintos datos, y se promedian los cambios.",
+          "Model parallel → las capas o partes viven en distintos dispositivos."
+        ],
+        "detalle": [
+          "Antes de repartir entre instancias, conviene usar todas las GPU de una."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"out of memory aun con lote mínimo\" en un modelo enorme → modelo en paralelo.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-parallel-intro.html"
+    },
+    {
+      "id": "entrenamiento-ml-t9",
+      "titulo": "Spot administrado y puntos de control",
+      "analogia": "🏠 Imagínalo: la tarifa de horas vacías es barata, pero te pueden pedir la máquina. Anotas tu marca y luego sigues.",
+      "concepto": "⚙️ Paso a paso:\n1. Si aceptas esperas e interrupciones → activas Managed Spot Training y ahorras hasta 90 %.\n2. Si guardas puntos de control en S3 → al volver, el trabajo reanuda desde el último.\n3. Si configuras el tiempo de espera (MaxWaitTimeInSeconds) → debe superar al tiempo máximo de ejecución.\n4. Si usas un algoritmo integrado que no guarda puntos de control → la espera queda limitada a una hora.\n✅ En corto: Spot sin puntos de control arriesga repetir todo.",
+      "tecnico": {
+        "base": [
+          "Checkpoints → se escriben en /opt/ml/checkpoints y SageMaker AI los sincroniza con S3.",
+          "Tu script debe saber cargar el último para reanudar."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"reducir costo\" y \"tolera interrupciones\" → Spot administrado con checkpoints.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-managed-spot-training.html"
+    },
+    {
+      "id": "entrenamiento-ml-t10",
+      "titulo": "SageMaker HyperPod",
+      "analogia": "🏠 Imagínalo: un centro de alto rendimiento reservado para entrenamientos larguísimos. Si una máquina se daña, la cambian sin cancelar tu plan.",
+      "concepto": "⚙️ Paso a paso:\n1. Si entrenas modelos enormes durante semanas → un clúster persistente (HyperPod).\n2. Si falla un acelerador → HyperPod lo detecta y reemplaza la máquina.\n3. Si tu equipo usa Slurm o Kubernetes → HyperPod admite Slurm y Amazon EKS.\n✅ En corto: entrenamientos largos, grandes y resistentes a fallas.",
+      "tecnico": {
+        "base": [
+          "HyperPod → clúster que permanece, con recuperación ante fallas de hardware.",
+          "Training job → recursos que se crean y se apagan por cada trabajo."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"semanas de entrenamiento\" y \"reemplazar hardware dañado solo\" → HyperPod.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-hyperpod.html"
+    },
+    {
+      "id": "entrenamiento-ml-t11",
+      "titulo": "Desempeño, tiempo y costo",
+      "analogia": "🏠 Imagínalo: más horas y mejores máquinas dan mejores marcas, hasta cierto punto. Pagar el doble por una décima rara vez conviene.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el modelo simple cumple la meta del negocio → quédate con él.\n2. Si una mejora pequeña exige muchas más horas → compara su valor con su costo.\n3. Si subes la instancia → mide si el tiempo baja lo suficiente para pagar la diferencia.\n4. Si vas a explorar ideas → usa una muestra de datos antes de entrenar con todo.\n✅ En corto: la meta manda; el mejor modelo no siempre es el que conviene.",
+      "tecnico": {
+        "base": [
+          "Costo aproximado → precio de la instancia por tiempo y por número de instancias.",
+          "Más instancias → menos tiempo solo si el trabajo se reparte bien."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"cumple el objetivo con el menor costo\" → el modelo o instancia más simple que llegue a la meta.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/distributed-training.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "entrenamiento-ml-p1",
+      "despues_de": "entrenamiento-ml-t2",
+      "pregunta_libre": "Tienes un script de PyTorch que corre en tu computadora. ¿Cómo lo llevas a SageMaker AI con pocos cambios?",
+      "respuesta": "✅ Respuesta corta: Con script mode sobre el contenedor de PyTorch administrado.\n⚙️ Paso a paso:\n1. Entregas tu archivo .py y un requirements.txt si hace falta.\n2. Los datos llegan desde S3 y el modelo se guarda en S3.",
+      "nucleo": "Script mode"
+    },
+    {
+      "id": "entrenamiento-ml-p2",
+      "despues_de": "entrenamiento-ml-t4",
+      "pregunta_libre": "Entrenamiento 99 % y validación 70 %. ¿Qué es y qué haces?",
+      "respuesta": "✅ Respuesta corta: Sobreajuste; más datos, regularización, dropout o parada temprana.\n⚙️ Paso a paso:\n1. La brecha indica que memorizó.\n2. Reduces complejidad o cortas antes de que empeore la validación.",
+      "nucleo": "Sobreajuste: frenar la memorización"
+    },
+    {
+      "id": "entrenamiento-ml-p3",
+      "despues_de": "entrenamiento-ml-t6",
+      "pregunta_libre": "¿Por qué la búsqueda bayesiana no escala a muchísimos trabajos en paralelo?",
+      "respuesta": "✅ Respuesta corta: Porque cada elección aprende de los resultados anteriores.\n⚙️ Paso a paso:\n1. Si lanzas todo a la vez → no hay resultados de los cuales aprender.\n2. Aleatoria no depende de ellos → admite más paralelo.",
+      "nucleo": "Aprende en secuencia"
+    },
+    {
+      "id": "entrenamiento-ml-p4",
+      "despues_de": "entrenamiento-ml-t9",
+      "pregunta_libre": "¿Qué dos cosas combinas para abaratar un entrenamiento largo sin perder avance?",
+      "respuesta": "✅ Respuesta corta: Managed Spot Training y puntos de control en S3.\n⚙️ Paso a paso:\n1. Spot baja el precio y puede interrumpir.\n2. El checkpoint permite reanudar.",
+      "nucleo": "Spot más checkpoints"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Data parallelism",
+      "b": "Model parallelism",
+      "a_es": "Cada atleta carga parte de las cajas",
+      "b_es": "Se reparte el peso de una caja enorme",
+      "como_distinguir": "Si el problema es cuántos datos → datos en paralelo; si el modelo no cabe en memoria → modelo en paralelo."
+    },
+    {
+      "a": "Random search",
+      "b": "Bayesian optimization",
+      "a_es": "Probar rutinas al azar, todas a la vez",
+      "b_es": "Elegir la siguiente mirando las anteriores",
+      "como_distinguir": "Si pide máximo paralelo → aleatoria; si pide aprovechar lo aprendido con pocas corridas → bayesiana."
+    },
+    {
+      "a": "Warm pool",
+      "b": "Warm start",
+      "a_es": "Dejar la sala abierta para el siguiente turno",
+      "b_es": "Empezar la búsqueda con lo que ya se probó",
+      "como_distinguir": "Si pide arrancar antes las instancias → warm pool; si pide reusar resultados de un ajuste anterior → warm start."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "entrenamiento-ml-m1",
+      "dominio": "MLA-2",
+      "seleccion": 1,
+      "enunciado": "A team trains a neural network in SageMaker AI. Training accuracy reaches 99 percent, but validation accuracy stays near 71 percent, and validation loss starts rising after epoch 12. The team cannot collect or buy any more data this quarter. Which change should the team make?",
+      "enunciado_es": "Un equipo entrena una red neuronal en SageMaker AI. El acierto en entrenamiento llega a 99 %, pero en validación queda cerca de 71 % y la pérdida de validación sube desde la época 12. No puede juntar más datos este trimestre. ¿Qué cambio debe hacer?",
+      "opciones": {
+        "A": "Increase the number of epochs so that validation accuracy has time to catch up",
+        "B": "Add more layers so the network can represent the training data better",
+        "C": "Remove dropout and lower the L2 penalty",
+        "D": "Add dropout or L2 regularization and stop early on validation loss"
+      },
+      "opciones_es": {
+        "A": "Aumentar las épocas para que el acierto de validación tenga tiempo de alcanzar",
+        "B": "Agregar capas para que la red represente mejor los datos de entrenamiento",
+        "C": "Quitar el dropout y bajar la penalización L2",
+        "D": "Agregar dropout o regularización L2 y parar temprano según la pérdida de validación"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "validation loss starts rising",
+      "explicacion": "🏠 Imagínalo: dominas solo una máquina, así que el entrenador cambia ejercicios y corta a tiempo.\n⚙️ Paso a paso:\n1. Si entrenamiento es alto y validación baja → hay sobreajuste.\n2. Si regularizas y paras cuando la validación empeora → el modelo memoriza menos (dropout, L2, early stopping).\n3. Resultado → se reduce la brecha sin datos nuevos.\n✅ Por eso gana: es la única que frena la memorización.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → entrenarías más tiempo → no cumple porque la validación ya empeora y memorizaría aún más.",
+        "B": "Si eliges esto → el modelo sería más complejo → no cumple porque aumenta el sobreajuste.",
+        "C": "Si eliges esto → quitarías los frenos → no cumple porque la memorización crecería."
+      },
+      "regla": "Brecha entre entrenamiento y validación → regularizar y parar temprano.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/automatic-model-tuning-early-stopping.html"
+    },
+    {
+      "id": "entrenamiento-ml-m2",
+      "dominio": "MLA-2",
+      "seleccion": 1,
+      "enunciado": "A company runs a custom PyTorch training job that takes about ten hours. Results are needed within three days, so delays are acceptable. The company must lower compute cost and must not lose hours of progress if capacity is taken away. Which solution meets these requirements?",
+      "enunciado_es": "Una empresa ejecuta un entrenamiento propio en PyTorch de unas diez horas. Necesita el resultado en tres días, así que las esperas son aceptables. Debe bajar el costo de cómputo y no perder horas de avance si le quitan la capacidad. ¿Qué solución cumple?",
+      "opciones": {
+        "A": "Use managed Spot training and let SageMaker AI restart the whole job after each interruption",
+        "B": "Use managed Spot training with checkpoints synced to Amazon S3",
+        "C": "Use a managed warm pool to keep the instances between jobs",
+        "D": "Use On-Demand instances with early stopping"
+      },
+      "opciones_es": {
+        "A": "Usar Spot administrado y dejar que SageMaker AI reinicie todo el trabajo tras cada interrupción",
+        "B": "Usar Spot administrado con puntos de control sincronizados con Amazon S3",
+        "C": "Usar un grupo en caliente (warm pool) para conservar las instancias entre trabajos",
+        "D": "Usar instancias On-Demand con parada temprana"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "must not lose hours of progress",
+      "explicacion": "🏠 Imagínalo: entrenas en horas baratas y anotas tu marca por si te piden la máquina.\n⚙️ Paso a paso:\n1. Si aceptas esperas → Spot administrado baja el precio.\n2. Si el script guarda y carga puntos de control en S3 → reanuda tras la interrupción.\n3. Resultado → pagas menos y solo repites lo posterior al último punto.\n✅ Por eso gana: une el ahorro de Spot con la conservación del avance.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → ahorrarías por hora → no cumple porque empezar de cero pierde horas en cada interrupción.",
+        "C": "Si eliges esto → arrancarías antes el siguiente trabajo → no cumple porque no baja el precio ni guarda el avance.",
+        "D": "Si eliges esto → pagarías precio completo → no cumple porque la parada temprana no sustituye el ahorro de Spot."
+      },
+      "regla": "Abaratar un entrenamiento largo → Spot administrado con checkpoints en S3.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-checkpoints.html"
+    },
+    {
+      "id": "entrenamiento-ml-m3",
+      "dominio": "MLA-2",
+      "seleccion": 2,
+      "enunciado": "A data science team must tune eight hyperparameters of a deep learning model that reports its validation metric after every epoch. The team has a fixed compute budget, wants to run many training jobs in parallel, and wants weak combinations to stop early. Which TWO actions should the team take? (Select TWO.)",
+      "enunciado_es": "Un equipo debe ajustar ocho hiperparámetros de un modelo de aprendizaje profundo que informa su métrica de validación en cada época. Tiene un presupuesto fijo de cómputo, quiere muchos entrenamientos en paralelo y que las combinaciones flojas se detengan pronto. ¿Qué DOS acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Use grid search over all eight hyperparameters",
+        "B": "Use the Hyperband strategy with its built-in early stopping",
+        "C": "Run Bayesian optimization one training job at a time",
+        "D": "Search only the few hyperparameters that matter, in sensible ranges",
+        "E": "Widen every hyperparameter range to the largest values that are accepted"
+      },
+      "opciones_es": {
+        "A": "Usar búsqueda en rejilla sobre los ocho hiperparámetros",
+        "B": "Usar la estrategia Hyperband con su parada temprana incorporada",
+        "C": "Ejecutar optimización bayesiana con un entrenamiento a la vez",
+        "D": "Buscar solo los pocos hiperparámetros que importan, en rangos razonables",
+        "E": "Ampliar cada rango de hiperparámetros hasta los valores máximos aceptados"
+      },
+      "correctas": ["B", "D"],
+      "palabra_decisiva": "weak combinations to stop early",
+      "explicacion": "🏠 Imagínalo: el entrenador prueba menos variantes, bien elegidas, y corta pronto a las flojas.\n⚙️ Paso a paso:\n1. Si el modelo reporta por época → Hyperband compara avances y detiene a los flojos.\n2. Si buscas pocos hiperparámetros en rangos razonables → gastas el presupuesto donde importa.\n3. Resultado → muchas corridas en paralelo sin desperdiciar cómputo.\n✅ Por eso gana: B y D cubren la parada temprana y el presupuesto.",
+      "distractores": {
+        "A": "Si eliges esto → probarías todas las combinaciones → no cumple porque dispara el costo y no admite rangos continuos.",
+        "C": "Si eliges esto → aprenderías entre corridas → no cumple porque una a la vez elimina el paralelo pedido.",
+        "E": "⚠️ Trampa: Si eliges esto → explorarías más → no cumple porque gastas el presupuesto en valores sin sentido."
+      },
+      "regla": "Muchos en paralelo y cortar flojos → Hyperband con pocos parámetros bien acotados.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/automatic-model-tuning-considerations.html"
+    },
+    {
+      "id": "entrenamiento-ml-m4",
+      "dominio": "MLA-2",
+      "seleccion": 1,
+      "enunciado": "A team has a TensorFlow training script that works on its laptops. No SageMaker AI built-in algorithm fits its model. The team wants to run the script on SageMaker AI with the fewest changes and does not want to maintain container images. What should the team do?",
+      "enunciado_es": "Un equipo tiene un script de entrenamiento en TensorFlow que funciona en sus portátiles. Ningún algoritmo integrado de SageMaker AI sirve para su modelo. Quiere ejecutarlo en SageMaker AI con los menos cambios y sin mantener imágenes de contenedor. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Rewrite the model as a SageMaker AI built-in algorithm configuration",
+        "B": "Build and maintain a custom Docker image in Amazon ECR",
+        "C": "Run the script in script mode with the managed TensorFlow container",
+        "D": "Run the script by hand on an Amazon EC2 instance with a Deep Learning AMI"
+      },
+      "opciones_es": {
+        "A": "Reescribir el modelo como configuración de un algoritmo integrado de SageMaker AI",
+        "B": "Construir y mantener una imagen Docker propia en Amazon ECR",
+        "C": "Ejecutar el script en script mode con el contenedor de TensorFlow administrado",
+        "D": "Ejecutar el script a mano en una instancia de Amazon EC2 con una Deep Learning AMI"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "does not want to maintain container images",
+      "explicacion": "🏠 Imagínalo: llevas tu rutina escrita y usas las máquinas que el gimnasio ya tiene.\n⚙️ Paso a paso:\n1. Si ya tienes un script de un framework admitido → script mode lo ejecuta casi igual.\n2. Si el contenedor lo mantiene AWS → no construyes ni parchas imágenes.\n3. Resultado → entrenas en SageMaker AI con cambios mínimos.\n✅ Por eso gana: conserva tu código y AWS mantiene el contenedor.",
+      "distractores": {
+        "A": "Si eliges esto → tendrías que forzar tu modelo a un algoritmo → no cumple porque ninguno sirve para él.",
+        "B": "⚠️ Trampa: Si eliges esto → funcionaría → no cumple porque te obliga a mantener la imagen.",
+        "D": "Si eliges esto → correrías el script en un servidor tuyo → no cumple porque no usa SageMaker AI y administras la máquina."
+      },
+      "regla": "Script de framework conocido y sin mantener imágenes → script mode.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/algorithms-choose.html"
+    },
+    {
+      "id": "entrenamiento-ml-m5",
+      "dominio": "MLA-2",
+      "seleccion": 1,
+      "enunciado": "A team trains a deep learning model on a multi-GPU instance. The model weights and optimizer states do not fit in the memory of a single GPU, even with the smallest batch size. The team must keep the model architecture unchanged. What should the team do?",
+      "enunciado_es": "Un equipo entrena un modelo de aprendizaje profundo en una instancia con varias GPU. Los pesos y los estados del optimizador no caben en la memoria de una sola GPU, ni con el lote más pequeño. Debe conservar la arquitectura. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Use model parallelism to split the model across several GPUs",
+        "B": "Use data parallelism so that each GPU holds a full copy and a slice of the data",
+        "C": "Reduce the number of epochs so that less memory is needed",
+        "D": "Use managed Spot training and run more single-GPU jobs at once"
+      },
+      "opciones_es": {
+        "A": "Usar paralelismo de modelo para repartirlo entre varias GPU",
+        "B": "Usar paralelismo de datos para que cada GPU tenga una copia completa y una parte de los datos",
+        "C": "Reducir el número de épocas para que se necesite menos memoria",
+        "D": "Usar Spot administrado y lanzar más trabajos de una sola GPU a la vez"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "do not fit in the memory of a single GPU",
+      "explicacion": "🏠 Imagínalo: si una sola caja pesa demasiado, se reparte su peso entre varios atletas.\n⚙️ Paso a paso:\n1. Si el modelo no cabe en una GPU → no basta con copiarlo.\n2. Si lo partes entre varias GPU → cada una guarda solo una parte (model parallelism).\n3. Resultado → entrenas el mismo modelo sin cambiar su arquitectura.\n✅ Por eso gana: es la única que reduce la memoria por GPU.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → repartirías datos → no cumple porque cada GPU seguiría cargando el modelo completo.",
+        "C": "Si eliges esto → entrenarías menos vueltas → no cumple porque las épocas no cambian la memoria usada.",
+        "D": "Si eliges esto → pagarías menos por trabajo → no cumple porque cada GPU sigue sin poder cargar el modelo."
+      },
+      "regla": "El modelo no cabe en una GPU → paralelismo de modelo.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-parallel-intro.html"
+    }
+  ],
+  "avance_siguiente": {"modulo": "ciclo-vida-ml", "pregunta": "Probaste veinte rutinas distintas. ¿Cómo recuerdas cuál dio esa marca y cuál es la versión buena?"},
+  "reglas": [
+    "Alto en entrenamiento y bajo en validación → regularizar o parar temprano.",
+    "Error que salta o diverge → bajar la tasa de aprendizaje.",
+    "Muchas pruebas y cortar las malas → Hyperband.",
+    "Ahorrar con interrupciones → Spot administrado con checkpoints.",
+    "Muchos datos → paralelo de datos; modelo que no cabe → paralelo de modelo.",
+    "Script propio de PyTorch o TensorFlow → script mode."
+  ],
+  "elementos_nuevos": {
+    "Grupos en caliente (warm pools)": "Dejar la sala abierta un rato para la siguiente sesión",
+    "Modos de entrada File y Fast File": "Traer todas las pesas antes de empezar, o ir tomándolas al usarlas"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/how-it-works-training.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/tensorboard-on-sagemaker.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/automatic-model-tuning-warm-start.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/data-parallel.html"
+  ]
+}

@@ -1,0 +1,407 @@
+{
+  "modulo": "vpc",
+  "examen": "MLA",
+  "orden": 24,
+  "titulo": "El taller dentro del condominio: SageMaker AI en tu VPC",
+  "imagen": "Condominio cerrado",
+  "dominios": ["MLA-3", "MLA-4"],
+  "objetivo": "Meter entrenamientos, endpoints y espacios de trabajo en tu red privada, abrir solo los caminos necesarios y aislar los contenedores que no son de confianza.",
+  "tareas_guia": [
+    "Task 3.2 Configurar endpoints de SageMaker AI dentro de una VPC",
+    "Task 4.3 Crear VPC, subredes y security groups para aislar los sistemas de ML e IA"
+  ],
+  "calentamiento": [
+    {
+      "id": "vpc-mla-c1",
+      "pregunta": "El taller trabaja fuera del condominio y necesita un archivo de una casa interior. ¿Qué haces?",
+      "opciones": {"A": "Darle al taller una puerta dentro del condominio", "B": "Sacar la casa a la calle", "C": "Mandar el archivo a mano cada día"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el taller pone un pie dentro del condominio con su propia puerta.\n✅ Respuesta: así llega a la casa sin exponerla a la calle."
+    },
+    {
+      "id": "vpc-mla-c2",
+      "pregunta": "Un artesano desconocido trabaja con tus planos. ¿Cómo evitas que los mande afuera?",
+      "opciones": {"A": "Pedirle que lo prometa", "B": "Dejarlo en un cuarto sin ninguna línea de salida", "C": "Ponerle una etiqueta"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: un cuarto sin teléfono ni puerta; los materiales se los alcanzan y recogen.\n✅ Respuesta: sin salida no puede filtrar nada."
+    },
+    {
+      "id": "vpc-mla-c3",
+      "pregunta": "Varios artesanos deben pasarse piezas entre sí mientras trabajan. ¿Qué le dices al portero?",
+      "opciones": {"A": "Que no deje pasar a nadie", "B": "Que deje entrar a cualquiera", "C": "Que deje pasar a los del mismo equipo"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: el portero reconoce la credencial del equipo.\n✅ Respuesta: entre ellos sí, el resto no."
+    },
+    {
+      "id": "vpc-mla-c4",
+      "pregunta": "Desde una casa sin salida a la calle quieres usar la ventanilla del taller. ¿Qué construyes?",
+      "opciones": {"A": "Un túnel privado hasta la ventanilla", "B": "Un portón a la calle", "C": "Otra casa igual"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: un túnel con puerta propia lleva directo a la ventanilla.\n✅ Respuesta: llegas sin pisar la calle."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "vpc-mla-t1",
+      "titulo": "Dónde trabaja el taller por defecto",
+      "analogia": "🏠 Imagínalo: el taller viene instalado en un local de AWS con salida a la calle. Tú decides si además entra a tu condominio.",
+      "concepto": "⚙️ Paso a paso:\n1. Si no configuras red → el contenedor corre en una red que administra SageMaker AI, con salida a internet.\n2. Si das subredes y security groups (VpcConfig) → SageMaker AI crea interfaces de red dentro de tu VPC.\n3. Si el contenedor usa esas interfaces → llega a tus recursos privados.\n4. Si tu VPC no tiene salida → tampoco la tendrá el contenedor, salvo por los túneles que pongas.\n✅ En corto: VpcConfig mete al taller en tu condominio y bajo tus reglas.",
+      "tecnico": {
+        "orden": [
+          "Sin VpcConfig → red administrada por SageMaker AI.",
+          "Con VpcConfig → subredes y security groups tuyos; se crean interfaces de red en tu VPC.",
+          "Caminos → rutas, endpoints de VPC o NAT que tú decidas."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"el contenedor debe llegar a una base de datos privada\" → VpcConfig con subredes y security group.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/host-vpc.html"
+    },
+    {
+      "id": "vpc-mla-t2",
+      "titulo": "Entrenar dentro de la VPC",
+      "analogia": "🏠 Imagínalo: el taller entra al condominio y necesita un túnel a la bodega para traer sus materiales.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas el trabajo con VpcConfig → sus máquinas se conectan a tus subredes.\n2. Si los datos están en S3 y no hay internet → creas un gateway endpoint de S3 (túnel gratuito a la bodega).\n3. Si el script descarga paquetes de internet → necesita un NAT gateway o una copia interna.\n4. Si falta el camino a S3 → el trabajo falla al intentar leer o guardar.\n✅ En corto: red privada más túnel a S3.",
+      "tecnico": {
+        "base": [
+          "CreateTrainingJob → lleva VpcConfig con subredes y security groups.",
+          "Gateway endpoint de S3 → camino privado a los datos y a la salida."
+        ],
+        "opcional": [
+          "NAT gateway → solo si de verdad hace falta internet; se cobra aparte."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"entrenamiento en VPC sin internet que no llega a S3\" → gateway endpoint de S3.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/train-vpc.html"
+    },
+    {
+      "id": "vpc-mla-t3",
+      "titulo": "Endpoint de inferencia en la VPC",
+      "analogia": "🏠 Imagínalo: la ventanilla se atiende desde dentro. La instrucción de red se escribe en la ficha del modelo, no en el letrero.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el contenedor de inferencia debe usar recursos privados → pones VpcConfig al crear el modelo (CreateModel).\n2. Si creas el endpoint con ese modelo → sus contenedores quedan conectados a tu VPC.\n3. Si la VPC no tiene internet y el contenedor consulta S3 → necesita el endpoint de S3.\n4. Si el security group del recurso destino no deja entrar al del modelo → no conecta.\n✅ En corto: VpcConfig va en el modelo; el destino debe dejarlo pasar.",
+      "tecnico": {
+        "orden": [
+          "CreateModel → aquí va VpcConfig.",
+          "Endpoint → usa el modelo y hereda su red.",
+          "Security groups → salida del modelo y entrada en el recurso destino."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"durante la inferencia el modelo consulta un recurso privado\" → VpcConfig en el modelo.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/host-vpc.html"
+    },
+    {
+      "id": "vpc-mla-t4",
+      "titulo": "Llamar al endpoint sin salir a la calle",
+      "analogia": "🏠 Imagínalo: son dos túneles distintos, uno a la oficina que administra el taller y otro a la ventanilla que responde.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tu aplicación invoca el endpoint desde una subred sin internet → creas un interface endpoint de SageMaker Runtime.\n2. Si tu aplicación crea o administra recursos → ese es el interface endpoint de la API de SageMaker.\n3. Si activas DNS privado → el SDK usa el túnel sin cambiar la dirección.\n4. Si solo pusiste VpcConfig en el modelo → eso no abre el camino de quien llama.\n✅ En corto: runtime para invocar, api para administrar.",
+      "tecnico": {
+        "base": [
+          "com.amazonaws.Región.sagemaker.runtime → InvokeEndpoint.",
+          "com.amazonaws.Región.sagemaker.api → crear, describir y borrar recursos."
+        ],
+        "opcional": [
+          "DNS privado → el nombre público del servicio resuelve al túnel.",
+          "Política del endpoint → limita quién usa el túnel y para qué."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"invocar el endpoint sin pasar por internet\" → interface endpoint de SageMaker Runtime.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/interface-vpc-endpoint.html"
+    },
+    {
+      "id": "vpc-mla-t5",
+      "titulo": "Aislamiento de red del contenedor",
+      "analogia": "🏠 Imagínalo: el artesano trabaja en un cuarto sin línea de salida. Los materiales se los alcanzan y el resultado se lo recogen.",
+      "concepto": "⚙️ Paso a paso:\n1. Si activas EnableNetworkIsolation → el contenedor no puede hacer ninguna llamada de salida, ni a S3.\n2. Si hay datos en S3 → SageMaker AI los descarga y sube por fuera del contenedor.\n3. Si el código intenta usar la API de AWS → falla, porque no recibe credenciales.\n4. Si son varias máquinas → solo pueden hablar entre ellas.\n✅ En corto: el contenedor procesa, pero no puede sacar nada.",
+      "tecnico": {
+        "base": [
+          "EnableNetworkIsolation → se activa al crear el trabajo de entrenamiento o el modelo.",
+          "S3 → lo maneja SageMaker AI, no el contenedor."
+        ],
+        "detalle": [
+          "Con VPC → se puede combinar; las descargas y subidas pasan por tu VPC.",
+          "Algunos contenedores, como los de Chainer o aprendizaje por refuerzo → no lo admiten."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"contenedor de terceros que no debe poder enviar datos fuera\" → network isolation.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/mkt-algo-model-internet-free.html"
+    },
+    {
+      "id": "vpc-mla-t6",
+      "titulo": "Studio y notebooks sin salida directa",
+      "analogia": "🏠 Imagínalo: el escritorio de trabajo también se muda adentro y pierde su puerta propia a la calle.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas el dominio de Studio en modo VpcOnly → su tráfico pasa por tus subredes privadas.\n2. Si no hay internet → agregas endpoints de la API, del Runtime, de STS y de S3.\n3. Si usas instancias de notebook → desactivas el acceso directo a internet y les das una VPC.\n4. Si aun así necesitas internet → sale por un NAT gateway que tú controlas.\n✅ En corto: nada sale sin pasar por tu condominio.",
+      "tecnico": {
+        "base": [
+          "VpcOnly → solo subredes privadas.",
+          "Notebook → acceso directo a internet desactivado, con VPC."
+        ],
+        "opcional": [
+          "Endpoints de interfaz → API, Runtime y STS; gateway endpoint para S3.",
+          "NAT gateway → salida controlada a internet."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"los científicos de datos no deben tener salida directa a internet\" → Studio en VpcOnly.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/studio-updated-and-internet-access.html"
+    },
+    {
+      "id": "vpc-mla-t7",
+      "titulo": "Entrenamiento distribuido: que se hablen",
+      "analogia": "🏠 Imagínalo: los artesanos del mismo equipo llevan la misma credencial y el portero los deja pasarse piezas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el trabajo usa varias máquinas → necesitan enviarse datos entre sí.\n2. Si el security group no se permite a sí mismo → se quedan esperando o fallan.\n3. Si agregas una regla de entrada cuyo origen es el mismo grupo → pueden comunicarse.\n4. Si usan EFA (tarjeta de red rápida) → se permite todo el tráfico del grupo de entrada y de salida.\n✅ En corto: el grupo de seguridad debe confiar en sí mismo.",
+      "tecnico": {
+        "base": [
+          "Regla autorreferenciada → origen igual al propio security group."
+        ],
+        "detalle": ["EFA → entrada y salida abiertas dentro del mismo grupo."]
+      },
+      "clave_examen": "Si el enunciado dice \"las instancias del entrenamiento no se comunican\" → regla de entrada desde el mismo security group.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/train-vpc.html"
+    },
+    {
+      "id": "vpc-mla-t8",
+      "titulo": "Que alcancen los números de casa",
+      "analogia": "🏠 Imagínalo: cada máquina del taller ocupa números en la calle; si no quedan números, no puede instalarse.",
+      "concepto": "⚙️ Paso a paso:\n1. Si cada instancia crea interfaces de red → consume direcciones IP privadas de tu subred.\n2. Si la subred es pequeña → el trabajo o el endpoint no arranca o no escala.\n3. Si calculas al menos dos IP por instancia → cabe lo básico.\n4. Si das subredes en varias zonas → SageMaker AI tiene dónde colocar las máquinas.\n✅ En corto: reserva direcciones antes de escalar.",
+      "tecnico": {
+        "base": [
+          "Instancias sin EFA → al menos 2 IP privadas cada una.",
+          "Instancias con EFA → al menos 5 IP privadas cada una."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"falla al escalar en una subred pequeña\" → faltan direcciones IP.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/train-vpc.html"
+    },
+    {
+      "id": "vpc-mla-t9",
+      "titulo": "Cerrar el túnel: qué bodegas se pueden usar",
+      "analogia": "🏠 Imagínalo: el túnel a la bodega tiene una lista en la entrada, y la bodega un letrero que solo acepta a quien llega por ese túnel.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas el endpoint de S3 con la política por defecto → permite llegar a cualquier bucket.\n2. Si le pones una política propia → solo se alcanzan tus buckets.\n3. Si en el bucket exiges aws:SourceVpce → solo se entra por tu túnel.\n4. Si faltan permisos para paquetes del sistema → tu política debe permitir esos repositorios.\n✅ En corto: controla el túnel por un lado y la bodega por el otro.",
+      "tecnico": {
+        "base": [
+          "Política del endpoint → a qué recursos se puede llegar por el túnel.",
+          "Política del bucket con aws:SourceVpce → desde qué túnel se puede entrar."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"que el entrenamiento no copie datos a buckets ajenos\" → política del endpoint de S3.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/train-vpc.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "vpc-mla-p1",
+      "despues_de": "vpc-mla-t4",
+      "pregunta_libre": "¿En qué se diferencian poner VpcConfig al modelo y crear un interface endpoint de SageMaker Runtime?",
+      "respuesta": "✅ Respuesta corta: VpcConfig es la salida del contenedor hacia tu red; el endpoint es la entrada de quien llama.\n⚙️ Paso a paso:\n1. El modelo consulta algo privado → VpcConfig.\n2. Tu aplicación invoca sin internet → interface endpoint de Runtime.",
+      "nucleo": "VpcConfig: el modelo sale; Runtime endpoint: el cliente entra"
+    },
+    {
+      "id": "vpc-mla-p2",
+      "despues_de": "vpc-mla-t5",
+      "pregunta_libre": "Si el contenedor está aislado y no llega a S3, ¿cómo recibe los datos?",
+      "respuesta": "✅ Respuesta corta: SageMaker AI los descarga y sube por él, fuera del contenedor.\n⚙️ Paso a paso:\n1. Antes de arrancar → SageMaker AI deja los datos en la máquina.\n2. Al terminar → sube el resultado a S3.",
+      "nucleo": "SageMaker AI hace las transferencias con S3"
+    },
+    {
+      "id": "vpc-mla-p3",
+      "despues_de": "vpc-mla-t7",
+      "pregunta_libre": "El entrenamiento con cuatro máquinas se cuelga al sincronizar. ¿Qué regla revisas?",
+      "respuesta": "✅ Respuesta corta: Que el security group permita el tráfico que viene de él mismo.\n⚙️ Paso a paso:\n1. Todas usan el mismo grupo → se agrega ese grupo como origen.\n2. Con EFA → también la salida hacia el grupo.",
+      "nucleo": "Security group que se permite a sí mismo"
+    },
+    {
+      "id": "vpc-mla-p4",
+      "despues_de": "vpc-mla-t9",
+      "pregunta_libre": "¿Qué dos letreros pones para que los datos viajen solo entre tu VPC y tus buckets?",
+      "respuesta": "✅ Respuesta corta: Política en el endpoint de S3 y condición aws:SourceVpce en el bucket.\n⚙️ Paso a paso:\n1. Endpoint → solo tus buckets.\n2. Bucket → solo desde tu endpoint.",
+      "nucleo": "Política del endpoint y política del bucket"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Network isolation",
+      "b": "Modo VPC",
+      "a_es": "El cuarto sin ninguna línea de salida",
+      "b_es": "El taller dentro del condominio, con los caminos que abras",
+      "como_distinguir": "Si el contenedor no debe llamar a nada → network isolation; si debe llegar a recursos privados → VpcConfig."
+    },
+    {
+      "a": "Endpoint de SageMaker Runtime",
+      "b": "Endpoint de la API de SageMaker",
+      "a_es": "El túnel a la ventanilla que responde",
+      "b_es": "El túnel a la oficina que administra",
+      "como_distinguir": "Si pide invocar el modelo → sagemaker.runtime; si pide crear o describir recursos → sagemaker.api."
+    },
+    {
+      "a": "Gateway endpoint de S3",
+      "b": "NAT gateway",
+      "a_es": "El túnel directo a la bodega",
+      "b_es": "La salida de solo ida a la calle",
+      "como_distinguir": "Si solo necesita S3 sin internet → gateway endpoint; si necesita sitios de internet → NAT gateway."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "vpc-mla-m1",
+      "dominio": "MLA-3",
+      "seleccion": 1,
+      "enunciado": "A fraud model served from an Amazon SageMaker AI real-time endpoint must read the latest customer limits from an Amazon Aurora database during each prediction. The database is in private subnets and must not be publicly accessible. The container code already knows how to connect. What should the ML engineer configure?",
+      "enunciado_es": "Un modelo antifraude servido desde un endpoint en tiempo real de SageMaker AI debe leer los límites actuales de cada cliente en una base Aurora durante cada predicción. La base está en subredes privadas y no debe ser pública. El código del contenedor ya sabe conectarse. ¿Qué debe configurar el ingeniero?",
+      "opciones": {
+        "A": "Create an interface VPC endpoint for SageMaker Runtime inside each of the database subnets",
+        "B": "Set VpcConfig on the model with private subnets and a security group the database allows",
+        "C": "Make the database publicly accessible and allow only the Region's SageMaker addresses",
+        "D": "Turn on network isolation for the model so that traffic stays inside AWS"
+      },
+      "opciones_es": {
+        "A": "Crear un interface endpoint de SageMaker Runtime dentro de cada una de las subredes de la base",
+        "B": "Poner VpcConfig en el modelo con subredes privadas y un security group que la base admita",
+        "C": "Hacer pública la base y permitir solo las direcciones de SageMaker de la Región",
+        "D": "Activar el aislamiento de red del modelo para que el tráfico se quede en AWS"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "must not be publicly accessible",
+      "explicacion": "🏠 Imagínalo: la ventanilla pone un pie dentro del condominio para preguntar en la casa interior.\n⚙️ Paso a paso:\n1. Si el modelo tiene VpcConfig → sus contenedores reciben interfaces de red en tu VPC.\n2. Si la base permite el security group del modelo → la conexión entra.\n3. Si todo es privado → la base no se expone.\n4. Resultado → cada predicción lee la base por dentro.\n✅ Por eso gana: es la única que lleva al contenedor hasta la red privada.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → los clientes podrían invocar en privado → no cumple porque abre la entrada al modelo, no su salida hacia la base.",
+        "C": "Si eliges esto → el contenedor podría llegar → no cumple porque hace pública la base.",
+        "D": "Si eliges esto → el contenedor quedaría encerrado → no cumple porque aislado no puede conectarse a la base."
+      },
+      "regla": "El modelo consulta algo privado → VpcConfig en el modelo.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/host-vpc.html"
+    },
+    {
+      "id": "vpc-mla-m2",
+      "dominio": "MLA-3",
+      "seleccion": 1,
+      "enunciado": "An application runs on Amazon EC2 instances in private subnets that have no internet gateway or NAT gateway. It needs to send prediction requests to an existing Amazon SageMaker AI real-time endpoint. Traffic must not use any public service endpoint, and the application code should keep using the default SDK endpoint names. What should the ML engineer do?",
+      "enunciado_es": "Una aplicación corre en instancias EC2 en subredes privadas sin internet gateway ni NAT gateway. Debe enviar peticiones de predicción a un endpoint en tiempo real que ya existe. El tráfico no debe usar ningún endpoint público del servicio y el código debe seguir usando los nombres por defecto del SDK. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Create an interface endpoint for the SageMaker API service with private DNS enabled",
+        "B": "Recreate the model with a VpcConfig that uses the application's private subnets",
+        "C": "Add a NAT gateway and route the private subnets' outbound traffic through it",
+        "D": "Create an interface endpoint for SageMaker Runtime with private DNS enabled"
+      },
+      "opciones_es": {
+        "A": "Crear un interface endpoint de la API de SageMaker con DNS privado",
+        "B": "Recrear el modelo con un VpcConfig en las subredes privadas de la aplicación",
+        "C": "Agregar un NAT gateway y enviar por él la salida de las subredes privadas",
+        "D": "Crear un interface endpoint de SageMaker Runtime con DNS privado activado"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "must not use any public service endpoint",
+      "explicacion": "🏠 Imagínalo: se abre un túnel directo desde las casas interiores hasta la ventanilla que responde.\n⚙️ Paso a paso:\n1. Si creas el interface endpoint de SageMaker Runtime → InvokeEndpoint tiene camino privado.\n2. Si activas DNS privado → el nombre habitual resuelve al túnel.\n3. Si el nombre apunta al túnel → no se usa el endpoint público.\n4. Resultado → la aplicación invoca sin cambiar código.\n✅ Por eso gana: invocar es tarea del Runtime, y el DNS privado conserva los nombres.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → podrías administrar endpoints en privado → no cumple porque las predicciones van por el Runtime.",
+        "B": "Si eliges esto → el contenedor entraría a tu VPC → no cumple porque no crea camino para quien invoca.",
+        "C": "Si eliges esto → la petición llegaría → no cumple porque sigue usando el endpoint público del servicio."
+      },
+      "regla": "Invocar sin internet → interface endpoint de SageMaker Runtime.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/interface-vpc-endpoint.html"
+    },
+    {
+      "id": "vpc-mla-m3",
+      "dominio": "MLA-3",
+      "seleccion": 1,
+      "enunciado": "A company deploys a SageMaker AI model with a VpcConfig that uses private subnets without internet access. At prediction time, the container downloads a price list from an Amazon S3 bucket in the same Region, and these downloads time out. Company policy forbids any route to the internet. What should the ML engineer add?",
+      "enunciado_es": "Una empresa despliega un modelo de SageMaker AI con VpcConfig en subredes privadas sin internet. Al predecir, el contenedor descarga una lista de precios de un bucket de S3 de la misma Región y las descargas se agotan por tiempo. La política prohíbe cualquier ruta a internet. ¿Qué debe agregar?",
+      "opciones": {
+        "A": "A gateway VPC endpoint for Amazon S3 associated with the subnets' route tables",
+        "B": "A NAT gateway in a public subnet and a default route from the private subnets",
+        "C": "An interface VPC endpoint for SageMaker Runtime placed in the same private subnets",
+        "D": "Network isolation on the model so that SageMaker AI fetches the file for it"
+      },
+      "opciones_es": {
+        "A": "Un gateway endpoint de S3 asociado a las tablas de rutas de las subredes",
+        "B": "Un NAT gateway en una subred pública con ruta por defecto desde las privadas",
+        "C": "Un interface endpoint de SageMaker Runtime en las mismas subredes privadas",
+        "D": "Aislamiento de red en el modelo para que SageMaker AI traiga el archivo"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "forbids any route to the internet",
+      "explicacion": "🏠 Imagínalo: un túnel directo a la bodega, sin pasar por la calle.\n⚙️ Paso a paso:\n1. Si el contenedor está en tu VPC sin internet → no llega a S3 por sí solo.\n2. Si creas el gateway endpoint de S3 en sus rutas → la descarga viaja por dentro.\n3. Resultado → la lista llega sin ruta a internet.\n✅ Por eso gana: da acceso a S3 y respeta la prohibición.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → las descargas funcionarían → no cumple porque crea una ruta a internet.",
+        "C": "Si eliges esto → habría camino para invocar modelos → no cumple porque no da acceso a S3.",
+        "D": "Si eliges esto → el contenedor no podría llamar a S3 → no cumple porque SageMaker AI no trae archivos que tu código pide al predecir."
+      },
+      "regla": "Contenedor en VPC sin internet que necesita S3 → gateway endpoint.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/host-vpc.html"
+    },
+    {
+      "id": "vpc-mla-m4",
+      "dominio": "MLA-4",
+      "seleccion": 1,
+      "enunciado": "A hospital wants to train on sensitive patient data with an algorithm container supplied by an outside vendor. The data is in Amazon S3. Security requires that the container be unable to send data to any external destination, including other AWS services, while the job still receives its input and saves its model. What should the ML engineer do?",
+      "enunciado_es": "Un hospital quiere entrenar con datos sensibles de pacientes usando un contenedor de un proveedor externo. Los datos están en S3. Seguridad exige que el contenedor no pueda enviar datos a ningún destino, incluidos otros servicios de AWS, y que el trabajo reciba su entrada y guarde el modelo. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Run the training job in public subnets and restrict inbound traffic",
+        "B": "Give the execution role read access to the input prefix and nothing else at all",
+        "C": "Create the training job with network isolation enabled for the container",
+        "D": "Encrypt the data and the output with a customer managed AWS KMS key"
+      },
+      "opciones_es": {
+        "A": "Correr el trabajo en subredes públicas y restringir el tráfico de entrada",
+        "B": "Dar al rol de ejecución lectura del prefijo de entrada y nada más",
+        "C": "Crear el trabajo de entrenamiento con el aislamiento de red activado",
+        "D": "Cifrar los datos y la salida con una llave propia de AWS KMS"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "unable to send data to any external destination",
+      "explicacion": "🏠 Imagínalo: el artesano externo trabaja en un cuarto sin salida y le pasan los materiales.\n⚙️ Paso a paso:\n1. Si activas el aislamiento → el contenedor no hace llamadas de salida ni recibe credenciales.\n2. Si los datos están en S3 → SageMaker AI los descarga y sube el modelo.\n3. Resultado → entrena y no puede sacar nada.\n✅ Por eso gana: corta toda salida del contenedor sin impedir el trabajo.",
+      "distractores": {
+        "A": "Si eliges esto → nadie entraría desde fuera → no cumple porque el contenedor sigue pudiendo salir.",
+        "B": "⚠️ Trampa: Si eliges esto → el rol tendría menos permisos → no cumple porque no bloquea enviar datos a sitios de internet.",
+        "D": "Si eliges esto → los datos quedarían cifrados en reposo → no cumple porque el contenedor los lee descifrados y podría enviarlos."
+      },
+      "regla": "Contenedor no confiable que no debe sacar datos → network isolation.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/mkt-algo-model-internet-free.html"
+    },
+    {
+      "id": "vpc-mla-m5",
+      "dominio": "MLA-4",
+      "seleccion": 2,
+      "enunciado": "A distributed training job on four instances runs in private subnets with no internet access. The training data is in Amazon S3. The job cannot read the data, and after a test copy of the data is placed locally, the instances still cannot exchange information with each other. Which changes fix both problems while keeping the traffic private? (Select TWO.)",
+      "enunciado_es": "Un entrenamiento distribuido en cuatro instancias corre en subredes privadas sin internet. Los datos están en S3. El trabajo no puede leerlos y, al probar con una copia local, las instancias tampoco logran intercambiar información entre sí. ¿Qué cambios resuelven ambos problemas sin hacer público el tráfico? (Elige DOS.)",
+      "opciones": {
+        "A": "Attach an internet gateway to the VPC and assign public IP addresses",
+        "B": "Enable network isolation so that the instances trust only each other",
+        "C": "Allow inbound traffic from the training security group to that same group",
+        "D": "Add the AmazonS3FullAccess managed policy to the user who starts the training job",
+        "E": "Create a gateway VPC endpoint for Amazon S3 in the subnets' route tables"
+      },
+      "opciones_es": {
+        "A": "Agregar un internet gateway a la VPC y asignar direcciones públicas",
+        "B": "Activar el aislamiento de red para que las instancias solo confíen entre sí",
+        "C": "Permitir tráfico de entrada del security group del entrenamiento hacia ese mismo grupo",
+        "D": "Agregar la política administrada AmazonS3FullAccess al usuario que inicia el entrenamiento",
+        "E": "Crear un gateway endpoint de S3 en las tablas de rutas de las subredes"
+      },
+      "correctas": ["C", "E"],
+      "palabra_decisiva": "keeping the traffic private",
+      "explicacion": "🏠 Imagínalo: el equipo necesita que el portero lo reconozca y un túnel a la bodega.\n⚙️ Paso a paso:\n1. Si el security group se permite a sí mismo → las cuatro instancias se comunican.\n2. Si creas el gateway endpoint de S3 → leen los datos sin internet.\n3. Resultado → entrenan juntas y en privado.\n✅ Por eso gana: C y E: una abre el camino entre máquinas y la otra el camino a S3.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → llegarían a S3 por internet → no cumple porque hace público el tráfico y no arregla las reglas entre máquinas.",
+        "B": "Si eliges esto → el contenedor quedaría encerrado → no cumple porque no abre reglas del security group ni crea ruta a S3.",
+        "D": "Si eliges esto → la persona tendría más permisos → no cumple porque el fallo es de red y del trabajo."
+      },
+      "regla": "Distribuido en VPC → grupo que se permite a sí mismo y túnel a S3.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/train-vpc.html"
+    }
+  ],
+  "avance_siguiente": {"modulo": "seguridad-ia", "pregunta": "El condominio ya está cerrado. ¿Qué revisa la aduana en los datos que entran al taller y en lo que dice el modelo?"},
+  "reglas": [
+    "El contenedor llega a algo privado → VpcConfig; en inferencia va en el modelo.",
+    "Invocar sin internet → interface endpoint de SageMaker Runtime.",
+    "Sin internet y con datos en S3 → gateway endpoint de S3.",
+    "Contenedor no confiable → network isolation.",
+    "Entrenamiento distribuido → security group que se permite a sí mismo.",
+    "Subred pequeña → faltan IP para escalar."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/host-vpc.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/train-vpc.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/interface-vpc-endpoint.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/mkt-algo-model-internet-free.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/studio-updated-and-internet-access.html"
+  ]
+}

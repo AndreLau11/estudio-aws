@@ -6,7 +6,7 @@ const esc = EA.esc, t = EA.t, SND = EA.SND;
 const P0 = EA.pantallas = {};
 const main = () => EA.main();
 
-const EMO = { 'conceptos-nube': '🏢', 'infra-global': '🗺️', 'iam': '🛂', 'organizations': '🏛️', 'vpc': '🏘️', 'ec2': '🚗', 'escalado-balanceo': '🍽️', 'lambda': '🚕', 'contenedores': '🚢', 's3': '🗄️', 'almacenamiento-archivos': '📚', 'rds': '🗃️', 'dynamodb': '🔢', 'cache': '📝', 'mensajeria': '📮', 'orquestacion': '👷', 'analitica': '🏭', 'api-gateway': '🪟', 'cognito': '🎫', 'entrega-contenido': '🏪', 'cifrado': '🔑', 'servicios-seguridad': '👮', 'monitoreo': '🖥️', 'cicd': '🛠️', 'iac-plataforma': '📐', 'migracion': '🚚', 'costos-soporte': '💰', 'ia-ml': '🤖', 'servicios-negocio': '🛍️', 'recuperacion-desastres': '🧯' };
+const EMO = { 'conceptos-nube': '🏢', 'infra-global': '🗺️', 'iam': '🛂', 'organizations': '🏛️', 'vpc': '🏘️', 'ec2': '🚗', 'escalado-balanceo': '🍽️', 'lambda': '🚕', 'contenedores': '🚢', 's3': '🗄️', 'almacenamiento-archivos': '📚', 'rds': '🗃️', 'dynamodb': '🔢', 'cache': '📝', 'mensajeria': '📮', 'orquestacion': '👷', 'analitica': '🏭', 'api-gateway': '🪟', 'cognito': '🎫', 'entrega-contenido': '🏪', 'cifrado': '🔑', 'servicios-seguridad': '👮', 'monitoreo': '🖥️', 'cicd': '🛠️', 'iac-plataforma': '📐', 'migracion': '🚚', 'costos-soporte': '💰', 'ia-ml': '🤖', 'servicios-negocio': '🛍️', 'recuperacion-desastres': '🧯', 'lago-datos': '📦', 'transformacion-datos': '🎁', 'almacen-datos': '🏬', 'consulta-analitica': '🔎', 'pruebas-pipeline': '🎭', 'respuesta-incidentes': '🚑', 'defensa-perimetral': '🏰', 'endurecimiento-computo': '🥼', 'cumplimiento-auditoria': '📜', 'sdk-cli-apis': '🧰', 'desarrollo-asistido-ia': '✈️', 'seguridad-ia': '🛃', 'fundamentos-ia-ml': '🐕', 'ciclo-vida-ml': '🌱', 'conceptos-genai': '✍️', 'seleccion-modelos': '🎬', 'ingenieria-prompts': '🧵', 'almacen-vectorial': '🛒', 'rag-conocimiento': '📖', 'agentes-ia': '🤵', 'entrenar-ajustar-fm': '🎓', 'evaluacion-fm': '🏆', 'costo-rendimiento-genai': '🖨️', 'ia-responsable': '⚖️', 'systems-manager': '🔧', 'caracteristicas-ml': '🍳', 'calidad-datos-ml': '🧺', 'algoritmos-ml': '💊', 'entrenamiento-ml': '🏋️', 'despliegue-inferencia': '🚉', 'vigilancia-modelos': '⛅', 'estrategia-ia': '🏦', 'ventaja-competitiva': '🍎', 'preparacion-ia': '🛫', 'cambio-personas': '🤝', 'escalar-ia': '🚇' };
 const emo = id => EMO[id] || '🏙️';
 const EMOJIS = ['🙂', '😎', '🤓', '🦊', '🐼', '🦉', '🚀', '🌟', '🐙', '🦄'];
 const META_OPC = [{ tipo: 'min', valor: 10 }, { tipo: 'min', valor: 20 }, { tipo: 'min', valor: 30 }, { tipo: 'preg', valor: 5 }, { tipo: 'preg', valor: 10 }, { tipo: 'preg', valor: 20 }];
@@ -372,7 +372,7 @@ Seguir.html = s => '<div class="seguir-caja">' + (s.felicita ? '<h3 class="seg-f
   (s.ayuda && !s.felicita ? '<div class="hint seg-a">' + esc(s.ayuda) + '</div>' : '') + '</div>';
 
 // Examenes del inicio: un grupo por nivel (color propio) y, dentro, un boton compacto por examen con sus estrellas de avance.
-const NIVELES = [['pra', 'Practitioner', /practitioner/i], ['aso', 'Associate', /associate/i], ['pro', 'Professional', /professional/i], ['esp', 'Specialty', /specialty/i], ['otr', 'Otros', /./]];
+const NIVELES = [['pra', 'Practitioner', /practitioner/i], ['neg', 'Business', /strategist/i], ['aso', 'Associate', /associate/i], ['pro', 'Professional', /professional/i], ['esp', 'Specialty', /specialty/i], ['otr', 'Otros', /./]];
 const nivelDe = e => NIVELES.find(n => n[2].test(e.nombre))[0];
 const nombreCorto = e => e.nombre.replace(/^AWS Certified /, '').replace(/ - (Associate|Professional|Specialty)$/, '');
 // 0 = sin empezar, 1 = ya empezaste, 2 = la mitad de los temas, 3 = todos

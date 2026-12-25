@@ -1,0 +1,430 @@
+{
+  "modulo": "rag-conocimiento",
+  "examen": "MLA",
+  "orden": 14,
+  "titulo": "RAG en producción: embeddings, documentos, patrones, medición y refresco",
+  "imagen": "Examen a libro abierto",
+  "dominios": ["MLA-1", "MLA-2", "MLA-3"],
+  "objetivo": "Elegir el modelo de embeddings, preparar documentos, escoger el patrón de RAG, medir si trae lo correcto y mantener la base al día con un flujo automático.",
+  "tareas_guia": [
+    "Task 1.2 Configurar modelos de embeddings y preparar documentos para RAG: cortes y metadatos",
+    "Task 2.1 Elegir el patrón de arquitectura RAG según el caso",
+    "Task 2.2 Optimizar la recuperación y los modelos de embeddings",
+    "Task 2.3 Vigilar un sistema RAG y medir la precisión de la recuperación",
+    "Task 3.1 Configurar estrategias de recuperación y reordenado",
+    "Task 3.2 Implementar tuberías de recuperación",
+    "Task 3.3 Orquestar la actualización de la base de conocimiento"
+  ],
+  "calentamiento": [
+    {
+      "id": "rag-conocimiento-mla-c1",
+      "pregunta": "El estudiante trae la foto de una silla y pide una parecida del catálogo. ¿Qué índice le sirve?",
+      "opciones": {"A": "Uno que entienda fotos y texto a la vez", "B": "Uno que solo ordene palabras", "C": "Uno ordenado por número de página"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el índice debe poder comparar una foto con una descripción.\n✅ Respuesta: hace falta resumir fotos y texto en el mismo idioma de búsqueda."
+    },
+    {
+      "id": "rag-conocimiento-mla-c2",
+      "pregunta": "La pregunta es cuánto se vendió en marzo y el dato está en el libro de cuentas. ¿Qué hace el ayudante?",
+      "opciones": {"A": "Busca una página que suene parecida", "B": "Consulta el libro de cuentas y suma", "C": "Responde de memoria"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: una suma se calcula, no se adivina por parecido.\n✅ Respuesta: para cifras de tablas se consulta la tabla."
+    },
+    {
+      "id": "rag-conocimiento-mla-c3",
+      "pregunta": "El índice del libro solo entiende inglés y la pregunta llega en japonés. ¿Qué cambias?",
+      "opciones": {"A": "El tamaño de la letra", "B": "El estudiante que contesta", "C": "El índice, por uno que entienda varios idiomas"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: si el índice no entiende la pregunta, no halla la página.\n✅ Respuesta: se usa una forma de resumir que entienda ambos idiomas."
+    },
+    {
+      "id": "rag-conocimiento-mla-c4",
+      "pregunta": "Cada noche hay que bajar páginas nuevas, meterlas al libro, comprobarlo y avisar si falla. ¿Quién lo hace bien?",
+      "opciones": {"A": "Un encargado que sigue los pasos en orden", "B": "Cada estudiante cuando se acuerde", "C": "Nadie: el libro se actualiza solo"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: un encargado marca cada paso y avisa cuando uno falla.\n✅ Respuesta: varios pasos con comprobaciones piden un flujo coordinado."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "rag-conocimiento-mla-t1",
+      "titulo": "Elegir el modelo de embeddings",
+      "analogia": "🏠 Imagínalo: es la forma de resumir cada página para el índice. Unas solo leen texto, otras varios idiomas y otras también fotos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si solo hay texto en inglés → un modelo de texto, como Amazon Titan Text Embeddings V2.\n2. Si preguntan en un idioma y los documentos están en otro → un modelo multilingüe, como Cohere Embed Multilingual.\n3. Si hay fotos y texto → un modelo multimodal, como Amazon Nova Multimodal Embeddings.\n4. Si cambias de modelo → vuelves a vectorizar todos los documentos.\n✅ En corto: el tipo de contenido y los idiomas deciden el modelo.",
+      "tecnico": {
+        "base": [
+          "Texto → Titan Text Embeddings V2: 1.024 dimensiones por defecto, optimizado para inglés.",
+          "Varios idiomas → Cohere Embed Multilingual.",
+          "Fotos y texto → Titan Multimodal Embeddings o Nova Multimodal Embeddings.",
+          "Regla → documentos y preguntas usan el mismo modelo."
+        ],
+        "detalle": [
+          "Titan V2 entre idiomas → preguntar en uno sobre documentos en otro da resultados pobres."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"buscar por foto o por texto\" → modelo de embeddings multimodal.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-supported.html"
+    },
+    {
+      "id": "rag-conocimiento-mla-t2",
+      "titulo": "Leer los documentos: el parser",
+      "analogia": "🏠 Imagínalo: antes de cortar el libro alguien lo lee. Un lector simple solo ve letras y se salta tablas y dibujos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los archivos son texto simple → basta el parser predeterminado, sin costo de parseo.\n2. Si traen tablas, gráficas o imágenes → usas Amazon Bedrock Data Automation o un modelo fundacional como parser.\n3. Si usas un modelo como parser → puedes ajustar las instrucciones de extracción.\n4. Si cambias el parser → sincronizas de nuevo para reprocesar.\n✅ En corto: si el lector no vio la tabla, ningún modelo podrá contestarla.",
+      "tecnico": {
+        "base": [
+          "Predeterminado → solo texto; sin cargo de parseo.",
+          "Bedrock Data Automation → administrado; cobra por página o imagen.",
+          "Modelo fundacional → permite cambiar el prompt; cobra por tokens."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"las tablas o gráficas no aparecen en las respuestas\" → cambiar el parser.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-advanced-parsing.html"
+    },
+    {
+      "id": "rag-conocimiento-mla-t3",
+      "titulo": "Metadatos: la ficha de cada documento",
+      "analogia": "🏠 Imagínalo: cada libro lleva una ficha con producto, año y área. El ayudante descarta por la ficha antes de leer.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres filtrar por producto, año o área → agregas un archivo de metadatos junto al documento (nombre.pdf.metadata.json).\n2. Si sincronizas → los metadatos quedan unidos a los trozos.\n3. Si la consulta trae un filtro → solo compiten los trozos que lo cumplen.\n4. Si solo compiten esos → hay menos ruido y respuestas del material correcto.\n✅ En corto: se preparan al ingerir y se usan al consultar.",
+      "tecnico": {
+        "orden": [
+          "Archivo de metadatos → uno por documento, junto a él.",
+          "Sincronización → los une a los trozos.",
+          "Filtro → en la petición de recuperación."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"responder solo con documentos del modelo X o del año Y\" → metadatos y filtro.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-metadata.html"
+    },
+    {
+      "id": "rag-conocimiento-mla-t4",
+      "titulo": "Cómo cortar el libro (chunking)",
+      "analogia": "🏠 Imagínalo: puedes cortar en trozos parejos, en fichas chicas dentro de capítulos, por cambio de tema o no cortar.",
+      "concepto": "⚙️ Paso a paso:\n1. Si no eliges nada → trozos de unos 300 tokens, respetando las oraciones.\n2. Si quieres controlar el tamaño → fijo, con un solapamiento (texto repetido entre vecinos).\n3. Si buscas fino y necesitas contexto → jerárquico: busca el hijo y entrega el padre.\n4. Si los temas cambian sin formato claro → semántico, por significado.\n✅ En corto: se prueba con preguntas propias; no hay un tamaño que sirva siempre.",
+      "tecnico": {
+        "base": [
+          "Predeterminado → unos 300 tokens.",
+          "Fijo → tamaño y solapamiento que tú eliges.",
+          "Jerárquico → trozos hijos dentro de trozos padres.",
+          "Semántico → corta donde cambia el sentido.",
+          "Sin cortar → cada archivo es un trozo."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"la respuesta pierde el contexto de alrededor\" → jerárquico o más solapamiento.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html"
+    },
+    {
+      "id": "rag-conocimiento-mla-t5",
+      "titulo": "Patrones de RAG: cuál usar",
+      "analogia": "🏠 Imagínalo: según la pregunta, el ayudante abre un libro por significado, busca el código exacto o consulta el libro de cuentas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si preguntan sobre textos → RAG vectorial: busca trozos parecidos.\n2. Si mezclan códigos exactos y frases → búsqueda híbrida (palabras y significado).\n3. Si piden cifras de tablas → base de conocimiento sobre datos estructurados, que genera SQL.\n4. Si hacen falta varios pasos o varias fuentes → un agente decide qué consultar.\n✅ En corto: la forma del dato decide el patrón.",
+      "tecnico": {
+        "base": [
+          "Vectorial → documentos de texto.",
+          "Híbrida → nombres o códigos exactos más significado.",
+          "Estructurada → convierte la pregunta en SQL; usa Amazon Redshift como motor.",
+          "Con agente → varias búsquedas encadenadas."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"cifras exactas de una base de datos en lenguaje natural\" → base de conocimiento estructurada, no embeddings.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-build-structured.html"
+    },
+    {
+      "id": "rag-conocimiento-mla-t6",
+      "titulo": "Ajustar la consulta a la base",
+      "analogia": "🏠 Imagínalo: le dices al ayudante cuántas páginas traer, con qué filtro y si además debe redactar la respuesta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si tu código arma el prompt → usas Retrieve: devuelve los trozos y sus fuentes.\n2. Si quieres la respuesta ya redactada → RetrieveAndGenerate.\n3. Si cambias numberOfResults → traes más o menos trozos; más trozos cuestan más tokens.\n4. Si pones un filtro de metadatos → la búsqueda se limita a lo que cumple.\n✅ En corto: cantidad, filtros y tipo de búsqueda se ajustan sin reingerir.",
+      "tecnico": {
+        "base": [
+          "Retrieve → solo recupera.",
+          "RetrieveAndGenerate → recupera y redacta con citas."
+        ],
+        "opcional": [
+          "numberOfResults → máximo de trozos.",
+          "Filtro → por metadatos.",
+          "Tipo de búsqueda → semántica o híbrida, si el almacén lo admite."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"la aplicación usa su propio prompt y modelo\" → Retrieve.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-config.html"
+    },
+    {
+      "id": "rag-conocimiento-mla-t7",
+      "titulo": "Reordenar y reescribir la pregunta",
+      "analogia": "🏠 Imagínalo: un segundo lector pone arriba las mejores páginas; y una pregunta doble se convierte en dos búsquedas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la página buena llega pero abajo en la lista → un reranker (reordenador) la sube.\n2. Si la pregunta junta varias cosas → la descomposición la parte en varias búsquedas.\n3. Si el usuario usa palabras distintas a las del documento → se reescribe la consulta antes de buscar.\n4. Si la página buena nunca llega → revisa primero cortes, parser y embeddings.\n✅ En corto: reordenar mejora el orden, no inventa lo que no se trajo.",
+      "tecnico": {
+        "base": [
+          "Reranker → vuelve a puntuar lo recuperado frente a la pregunta.",
+          "Descomposición → varias búsquedas más simples.",
+          "Límite → un reranker no recupera lo que la búsqueda no trajo."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"lo relevante aparece pero no entre los primeros\" → reranker.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/rerank.html"
+    },
+    {
+      "id": "rag-conocimiento-mla-t8",
+      "titulo": "Medir y vigilar la recuperación",
+      "analogia": "🏠 Imagínalo: con preguntas de respuesta conocida revisas si el ayudante trajo las páginas que servían, hoy y cada semana.",
+      "concepto": "⚙️ Paso a paso:\n1. Si preparas preguntas con respuesta esperada → tienes un conjunto de prueba.\n2. Si evalúas solo la recuperación → mides relevancia del contexto y cuánto de lo necesario cubrió.\n3. Si evalúas recuperar y generar → además mides si la respuesta es fiel y correcta.\n4. Si repites la prueba tras cada cambio o refresco → ves si empeoró.\n✅ En corto: primero mide qué se trae, luego qué se contesta.",
+      "tecnico": {
+        "base": [
+          "Relevancia del contexto → lo recuperado sirve para la pregunta.",
+          "Cobertura del contexto → se trajo lo necesario de la respuesta esperada.",
+          "Herramienta → evaluación de RAG en Amazon Bedrock Evaluations."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"medir la precisión de la recuperación\" → evaluación de RAG de solo recuperación.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-evaluation-metrics.html"
+    },
+    {
+      "id": "rag-conocimiento-mla-t9",
+      "titulo": "Refrescar la base con un flujo",
+      "analogia": "🏠 Imagínalo: un encargado cambia las páginas del libro cada noche, espera que queden listas, prueba y avisa si falla.",
+      "concepto": "⚙️ Paso a paso:\n1. Si los cambios llegan a una hora fija → Amazon EventBridge Scheduler inicia el flujo.\n2. Si hay varios pasos → AWS Step Functions los ordena y reintenta.\n3. Si toca actualizar la base → llama a StartIngestionJob (inicia la sincronización).\n4. Si la sincronización sigue corriendo → consulta su estado antes de continuar.\n✅ En corto: la sincronización es asíncrona; el flujo debe esperar y comprobar.",
+      "tecnico": {
+        "orden": [
+          "Disparo → horario o evento de Amazon S3.",
+          "Flujo → Step Functions con reintentos y manejo de errores.",
+          "Sincronización → StartIngestionJob; es incremental.",
+          "Comprobación → estado del trabajo antes de probar o avisar."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"varios pasos, reintentos y confirmar que terminó la actualización\" → Step Functions.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-data-source-sync-ingest.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "rag-conocimiento-mla-p1",
+      "despues_de": "rag-conocimiento-mla-t2",
+      "pregunta_libre": "Tu asistente no contesta sobre cifras que solo aparecen en una gráfica de un PDF. ¿Qué revisas y qué cambias?",
+      "respuesta": "✅ Respuesta corta: El parser; el predeterminado solo lee texto. Se cambia a Data Automation o a un modelo como parser y se sincroniza.\n⚙️ Paso a paso:\n1. Miras los trozos recuperados → la gráfica no está.\n2. Cambias el parser a uno que extraiga imágenes y tablas.\n3. Sincronizas y vuelves a preguntar.",
+      "nucleo": "Parser avanzado y volver a sincronizar"
+    },
+    {
+      "id": "rag-conocimiento-mla-p2",
+      "despues_de": "rag-conocimiento-mla-t5",
+      "pregunta_libre": "Te piden responder cuántos pedidos hubo ayer, desde una base en Amazon Redshift. ¿Usarías embeddings de las filas?",
+      "respuesta": "✅ Respuesta corta: No. Se usa una base de conocimiento sobre datos estructurados, que convierte la pregunta en SQL.\n⚙️ Paso a paso:\n1. Contar es un cálculo, no una búsqueda por parecido.\n2. La base genera la consulta SQL.\n3. Redshift la ejecuta y da la cifra exacta.",
+      "nucleo": "No: SQL sobre datos estructurados"
+    },
+    {
+      "id": "rag-conocimiento-mla-p3",
+      "despues_de": "rag-conocimiento-mla-t8",
+      "pregunta_libre": "Cambiaste el tamaño de los trozos. ¿Cómo demuestras que mejoró la recuperación?",
+      "respuesta": "✅ Respuesta corta: Corres la misma evaluación de recuperación antes y después, con las mismas preguntas.\n⚙️ Paso a paso:\n1. Preparas preguntas con la respuesta esperada.\n2. Mides relevancia y cobertura del contexto con la configuración vieja.\n3. Repites con la nueva y comparas.",
+      "nucleo": "Misma evaluación antes y después: relevancia y cobertura"
+    },
+    {
+      "id": "rag-conocimiento-mla-p4",
+      "despues_de": "rag-conocimiento-mla-t9",
+      "pregunta_libre": "Tu script lanza la sincronización y enseguida prueba las respuestas, y a veces falla. ¿Por qué y cómo lo arreglas?",
+      "respuesta": "✅ Respuesta corta: La sincronización es asíncrona; hay que esperar a que el trabajo termine antes de probar.\n⚙️ Paso a paso:\n1. StartIngestionJob solo inicia el trabajo.\n2. El flujo consulta su estado y espera.\n3. Cuando termina bien, prueba; si falla, reintenta o avisa.",
+      "nucleo": "Esperar el estado del trabajo de ingesta"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Parser predeterminado",
+      "b": "Parser avanzado",
+      "a_es": "El lector que solo ve letras",
+      "b_es": "El lector que también entiende tablas y dibujos",
+      "como_distinguir": "Si los archivos son texto simple → predeterminado; si la respuesta está en tablas, gráficas o imágenes → Data Automation o modelo como parser."
+    },
+    {
+      "a": "RAG vectorial",
+      "b": "Base de conocimiento estructurada",
+      "a_es": "Buscar la página que más se parece",
+      "b_es": "Calcular la cifra en el libro de cuentas",
+      "como_distinguir": "Si pide explicar o resumir textos → vectorial; si pide totales o conteos de tablas → estructurada con SQL."
+    },
+    {
+      "a": "Reranker",
+      "b": "Traer más resultados",
+      "a_es": "Un segundo lector que ordena las páginas",
+      "b_es": "Pedirle al ayudante un montón más grande",
+      "como_distinguir": "Si la buena llega pero abajo y quieres pocos trozos → reranker; si ni siquiera llega → traer más o revisar los cortes."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "rag-conocimiento-mla-m1",
+      "dominio": "MLA-1",
+      "seleccion": 1,
+      "enunciado": "A furniture retailer wants shoppers to find products either by typing a description or by uploading a photo of a similar item. The catalog has an image and a short text for each product. Both kinds of query must search the same index. Which approach should the ML engineer use?",
+      "enunciado_es": "Una tienda de muebles quiere que los compradores hallen productos escribiendo una descripción o subiendo la foto de un artículo parecido. El catálogo tiene una imagen y un texto corto por producto. Los dos tipos de consulta deben buscar en el mismo índice. ¿Qué enfoque debe usar el ingeniero de ML?",
+      "opciones": {
+        "A": "Embed product images and text with a multimodal embeddings model and query in that same space",
+        "B": "Extract text from each image with Amazon Textract and index only the extracted words",
+        "C": "Store the images in Amazon S3 and match shopper photos by comparing their file names",
+        "D": "Use a text-only embeddings model and ask shoppers to first type a detailed description of their photo"
+      },
+      "opciones_es": {
+        "A": "Vectorizar imágenes y textos con un modelo de embeddings multimodal y consultar en ese mismo espacio",
+        "B": "Extraer el texto de cada imagen con Amazon Textract e indexar solo las palabras extraídas",
+        "C": "Guardar las imágenes en Amazon S3 y comparar las fotos de los compradores por nombre de archivo",
+        "D": "Usar un modelo de embeddings solo de texto y pedir a los compradores que primero describan con detalle la foto que tienen"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "typing a description or uploading a photo",
+      "explicacion": "🏠 Imagínalo: un solo índice que resume fotos y descripciones en el mismo idioma de búsqueda.\n⚙️ Paso a paso:\n1. Si vectorizas imagen y texto con un modelo multimodal → quedan en el mismo espacio.\n2. Si la consulta es texto o foto → se vectoriza con ese mismo modelo.\n3. Resultado → ambos tipos de consulta buscan en un único índice.\n✅ Por eso gana: es la única que compara fotos y texto entre sí.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → tendrías palabras que salen en las fotos → no cumple porque un mueble casi no trae texto y no compara parecidos visuales.",
+        "C": "Si eliges esto → compararías nombres → no cumple porque el nombre del archivo no dice cómo se ve el mueble.",
+        "D": "Si eliges esto → funcionaría solo por texto → no cumple porque obliga a describir la foto en vez de buscar con ella."
+      },
+      "regla": "Buscar por foto o texto en un índice → embeddings multimodales.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/titan-multiemb-models.html"
+    },
+    {
+      "id": "rag-conocimiento-mla-m2",
+      "dominio": "MLA-1",
+      "seleccion": 1,
+      "enunciado": "An insurer builds an Amazon Bedrock knowledge base from PDF policy manuals. Coverage limits appear in tables and charts. With the default parser, answers about those limits are often wrong or missing, although the pages exist in the source files. The team wants the least custom code. What should the ML engineer change?",
+      "enunciado_es": "Una aseguradora crea una base de conocimiento de Amazon Bedrock con manuales de pólizas en PDF. Los límites de cobertura aparecen en tablas y gráficas. Con el parser predeterminado, las respuestas sobre esos límites suelen salir mal o faltar, aunque las páginas están en los archivos. El equipo quiere el menor código propio. ¿Qué debe cambiar el ingeniero de ML?",
+      "opciones": {
+        "A": "Raise the number of retrieved results of the knowledge base to the highest value that is allowed",
+        "B": "Reduce the chunk size so that each table is split into many smaller pieces of text",
+        "C": "Write and host an optical character recognition service that rebuilds every table",
+        "D": "Parse the files with Amazon Bedrock Data Automation and then sync the data source again"
+      },
+      "opciones_es": {
+        "A": "Subir al valor más alto permitido la cantidad de resultados que recupera la base de conocimiento en cada consulta",
+        "B": "Reducir el tamaño de los trozos para que cada tabla se parta en muchos pedazos de texto",
+        "C": "Escribir y alojar un servicio de reconocimiento óptico que reconstruya cada tabla",
+        "D": "Parsear los archivos con Amazon Bedrock Data Automation y sincronizar de nuevo la fuente de datos"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "tables and charts, default parser, least custom code",
+      "explicacion": "🏠 Imagínalo: el lector simple no veía las tablas, así que contratas uno que sí las lee.\n⚙️ Paso a paso:\n1. Si el parser predeterminado solo lee texto → las tablas y gráficas se pierden.\n2. Si usas Data Automation → extrae esos elementos de forma administrada.\n3. Si sincronizas de nuevo → los trozos ya contienen los límites.\n4. Resultado → las respuestas pueden citar las cifras.\n✅ Por eso gana: arregla la lectura sin código propio.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → llegarían más trozos al modelo → no cumple porque las tablas nunca se extrajeron bien y no están en ningún trozo.",
+        "B": "Si eliges esto → partirías aún más el texto → no cumple porque trozos pequeños no recuperan lo que el parser no leyó.",
+        "C": "Si eliges esto → reconstruirías las tablas → no cumple porque piden el menor código propio y ya existe un parser administrado."
+      },
+      "regla": "Tablas o gráficas perdidas → parser avanzado y volver a sincronizar.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-advanced-parsing.html"
+    },
+    {
+      "id": "rag-conocimiento-mla-m3",
+      "dominio": "MLA-2",
+      "seleccion": 1,
+      "enunciado": "A sales team wants to ask questions in plain English, such as total revenue by region last quarter. The figures live in tables in Amazon Redshift and change every hour. Answers must be exact numbers calculated from the current rows, with little custom code. Which design should the ML engineer choose?",
+      "enunciado_es": "Un equipo de ventas quiere preguntar en lenguaje corriente, por ejemplo, el ingreso total por región del último trimestre. Las cifras viven en tablas de Amazon Redshift y cambian cada hora. Las respuestas deben ser números exactos calculados de las filas actuales, con poco código propio. ¿Qué diseño debe elegir el ingeniero de ML?",
+      "opciones": {
+        "A": "Export the tables to PDF files every night and index those files in a vector knowledge base on S3",
+        "B": "Use an Amazon Bedrock knowledge base connected to the structured data store to generate SQL",
+        "C": "Embed every row of the tables and retrieve the rows most similar to each question",
+        "D": "Fine-tune a model on last year's reports so that it remembers the regional totals"
+      },
+      "opciones_es": {
+        "A": "Exportar las tablas a PDF cada noche e indexar esos archivos en una base de conocimiento vectorial sobre S3",
+        "B": "Usar una base de conocimiento de Amazon Bedrock conectada al almacén estructurado que genere SQL",
+        "C": "Vectorizar cada fila de las tablas y recuperar las filas más parecidas a cada pregunta",
+        "D": "Ajustar un modelo con los reportes del año pasado para que recuerde los totales por región"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "exact numbers from current rows",
+      "explicacion": "🏠 Imagínalo: para una suma el ayudante abre el libro de cuentas y calcula, no busca una página parecida.\n⚙️ Paso a paso:\n1. Si la pregunta pide totales → hace falta una consulta que sume.\n2. Si la base de conocimiento es estructurada → convierte la pregunta en SQL.\n3. Si Redshift ejecuta la consulta → usa las filas actuales.\n4. Resultado → cifra exacta y al día sin construir la traducción a mano.\n✅ Por eso gana: calcula sobre los datos vivos con una función administrada.",
+      "distractores": {
+        "A": "Si eliges esto → buscarías en copias de anoche → no cumple porque los datos cambian cada hora y sumar trozos no es exacto.",
+        "C": "⚠️ Trampa: Si eliges esto → hallarías filas parecidas → no cumple porque un total necesita todas las filas y una operación, no parecido.",
+        "D": "Si eliges esto → el modelo recordaría cifras viejas → no cumple porque no calcula sobre datos actuales y puede inventar."
+      },
+      "regla": "Totales exactos desde tablas en lenguaje natural → base de conocimiento estructurada que genera SQL.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-build-structured.html"
+    },
+    {
+      "id": "rag-conocimiento-mla-m4",
+      "dominio": "MLA-2",
+      "seleccion": 1,
+      "enunciado": "A manufacturer has manuals written only in English. Technicians in Japan and Brazil ask questions in Japanese and Portuguese, and the vector search returns unrelated passages although the manuals contain the answers. The current embeddings model is optimized for English. What should the ML engineer do?",
+      "enunciado_es": "Un fabricante tiene manuales escritos solo en inglés. Técnicos de Japón y Brasil preguntan en japonés y portugués, y la búsqueda vectorial devuelve pasajes sin relación, aunque los manuales tienen las respuestas. El modelo de embeddings actual está optimizado para inglés. ¿Qué debe hacer el ingeniero de ML?",
+      "opciones": {
+        "A": "Raise the temperature of the answering model so that it can guess the missing content",
+        "B": "Increase the chunk overlap to 40 percent and sync the data source again with the same embeddings model",
+        "C": "Switch to a multilingual embeddings model, re-embed the manuals, and query with that model",
+        "D": "Translate each generated answer into the technician's language after the retrieval step"
+      },
+      "opciones_es": {
+        "A": "Subir la temperatura del modelo que responde para que adivine el contenido que falta",
+        "B": "Aumentar el solapamiento al 40 por ciento y sincronizar otra vez con el mismo modelo de embeddings",
+        "C": "Cambiar a un modelo de embeddings multilingüe, vectorizar de nuevo y consultar con él",
+        "D": "Traducir cada respuesta generada al idioma del técnico después del paso de recuperación"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "Japanese and Portuguese, model optimized for English",
+      "explicacion": "🏠 Imagínalo: el índice no entiende la pregunta, así que se rehace con uno que hable esos idiomas.\n⚙️ Paso a paso:\n1. Si el modelo de embeddings es multilingüe → pregunta y manual quedan cerca aunque cambie el idioma.\n2. Si vuelves a vectorizar los manuales → el índice usa ese mismo modelo.\n3. Resultado → la búsqueda trae los pasajes correctos.\n✅ Por eso gana: arregla la recuperación, que es donde falla.",
+      "distractores": {
+        "A": "Si eliges esto → el modelo improvisaría más → no cumple porque seguiría recibiendo pasajes sin relación.",
+        "B": "Si eliges esto → los trozos compartirían más texto → no cumple porque el modelo seguiría sin entender bien esos idiomas.",
+        "D": "⚠️ Trampa: Si eliges esto → la respuesta llegaría traducida → no cumple porque actúa tarde: los pasajes recuperados ya eran los equivocados."
+      },
+      "regla": "Preguntas en otro idioma que no hallan nada → modelo de embeddings multilingüe y reindexar.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/titan-embedding-models.html"
+    },
+    {
+      "id": "rag-conocimiento-mla-m5",
+      "dominio": "MLA-3",
+      "seleccion": 2,
+      "enunciado": "Every night a company must pull new articles from an internal system, upload them to Amazon S3, update an Amazon Bedrock knowledge base, and run a retrieval test only after the update finishes. Failed steps must be retried and reported. Which TWO components should the ML engineer use? (Select TWO.)",
+      "enunciado_es": "Cada noche una empresa debe traer artículos nuevos de un sistema interno, subirlos a Amazon S3, actualizar una base de conocimiento de Amazon Bedrock y correr una prueba de recuperación solo cuando la actualización termine. Los pasos que fallen deben reintentarse y reportarse. ¿Qué DOS componentes debe usar el ingeniero de ML? (Elige DOS.)",
+      "opciones": {
+        "A": "A cron script on one EC2 instance that runs all of the steps in order and writes any errors to a local log file",
+        "B": "A single Lambda function that starts the sync and runs the test right away, with no retries",
+        "C": "An Amazon EventBridge Scheduler schedule that starts the workflow every night",
+        "D": "An S3 Lifecycle rule that moves the uploaded articles into the knowledge base",
+        "E": "An AWS Step Functions workflow that starts the ingestion job, checks its status, and retries"
+      },
+      "opciones_es": {
+        "A": "Un script programado en una sola instancia EC2 que ejecute los pasos y anote los errores en un archivo local",
+        "B": "Una sola función Lambda que inicie la sincronización y pruebe enseguida, sin reintentos",
+        "C": "Un horario de Amazon EventBridge Scheduler que inicie el flujo cada noche",
+        "D": "Una regla de ciclo de vida de S3 que mueva los artículos subidos a la base de conocimiento",
+        "E": "Un flujo de AWS Step Functions que inicie la ingesta, revise su estado y reintente"
+      },
+      "correctas": ["C", "E"],
+      "palabra_decisiva": "only after the update finishes; retried and reported",
+      "explicacion": "🏠 Imagínalo: un despertador llama al encargado cada noche y él sigue la lista paso a paso.\n⚙️ Paso a paso:\n1. Si hay un horario en EventBridge Scheduler → el flujo arranca solo cada noche.\n2. Si Step Functions ordena los pasos → reintenta y reporta los fallos.\n3. Si el flujo revisa el estado de la ingesta → prueba solo cuando terminó.\n4. Resultado → la base se actualiza y se comprueba sin vigilancia manual.\n✅ Por eso gana: C y E: una pone el horario y la otra coordina, espera y reintenta.",
+      "distractores": {
+        "A": "Si eliges esto → dependerías de una máquina y un archivo → no cumple porque no hay reintentos administrados ni aviso de fallos.",
+        "B": "⚠️ Trampa: Si eliges esto → tendrías poco código y sin servidores → no cumple porque la ingesta es asíncrona y probaría antes de terminar.",
+        "D": "Si eliges esto → cambiarías de clase o borrarías archivos → no cumple porque el ciclo de vida no alimenta bases de conocimiento."
+      },
+      "regla": "Refresco nocturno con pasos, espera y reintentos → EventBridge Scheduler y Step Functions.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-data-source-sync-ingest.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "evaluacion-fm",
+    "pregunta": "El examen ya se contesta con el libro. ¿Quién pone la nota a las respuestas, y con qué regla?"
+  },
+  "reglas": [
+    "Foto o texto en el mismo índice → embeddings multimodales; otro idioma → multilingües.",
+    "Tablas y gráficas perdidas → parser avanzado.",
+    "Cifras exactas de tablas → base de conocimiento estructurada que genera SQL.",
+    "Lo relevante llega abajo → reranker; no llega → cortes, parser o embeddings.",
+    "Medir primero la recuperación → relevancia y cobertura del contexto.",
+    "Refresco con varios pasos → Step Functions que espera a que termine la ingesta."
+  ],
+  "elementos_nuevos": {
+    "Parser (lectura de documentos)": "El lector que pasa las páginas a texto antes de cortarlas",
+    "Base de conocimiento estructurada": "El libro de cuentas que el ayudante consulta y suma",
+    "Orquestación del refresco": "El encargado que cambia las páginas cada noche y comprueba"
+  },
+  "fuentes": [
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-supported.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/titan-embedding-models.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/titan-multiemb-models.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-advanced-parsing.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-metadata.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-build-structured.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-config.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/rerank.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-evaluation-metrics.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-data-source-sync-ingest.html",
+    "https://docs.aws.amazon.com/scheduler/latest/UserGuide/what-is-scheduler.html"
+  ]
+}

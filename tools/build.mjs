@@ -24,8 +24,8 @@ const OUT = opcion('salida') || path.join(ROOT, 'app', 'data');
 const ESTRICTO = ARGS.has('--estricto');
 const SOLO_VALIDAR = ARGS.has('--solo-validar');
 
-// Examenes activos: CLF, SAA, SCS, DVA, AIF, SOA, SAP, DOP, DEA y AIP.
-const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA', 'AIP'];
+// Examenes activos: CLF, SAA, SCS, DVA, AIF, SOA, SAP, DOP, DEA, AIP, MLA y AIB.
+const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA', 'AIP', 'MLA', 'AIB'];
 
 // Orden oficial de modulos por examen (docs/ESPEC-CONTENIDO.md). Los modulos de cada examen salen de analogias.json
 // (los que listan el examen en "examenes"); si llega uno que no este aqui, se agrega al final con una advertencia.

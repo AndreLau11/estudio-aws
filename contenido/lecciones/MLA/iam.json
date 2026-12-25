@@ -1,0 +1,428 @@
+{
+  "modulo": "iam",
+  "examen": "MLA",
+  "orden": 23,
+  "titulo": "Gafetes para ML: rol de ejecución, mínimo privilegio y claves de Bedrock",
+  "imagen": "Edificio de oficinas con control de acceso",
+  "dominios": ["MLA-4"],
+  "objetivo": "Dar al taller de modelos, a las personas y a las aplicaciones solo los permisos que necesitan, elegir la credencial correcta y resolver un AccessDenied.",
+  "tareas_guia": [
+    "Task 4.3 Configurar acceso de mínimo privilegio a los artefactos de ML e IA",
+    "Task 4.3 Configurar políticas y roles de IAM para usuarios y aplicaciones, y depurar problemas de acceso",
+    "Task 4.3 Elegir el tipo de credencial para acceder a modelos fundacionales: claves de API de Bedrock o credenciales de IAM"
+  ],
+  "calentamiento": [
+    {
+      "id": "iam-mla-c1",
+      "pregunta": "El taller necesita abrir la bodega de materiales cada noche. ¿Qué le das?",
+      "opciones": {"A": "Un gafete propio del taller", "B": "La llave maestra del dueño", "C": "La copia de la llave de un empleado"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el taller usa su propio gafete, que vence y se renueva.\n✅ Respuesta: ni llave maestra ni copias prestadas."
+    },
+    {
+      "id": "iam-mla-c2",
+      "pregunta": "Un empleado pide abrir el taller con un gafete que él no puede llevar. ¿Qué revisa la recepción?",
+      "opciones": {"A": "Su color favorito", "B": "Si tiene permiso para entregar ese gafete", "C": "La hora de entrada"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: entregar un gafete a una máquina también requiere permiso.\n✅ Respuesta: sin ese permiso, cualquiera se daría más poder."
+    },
+    {
+      "id": "iam-mla-c3",
+      "pregunta": "Vas a probar la ventanilla de modelos una tarde. ¿Qué pase prefieres?",
+      "opciones": {"A": "Uno que nunca vence", "B": "El de un compañero", "C": "Uno que vence hoy"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: un pase de un día que se pierde deja de servir pronto.\n✅ Respuesta: cuanto antes venza, menos daño hace."
+    },
+    {
+      "id": "iam-mla-c4",
+      "pregunta": "La puerta no abre. ¿Qué haces primero?",
+      "opciones": {"A": "Leer qué gafete, qué puerta y qué acción fallaron", "B": "Dar la llave maestra", "C": "Quitar la cerradura"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el aviso de la puerta dice quién, qué y dónde.\n✅ Respuesta: con ese dato arreglas solo lo que falta."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "iam-mla-t1",
+      "titulo": "El gafete del taller: rol de ejecución",
+      "analogia": "🏠 Imagínalo: el taller de modelos lleva su propio gafete para abrir la bodega, anotar en la sala y sacar herramientas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si SageMaker AI corre un trabajo o un endpoint → usa el rol de ejecución que le indicaste.\n2. Si quieres que pueda usarlo → la política de confianza del rol permite a sagemaker.amazonaws.com.\n3. Si el trabajo lee datos, escribe modelos o logs → esos permisos van en el rol, no en tu usuario.\n4. Si dos equipos tienen datos distintos → cada uno usa su propio rol.\n✅ En corto: tus permisos lanzan el trabajo; los del rol hacen el trabajo.",
+      "tecnico": {
+        "base": [
+          "Rol de ejecución → rol de IAM que SageMaker AI asume para actuar por ti.",
+          "Política de confianza → nombra al servicio sagemaker.amazonaws.com.",
+          "Política de permisos → S3, ECR, logs, llaves KMS y lo que el trabajo toque."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"el trabajo de entrenamiento no puede leer S3\" → revisar el rol de ejecución, no el usuario que lo lanzó.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-roles.html"
+    },
+    {
+      "id": "iam-mla-t2",
+      "titulo": "iam:PassRole: entregar el gafete al taller",
+      "analogia": "🏠 Imagínalo: para darle un gafete al taller, el empleado necesita permiso de entregarlo, y solo ese gafete.",
+      "concepto": "⚙️ Paso a paso:\n1. Si creas un trabajo o un modelo indicando un rol → le estás pasando ese rol a SageMaker AI.\n2. Si no tienes iam:PassRole sobre ese rol → la llamada falla con AccessDenied.\n3. Si das PassRole sobre todos los roles → alguien podría pasar uno más poderoso que él.\n4. Si limitas el rol y la condición iam:PassedToService → solo ese rol y solo hacia SageMaker AI.\n✅ En corto: PassRole siempre con un rol concreto y un servicio concreto.",
+      "tecnico": {
+        "base": [
+          "iam:PassRole → permiso de quien crea el recurso, no del rol.",
+          "Llamadas que lo piden → CreateTrainingJob, CreateProcessingJob, CreateModel y otras."
+        ],
+        "opcional": [
+          "Condición iam:PassedToService → limita a sagemaker.amazonaws.com."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"not authorized to perform iam:PassRole\" → dar PassRole sobre ese rol exacto, hacia SageMaker AI.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-roles.html"
+    },
+    {
+      "id": "iam-mla-t3",
+      "titulo": "Mínimo privilegio sobre los datos",
+      "analogia": "🏠 Imagínalo: el gafete abre solo el pasillo de la bodega donde está tu material, y el candado de las cajas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el trabajo lee un conjunto de datos → permites leer solo ese prefijo (carpeta) del bucket.\n2. Si guarda el modelo → permites escribir solo en el prefijo de salida.\n3. Si los objetos están cifrados con tu llave KMS → el rol también necesita usar esa llave.\n4. Si falta la llave → da AccessDenied aunque el permiso de S3 esté bien.\n✅ En corto: permiso al dato y permiso a la llave, los dos.",
+      "tecnico": {
+        "base": [
+          "S3 → acciones de lectura y escritura sobre prefijos concretos.",
+          "KMS → kms:Decrypt para leer y kms:GenerateDataKey para escribir objetos cifrados con llave propia."
+        ],
+        "detalle": ["La llave también tiene su política → debe permitir al rol, directa o a través de IAM."]
+      },
+      "clave_examen": "Si el enunciado dice \"S3 permitido pero AccessDenied con datos cifrados\" → falta el permiso de KMS.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-roles.html"
+    },
+    {
+      "id": "iam-mla-t4",
+      "titulo": "Mínimo privilegio sobre los modelos",
+      "analogia": "🏠 Imagínalo: el gafete sirve para una ventanilla concreta, no para todas las ventanillas de modelos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si una aplicación usa un modelo de Bedrock → permites invocar solo el ARN (nombre único) de ese modelo.\n2. Si usa un perfil de inferencia → permites el perfil y los modelos a los que envía.\n3. Si llama a un endpoint de SageMaker AI → permites sagemaker:InvokeEndpoint solo sobre ese endpoint.\n4. Si quieres prohibir un modelo → un Deny explícito sobre su ARN gana a cualquier permiso.\n✅ En corto: acción exacta sobre recurso exacto.",
+      "tecnico": {
+        "base": [
+          "Bedrock → bedrock:InvokeModel sobre el ARN del modelo fundacional o del perfil de inferencia.",
+          "SageMaker AI → sagemaker:InvokeEndpoint sobre el ARN del endpoint."
+        ],
+        "opcional": ["Deny explícito → bloquea modelos no aprobados aunque otra política los permita."]
+      },
+      "clave_examen": "Si el enunciado dice \"la aplicación solo puede usar un modelo\" → política con el ARN de ese modelo.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/security_iam_id-based-policy-examples.html"
+    },
+    {
+      "id": "iam-mla-t5",
+      "titulo": "Condiciones que obligan cómo se crea",
+      "analogia": "🏠 Imagínalo: la letra chica del reglamento dice que se puede abrir un taller, pero solo dentro del condominio y con candado.",
+      "concepto": "⚙️ Paso a paso:\n1. Si exiges red propia → condicionas la creación con sagemaker:VpcSubnets y sagemaker:VpcSecurityGroupIds.\n2. Si exiges disco cifrado con tu llave → usas sagemaker:VolumeKmsKeyArn.\n3. Si exiges contenedor sin salida de red → usas sagemaker:NetworkIsolation.\n4. Si alguien pide crear sin cumplir → IAM rechaza antes de que nazca el trabajo.\n✅ En corto: IAM previene; Config solo detecta después.",
+      "tecnico": {
+        "base": [
+          "Claves de condición de SageMaker AI → se escriben sobre acciones como CreateTrainingJob."
+        ],
+        "opcional": [
+          "sagemaker:InstanceTypes → limita qué tamaños de máquina se pueden pedir.",
+          "Condición Null → obliga a que el parámetro venga en la petición."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"impedir que se cree un trabajo sin VPC o sin cifrado\" → condiciones de IAM.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/security_iam_id-based-policy-examples.html"
+    },
+    {
+      "id": "iam-mla-t6",
+      "titulo": "Claves de API de Bedrock: corta o larga",
+      "analogia": "🏠 Imagínalo: en la ventanilla de modelos hay un pase del día, ligado a tu gafete, y un pase largo para visitas de prueba.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas una clave corta → dura como máximo 12 horas y hereda tus permisos.\n2. Si usas una clave larga → dura hasta la fecha que fijes y crea un usuario de IAM.\n3. Si es producción → AWS recomienda la corta; la larga es solo para explorar.\n4. Si tu código corre en AWS → un rol de IAM evita cualquier clave guardada.\n✅ En corto: rol primero; si necesitas clave, que sea corta.",
+      "tecnico": {
+        "base": [
+          "Clave corta → hasta 12 horas o lo que dure la sesión; solo en la Región donde se generó.",
+          "Clave larga → ligada a un usuario de IAM, con vencimiento configurable."
+        ],
+        "opcional": ["Actualización automática de claves cortas → para aplicaciones de larga duración."]
+      },
+      "clave_examen": "Si el enunciado dice \"clave que venza con la sesión y herede sus permisos\" → clave de API corta.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html"
+    },
+    {
+      "id": "iam-mla-t7",
+      "titulo": "Controlar quién usa claves",
+      "analogia": "🏠 Imagínalo: el administrador puede prohibir fabricar pases largos y también prohibir que se acepten pases en la ventanilla.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres que nadie cree claves largas → niegas iam:CreateServiceSpecificCredential.\n2. Si permites crearlas pero con límite → condicionas la edad máxima de la clave.\n3. Si quieres que no se usen claves → niegas bedrock:CallWithBearerToken y su par de Bedrock Mantle.\n4. Si hay que frenar solo las claves largas → usas la condición del tipo de clave.\n✅ En corto: una acción controla crear y otra controla usar.",
+      "tecnico": {
+        "base": [
+          "iam:CreateServiceSpecificCredential → crea la clave larga.",
+          "bedrock:CallWithBearerToken y bedrock-mantle:CallWithBearerToken → usan una clave en cada punto de entrada."
+        ],
+        "opcional": [
+          "iam:ServiceSpecificCredentialAgeDays → fija la vigencia máxima.",
+          "bedrock:bearerTokenType → distingue claves cortas de largas."
+        ],
+        "detalle": ["Clave corta → no se puede impedir generarla, pero sí usarla."]
+      },
+      "clave_examen": "Si el enunciado dice \"prohibir claves de larga duración\" → negar CreateServiceSpecificCredential.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-permissions.html"
+    },
+    {
+      "id": "iam-mla-t8",
+      "titulo": "Modelos entre cuentas",
+      "analogia": "🏠 Imagínalo: otro edificio quiere usar tu diploma y tu molde. Necesita permiso en el registro, en la bodega y en el candado.",
+      "concepto": "⚙️ Paso a paso:\n1. Si otra cuenta despliega una versión registrada → pones una política de recurso en el grupo de modelos.\n2. Si el archivo del modelo está en S3 → el bucket también debe permitir a esa cuenta.\n3. Si está cifrado → la llave KMS debe permitir usarla.\n4. Si la imagen del contenedor está en ECR → el repositorio también lo permite.\n✅ En corto: registro, archivo, llave e imagen; si falta uno, falla.",
+      "tecnico": {
+        "base": [
+          "Grupo de paquetes de modelo → admite política de recurso entre cuentas.",
+          "S3, KMS y ECR → cada uno necesita su propio permiso para la cuenta que despliega."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"desplegar en producción un modelo registrado en otra cuenta\" → política de recurso más S3, KMS y ECR.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-registry-deploy.html"
+    },
+    {
+      "id": "iam-mla-t9",
+      "titulo": "Gafetes por puesto y Role Manager",
+      "analogia": "🏠 Imagínalo: había plantillas de gafete por puesto. Ya no se entregan a clientes nuevos; se arman con las herramientas del edificio.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ves SageMaker Role Manager → puede salir en el examen, pero no acepta clientes nuevos.\n2. Si hoy necesitas roles por puesto → los creas con IAM y los repartes como código.\n3. Si las personas entran con su cuenta de empresa → usas IAM Identity Center (acceso único).\n4. Si en Studio cada persona necesita distinto acceso → cada perfil de usuario usa su rol de ejecución.\n✅ En corto: hoy se usan IAM, Identity Center e infraestructura como código.",
+      "tecnico": {
+        "base": [
+          "SageMaker Role Manager → cerrado a clientes nuevos.",
+          "Alternativa de AWS → IAM, IAM Identity Center e infraestructura como código."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"acceso de científicos de datos con sus credenciales corporativas\" → IAM Identity Center.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/role-manager-availability-change.html"
+    },
+    {
+      "id": "iam-mla-t10",
+      "titulo": "Depurar un AccessDenied",
+      "analogia": "🏠 Imagínalo: cuando la puerta no abre, revisas el gafete, el letrero de la puerta, el candado y las reglas del grupo de edificios.",
+      "concepto": "⚙️ Paso a paso:\n1. Si aparece AccessDenied → lees qué identidad, qué acción y qué recurso fallaron.\n2. Si no lo dice claro → buscas el evento en CloudTrail.\n3. Si el permiso de identidad parece bien → revisas política del recurso, llave KMS, endpoint de VPC y SCP.\n4. Si quieres probar antes de cambiar → usas el IAM Policy Simulator.\n✅ En corto: identifica la capa que niega antes de dar más permisos.",
+      "tecnico": {
+        "orden": [
+          "Mensaje de error → identidad, acción y recurso.",
+          "CloudTrail → confirma la llamada y el rol usado.",
+          "Capas → política de identidad, de recurso, de llave, de endpoint y SCP."
+        ],
+        "opcional": [
+          "IAM Policy Simulator → prueba una política sin ejecutar nada.",
+          "IAM Access Analyzer → encuentra accesos de más o compartidos fuera."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"la política permite pero sigue denegado\" → buscar un Deny o una capa que falta.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "iam-mla-p1",
+      "despues_de": "iam-mla-t2",
+      "pregunta_libre": "¿Quién necesita iam:PassRole cuando se lanza un entrenamiento: la persona o el rol de ejecución?",
+      "respuesta": "✅ Respuesta corta: La persona o sistema que crea el trabajo.\n⚙️ Paso a paso:\n1. Quien llama a CreateTrainingJob → entrega el rol al servicio.\n2. El rol de ejecución → hace el trabajo después.",
+      "nucleo": "Lo necesita quien crea el recurso"
+    },
+    {
+      "id": "iam-mla-p2",
+      "despues_de": "iam-mla-t3",
+      "pregunta_libre": "El rol puede leer el bucket, pero el entrenamiento falla con datos cifrados. ¿Qué falta?",
+      "respuesta": "✅ Respuesta corta: Permiso para usar la llave KMS.\n⚙️ Paso a paso:\n1. Leer un objeto cifrado → necesita descifrar.\n2. El rol y la política de la llave → deben permitirlo.",
+      "nucleo": "Falta kms:Decrypt sobre la llave"
+    },
+    {
+      "id": "iam-mla-p3",
+      "despues_de": "iam-mla-t6",
+      "pregunta_libre": "¿En qué se diferencian la clave de API corta y la larga de Bedrock?",
+      "respuesta": "✅ Respuesta corta: La corta vence en 12 horas o menos y hereda tus permisos; la larga crea un usuario de IAM.\n⚙️ Paso a paso:\n1. Producción → rol o clave corta.\n2. Exploración → clave larga con vencimiento.",
+      "nucleo": "Corta hereda y vence pronto; larga es para explorar"
+    },
+    {
+      "id": "iam-mla-p4",
+      "despues_de": "iam-mla-t8",
+      "pregunta_libre": "La cuenta de producción no puede desplegar un modelo registrado en desarrollo. ¿Qué cuatro permisos revisas?",
+      "respuesta": "✅ Respuesta corta: Grupo de modelos, bucket de S3, llave KMS y repositorio de ECR.\n⚙️ Paso a paso:\n1. Registro → política de recurso del grupo.\n2. Archivo y llave → bucket y KMS.\n3. Imagen → repositorio de ECR.",
+      "nucleo": "Grupo, S3, KMS y ECR"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Rol de ejecución",
+      "b": "iam:PassRole",
+      "a_es": "El gafete que lleva puesto el taller",
+      "b_es": "El permiso de la persona para entregar ese gafete",
+      "como_distinguir": "Si falla el trabajo al leer o escribir → rol de ejecución; si falla al crearlo por el rol → iam:PassRole."
+    },
+    {
+      "a": "Clave de API corta",
+      "b": "Clave de API larga",
+      "a_es": "El pase del día, atado a tu gafete",
+      "b_es": "El pase de prueba que crea un usuario propio",
+      "como_distinguir": "Si pide vencer con la sesión y heredar permisos → corta; si es solo explorar por días → larga."
+    },
+    {
+      "a": "Condición de IAM",
+      "b": "Regla de AWS Config",
+      "a_es": "La letra chica que no deja crear",
+      "b_es": "La revista que marca lo que ya se creó",
+      "como_distinguir": "Si pide impedir la creación → condición de IAM; si pide detectar y registrar incumplimientos → AWS Config."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "iam-mla-m1",
+      "dominio": "MLA-4",
+      "seleccion": 1,
+      "enunciado": "An AWS Lambda function calls a foundation model in Amazon Bedrock to summarize support tickets. The security team forbids any long-lived secret, whether it is stored in code, environment variables, or a secrets store. The function needs access to one model only. What should the ML engineer do?",
+      "enunciado_es": "Una función Lambda llama a un modelo fundacional de Bedrock para resumir tickets de soporte. Seguridad prohíbe cualquier secreto de larga duración, en el código, en variables de entorno o en un almacén de secretos. La función solo necesita un modelo. ¿Qué debe hacer el ingeniero?",
+      "opciones": {
+        "A": "Create a long-term Bedrock API key and keep it in AWS Secrets Manager with rotation",
+        "B": "Create an IAM user for the function and put its access keys in environment variables",
+        "C": "Allow the function's execution role to invoke only the ARN of that model",
+        "D": "Generate a short-term Bedrock API key once and save it in Systems Manager Parameter Store"
+      },
+      "opciones_es": {
+        "A": "Crear una clave de API larga de Bedrock y guardarla con rotación en Secrets Manager",
+        "B": "Crear un usuario de IAM para la función y poner sus access keys en variables de entorno",
+        "C": "Permitir al rol de ejecución de la función invocar solo el ARN de ese modelo",
+        "D": "Generar una vez una clave corta de Bedrock y guardarla en Parameter Store"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "forbids any long-lived secret",
+      "explicacion": "🏠 Imagínalo: la función lleva su propio gafete temporal y no guarda ninguna llave.\n⚙️ Paso a paso:\n1. Si Lambda tiene un rol de ejecución → recibe credenciales temporales solas.\n2. Si la política permite invocar solo ese ARN → no puede usar otros modelos.\n3. Si firma las llamadas con esas credenciales → no hay secreto que guardar.\n4. Resultado → sin secretos largos y con mínimo privilegio.\n✅ Por eso gana: el rol es la única opción que no almacena nada.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → la clave estaría protegida y rotada → no cumple porque sigue siendo un secreto de larga duración.",
+        "B": "Si eliges esto → la función podría llamar → no cumple porque las access keys no vencen solas.",
+        "D": "Si eliges esto → funcionaría unas horas → no cumple porque la clave corta vence y además queda guardada."
+      },
+      "regla": "Código que corre en AWS → rol de IAM, sin claves guardadas.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html"
+    },
+    {
+      "id": "iam-mla-m2",
+      "dominio": "MLA-4",
+      "seleccion": 1,
+      "enunciado": "A data scientist tries to create an Amazon SageMaker AI training job and receives an error saying the user is not authorized to perform iam:PassRole on the team's execution role. The role already has the permissions the job needs. The company enforces least privilege. What should the administrator change?",
+      "enunciado_es": "Una científica de datos intenta crear un trabajo de entrenamiento en SageMaker AI y recibe un error: no está autorizada a ejecutar iam:PassRole sobre el rol de ejecución del equipo. El rol ya tiene los permisos que el trabajo necesita. La empresa aplica mínimo privilegio. ¿Qué debe cambiar el administrador?",
+      "opciones": {
+        "A": "Attach the AmazonSageMakerFullAccess managed policy to the execution role of the team",
+        "B": "Allow the user iam:PassRole on that role only, limited to the SageMaker service",
+        "C": "Add the data scientist as a trusted principal in the trust policy of the execution role",
+        "D": "Allow the user iam:PassRole on all roles so that future jobs do not fail"
+      },
+      "opciones_es": {
+        "A": "Adjuntar la política AmazonSageMakerFullAccess al rol de ejecución del equipo",
+        "B": "Dar a la usuaria iam:PassRole solo sobre ese rol, limitado al servicio SageMaker",
+        "C": "Agregar a la científica como entidad de confianza en la política del rol",
+        "D": "Dar a la usuaria iam:PassRole sobre todos los roles para que no vuelva a fallar"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "least privilege",
+      "explicacion": "🏠 Imagínalo: falta el permiso de entregar el gafete, no permisos en el gafete.\n⚙️ Paso a paso:\n1. Si ella crea el trabajo → tiene que pasar el rol a SageMaker AI.\n2. Si se le da PassRole sobre ese ARN y con iam:PassedToService → puede pasar solo ese rol y solo a ese servicio.\n3. Resultado → el trabajo se crea sin ampliar otros permisos.\n✅ Por eso gana: arregla exactamente lo que falta y nada más.",
+      "distractores": {
+        "A": "Si eliges esto → el rol tendría mucho más poder → no cumple porque el error es de la usuaria, no del rol.",
+        "C": "Si eliges esto → ella podría asumir el rol → no cumple porque asumir no es pasar y ampliaría su acceso.",
+        "D": "⚠️ Trampa: Si eliges esto → el error desaparecería → no cumple porque podría pasar roles más poderosos que ella."
+      },
+      "regla": "Error de iam:PassRole → PassRole sobre ese rol y hacia ese servicio.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-roles.html"
+    },
+    {
+      "id": "iam-mla-m3",
+      "dominio": "MLA-4",
+      "seleccion": 2,
+      "enunciado": "Data scientists create their own Amazon SageMaker AI training jobs. Company policy requires every job to run in approved private subnets and to encrypt its storage volume with a company KMS key. A job that breaks either rule must be rejected before it starts, without custom code. Which actions should the ML engineer take? (Select TWO.)",
+      "enunciado_es": "Los científicos de datos crean sus propios trabajos de entrenamiento en SageMaker AI. La política exige que cada trabajo corra en subredes privadas aprobadas y cifre su disco con una llave KMS de la empresa. Un trabajo que incumpla debe rechazarse antes de empezar, sin código propio. ¿Qué acciones debe tomar? (Elige DOS.)",
+      "opciones": {
+        "A": "Require approved values of sagemaker:VpcSubnets in the IAM policy that allows CreateTrainingJob",
+        "B": "Create an AWS Config rule that reports training jobs that started outside the subnets",
+        "C": "Turn on default encryption with the company key on the S3 bucket for training data",
+        "D": "Require the company key with sagemaker:VolumeKmsKeyArn in that same IAM policy",
+        "E": "Send a CloudTrail alert to the security team for each CreateTrainingJob call"
+      },
+      "opciones_es": {
+        "A": "Exigir subredes aprobadas con sagemaker:VpcSubnets en la política de IAM de CreateTrainingJob",
+        "B": "Crear una regla de AWS Config que informe trabajos lanzados fuera de las subredes",
+        "C": "Activar el cifrado por defecto con la llave de la empresa en el bucket de datos",
+        "D": "Exigir la llave de la empresa con sagemaker:VolumeKmsKeyArn en esa misma política",
+        "E": "Enviar a seguridad una alerta de CloudTrail por cada llamada CreateTrainingJob"
+      },
+      "correctas": ["A", "D"],
+      "palabra_decisiva": "rejected before it starts",
+      "explicacion": "🏠 Imagínalo: la letra chica del reglamento no deja abrir el taller si falta el muro o el candado.\n⚙️ Paso a paso:\n1. Si la política exige sagemaker:VpcSubnets aprobadas → sin ellas IAM niega la creación.\n2. Si exige sagemaker:VolumeKmsKeyArn → sin esa llave también la niega.\n3. Resultado → solo nacen trabajos que cumplen, sin código.\n✅ Por eso gana: A y D actúan sobre la petición, antes de que exista el trabajo.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → sabrías quién incumplió → no cumple porque detecta después, cuando el trabajo ya corrió.",
+        "C": "Si eliges esto → los datos del bucket quedarían cifrados → no cumple porque no cifra el disco del trabajo ni fija la red.",
+        "E": "Si eliges esto → seguridad se enteraría → no cumple porque un aviso no rechaza nada."
+      },
+      "regla": "Rechazar antes de crear → condición de IAM sobre la petición.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/security_iam_id-based-policy-examples.html"
+    },
+    {
+      "id": "iam-mla-m4",
+      "dominio": "MLA-4",
+      "seleccion": 1,
+      "enunciado": "Model versions are registered in SageMaker Model Registry in a development account. A deployment pipeline in the production account must create endpoints from approved versions. Artifacts are in Amazon S3 encrypted with a customer managed KMS key, and the inference image is in Amazon ECR. The company wants no long-lived keys and no manual copies. Which solution should the engineer use?",
+      "enunciado_es": "Las versiones de modelos se registran en Model Registry en una cuenta de desarrollo. Un pipeline de la cuenta de producción debe crear endpoints con las versiones aprobadas. Los artefactos están en S3 cifrados con una llave KMS propia y la imagen en ECR. No se quieren claves de larga duración ni copias manuales. ¿Qué solución usar?",
+      "opciones": {
+        "A": "Store access keys of a development IAM user in the production pipeline to read everything",
+        "B": "Copy the artifacts and the image to production by hand each time a version is approved",
+        "C": "Share the model package group through AWS RAM and leave S3, KMS, and ECR unchanged",
+        "D": "Add cross-account policies on the model group, the bucket, the key, and the repository"
+      },
+      "opciones_es": {
+        "A": "Guardar en el pipeline las access keys de un usuario de IAM de desarrollo para leer todo",
+        "B": "Copiar a mano los artefactos y la imagen a producción cuando se aprueba una versión",
+        "C": "Compartir el grupo de modelos con AWS RAM sin cambiar S3, KMS ni ECR",
+        "D": "Agregar políticas entre cuentas al grupo de modelos, al bucket, a la llave y al repositorio"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "no long-lived keys and no manual copies",
+      "explicacion": "🏠 Imagínalo: el edificio vecino necesita permiso en el registro, en la bodega, en el candado y en el molde.\n⚙️ Paso a paso:\n1. Si el grupo de modelos permite a producción → ve las versiones aprobadas.\n2. Si bucket y llave lo permiten → puede leer y descifrar el artefacto.\n3. Si el repositorio de ECR lo permite → descarga la imagen.\n4. Resultado → despliega con su rol, sin claves ni copias.\n✅ Por eso gana: cubre las cuatro piezas que el despliegue toca.",
+      "distractores": {
+        "A": "Si eliges esto → el pipeline leería todo → no cumple porque son claves de larga duración.",
+        "B": "Si eliges esto → producción tendría sus copias → no cumple porque son copias manuales.",
+        "C": "⚠️ Trampa: Si eliges esto → producción vería el grupo → no cumple porque no podría leer el artefacto, descifrarlo ni bajar la imagen."
+      },
+      "regla": "Modelo entre cuentas → permisos en registro, bucket, llave y repositorio.",
+      "fuente": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-registry-deploy.html"
+    },
+    {
+      "id": "iam-mla-m5",
+      "dominio": "MLA-4",
+      "seleccion": 1,
+      "enunciado": "Analysts sign in through IAM Identity Center and want to try Amazon Bedrock models for a few hours with a tool that only accepts an API key. Security requires that the credential stop working when the session ends at the latest, and that it grant no more than the analyst's current role. Which credential should they use?",
+      "enunciado_es": "Unos analistas entran con IAM Identity Center y quieren probar modelos de Bedrock unas horas con una herramienta que solo acepta una clave de API. Seguridad exige que la credencial deje de servir como máximo al terminar la sesión y que no dé más permisos que el rol actual. ¿Qué credencial usar?",
+      "opciones": {
+        "A": "A short-term Amazon Bedrock API key generated from the signed-in role",
+        "B": "A long-term Amazon Bedrock API key with an expiration of thirty days",
+        "C": "The access key and secret key of a shared IAM user that is created for analysts",
+        "D": "One long-term API key for the whole team, kept in AWS Secrets Manager"
+      },
+      "opciones_es": {
+        "A": "Una clave de API corta de Bedrock generada desde el rol con sesión iniciada",
+        "B": "Una clave de API larga de Bedrock con vencimiento de treinta días",
+        "C": "La access key y la secret key de un usuario de IAM compartido para los analistas",
+        "D": "Una clave larga para todo el equipo, guardada en Secrets Manager"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "when the session ends at the latest",
+      "explicacion": "🏠 Imagínalo: el pase del día sale de tu propio gafete y muere con él.\n⚙️ Paso a paso:\n1. Si generas una clave corta → dura hasta 12 horas o lo que quede de sesión.\n2. Si la genera su rol → hereda exactamente esos permisos.\n3. Si la herramienta pide una clave → la acepta sin usuarios nuevos.\n4. Resultado → prueba de unas horas sin credenciales que sobrevivan.\n✅ Por eso gana: es la única que vence con la sesión y no amplía permisos.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → la herramienta funcionaría → no cumple porque sobrevive a la sesión y crea un usuario de IAM.",
+        "C": "Si eliges esto → tendrían credenciales → no cumple porque no vencen solas y además se comparten.",
+        "D": "Si eliges esto → habría una sola clave guardada → no cumple porque no vence con la sesión ni usa el rol de cada quien."
+      },
+      "regla": "Clave que muere con la sesión y hereda el rol → clave de API corta.",
+      "fuente": "https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html"
+    }
+  ],
+  "avance_siguiente": {"modulo": "vpc", "pregunta": "El gafete ya está en regla. Pero ¿el taller trabaja en plena calle o dentro del condominio?"},
+  "reglas": [
+    "Lo que hace el trabajo → rol de ejecución; quien lo crea → iam:PassRole acotado.",
+    "Datos cifrados con llave propia → permiso de S3 y también de KMS.",
+    "Impedir crear sin VPC o cifrado → condiciones de IAM, no detección posterior.",
+    "Aplicación en AWS → rol; clave de API solo si hace falta, y corta.",
+    "Modelo entre cuentas → grupo de modelos, bucket, llave e imagen.",
+    "AccessDenied → leer identidad, acción y recurso antes de dar permisos."
+  ],
+  "elementos_nuevos": {},
+  "fuentes": [
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-roles.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/security_iam_id-based-policy-examples.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-permissions.html",
+    "https://docs.aws.amazon.com/bedrock/latest/userguide/security_iam_id-based-policy-examples.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/model-registry-deploy.html",
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/role-manager-availability-change.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html"
+  ]
+}
