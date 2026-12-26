@@ -30,7 +30,7 @@ D.tab = body => {
   const ps = D.pares(), n = ps.reduce((a, x) => a + x.pares.length, 0);
   if (n) h += '<h3 style="margin-top:18px">' + (gs.length ? 'Más comparaciones' : 'Comparaciones') + ' de las lecciones (' + n + ')</h3>' + ps.map(x => '<details class="card det2"><summary>' + esc(x.m.nombre) + ' <span class="hint">(' + x.pares.length + ')</span></summary>' + x.pares.map(htmlPar).join('') + '</details>').join('');
   else if (!gs.length) h += '<div class="card"><p class="hint">Este examen aún no tiene comparaciones.</p></div>';
-  body.innerHTML = h;
+  body.innerHTML = h; EA.Orden.enTab(body);
   EA.$$('[data-du]', body).forEach(b => b.onclick = () => { SND.tap(); const g = gs[+b.dataset.du]; D.jugar(g.t, EA.barajar(g.q.map(q => ({ g, q }))), g.id); });
   if (EA.$('#dMix', body)) EA.$('#dMix', body).onclick = () => { SND.tap(); D.jugar('Mezcla', D.mezcla(10)); };
 };

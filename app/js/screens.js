@@ -600,7 +600,7 @@ function tabRecorrido(body) {
   if (bs) bs.onclick = () => { SND.tap(); EA.ui.tab = 'sim'; EA.ir('examen'); };
 }
 
-function tabSim(body) { body.innerHTML = EA.Sim.html(); EA.Sim.wire(body); }
+function tabSim(body) { body.innerHTML = EA.Sim.html(); EA.Sim.wire(body); EA.Orden.enlace(body); }
 
 function tabRepaso(body) {
   const P = EA.P, due = EA.SRS.vencidos(), prox = EA.SRS.proximos(14);
