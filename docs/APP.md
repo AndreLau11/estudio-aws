@@ -41,6 +41,7 @@ PowerShell: `Compress-Archive -Path app\index.html, app\css, app\js, app\data -D
 | `app/js/srs.js` | motor de repaso espaciado (1→3→7→14→30, ajustado por pregunta y por fecha de examen), intercalado, estado de modulos, estadisticas |
 | `app/js/pomo.js` | pomodoro opcional de la leccion: 20 min, 3 preguntas de lo visto, 5 de descanso |
 | `app/js/frases.js` | frases clave del examen en ingles (guia y practica) e idioma en que aparecen las preguntas |
+| `app/js/orden.js` | ordenar pasos y relacionar columnas (datos a mano en `app/data/<ex>-orden.js`; por ahora solo SCS). Todo o nada; guarda el último resultado en `P.duelos["SCS:ord-01"]`. No entra en simulacros ni en el repaso espaciado |
 | `app/js/quiz.js` | pregunta tipo examen: modo practica (Seguro/Dudo/No se, reconsolidacion al fallar), practica libre, modo examen cronometrado, revision de falladas |
 | `app/js/lesson.js` | leccion: portada → ¿Que sabes? → tarjetas + practica libre → pares → mini examen → avance |
 | `app/js/sim.js` | Parte 2: escalones de simulacro con tiempos y metas por examen (`CFGS`); la medicion en frio lee solo el banco reservado `EA.medQ`; sesiones de repaso y «regreso relampago» (con el examen que toque) |

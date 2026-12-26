@@ -40,6 +40,7 @@ El avance se guarda en el navegador (localStorage). Desde **Perfil → Datos** s
 - **¿Dudas?:** botón flotante en todas las pantallas de estudio; manda tu duda y lo que estás viendo. Si aún no respondes la pregunta, pide una pista y no la respuesta. No sale en los simulacros.
 - **Reportar:** marca las preguntas mal hechas o confusas.
 - **¿Cuál es cuál?:** servicios que se confunden, con la pregunta que los separa; en Security, 15 grupos con preguntas rápidas.
+- **Ordenar y relacionar:** en Security, 25 preguntas de poner pasos en orden y de unir columnas, los otros dos formatos del examen.
 - **Buscador:** lecciones, reglas, comparaciones, tarjetas y preguntas de un examen.
 - **Resumen de la semana:** qué mejoró, qué bajó y qué atacar después.
 - **Medición en frío:** 65 preguntas reservadas que nunca se ven en la práctica, para medir si estás listo.
