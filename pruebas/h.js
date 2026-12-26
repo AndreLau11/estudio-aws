@@ -2,9 +2,20 @@
 const L = require('./lib.js');
 exports.L = L;
 let fallas = 0;
-exports.ok = (c, m) => { if (!c) fallas++; console.log((c ? 'PASA ' : 'FALLA ') + m); return !!c; };
-exports.fin = () => { console.log(fallas ? 'RESUMEN: ' + fallas + ' FALLA(S)' : 'RESUMEN: todo PASA'); process.exit(fallas ? 1 : 0); };
-exports.eq = (a, b, m) => exports.ok(JSON.stringify(a) === JSON.stringify(b), m + (JSON.stringify(a) === JSON.stringify(b) ? '' : ' | obtuve ' + JSON.stringify(a) + ' esperaba ' + JSON.stringify(b)));
+exports.ok = (c, m) => {
+  if (!c) fallas++;
+  console.log((c ? 'PASA ' : 'FALLA ') + m);
+  return !!c;
+};
+exports.fin = () => {
+  console.log(fallas ? 'RESUMEN: ' + fallas + ' FALLA(S)' : 'RESUMEN: todo PASA');
+  process.exit(fallas ? 1 : 0);
+};
+exports.eq = (a, b, m) =>
+  exports.ok(
+    JSON.stringify(a) === JSON.stringify(b),
+    m + (JSON.stringify(a) === JSON.stringify(b) ? '' : ' | obtuve ' + JSON.stringify(a) + ' esperaba ' + JSON.stringify(b))
+  );
 exports.mods = A => A.EA.EX.SCS.D.modulos.filter(m => m.tiene_leccion).map(m => m.id);
 exports.arranca = async (fecha, hora, nombre) => {
   const A = await L.boot();
@@ -29,12 +40,19 @@ exports.mini = (A, mod, plan) => {
 };
 // Pregunta del "¿Que sabes?" en pantalla (no esta en EA.todasQ): se contesta mal con opciones no correctas
 exports.calMal = (A, mod) => {
-  const q = A.doc.querySelector('#qc .q'), tx = L.norm(q.textContent);
+  const q = A.doc.querySelector('#qc .q'),
+    tx = L.norm(q.textContent);
   const c = A.EA.EX.SCS.D.lecciones[mod].calentamiento.find(x => L.norm(x.pregunta) === tx);
   if (!c) throw new Error('no halle la pregunta del calentamiento');
-  Object.keys(c.opciones).filter(k => !c.correctas.includes(k)).slice(0, c.correctas.length).forEach(k => A.doc.querySelector('.opt[data-k="' + k + '"]').click());
+  Object.keys(c.opciones)
+    .filter(k => !c.correctas.includes(k))
+    .slice(0, c.correctas.length)
+    .forEach(k => A.doc.querySelector('.opt[data-k="' + k + '"]').click());
   A.doc.querySelector('.cf[data-c="no se"]').click();
   return c;
 };
 // responde en pantalla de cola (sin opciones): "Ver respuesta" y califica
-exports.cola = (A, ok) => { L.clic(A, '#ver'); L.clic(A, ok ? '#siC' : '#noC'); };
+exports.cola = (A, ok) => {
+  L.clic(A, '#ver');
+  L.clic(A, ok ? '#siC' : '#noC');
+};

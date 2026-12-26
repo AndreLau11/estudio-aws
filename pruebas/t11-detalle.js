@@ -1,11 +1,17 @@
 // Prueba: una pregunta del piloto muestra la explicacion facil y el desplegable "Mas detalle" con la explicacion anterior;
 // una pregunta sin piloto no muestra el desplegable.
 const L = require('./lib');
-const ok = (c, m) => { console.log((c ? 'PASA ' : 'FALLA ') + m); if (!c) process.exitCode = 1; };
+const ok = (c, m) => {
+  console.log((c ? 'PASA ' : 'FALLA ') + m);
+  if (!c) process.exitCode = 1;
+};
 (async () => {
-  const A = await L.boot(); L.dia(A, '2026-12-23'); L.entrar(A, 'Det');
+  const A = await L.boot();
+  L.dia(A, '2026-12-23');
+  L.entrar(A, 'Det');
   const EA = A.EA;
-  const q1 = EA.todasQ.find(q => q.id === 'SCS-T4-63'), q2 = (EA.medQ || []).concat(EA.todasQ).find(q => !q.det && q.id.startsWith('SCS'));
+  const q1 = EA.todasQ.find(q => q.id === 'SCS-T4-63'),
+    q2 = (EA.medQ || []).concat(EA.todasQ).find(q => !q.det && q.id.startsWith('SCS'));
   ok(q1 && q1.det && q1.disd, 'SCS-T4-63 trae det y disd');
   EA.Quiz.iniciar({ titulo: 'x', items: [q1, q2], modo: 'practica', tipo: 'repaso', salir: () => {} });
   L.responder(A, false, 'seguro');

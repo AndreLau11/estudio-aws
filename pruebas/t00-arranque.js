@@ -1,4 +1,6 @@
-const H = require('./h.js'), L = H.L, ok = H.ok;
+const H = require('./h.js'),
+  L = H.L,
+  ok = H.ok;
 (async () => {
   const t0 = Date.now();
   const A = await L.boot();
@@ -13,6 +15,14 @@ const H = require('./h.js'), L = H.L, ok = H.ok;
   EA.ir('inicio');
   ok(L.errores().length === 0, 'inicio sin errores: ' + L.errores().slice(0, 3).join(' | '));
   console.log(L.texto(A).slice(0, 400));
-  console.log('tabs:', L.$$(A, '.tab, [data-tab]').map(e => e.textContent.trim() + '/' + (e.dataset.tab || '')).join(','));
+  console.log(
+    'tabs:',
+    L.$$(A, '.tab, [data-tab]')
+      .map(e => e.textContent.trim() + '/' + (e.dataset.tab || ''))
+      .join(',')
+  );
   H.fin();
-})().catch(e => { console.log('EXC', e.stack); process.exit(1); });
+})().catch(e => {
+  console.log('EXC', e.stack);
+  process.exit(1);
+});
