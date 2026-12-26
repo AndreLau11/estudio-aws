@@ -432,7 +432,7 @@ P0.inicio = () => {
   const conV = EA.ids.filter(id => venc[id]);
   if (conV.length > 1) x += '<div class="card"><div class="row sp" style="margin-top:0"><div><h3 style="margin:0">🔁 Repaso de hoy (' + vencTotal + ')</h3><div class="hint">' + (vencTotal ? 'Preguntas que toca repasar hoy' + (varios ? ': ' + conV.map(id => esc(EA.EX[id].D.examen.codigo) + ' ' + venc[id]).join(' · ') : '') + '.' : 'Nada pendiente hoy. Lo que respondas hoy volverá más adelante.') + '</div></div><div class="row" style="margin-top:0">' +
     conV.map(id => '<button class="btn" id="rep-' + id + '" data-rep="' + id + '"' + (venc[id] ? '' : ' disabled') + '>Repasar' + (varios ? ' ' + esc(EA.EX[id].D.examen.codigo) + ' (' + venc[id] + ')' : '') + '</button>').join('') + '</div></div></div>';
-  h += seccion('rutina', '📋 Detalle y fecha del examen', x) + seccion('buscar', '🔍 Buscar un servicio o tema', EA.Buscar.tarjeta());
+  h += seccion('rutina', '📋 Detalle y fecha del examen', x) + seccion('ingles', '🔑 El inglés del examen', EA.Frases.tarjeta() + EA.Frases.idioma()) + seccion('buscar', '🔍 Buscar un servicio o tema', EA.Buscar.tarjeta());
   if (mio) h += examenesPorNivel(ex, mio);
   x = '';
   x += '<div class="card"><h3>🎯 Meta del día</h3><div class="hint">Elige cuánto quieres estudiar cada día: <b>' + metaTxt(P.meta) + '</b>. Llevas ' + EA.metaProgreso().txt + '.</div>' + pillsMeta() + '</div>';
@@ -449,6 +449,7 @@ P0.inicio = () => {
   R.wire(EA.$('#rutina'));
   EA.Extra.Plan.wire();
   EA.Buscar.wire();
+  EA.Frases.wire(); EA.Frases.wireIdioma();
   if (EA.$('#rel')) EA.$('#rel').onclick = () => EA.Repaso.relampago();
   EA.$$('[data-rep]').forEach(b => b.onclick = () => EA.Repaso.iniciar(10, b.dataset.rep));
   EA.$$('[data-ex]').forEach(b => b.onclick = () => {
@@ -728,6 +729,7 @@ P0.perfil = () => {
     todas.map((c, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(c.emoji || '') + ' ' + esc(c.nombre) + (c.nombre === P.nombre ? ' (tú)' : '') + '<div class="hint small">' + esc(c.fecha || '') + '</div></td><td>' + (+c.xp || 0) + '</td><td>' + (+c.nivel || 0) + ' ' + esc(c.rango) + '</td>' + EA.ids.map(id => { const x = pctDe(c, id); return '<td>' + (x ? x.pct + ' %' + (x.listo ? ' 🎓' : '') : '—') + '</td>'; }).join('') + '<td>' + (+c.racha || 0) + '</td></tr>').join('') + '</table></div>' +
     EA.Extra.htmlReportes() +
     '<div class="card"><h3>🎯 Meta del día</h3>' + pillsMeta() + '</div>' +
+    EA.Frases.idioma() +
     '<div class="card"><h3>🎨 Tema</h3><div class="pills">' + [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([k, lb]) => '<button class="pill' + (EA.aj.tema === k ? ' on' : '') + '" data-tema="' + k + '">' + lb + '</button>').join('') + '</div></div>' +
     '<div class="card"><h3>🏅 Insignias</h3>' + EA.INSIGNIAS.map(i => '<span class="badge' + (P.insignias[i.id] ? '' : ' off') + '">' + i.ico + ' ' + esc(i.n) + (P.insignias[i.id] ? ' <span class="hint small">' + esc(P.insignias[i.id]) + '</span>' : '<span class="hint small"> · ' + esc(i.d) + '</span>') + '</span>').join('') + '</div>' +
     '<div class="row"><button class="btn ghost" id="cambiar">Cambiar de perfil</button><button class="btn ghost" id="borrar">Eliminar este perfil</button></div>';
@@ -735,6 +737,7 @@ P0.perfil = () => {
   EA.$('#cambiar').onclick = () => EA.ir('perfiles');
   ligarMeta(main(), () => EA.ir('perfil'));
   EA.Extra.wireReportes(() => EA.ir('perfil'));
+  EA.Frases.wireIdioma();
   EA.$$('[data-tema]').forEach(b => b.onclick = () => { EA.aj.tema = b.dataset.tema; EA.guardarAjustes(); EA.aplicarTema(); EA.ir('perfil'); });
   const msg = t => { EA.$('#msg').textContent = t; };
   EA.$('#exp').onclick = async () => {
