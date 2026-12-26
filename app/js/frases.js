@@ -120,7 +120,7 @@ F.practicar = () => {
 };
 
 // ---------- idioma en que aparece cada pregunta ----------
-F.idioma = () => '<div class="card" id="idioma"><h3>🌎 Idioma de las preguntas</h3><p class="hint">Es el idioma en que aparece cada pregunta; con un toque ves el otro. Las lecciones y explicaciones siempre van en español.</p><div class="pills">' +
+F.idioma = () => '<div class="card" id="idioma"><h3>🌎 Idioma de las preguntas</h3><p class="hint">Es el idioma en que aparece cada pregunta; con un toque ves el otro. Las lecciones y explicaciones siempre van en español.' + (EA.exId === 'SCS' ? ' Ojo: el examen de Security se ofrece en español solo hasta el 31 de diciembre de 2026; después es en inglés.' : '') + '</p><div class="pills">' +
   [['en', 'Inglés, como el examen'], ['es', 'Español primero']].map(([k, lb]) => '<button class="pill' + ((EA.aj.idioma === 'es') === (k === 'es') ? ' on' : '') + '" aria-pressed="' + ((EA.aj.idioma === 'es') === (k === 'es')) + '" data-idioma="' + k + '">' + lb + '</button>').join('') + '</div></div>';
 F.wireIdioma = () => EA.$$('[data-idioma]').forEach(b => { b.onclick = () => { SND.tap(); EA.aj.idioma = b.dataset.idioma; EA.guardarAjustes(); EA.$('#idioma').outerHTML = F.idioma(); F.wireIdioma(); }; });
 })();
