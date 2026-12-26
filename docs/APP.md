@@ -39,6 +39,8 @@ PowerShell: `Compress-Archive -Path app\index.html, app\css, app\js, app\data -D
 | `app/css/app.css` | estilos (base de `muestra.html`, claro/oscuro con tokens en `:root`, usable a 360 px) |
 | `app/js/core.js` | utilidades, guardado (localStorage con respaldo en memoria), sonido (`VOL=4`), confeti/toasts, perfiles (formato v2, avance por examen, migracion de v1), XP, racha, meta, insignias, indices de datos (uno por examen; `EA.setExamen` / `EA.conExamen`) |
 | `app/js/srs.js` | motor de repaso espaciado (1→3→7→14→30, ajustado por pregunta y por fecha de examen), intercalado, estado de modulos, estadisticas |
+| `app/js/pomo.js` | pomodoro opcional de la leccion: 20 min, 3 preguntas de lo visto, 5 de descanso |
+| `app/js/frases.js` | frases clave del examen en ingles (guia y practica) e idioma en que aparecen las preguntas |
 | `app/js/quiz.js` | pregunta tipo examen: modo practica (Seguro/Dudo/No se, reconsolidacion al fallar), practica libre, modo examen cronometrado, revision de falladas |
 | `app/js/lesson.js` | leccion: portada → ¿Que sabes? → tarjetas + practica libre → pares → mini examen → avance |
 | `app/js/sim.js` | Parte 2: escalones de simulacro con tiempos y metas por examen (`CFGS`); la medicion en frio lee solo el banco reservado `EA.medQ`; sesiones de repaso y «regreso relampago» (con el examen que toque) |
