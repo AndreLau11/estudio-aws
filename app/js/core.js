@@ -128,7 +128,7 @@
   };
 
   // ---------- ajustes globales (sonido, tema) ----------
-  EA.aj = { mute: false, tema: 'auto' };
+  EA.aj = { mute: false, tema: 'auto', lengua: 'es' }; // lengua: idioma de la app ('es' | 'en', ver js/ingles.js)
   EA.cargarAjustes = () => {
     const a = Store.get('estudioaws:ajustes');
     if (a && typeof a === 'object') EA.aj = Object.assign(EA.aj, a);
@@ -407,6 +407,7 @@
   // <script src="data/..."> una sola vez por archivo (funciona con file:// y en el artifact: sin fetch ni eval). Si falla, se puede repetir.
   const scripts = {};
   EA.CARGA_MS = 60000;
+  EA.cargarScript = cargarScript;
   function cargarScript(archivo) {
     return (
       scripts[archivo] ||
@@ -435,7 +436,7 @@
     if (!c) return Promise.reject(new Error('No existe el examen ' + id));
     if (!c.ligero) return Promise.resolve(c);
     if (cargas[id]) return cargas[id];
-    const archivos = [id.toLowerCase() + '.js'].concat(c.extra);
+    const archivos = EA.Ingles.archivos([id.toLowerCase() + '.js'].concat(c.extra));
     return (cargas[id] = Promise.all(archivos.map(cargarScript))
       .then(() => {
         const D = window['DATA_' + id];
@@ -443,7 +444,7 @@
           archivos.forEach(a => delete scripts[a]);
           throw new Error('Datos incompletos de ' + id);
         }
-        EA.EX[id] = indexar(D);
+        EA.EX[id] = indexar(EA.Ingles.examen(id, D));
         if (EA.exId === id) EA.setExamen(id);
         return EA.EX[id];
       })
@@ -451,6 +452,14 @@
         delete cargas[id];
         throw e;
       }));
+  };
+  // Al cambiar de idioma: suelta lo cargado para que cada examen se vuelva a pedir en el idioma nuevo (el avance no se toca)
+  EA.olvidarDatos = () => {
+    Object.keys(cargas).forEach(k => delete cargas[k]);
+    Object.keys(scripts).forEach(k => {
+      if (k !== 'en/base.js') delete scripts[k];
+    });
+    EA.ids.forEach(id => delete window['DATA_' + id]);
   };
   EA.cargarTodo = () => Promise.all(EA.ids.map(EA.cargarExamen));
   EA.setExamen = id => {

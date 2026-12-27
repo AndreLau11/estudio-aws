@@ -203,6 +203,7 @@
     h +=
       seccion('rutina', '📋 Detalle y fecha del examen', x) +
       seccion('ingles', '🔑 El inglés del examen', EA.Frases.tarjeta() + EA.Frases.idioma()) +
+      seccion('lengua', '🌐 Idioma · Language', EA.Ingles.html()) +
       seccion('buscar', '🔍 Buscar un servicio o tema', EA.Buscar.tarjeta());
     if (mio) h += examenesPorNivel(ex, mio);
     x = '';
@@ -254,6 +255,7 @@
     EA.Buscar.wire();
     EA.Frases.wire();
     EA.Frases.wireIdioma();
+    EA.Ingles.wire(() => EA.ir('inicio'));
     if (EA.$('#rel')) EA.$('#rel').onclick = () => EA.Repaso.relampago();
     EA.$$('[data-rep]').forEach(b => (b.onclick = () => EA.Repaso.iniciar(10, b.dataset.rep)));
     EA.$$('[data-ex]').forEach(

@@ -42,6 +42,7 @@
       ' temas conquistados · ' +
       lg.resp +
       ' preguntas respondidas</div></div><button class="btn ghost sm" id="bIni">← Inicio</button></div>' +
+      EA.Ingles.aviso(EA.exId) +
       '<div style="margin:8px 0 12px"></div>' +
       '<div class="tabs">' +
       TABS.map(

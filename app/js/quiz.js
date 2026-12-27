@@ -118,7 +118,7 @@
       '><div class="q">' +
       t(q.enun) +
       '</div>' +
-      (q.enes
+      (q.enes && !EA.Ingles.activo
         ? '<button type="button" class="esbtn" title="Ver en español" aria-label="Ver en español" aria-pressed="false">🇪🇸</button>'
         : '') +
       '</div>'
@@ -147,13 +147,13 @@
       es = !es;
       pinta();
     };
-    if (EA.aj.idioma === 'es') {
+    if (EA.aj.idioma === 'es' && !EA.Ingles.activo) {
       es = true;
       pinta();
     } // «Español primero» (Perfil): el boton pasa a ingles
   }
   // Texto de una opcion en el idioma elegido para las preguntas
-  const opTx = (q, k) => (EA.aj.idioma === 'es' && q.opes && q.opes[k]) || q.op[k];
+  const opTx = (q, k) => (EA.aj.idioma === 'es' && !EA.Ingles.activo && q.opes && q.opes[k]) || q.op[k];
   // sel: opciones que eligio el usuario; si fallo, sus distractores salen primero y destacados ("Por que tu opcion no era")
   function htmlExplica(q, imagen, sel, v) {
     const rl = x => reescribirLetras(x, v.mapa);

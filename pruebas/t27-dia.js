@@ -15,7 +15,7 @@ const H = require('./h.js'),
   ini();
   H.eq(pasos(), ['repaso:ok', 'leccion:ahora', 'noche:-'], 'jueves: tres pasos, el actual es la leccion');
   H.ok(!$('#dia li button') && $('#diaFecha'), 'los pasos no son botones; sin fecha ofrece ponerla');
-  H.ok($$('details.sec').length === 5 && $$('details.sec').every(d => !d.open), 'lo demas en secciones cerradas');
+  H.ok($$('details.sec').length === 6 && $$('details.sec').every(d => !d.open), 'lo demas en secciones cerradas');
   L.clic(A, '#diaFecha');
   H.ok($('[data-sec="rutina"]').open && !$('#plForm').hidden, 'poner fecha abre el formulario');
   EA.Extra.Plan.guardar('SCS', '2027-02-01');
