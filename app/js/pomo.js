@@ -1,5 +1,6 @@
 /* EstudioAWS - pomodoro de la lección: 20 min de estudio, 3 preguntas de lo que acabas de ver (5 min) y 5 min de descanso.
-   Nunca corta una tarjeta: al sonar, espera al siguiente cambio de pantalla de la lección. Fuera de la lección el tiempo se detiene. */
+   Nunca corta una tarjeta: al sonar, espera al siguiente cambio de pantalla de la lección. Fuera de la lección el tiempo se detiene.
+   En el repaso semanal es otro ritmo: 25 min, espera a que termines la pregunta y 5 min de descanso, sin preguntas extra. */
 (function () {
   'use strict';
   const EA = window.EA,
@@ -8,12 +9,14 @@
     SND = EA.SND;
   const MIN = 60000,
     K = 'estudioaws:pomo';
-  const Po = (EA.Pomo = { ESTUDIO: 20, PREG: 5, DESC: 5, LARGO: 15, CADA: 4, N: 3, ahora: () => Date.now(), st: null });
-  // st = { perfil, ex, lec, dia, fase: estudio|aviso|preguntas|descanso, fin, resto (en pausa), manual, fuera, ronda, vistas: [[leccion, tarjeta]], mini, listo }
+  const Po = (EA.Pomo = { ESTUDIO: 20, SEMANAL: 25, PREG: 5, DESC: 5, LARGO: 15, CADA: 4, N: 3, ahora: () => Date.now(), st: null });
+  // st = { perfil, ex, lec, rep (true: repaso semanal), dia, fase: estudio|aviso|preguntas|descanso, fin, resto (en pausa), manual, fuera, ronda, vistas: [[leccion, tarjeta]], mini, listo }
   let reloj = null,
     cont = null,
     clave = '';
-  const activo = () => EA.aj.pomo === true;
+  Po.SEM = { id: 'semanal', rep: true }; // lo que en la lección es S
+  const activo = S => (S && S.rep ? EA.aj.pomoSem !== false : EA.aj.pomo === true); // en el semanal viene encendido
+  const minutos = s => (s.rep ? Po.SEMANAL : Po.ESTUDIO);
   const guardar = () => {
     try {
       if (Po.st) localStorage.setItem(K, JSON.stringify(Po.st));
@@ -37,9 +40,10 @@
     perfil: EA.P.nombre,
     ex: EA.exId,
     lec: S.id,
+    rep: !!S.rep,
     dia: EA.hoy(),
     fase: 'estudio',
-    fin: Po.ahora() + Po.ESTUDIO * MIN,
+    fin: Po.ahora() + minutos(S) * MIN,
     resto: null,
     ronda: ronda || 1,
     vistas: []
@@ -82,7 +86,9 @@
           s.fase === 'aviso'
             ? s.mini
               ? '⏰ Ya hiciste el mini examen'
-              : '⏰ Termina esto y vienen ' + Po.N + ' preguntas'
+              : s.rep
+                ? '⏰ Termina esta pregunta y descansa'
+                : '⏰ Termina esto y vienen ' + Po.N + ' preguntas'
             : s.fase === 'preguntas'
               ? '🧠 Responde'
               : s.resto != null
@@ -106,7 +112,11 @@
           '<button type="button" class="btn ghost sm" id="pomoNo" aria-label="Apagar el pomodoro">✕</button></span>';
         EA.$('#pomoNo', el).onclick = () => {
           Po.apagar();
-          EA.toast('Pomodoro apagado. Vuelve a activarlo con 🍅 en la lección.');
+          EA.toast(
+            s.rep
+              ? 'Pomodoro apagado. Vuelve a activarlo con 🍅 en el repaso.'
+              : 'Pomodoro apagado. Vuelve a activarlo con 🍅 en la lección.'
+          );
         };
         if (EA.$('#pomoPausa', el))
           EA.$('#pomoPausa', el).onclick = () => {
@@ -139,7 +149,7 @@
         s.fase = 'aviso';
         guardar();
         alarma();
-        EA.toast('⏰ ¡' + Po.ESTUDIO + ' minutos! Termina lo que estás viendo.');
+        EA.toast('⏰ ¡' + minutos(s) + ' minutos! Termina lo que estás viendo.');
       } else if (s.fase === 'preguntas') {
         alarma();
         descansar(cont);
@@ -165,14 +175,14 @@
   // ---------- entradas desde la lección ----------
   // Antes de cada pantalla de la lección. true = primero van las preguntas o el descanso; después se llama a `seguir`.
   Po.paso = (S, seguir) => {
-    if (!activo() || !EA.P) return false;
+    if (!activo(S) || !EA.P) return false;
     let s = Po.st;
-    if (s && s.perfil !== EA.P.nombre) s = null;
+    if (s && (s.perfil !== EA.P.nombre || !!s.rep !== !!S.rep)) s = null; // la lección y el repaso llevan rondas distintas
     if (!s) {
       s = Po.st = cargar(S);
       if (!s) {
         s = Po.st = nueva(S);
-        EA.toast('🍅 Empezamos: ' + Po.ESTUDIO + ' minutos' + (EA.aj.mute ? '. 🔇 Sonido apagado: el aviso solo se verá' : ''));
+        EA.toast('🍅 Empezamos: ' + minutos(S) + ' minutos' + (EA.aj.mute ? '. 🔇 Sonido apagado: el aviso solo se verá' : ''));
       }
     }
     s.fuera = false;
@@ -189,7 +199,7 @@
     andar();
     Po.tic();
     if (s.fase === 'aviso') {
-      if (s.mini) descansar(seguir);
+      if (s.mini || s.rep) descansar(seguir);
       else preguntas(S, seguir);
       return true;
     }
@@ -224,26 +234,32 @@
     guardar();
     pintar();
   };
-  Po.apagar = () => {
-    EA.aj.pomo = false;
-    EA.guardarAjustes();
+  // Se terminó el repaso: se quita el reloj sin cambiar la elección
+  Po.cerrar = () => {
     Po.st = null;
     cont = null;
     clearInterval(reloj);
     reloj = null;
     guardar();
-    const d = document.getElementById('pomoDes');
-    if (d) d.remove();
     pintar();
   };
+  Po.apagar = () => {
+    if (Po.st && Po.st.rep) EA.aj.pomoSem = false;
+    else EA.aj.pomo = false;
+    EA.guardarAjustes();
+    Po.cerrar();
+    const d = document.getElementById('pomoDes');
+    if (d) d.remove();
+  };
   Po.activar = S => {
-    EA.aj.pomo = true;
+    if (S && S.rep) EA.aj.pomoSem = true;
+    else EA.aj.pomo = true;
     EA.guardarAjustes();
     if (S) Po.paso(S, null);
   };
   Po.opcion = () =>
     '<label class="pomo-op"><input type="checkbox" id="pomoOn"' +
-    (activo() ? ' checked' : '') +
+    (activo(null) ? ' checked' : '') +
     '><span><b>🍅 Estudiar con pomodoro</b><span class="hint">' +
     Po.ESTUDIO +
     ' min de estudio, ' +
@@ -365,7 +381,7 @@
     const s = Po.st;
     if (!s) return seguir && seguir();
     cont = seguir;
-    s.largo = s.ronda % Po.CADA === 0;
+    s.largo = !s.rep && s.ronda % Po.CADA === 0;
     s.fase = 'descanso';
     s.mini = false;
     s.listo = false;
@@ -389,7 +405,7 @@
     d.innerHTML =
       '<div class="card">' +
       (s.listo
-        ? '<div class="pomo-e">🔔</div><h2>¡Listo, a seguir!</h2><p>Vienen otros ' + Po.ESTUDIO + ' minutos.</p>'
+        ? '<div class="pomo-e">🔔</div><h2>¡Listo, a seguir!</h2><p>Vienen otros ' + minutos(s) + ' minutos.</p>'
         : '<div class="pomo-e">☕</div><h2>Descansa ' +
           (s.largo ? Po.LARGO : Po.DESC) +
           ' minutos</h2><div id="pomoT" role="timer">' +
@@ -410,7 +426,7 @@
     EA.$('#pomoSeguir', d).onclick = () => {
       SND.tap();
       const f = cerrar();
-      Po.st = nueva({ id: s.lec }, s.ronda + 1);
+      Po.st = nueva({ id: s.lec, rep: s.rep }, s.ronda + 1);
       guardar();
       Po.tic();
       if (f) f();

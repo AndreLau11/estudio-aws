@@ -594,7 +594,7 @@
   // ---------- repaso nocturno y semanal (colas automaticas) ----------
   // Cada elemento (pregunta fallada, regla o regla dominada) se muestra SIN opciones: respondes de memoria, "Ver respuesta" y te calificas
   // (✅ La sabía / ❌ No la sabía). Las preguntas con opciones traen ademas "Ver opciones" (en otro orden): eliges y la app califica sola.
-  // o: { titulo, items: [elementos de EA.Cola.item], califica(it, ok), alTerminar({ok, mal}), salir }
+  // o: { titulo, items: [elementos de EA.Cola.item], califica(it, ok), alTerminar({ok, mal}), salir, pomo (EA.Pomo.SEM: descansos entre preguntas) }
   const CHIP_COLA = { q: 'Pregunta fallada', r: 'Regla', d: 'Regla dominada' };
   Quiz.colas = o => {
     const items = o.items,
@@ -621,13 +621,16 @@
         CHIP_COLA[it.t] +
         '</span>' +
         it.mods.map(m => '<span class="chip">' + esc(EA.modNombre(m)) + '</span>').join('') +
-        '</div><button class="btn ghost sm" id="qSalir">✕ Salir</button></div>' +
+        '</div>' +
+        (o.pomo ? EA.Pomo.boton() : '') +
+        '<button class="btn ghost sm" id="qSalir">✕ Salir</button></div>' +
         enun +
         '<div id="zona"><textarea id="resp" placeholder="Escribe tu respuesta o piénsala, sin mirar..."></textarea><div class="row acciones"><button class="btn" id="ver">' +
         (q ? 'Ver opciones' : 'Ver respuesta') +
         '</button></div></div></div>';
       const card = document.getElementById('qc');
       if (q) activarES(card, q);
+      if (o.pomo) EA.Pomo.wireBoton(o.pomo);
       EA.$('#qSalir').onclick = async () => {
         if (await EA.confirmar('¿Salir? Lo ya calificado queda guardado.')) (o.salir || salirDef)();
       };
@@ -649,7 +652,7 @@
       const siguiente = () => {
         SND.tap();
         pos++;
-        paso();
+        avanza();
       };
       const cierraZona = () => {
         const z = document.getElementById('zona');
@@ -739,7 +742,12 @@
         else verRespuesta();
       };
     };
-    paso();
+    // el descanso nunca corta una pregunta: solo entra al pasar a la siguiente
+    const avanza = () => {
+      if (o.pomo && pos < items.length && EA.Pomo.paso(o.pomo, paso)) return;
+      paso();
+    };
+    avanza();
   };
 
   // Arranca (o reanuda) la tanda de la noche (k = 'noc') o la del domingo (k = 'sem') del examen id, o una ronda mas de la noche (k = 'ronda').
@@ -775,8 +783,12 @@
       titulo: sub === 'noc' ? '🌙 Repaso nocturno' : '📅 Repaso semanal',
       items,
       salir: volver,
+      pomo: sub === 'sem' ? EA.Pomo.SEM : null,
       califica: (it, ok) => Cola.resolver(sub, it, ok, id),
-      alTerminar: res => finColas(sub, id, res, volver)
+      alTerminar: res => {
+        if (sub === 'sem') EA.Pomo.cerrar();
+        finColas(sub, id, res, volver);
+      }
     });
   };
   function finColas(k, id, res, volver) {

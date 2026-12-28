@@ -279,3 +279,4 @@ Downloads\EstudioAWS-v9.zip (1212 KB). Pendiente SCS: decision ordenar/relaciona
 - [ ] Idea sin aprobar: repaso en audio con pregunta y respuesta.
 - [x] Inicio, repasos e iconos (2026-12-27). Domingo: tarjeta con «Empezar» y «Hacer ahora» en Tu dia. Idioma e ingles del examen solo en Perfil. Practica: un solo boton «Dudo» y se califica al tocar. Repaso nocturno y semanal: «Ver opciones» muestra lo que escribiste y eliges de nuevo. Iconos de linea (js/iconos.js, prueba t37). 13 datos de SCS corregidos contra la documentacion de AWS.
 - [x] App instalable (2026-12-27): sin internet, ahorro de datos moviles y actualizacion sola o a mano (sw.js, js/instalar.js, prueba t38). Falta probarla en iPhone y Android reales.
+- [x] Pomodoro del repaso semanal (2026-12-28): 25 + 5, no corta la pregunta (js/pomo.js, prueba t39).
