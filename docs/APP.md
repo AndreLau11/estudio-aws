@@ -231,3 +231,10 @@ La app explica su metodo y propone una rutina diaria. Todo sale del metodo de `d
 
 - `js/iconos.js`: el codigo de las pantallas sigue escribiendo un emoji al principio del texto; al pintarse, en botones, pestañas, etiquetas y secciones se cambia por un dibujo de Lucide (licencia ISC), y en los titulos solo se quita. Un emoji que no este en su lista se queda.
 - Conservan emoji: explicaciones, avisos, racha, insignias, perfiles, «Dudo» y el mapa. Prueba t37.
+
+## App instalable (2026-12-27)
+
+- Se instala desde https://andrelau11.github.io/estudio-aws/app/ (main). Piezas: `manifest.webmanifest`, `img/`, `sw.js` y `js/instalar.js` (tarjeta en Perfil y en la pantalla de perfiles). Avance: Exportar / Importar; no comparte avance con el artifact.
+- `sw.js`: con internet pide lo ultimo y guarda copia (sin cambios responde 304, unos 14 KB por apertura); sin internet, con la red colgada o el servidor caido usa la copia. Con datos moviles (Android lo dice; iPhone no) o con «Actualizar solo cuando yo lo pida» usa lo guardado. «Actualizar ahora» lo pide todo.
+- La app pesa 238 KB comprimida; todos los examenes, unos 5 MB. Prueba t38; prueba en Edge real apagando el servidor.
+- Al llevarla al artifact: quitar de `index.html` las lineas de manifest, iconos y theme-color, y no subir `sw.js` ni `img/`.

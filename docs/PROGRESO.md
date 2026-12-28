@@ -278,4 +278,4 @@ Downloads\EstudioAWS-v9.zip (1212 KB). Pendiente SCS: decision ordenar/relaciona
 - [ ] Version en ingles (2026-12-26). Etapa 1 [x]: motor, menus, nombres, glosario, voz y mensaje a ChatGPT. Etapa 2 [x]: leccion iam de SCS. Etapa 3 [x] (2026-12-27): SCS completo, 38 de 38 partes (4 agentes sonnet-medium, ~1,22 M tokens vs 850 k). Etapa 4: los otros 11 examenes. Prueba t36.
 - [ ] Idea sin aprobar: repaso en audio con pregunta y respuesta.
 - [x] Inicio, repasos e iconos (2026-12-27). Domingo: tarjeta con «Empezar» y «Hacer ahora» en Tu dia. Idioma e ingles del examen solo en Perfil. Practica: un solo boton «Dudo» y se califica al tocar. Repaso nocturno y semanal: «Ver opciones» muestra lo que escribiste y eliges de nuevo. Iconos de linea (js/iconos.js, prueba t37). 13 datos de SCS corregidos contra la documentacion de AWS.
-- [ ] App instalable (PWA): escrita en la rama local app-instalable, sin probar.
+- [x] App instalable (2026-12-27): sin internet, ahorro de datos moviles y actualizacion sola o a mano (sw.js, js/instalar.js, prueba t38). Falta probarla en iPhone y Android reales.
