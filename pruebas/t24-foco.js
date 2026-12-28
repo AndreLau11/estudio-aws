@@ -37,13 +37,13 @@ const L = require('./lib.js'),
   $('.rev').click();
   [e, b] = ult();
   H.ok(!botonFinal(e) && b === 'start' && e.querySelector('#next'), 'ver la correcta: inicio de la explicacion');
-  EA.Quiz.iniciar({ titulo: 'T', items: [Object.values(EA.PR)[0]], modo: 'practica' });
+  EA.Quiz.iniciar({ titulo: 'T', items: Object.values(EA.PR).slice(0, 2), modo: 'practica' });
   f = [];
   $('#nome').click();
   [e, b] = ult();
   H.ok(!botonFinal(e) && b === 'start' && e.querySelector('.modelo'), 'practica libre: respuesta modelo');
   $('#siL').click();
-  H.eq(ult()[1], 'nearest', 'Continuar: solo se mueve si no se ve');
+  H.ok($('#resp') && !$('.modelo') && !$('#siL'), 'practica libre: al calificarte pasa solo a la siguiente');
   EA.Quiz.colas({ titulo: 'N', items: [{ t: 'q', def: q, mods: q.mods }], califica: () => {}, alTerminar: () => {} });
   f = [];
   $('#resp').value = 'creo que es la primera';

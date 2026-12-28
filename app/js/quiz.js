@@ -570,18 +570,8 @@
           EA.contarPregunta(1);
           EA.guardar();
         }
-        EA.$('#libre-cal').hidden = true;
-        card.insertAdjacentHTML(
-          'beforeend',
-          '<div><div class="hint">' +
-            (nota ? (ok ? 'Anotado: vuelve a repasarse en unos días.' : 'Anotado: vuelve mañana al repaso.') : '') +
-            '</div><div class="row acciones"><button class="btn" id="seguir">Continuar →</button></div></div>'
-        );
-        EA.$('#seguir').onclick = () => {
-          SND.tap();
-          o.alTerminar(ok);
-        };
-        EA.enfocar(card.lastElementChild, 'nearest');
+        if (nota) EA.toast(ok ? 'Anotado: vuelve a repasarse en unos días.' : 'Anotado: vuelve mañana al repaso.');
+        o.alTerminar(ok); // sin paso extra: calificarse ya lleva a lo siguiente
       };
       EA.$('#siL').onclick = () => calif(true);
       EA.$('#noL').onclick = () => calif(false);

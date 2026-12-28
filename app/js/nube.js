@@ -537,8 +537,11 @@
       }
     }
     if (G.cambio) {
+      // guardado de rutina (cada 30 s): lo que llego de otro equipo ya esta aplicado, pero la pantalla no se redibuja
+      // mientras la persona la mira; se ve al cambiar de pantalla. Solo la lista de perfiles se actualiza sola.
       G.cambio = false;
-      repintar();
+      if (G.pantalla === 'perfiles') repintar();
+      else EA.hud();
     }
   }
   G.sincronizar = () => encolar(sincronizarTodo);
@@ -559,7 +562,17 @@
         EA.ir('perfiles');
         const e2 = document.getElementById('pn');
         if (e2 && v) e2.value = v;
-      } else if (p === 'inicio' || p === 'perfil') EA.ir(p);
+      } else if (p === 'inicio' || p === 'perfil') {
+        // al abrir o volver a la app: se actualiza sin perder el lugar ni cerrar lo que estaba abierto
+        const y = window.scrollY,
+          abiertos = EA.$$('details[id][open]').map(d => d.id);
+        EA.ir(p);
+        abiertos.forEach(id => {
+          const d = document.getElementById(id);
+          if (d) d.open = true;
+        });
+        window.scrollTo(0, y);
+      }
     } catch (e) {
       /* nada */
     }

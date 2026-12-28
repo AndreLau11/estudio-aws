@@ -25,7 +25,6 @@ const L = require('./lib.js'),
       } else if ($('#nome')) {
         $('#nome').click();
         $('#siL').click();
-        ($('#seguir') || $('#sig')).click();
       }
     }
     return seq[i];
