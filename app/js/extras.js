@@ -501,9 +501,13 @@
       modo: 'practica',
       tipo: 'repaso',
       salir: salir || (() => EA.ir('inicio')),
+      pomo: EA.Pomo.FLO,
       alTerminar: res => {
         EA.marcaDia('flojos');
-        EA.Quiz.resumenGenerico(res, { salir });
+        EA.Pomo.finTanda(EA.Pomo.FLO, () => {
+          EA.Quiz.resumenGenerico(res, { salir });
+          EA.Pomo.fuera();
+        });
       }
     });
   };

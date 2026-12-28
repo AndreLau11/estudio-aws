@@ -322,6 +322,11 @@
 
   function paso(S) {
     if (S.pos >= S.items.length) return fin(S);
+    const po = S.cfg.pomo;
+    if (po && EA.Pomo.paso(po, () => pintaPaso(S))) return; // descanso entre preguntas, nunca a la mitad de una
+    pintaPaso(S);
+  }
+  function pintaPaso(S) {
     const it = S.items[S.pos];
     window.scrollTo(0, 0);
     if (it.tipo === 'p')
@@ -349,7 +354,9 @@
     const tapar = cfg.tipo === 'mini'; // mini examen: primero piensas la respuesta, luego ves las opciones
     const v = vista(q); // orden barajado fijo mientras la pregunta esta en pantalla (el boton ES no lo cambia)
     main().innerHTML =
-      '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><span></span><button class="btn ghost sm" id="qSalir">✕ Salir</button></div>' +
+      '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><span></span>' +
+      (cfg.pomo ? EA.Pomo.boton() : '') +
+      '<button class="btn ghost sm" id="qSalir">✕ Salir</button></div>' +
       chipsQ(cfg, q, S.pos + 1, S.items.length) +
       (cfg.ayuda && S.pos === 0 ? '<div class="hint ayuda">' + esc(cfg.ayuda) + '</div>' : '') +
       (tapar ? '' : htmlRecuerdo(q, v)) +
@@ -376,6 +383,7 @@
         EA.$('.opt', card).focus({ preventScroll: true });
       };
     activarES(card, q);
+    if (cfg.pomo) EA.Pomo.wireBoton(cfg.pomo);
     EA.$('#qSalir').onclick = async () => {
       if (await EA.confirmar('¿Salir? Lo ya respondido queda guardado.')) (cfg.salir || salirDef)();
     };
