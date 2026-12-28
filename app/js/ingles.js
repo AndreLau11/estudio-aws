@@ -266,7 +266,9 @@
       (mod
         ? 'This lesson is still in Spanish; its English version is coming soon.'
         : p
-          ? 'English version in progress: ' + p[0] + ' of ' + p[1] + ' lessons are ready. The rest is still in Spanish.'
+          ? p[0] === p[1]
+            ? 'All lessons are in English. The explanations of some practice questions are still in Spanish.'
+            : 'English version in progress: ' + p[0] + ' of ' + p[1] + ' lessons are ready. The rest is still in Spanish.'
           : 'The English version of this exam is coming soon. For now its lessons and explanations are in Spanish.') +
       ' The questions are already in English.</div>'
     );

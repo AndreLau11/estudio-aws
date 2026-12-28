@@ -137,7 +137,7 @@ const H = require('./h.js'),
   H.eq(EA.Goat.elegirVoz([voz('Paulina', 'es-MX'), voz('Samantha', 'en-US')]).name, 'Samantha', 'voz inglesa');
 
   // examen sin traducir: sigue abriendo, con aviso
-  const otro = EA.ids.find(id => !W.DATA_EN.listos.includes(id));
+  const otro = EA.ids.find(id => !W.DATA_EN.listos.includes(id) && !W.DATA_EN.parcial[id]);
   if (otro) {
     await EA.cargarExamen(otro);
     EA.setExamen(otro);
