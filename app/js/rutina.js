@@ -454,7 +454,7 @@
       ]) +
       paso(2, 'Repaso de hoy', [
         'Es <b>tu único repaso</b>: ahí vuelven las preguntas que ya respondiste, justo cuando toca.',
-        'Repetición espaciada: al acertar vuelve cerca de los <b>1, 3, 7, 14 y 30 días</b>: más tarde si nunca la fallas y vas seguro, antes si te cuesta. Si fallas, o aciertas diciendo «Dudo» o «No sé», vuelve <b>mañana</b>. Con fecha de examen, todo te toca antes de ese día. Además, esa pregunta entra a tu repaso nocturno y al semanal.',
+        'Repetición espaciada: al acertar vuelve cerca de los <b>1, 3, 7, 14 y 30 días</b>: más tarde si nunca la fallas y vas seguro, antes si te cuesta. Si fallas, o aciertas habiendo marcado «Dudo», vuelve <b>mañana</b>. Con fecha de examen, todo te toca antes de ese día. Además, esa pregunta entra a tu repaso nocturno y al semanal.',
         'Hazlo <b>cada día, primero</b>. Cada tanda trae hasta 10 preguntas.'
       ]) +
       paso(3, 'Cheat-sheet', [
@@ -678,7 +678,8 @@
         e.nocheOk ? '' : cuando + (n ? pl(n, 'repaso', 'repasos') + ' · ~' + minPreg(n) + ' min' : 'lo que falles hoy')
       );
     } else paso('noche', e.nocheOk, 'Repaso nocturno', e.nocheOk ? '' : cuando + '~5 min');
-    if (e.domingo) paso('semanal', e.semanalOk, 'Repaso semanal', e.semanalOk ? '' : 'Solo los domingos');
+    if (e.domingo)
+      paso('semanal', e.semanalOk, 'Repaso semanal', e.semanalOk ? '' : e.scs ? tanda(e.cs.p, e.cs.r + e.cs.d) : 'Hoy, porque es domingo');
     return out;
   };
   Dia.html = e => {
@@ -706,7 +707,10 @@
             (x.ok ? 'hecho' : 'pendiente') +
             ')</span>' +
             (x.d ? '<div class="hint">' + esc(x.d) + '</div>' : '') +
-            '</div></li>'
+            '</div>' +
+            // el semanal no espera a los demas pasos: solo toca un dia y se puede hacer a cualquier hora
+            (x.k === 'semanal' && !x.ok && e.scs ? '<button type="button" class="btn ghost sm" id="diaSem">Hacer ahora</button>' : '') +
+            '</li>'
         )
         .join('') +
       '</ol>' +

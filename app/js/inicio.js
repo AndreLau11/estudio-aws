@@ -151,6 +151,14 @@
     const est = R.estado(),
       seg = Seguir.calc(est),
       mio = R.miExamen();
+    // domingo: el repaso semanal tiene su propia entrada arriba de todo (si el boton grande ya es ese, no se repite)
+    if (est.scs && est.domingo && !est.semanalOk && seg.k !== 'semanal')
+      h +=
+        '<div class="domingo"><span class="domingo-ico" aria-hidden="true">📅</span><div class="domingo-tx"><b>Hoy es domingo: repaso semanal</b><span>' +
+        (est.cs.p + est.cs.r + est.cs.d) +
+        ' repasos · solo hasta medianoche</span></div><button type="button" class="btn" id="bDomingo">' +
+        (est.cs.enCurso ? 'Continuar' : 'Empezar') +
+        '</button></div>';
     h += Seguir.html(seg);
     if (mio) h += '<button class="btn ghost cinco" id="cinco">⏱ Solo tengo 5 minutos</button>';
     if (EA.rachaEnRiesgo())
@@ -200,11 +208,7 @@
           )
           .join('') +
         '</div></div></div>';
-    h +=
-      seccion('rutina', '📋 Detalle y fecha del examen', x) +
-      seccion('ingles', '🔑 El inglés del examen', EA.Frases.tarjeta() + EA.Frases.idioma()) +
-      seccion('lengua', '🌐 Idioma · Language', EA.Ingles.html()) +
-      seccion('buscar', '🔍 Buscar un servicio o tema', EA.Buscar.tarjeta());
+    h += seccion('rutina', '📋 Detalle y fecha del examen', x) + seccion('buscar', '🔍 Buscar un servicio o tema', EA.Buscar.tarjeta());
     if (mio) h += examenesPorNivel(ex, mio);
     x = '';
     x +=
@@ -253,9 +257,13 @@
     R.wire(EA.$('#rutina'));
     EA.Extra.Plan.wire();
     EA.Buscar.wire();
-    EA.Frases.wire();
-    EA.Frases.wireIdioma();
-    EA.Ingles.wire(() => EA.ir('inicio'));
+    EA.$$('#bDomingo, #diaSem').forEach(
+      b =>
+        (b.onclick = () => {
+          SND.tap();
+          EA.Cola.iniciar('sem', est.base);
+        })
+    );
     if (EA.$('#rel')) EA.$('#rel').onclick = () => EA.Repaso.relampago();
     EA.$$('[data-rep]').forEach(b => (b.onclick = () => EA.Repaso.iniciar(10, b.dataset.rep)));
     EA.$$('[data-ex]').forEach(

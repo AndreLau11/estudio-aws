@@ -65,10 +65,7 @@ const H = require('./h.js'),
     $('#barra').hidden && !$('#hud').hidden && A.doc.documentElement.classList.contains('en-accion'),
     'respondiendo: sin barra, con cabecera'
   );
-  H.ok(
-    $('#cfs').classList.contains('acciones') && $$('#cfs .cf').length === 3 && !$('#cfs').hidden,
-    'Seguro / Dudo / No se en la fila fija'
-  );
+  H.ok($('#cfs').classList.contains('acciones') && $$('#cfs .cf').length === 1 && !$('#cfs').hidden, 'solo Dudo en la fila fija');
   L.responder(A, true, 'seguro');
   H.ok($('#cfs').hidden && $('#next').closest('.acciones'), 'tras responder, Siguiente ocupa su lugar');
 

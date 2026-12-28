@@ -15,7 +15,8 @@ const H = require('./h.js'),
   ini();
   H.eq(pasos(), ['repaso:ok', 'leccion:ahora', 'noche:-'], 'jueves: tres pasos, el actual es la leccion');
   H.ok(!$('#dia li button') && $('#diaFecha'), 'los pasos no son botones; sin fecha ofrece ponerla');
-  H.ok($$('details.sec').length === 6 && $$('details.sec').every(d => !d.open), 'lo demas en secciones cerradas');
+  H.ok($$('details.sec').length === 4 && $$('details.sec').every(d => !d.open), 'lo demas en secciones cerradas');
+  H.ok(!$('[data-idioma]') && !$('#frPrac') && !$('#bDomingo'), 'idioma e ingles no salen en el inicio; jueves sin tarjeta de domingo');
   L.clic(A, '#diaFecha');
   H.ok($('[data-sec="rutina"]').open && !$('#plForm').hidden, 'poner fecha abre el formulario');
   EA.Extra.Plan.guardar('SCS', '2027-02-01');
@@ -87,6 +88,13 @@ const H = require('./h.js'),
   await new Promise(r => A.w.setTimeout(r, 20));
   ini();
   H.ok($('[data-sec="buscar"]').open, 'recuerda la seccion abierta');
+  F[qs[10].id] = { noc: '2026-12-30', sem: '2026-12-24', fallos: 1, falloSemana: '2026-12-24' };
+  ini();
+  H.ok($('#bDomingo') && $('#diaSem'), 'domingo: entrada al semanal arriba y en Tu dia');
+  L.clic(A, '#bDomingo');
+  H.ok(/Repaso semanal/.test($('#qc').textContent), 'la tarjeta abre el repaso semanal');
+  EA.ir('perfil');
+  H.ok($('[data-idioma]') && $('#frPrac') && $('#frVer'), 'idioma e ingles del examen en Perfil');
   H.eq(L.errores(), [], 'sin errores');
   H.fin();
 })().catch(e => {

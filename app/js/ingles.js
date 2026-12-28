@@ -18,7 +18,11 @@
     fijos = new Map();
     patrones = [];
     memo = new Map();
-    pares.forEach(([es, en]) => {
+    // el texto puede llegar con su emoji o ya sin el (js/iconos.js lo cambia por un dibujo): valen las dos formas
+    const EMO = /^\p{Extended_Pictographic}\uFE0F? +/u,
+      ya = new Set(pares.map(p => p[0]));
+    const sin = pares.filter(([es]) => EMO.test(es) && !ya.has(es.replace(EMO, ''))).map(p => p.map(x => x.replace(EMO, '')));
+    pares.concat(sin).forEach(([es, en]) => {
       if (!es.includes('{}')) return fijos.set(es, en);
       const trozos = es.split(/(\{\}|#(?![a-z]))/);
       const letras = trozos.filter(x => x !== '{}' && x !== '#');

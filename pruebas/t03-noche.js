@@ -61,7 +61,7 @@ const H = require('./h.js'),
   const ver = () => L.texto(A);
   H.ok(/Repaso nocturno 1\/15/.test(ver()) && !L.$(A, '.opt'), '3 primera: titulo 1/15 y sin opciones');
   // 1a pregunta: Ver opciones -> acierta (califica sola)
-  L.clic(A, '#verop');
+  L.clic(A, '#ver');
   const q1 = EA.Q[plan.tokens[0].slice(2)];
   const orden = L.$$(A, '.opt')
     .map(b => b.dataset.k)
@@ -72,7 +72,7 @@ const H = require('./h.js'),
   H.ok(X.falladas[q1.id].sem === hoy, '3 ...y sigue en la semanal');
   L.siguiente(A);
   // 2a pregunta: Ver opciones -> mal
-  L.clic(A, '#verop');
+  L.clic(A, '#ver');
   const q2 = EA.Q[plan.tokens[1].slice(2)];
   const f0 = X.falladas[q2.id].fallos;
   Object.keys(q2.op)

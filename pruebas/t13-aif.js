@@ -59,7 +59,6 @@ const ORDEN = [
     const c = Lec.calentamiento.find(x => norm(x.pregunta) === norm(q.textContent));
     H.ok(!!c, '  pregunta del calentamiento reconocida');
     c.correctas.forEach(k => A.doc.querySelector('.opt[data-k="' + k + '"]').click());
-    A.doc.querySelector('.cf[data-c="seguro"]').click();
     if (i === 0) H.ok(/Imagínalo/.test(L.texto(A)), '  la explicacion muestra "🏠 Imagínalo" (con tilde)');
     L.siguiente(A);
   }

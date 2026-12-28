@@ -24,7 +24,6 @@ const L = require('./lib.js'),
       EA.Quiz.iniciar({ titulo: 'T', items: [q], modo: 'practica' });
       f = [];
       $('.opt[data-k="' + k + '"]').click();
-      $('.cf').click();
     };
   resp(q.cor[0]);
   let [e, b] = ult();
@@ -47,12 +46,15 @@ const L = require('./lib.js'),
   H.eq(ult()[1], 'nearest', 'Continuar: solo se mueve si no se ve');
   EA.Quiz.colas({ titulo: 'N', items: [{ t: 'q', def: q, mods: q.mods }], califica: () => {}, alTerminar: () => {} });
   f = [];
+  $('#resp').value = 'creo que es la primera';
   $('#ver').click();
-  [e, b] = ult();
-  H.ok(!botonFinal(e) && b === 'start', 'repaso: ver respuesta');
+  H.ok(
+    /Lo que escribiste: «creo que es la primera»/.test($('#opc').textContent) && !$('.opt.ok') && !$('#siC') && !$('#next'),
+    'repaso: se ve lo escrito y las opciones sin marcar'
+  );
   EA.Quiz.colas({ titulo: 'N', items: [{ t: 'q', def: q, mods: q.mods }], califica: () => {}, alTerminar: () => {} });
   f = [];
-  $('#verop').click();
+  $('#ver').click();
   H.eq(ult()[0].id, 'opc', 'repaso: ver opciones');
   $('.opt').click();
   [e, b] = ult();

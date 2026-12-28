@@ -365,16 +365,8 @@
       htmlOpciones(q, v) +
       '<div class="hint" id="cfhint" style="margin-top:10px">' +
       (q.n > 1 ? 'Elige ' + q.n + ' opciones' : 'Elige una opción') +
-      ' y luego responde diciendo qué tan seguro estás:</div>' +
-      '<div class="row acciones" id="cfs">' +
-      [
-        ['seguro', '💪 Seguro'],
-        ['dudo', '🤔 Dudo'],
-        ['no se', '🤷 No sé']
-      ]
-        .map(([c, tx]) => '<button class="btn cf" data-c="' + c + '" disabled>' + tx + '</button>')
-        .join('') +
-      '</div></div></div>';
+      ': se califica al momento. Si dudas, marca antes «Dudo».</div>' +
+      '<div class="row acciones" id="cfs"><button type="button" class="btn ghost cf" data-c="dudo" aria-pressed="false">🤔 Dudo</button></div></div></div>';
     const card = document.getElementById('qc');
     if (tapar)
       EA.$('#verOps').onclick = () => {
@@ -387,15 +379,14 @@
     EA.$('#qSalir').onclick = async () => {
       if (await EA.confirmar('¿Salir? Lo ya respondido queda guardado.')) (cfg.salir || salirDef)();
     };
-    const chk = () => {
-      const ready = sel.length === q.n;
-      EA.$$('.cf', card).forEach(x => {
-        x.disabled = !ready;
-      });
-      document.getElementById('cfhint').textContent = ready
-        ? '¿Qué tan seguro estás? (esto envía tu respuesta)'
-        : (q.n > 1 ? 'Elige ' + q.n + ' opciones (' + sel.length + '/' + q.n + ')' : 'Elige una opción') +
-          ' y luego responde diciendo qué tan seguro estás:';
+    // con la ultima opcion elegida se califica sola; "Dudo" se marca antes y vale como respuesta insegura
+    const chk = b => {
+      if (sel.length === q.n) {
+        conf = EA.$('.cf', card).getAttribute('aria-pressed') === 'true' ? 'dudo' : 'seguro';
+        lastBtn = b;
+        return responder();
+      }
+      if (q.n > 1) document.getElementById('cfhint').textContent = 'Elige ' + q.n + ' opciones (' + sel.length + '/' + q.n + ')';
     };
     EA.$$('.opt', card).forEach(
       b =>
@@ -406,15 +397,16 @@
           else if (q.n === 1) sel = [k];
           else if (sel.length < q.n) sel.push(k);
           EA.$$('.opt', card).forEach(x => x.classList.toggle('sel', sel.includes(x.dataset.k)));
-          chk();
+          chk(b);
         })
     );
     EA.$$('.cf', card).forEach(
       b =>
         (b.onclick = () => {
-          conf = b.dataset.c;
-          lastBtn = b;
-          responder();
+          SND.tap();
+          const si = b.getAttribute('aria-pressed') !== 'true';
+          b.setAttribute('aria-pressed', si);
+          b.classList.toggle('ghost', !si);
         })
     );
 
@@ -631,9 +623,9 @@
         it.mods.map(m => '<span class="chip">' + esc(EA.modNombre(m)) + '</span>').join('') +
         '</div><button class="btn ghost sm" id="qSalir">✕ Salir</button></div>' +
         enun +
-        '<div id="zona"><textarea id="resp" placeholder="Escribe tu respuesta o piénsala, sin mirar..."></textarea><div class="row acciones"><button class="btn" id="ver">Ver respuesta</button>' +
-        (q ? '<button class="btn ghost" id="verop">Ver opciones</button>' : '') +
-        '</div></div></div>';
+        '<div id="zona"><textarea id="resp" placeholder="Escribe tu respuesta o piénsala, sin mirar..."></textarea><div class="row acciones"><button class="btn" id="ver">' +
+        (q ? 'Ver opciones' : 'Ver respuesta') +
+        '</button></div></div></div>';
       const card = document.getElementById('qc');
       if (q) activarES(card, q);
       EA.$('#qSalir').onclick = async () => {
@@ -663,13 +655,11 @@
         const z = document.getElementById('zona');
         if (z) z.remove();
       };
-      EA.$('#ver').onclick = () => {
-        const memoria = document.getElementById('resp') ? document.getElementById('resp').value : '';
-        SND.tap();
-        cierraZona();
-        let h = '<div style="margin-top:14px">';
-        if (q) h += htmlOpciones(q, v) + htmlExplica(q, null, [], v) + EA.Extra.html();
-        else if (it.t === 'q')
+      let memoria = '';
+      const escrito = () => (memoria.trim() ? '<div class="recuerdo">Lo que escribiste: «' + esc(memoria.trim()) + '»</div>' : '');
+      const verRespuesta = () => {
+        let h = '<div style="margin-top:14px">' + escrito();
+        if (it.t === 'q')
           h +=
             '<div class="modelo"><div class="hint">Respuesta modelo</div>' +
             t(it.def.resp) +
@@ -681,17 +671,9 @@
           '<div class="row acciones"><button class="btn ok" id="siC">✅ La sabía</button><button class="btn bad" id="noC">❌ No la sabía</button></div>' +
           '<div class="hint">Cuenta como ✅ si con tu respuesta habrías elegido la opción correcta en el examen.</div></div>';
         card.insertAdjacentHTML('beforeend', h);
-        if (q) {
-          if (card.pintaIdioma) card.pintaIdioma();
-          marcar(card, q, []);
-          EA.Extra.wire(card, q, v, { razon: memoria });
-        } else
-          EA.Extra.wire(
-            card,
-            it.t === 'q' ? it.def : { tipo: 'p', preg: it.preg || 'Recuerda la regla de este tema.', resp: it.txt },
-            null,
-            { razon: memoria }
-          );
+        EA.Extra.wire(card, it.t === 'q' ? it.def : { tipo: 'p', preg: it.preg || 'Recuerda la regla de este tema.', resp: it.txt }, null, {
+          razon: memoria
+        });
         EA.$('#siC').onclick = () => {
           if (calif(true)) siguiente();
         };
@@ -700,58 +682,62 @@
         };
         EA.enfocar(card.lastElementChild);
       };
-      const vo = EA.$('#verop');
-      if (vo)
-        vo.onclick = () => {
-          SND.tap();
-          cierraZona();
-          let sel = [];
-          card.insertAdjacentHTML(
-            'beforeend',
-            '<div id="opc">' + htmlOpciones(q, v) + '<div class="hint" id="cfhint" style="margin-top:10px"></div></div>'
-          );
-          const hint = () => {
-            document.getElementById('cfhint').textContent =
-              (q.n > 1 ? 'Elige ' + q.n + ' opciones (' + sel.length + '/' + q.n + '): ' : 'Elige una opción: ') + 'la app califica sola.';
-          };
-          if (card.pintaIdioma) card.pintaIdioma();
-          hint();
-          EA.enfocar(EA.$('#opc'), 'nearest');
-          EA.$$('.opt', card).forEach(
-            b =>
-              (b.onclick = () => {
-                if (hecho) return;
-                SND.tap();
-                const k = b.dataset.k;
-                if (sel.includes(k)) sel = sel.filter(x => x !== k);
-                else if (q.n === 1) sel = [k];
-                else if (sel.length < q.n) sel.push(k);
-                EA.$$('.opt', card).forEach(x => x.classList.toggle('sel', sel.includes(x.dataset.k)));
-                hint();
-                if (sel.length !== q.n) return;
-                const ok = igual(sel, q.cor);
-                calif(ok);
-                marcar(card, q, sel);
-                const ultima = pos + 1 >= items.length;
-                card.insertAdjacentHTML(
-                  'beforeend',
-                  '<div style="margin-top:14px"><div class="verdict ' +
-                    (ok ? 'ok' : 'bad') +
-                    '">' +
-                    (ok ? '✅ Correcta' : '❌ Incorrecta: vuelve a la noche') +
-                    '</div>' +
-                    htmlExplica(q, null, ok ? [] : sel, v) +
-                    EA.Extra.html() +
-                    '<div class="row acciones"><button class="btn" id="next">' +
-                    (ultima ? 'Terminar' : 'Siguiente →') +
-                    '</button></div></div>'
-                );
-                EA.Extra.wire(card, q, v, { sel, ok });
-                EA.$('#next').onclick = siguiente;
-                EA.enfocar(card.lastElementChild);
-              })
-          );
+      // con opciones: se ve lo que escribiste y las opciones sin marcar, y eliges de nuevo
+      const verOpciones = () => {
+        let sel = [];
+        card.insertAdjacentHTML(
+          'beforeend',
+          '<div id="opc">' + escrito() + htmlOpciones(q, v) + '<div class="hint" id="cfhint" style="margin-top:10px"></div></div>'
+        );
+        const hint = () => {
+          document.getElementById('cfhint').textContent =
+            (q.n > 1 ? 'Elige ' + q.n + ' opciones (' + sel.length + '/' + q.n + '): ' : 'Elige una opción: ') + 'la app califica sola.';
         };
+        if (card.pintaIdioma) card.pintaIdioma();
+        hint();
+        EA.enfocar(EA.$('#opc'), 'nearest');
+        EA.$$('.opt', card).forEach(
+          b =>
+            (b.onclick = () => {
+              if (hecho) return;
+              SND.tap();
+              const k = b.dataset.k;
+              if (sel.includes(k)) sel = sel.filter(x => x !== k);
+              else if (q.n === 1) sel = [k];
+              else if (sel.length < q.n) sel.push(k);
+              EA.$$('.opt', card).forEach(x => x.classList.toggle('sel', sel.includes(x.dataset.k)));
+              hint();
+              if (sel.length !== q.n) return;
+              const ok = igual(sel, q.cor);
+              calif(ok);
+              marcar(card, q, sel);
+              const ultima = pos + 1 >= items.length;
+              card.insertAdjacentHTML(
+                'beforeend',
+                '<div style="margin-top:14px"><div class="verdict ' +
+                  (ok ? 'ok' : 'bad') +
+                  '">' +
+                  (ok ? '✅ Correcta' : '❌ Incorrecta: vuelve a la noche') +
+                  '</div>' +
+                  htmlExplica(q, null, ok ? [] : sel, v) +
+                  EA.Extra.html() +
+                  '<div class="row acciones"><button class="btn" id="next">' +
+                  (ultima ? 'Terminar' : 'Siguiente →') +
+                  '</button></div></div>'
+              );
+              EA.Extra.wire(card, q, v, { sel, ok, razon: memoria });
+              EA.$('#next').onclick = siguiente;
+              EA.enfocar(card.lastElementChild);
+            })
+        );
+      };
+      EA.$('#ver').onclick = () => {
+        memoria = document.getElementById('resp').value;
+        SND.tap();
+        cierraZona();
+        if (q) verOpciones();
+        else verRespuesta();
+      };
     };
     paso();
   };
