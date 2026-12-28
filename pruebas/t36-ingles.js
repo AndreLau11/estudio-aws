@@ -14,6 +14,7 @@ const H = require('./h.js'),
   };
   H.ok(!W.DATA_EN && !L.red.pedidos.some(x => x.includes('data/en/')), 'en español no se baja nada del ingles');
   H.mini(A, H.mods(A)[0], Array(5).fill({ ok: true, conf: 'seguro' }));
+  await new Promise(r => setTimeout(r, 1200)); // los XP extra del mini llegan un segundo despues
   const avance = JSON.stringify(EA.P.ex.SCS),
     xp = EA.P.xp;
 
