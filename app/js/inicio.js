@@ -271,7 +271,7 @@
         (b.onclick = () => {
           SND.tap();
           if (!mio) {
-            P.ultimoExamen = b.dataset.ex;
+            EA.P.ultimoExamen = b.dataset.ex;
             EA.guardar();
           } // perfil nuevo: el que elige pasa a ser su examen
           EA.entrarExamen(b.dataset.ex);

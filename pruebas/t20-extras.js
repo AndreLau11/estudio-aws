@@ -183,7 +183,7 @@ const L = require('./lib.js'),
   L.clic(A, '[data-rt="dificil"]');
   H.eq(EA.P.reportes[0].id, pr.id, 'practica libre: se puede reportar');
   L.clic(A, '#siL');
-  H.ok($('#seguir'), 'practica libre: calificar sigue igual');
+  H.ok(!$('#siL') && EA.P.items[pr.id], 'practica libre: calificar guarda y avanza sin otro boton');
   EA.ir('perfil');
   H.ok(!$('#reportes').textContent.includes('ya no disponible'), 'el reporte muestra la pregunta');
   EA.Quiz.iniciar({ titulo: 'T', items: [pr], modo: 'practica' });

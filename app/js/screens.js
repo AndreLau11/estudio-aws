@@ -441,7 +441,7 @@
           tipo: 'estudioaws-avance',
           version: 2,
           exportado: new Date().toISOString(),
-          perfil: P
+          perfil: EA.P
         });
         msg(ok ? 'Listo: se descargó el archivo de avance.' : 'Descarga cancelada.');
       } catch (e) {

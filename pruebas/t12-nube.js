@@ -186,6 +186,21 @@ const EXN = EXS.length;
   H.ok(solo(srv, n0).length === 0, '4b A no escribio nada al bajar');
   H.ok(/999/.test(L.texto(A)) || A.doc.getElementById('xp').textContent === '999', '4c pantalla repintada con el perfil nuevo');
 
+  // ---- 4d. guardado de rutina: lo de otro equipo entra sin redibujar la pantalla que se esta mirando
+  B.EA.ir('inicio');
+  await espera(B);
+  B.EA.P.xp = 1100;
+  B.EA.guardar();
+  await espera(B);
+  const marca = A.doc.createElement('i');
+  A.EA.main().appendChild(marca);
+  A.EA.guardar(); // lo que hace el reloj de 30 s
+  await espera(A);
+  H.ok(A.EA.P.xp === 1100 && marca.isConnected, '4d el dato entra y la pantalla no se refresca sola (xp ' + A.EA.P.xp + ')');
+  A.EA.ir('inicio');
+  H.ok(!marca.isConnected, '4e al cambiar de pantalla se ve lo nuevo');
+  await espera(A);
+
   // ---- 5. local mas nuevo gana en un conflicto (A cambia despues de que B subio)
   B.EA.P.xp = 1200;
   B.EA.guardar();

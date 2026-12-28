@@ -57,7 +57,6 @@ const H = require('./h.js'),
       ta.dispatchEvent(new A.w.Event('input'));
       L.clic(A, '#revelar');
       L.clic(A, '#siL');
-      L.clic(A, '#seguir');
     } else tarjeta();
   }
   while ($('#resp')) {
@@ -66,7 +65,6 @@ const H = require('./h.js'),
     ta.dispatchEvent(new A.w.Event('input'));
     L.clic(A, '#revelar');
     L.clic(A, '#siL');
-    L.clic(A, '#seguir');
   }
   const antes = $('h2').textContent;
   min(15);
