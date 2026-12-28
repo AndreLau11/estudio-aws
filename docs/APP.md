@@ -219,3 +219,10 @@ La app explica su metodo y propone una rutina diaria. Todo sale del metodo de `d
 - **Marcas por perfil** (`P.guia` fecha de la guia; `P.rut` = `{repaso, leccion, noche, semanal}` con fechas; `semanal` guarda el lunes de la semana): se sanean en `completar()` (core.js), viajan en exportar/importar y un perfil viejo sin ellas arranca vacio (la guia se abre una vez). «Hecho» de la noche: +5 XP una vez por dia; del domingo: +20 XP una vez por semana (`EA.Rutina.hecho`, sin duplicar XP).
 - **Ayudas de una linea** (`.hint`): inicio de cada mini examen («N preguntas, de una vez; 80 % conquista el tema», solo en la primera pregunta, via `cfg.ayuda` de `Quiz.iniciar`), pestanas Repaso, Cheat-sheet, Simulacros (y bloqueo al 70 %) y Medicion en frio.
 - **Prueba (sin navegador):** `node --check` de todos los js, `node tools/build.mjs --estricto` OK y prueba node con stubs (`tmp/guia/prueba.mjs` del job): guia una sola vez, rutina de martes manana, noche y domingo noche, marcas una vez por dia/semana, XP sin duplicar, perfil viejo, export/import. No se vio en un navegador real (maquetacion, anchos de 360 px, tema oscuro).
+
+## Version en ingles (2026-12-26)
+
+- Botón «Español | English» en perfiles, Perfil e Inicio (`EA.aj.lengua`, por dispositivo). Mismo perfil y mismo avance. De fábrica: español, y entonces no se baja ni corre nada del inglés.
+- `js/ingles.js` carga `data/en/base.js` y traduce los menús al pintarse (el código de las pantallas sigue en español). Un texto nuevo de menú se agrega en `contenido/en/menus.txt` (`#` = número, `{}` = cualquier texto); la prueba t36 avisa si falta alguno.
+- El contenido va en `contenido/en/<EX>/`, ligado a la huella del texto español: si se corrige el español, esa traducción deja de usarse y vuelve a salir como pendiente en `node tools/ingles.mjs estado`. Cómo traducir: `contenido/en/GUIA.md`.
+- Un examen entra al inglés desde su primera lección completa; lo que falte sale en español con un aviso.

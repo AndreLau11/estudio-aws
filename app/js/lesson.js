@@ -126,6 +126,7 @@
       esc(L.titulo) +
       (dom ? ' ✅' : '') +
       '</h2>' +
+      EA.Ingles.aviso(EA.exId, L.modulo) +
       '<div class="analog"><h4>🏙️ En la ciudad</h4><b>' +
       esc(L.imagen) +
       '</b></div>' +

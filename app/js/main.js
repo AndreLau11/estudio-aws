@@ -132,12 +132,13 @@
     );
   }
 
-  function boot() {
+  async function boot() {
     const app = EA.main();
     try {
       EA.Store.probar();
       EA.avisoStorage();
       EA.cargarAjustes();
+      if (EA.aj.lengua === 'en') await EA.Ingles.preparar(); // sin red abre en español
       EA.cargarDatos();
       ponerPuertas();
     } catch (e) {

@@ -335,9 +335,12 @@
       .sort((a, b) => b.c - a.c || a.i - b.i)
       .map(x => x.v);
   const idVoz = v => v.voiceURI || v.name;
+  const enIngles = () => EA.Ingles.listo(EA.exId);
+  const lengua = () => (enIngles() ? 'en' : 'es');
+  const claveVoz = () => (enIngles() ? 'vozEn' : 'voz'); // cada idioma recuerda su voz
   G.elegirVoz = voces => {
-    const es = G.voces(voces);
-    return es.find(v => idVoz(v) === EA.aj.voz) || es[0] || null;
+    const es = G.voces(voces, lengua());
+    return es.find(v => idVoz(v) === EA.aj[claveVoz()]) || es[0] || null;
   };
   // Texto para leer en voz alta: las flechas son una pausa y no se leen emojis ni comillas
   G.limpiarTexto = s =>
@@ -501,7 +504,8 @@
   function iniciar() {
     if (EA.aj.mute) return apagado();
     marcarVista();
-    V.frases = EA.VozTexto.leer(G.guion(V.tj), !!V.ingles);
+    V.frases = enIngles() ? G.guion(V.tj).map(f => ({ t: EA.tx(f), en: true })) : EA.VozTexto.leer(G.guion(V.tj), !!V.ingles);
+    if (enIngles()) V.ingles = V.voz;
     V.i = 0;
     synth().cancel();
     hablar();
@@ -547,9 +551,10 @@
   }
   // Elegir la voz: las que trae el dispositivo, de la más natural a la más robótica; al tocar una se oye
   G.MUESTRA = 'Con CloudTrail ves quién usó la llave de KMS, y GuardDuty te avisa si algo es raro.';
+  G.MUESTRA_EN = 'CloudTrail shows you who used the KMS key, and GuardDuty warns you if something looks odd.';
   function panel() {
     const s = synth(),
-      es = G.voces(s.getVoices());
+      es = G.voces(s.getVoices(), lengua());
     if (!es.length || EA.$('#vozPanel')) return;
     if (V.estado === 'hablando') {
       callar();
@@ -591,7 +596,7 @@
       '<div class="row"><button type="button" class="btn ghost" id="vozProbar">🔊 Probar</button><button type="button" class="btn" id="vozListo">Listo</button></div></div>';
     const probar = () => {
       s.cancel();
-      V.u = frase(EA.VozTexto.leer([G.MUESTRA], false)[0].t, V.voz);
+      V.u = frase(enIngles() ? G.MUESTRA_EN : EA.VozTexto.leer([G.MUESTRA], false)[0].t, V.voz);
       s.speak(V.u);
     };
     const tecla = e => {
@@ -607,7 +612,7 @@
     EA.$$('[name=vozSel]', bg).forEach(x => {
       x.onchange = () => {
         V.voz = es[+x.value];
-        EA.aj.voz = idVoz(V.voz);
+        EA.aj[claveVoz()] = idVoz(V.voz);
         EA.guardarAjustes();
         probar();
       };

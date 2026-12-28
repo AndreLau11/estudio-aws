@@ -164,8 +164,10 @@
     let emoji = EMOJIS[0];
     main().innerHTML =
       '<div class="card"><h2>🏙️ EstudioAWS</h2><p class="hint">Prepara los exámenes AWS (' +
-      EA.ids.map(id => esc(EA.EX[id].D.examen.codigo)).join(' y ') +
-      ') con una ciudad como mapa. Cada persona tiene su perfil y su avance.</p></div>' +
+      EA.ids.map(id => esc(EA.EX[id].D.examen.codigo)).join(', ') +
+      ') con una ciudad como mapa. Cada persona tiene su perfil y su avance.</p>' +
+      EA.Ingles.pastillas() +
+      '</div>' +
       (ps.length
         ? '<div class="card"><h3>¿Quién estudia hoy?</h3><div class="prof">' +
           ps
@@ -225,6 +227,7 @@
       EA.ir('inicio');
     };
     EA.$('#crear').onclick = crear;
+    EA.Ingles.wire(() => EA.ir('perfiles'));
     EA.$('#pn').onkeydown = e => {
       if (e.key === 'Enter') crear();
     };
@@ -344,6 +347,7 @@
       '<div class="card"><h3>🎯 Meta del día</h3>' +
       pillsMeta() +
       '</div>' +
+      EA.Ingles.html() +
       EA.Frases.idioma() +
       '<div class="card"><h3>🎨 Tema</h3><div class="pills">' +
       [
@@ -375,6 +379,7 @@
     ligarMeta(main(), () => EA.ir('perfil'));
     EA.Extra.wireReportes(() => EA.ir('perfil'));
     EA.Frases.wireIdioma();
+    EA.Ingles.wire(() => EA.ir('perfil'));
     EA.$$('[data-tema]').forEach(
       b =>
         (b.onclick = () => {

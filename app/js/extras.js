@@ -42,7 +42,8 @@
     );
   };
   // info: { sel, razon, te, ok }
-  IA.texto = (q, v, info) => {
+  IA.texto = (q, v, info) => EA.tx(textoIA(q, v, info));
+  const textoIA = (q, v, info) => {
     info = info || {};
     if (q.tipo === 'p') return textoLibre(q, info);
     if (q.tipo === 'duda') return Duda.texto(q, info);

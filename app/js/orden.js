@@ -121,7 +121,7 @@
         ord = q.tipo === 'orden',
         lista = ord ? q.pasos : q.filas,
         n = lista.length;
-      let es = EA.aj.idioma === 'es',
+      let es = EA.aj.idioma === 'es' && !EA.Ingles.activo,
         hecho = false;
       let az = lista.map((x, k) => k);
       do az = EA.barajar(az);

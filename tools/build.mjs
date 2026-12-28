@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { armarIngles } from './ingles.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ARGV = process.argv.slice(2);
@@ -990,6 +991,13 @@ if (!SOLO_VALIDAR) {
   for (const r of resultados) escribe(r.ex.id.toLowerCase() + '.js', 'DATA_' + r.ex.id, r.salida);
   escribe('indice.js', 'DATA_INDICE', indice);
   escribe('glosario.js', 'DATA_GLOSARIO', glosario); // una sola vez, compartido por todos los examenes
+  // Version en ingles: app/data/en/ (la app la pide solo si se elige English). Ver tools/ingles.mjs
+  if (fs.existsSync(path.join(CONT, 'en'))) {
+    const en = armarIngles({ cont: CONT, data: path.join(ROOT, 'app', 'data'), examenes, analogias, resultados, glosario });
+    fs.mkdirSync(path.join(OUT, 'en'), { recursive: true });
+    en.archivos.forEach(a => escribe('en/' + a.nombre, a.variable, a.datos));
+    en.avisos.forEach(a => avisos.push('[AVISO] ingles: ' + a));
+  }
 }
 
 // ---------- resumen ----------

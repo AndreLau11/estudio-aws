@@ -13,7 +13,7 @@
     const amb = AMBIENTE[EA.exId] || AMBIENTE.CLF,
       adornos = [FAROL, amb.adorno],
       P0 = EA.P,
-      bien = s => (EA.VozTexto ? EA.VozTexto.tildes(s) : s).replace(/\bCache\b/g, 'Caché');
+      bien = s => (EA.VozTexto && !EA.Ingles.activo ? EA.VozTexto.tildes(s) : s).replace(/\bCache\b/g, 'Caché');
     const temas = EA.D.modulos.filter(m => m.tiene_leccion),
       total = temas.length,
       gan = temas.filter(m => est[m.id] === 'dom').length;
