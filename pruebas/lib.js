@@ -124,8 +124,8 @@ exports.responder = (A, ok, conf) => {
     const mal = claves.filter(k => !q.cor.includes(k));
     sel = mal.slice(0, q.n);
   }
+  if (conf && conf !== 'seguro') A.doc.querySelector('.cf[data-c="dudo"]').click();
   sel.forEach(k => A.doc.querySelector('.opt[data-k="' + k + '"]').click());
-  A.doc.querySelector('.cf[data-c="' + (conf || 'seguro') + '"]').click();
   if (!ok) {
     // bloque de reconsolidacion
     const why = A.doc.querySelector('.why');

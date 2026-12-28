@@ -271,10 +271,10 @@ const tarjeta = (A, mod, pos) => {
   const u1 = ult();
   u1.onend();
   const u2 = ult();
-  H.ok(u2 !== u1 && $('#vozBtn').textContent === '⏸ Pausa', 'encadena las frases');
+  H.ok(u2 !== u1 && $('#vozBtn').textContent.includes('Pausa'), 'encadena las frases');
   const cortes = sy.cortes;
   L.clic(A, '#vozBtn');
-  H.ok(sy.cortes === cortes + 1 && $('#vozBtn').textContent === '▶ Seguir', 'pausa');
+  H.ok(sy.cortes === cortes + 1 && $('#vozBtn').textContent.includes('Seguir'), 'pausa');
   const n = sy.dichos.length;
   u2.onend();
   H.eq(sy.dichos.length, n, 'el fin de la frase cortada no avanza');

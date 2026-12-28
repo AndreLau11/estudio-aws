@@ -124,6 +124,37 @@
       fr.readAsText(file);
     });
   }
+  // Lee un archivo de «Exportar avance» y entra con ese perfil (desde Perfil o desde la pantalla de perfiles)
+  async function importarAvance(input, msg) {
+    const f = input.files[0];
+    if (!f) return;
+    try {
+      const o = JSON.parse(await leerArchivo(f));
+      const op = o && o.perfil,
+        v2 = op && op.ex && typeof op.ex === 'object',
+        v1 = op && op.items && typeof op.items === 'object' && op.mods && typeof op.mods === 'object'; // v2: avance por examen (ex); v1: solo CLF
+      if (!o || o.tipo !== 'estudioaws-avance' || !op || typeof op.nombre !== 'string' || !(v2 || v1))
+        throw new Error('No es un archivo de avance de EstudioAWS');
+      const nombre = op.nombre.trim().slice(0, 24);
+      if (!nombre) throw new Error('El archivo no trae nombre de perfil');
+      op.nombre = nombre;
+      if (
+        EA.existePerfil(nombre) &&
+        !(await EA.confirmar('Ya existe un perfil «' + nombre + '». ¿Reemplazar su avance con el del archivo?'))
+      ) {
+        msg('Importación cancelada.');
+        input.value = '';
+        return;
+      }
+      EA.importarPerfil(op);
+      EA.entrar(nombre);
+      EA.toast('Avance importado: ' + nombre);
+      EA.ir('perfil');
+    } catch (e) {
+      msg('No se pudo importar: ' + e.message);
+    }
+    input.value = '';
+  }
   function pillsMeta() {
     const m = EA.P.meta;
     return (
@@ -194,7 +225,7 @@
         : '') +
       '<div class="card"><h3>Crear perfil</h3><input type="text" id="pn" maxlength="24" placeholder="Tu nombre" autocomplete="off"><div class="emojis" id="emojis">' +
       EMOJIS.map((e, i) => '<button data-e="' + e + '" class="' + (i === 0 ? 'on' : '') + '">' + e + '</button>').join('') +
-      '</div><div class="row"><button class="btn" id="crear">Crear y entrar</button></div></div>';
+      '</div><div class="row"><button class="btn" id="crear">Crear y entrar</button><button class="btn ghost" id="impP">Importar avance</button><input type="file" id="impPf" accept=".json,application/json" hidden></div><div id="msgP" class="hint" role="status"></div></div>';
     EA.$$('.prof button').forEach(
       b =>
         (b.onclick = () => {
@@ -228,6 +259,11 @@
     };
     EA.$('#crear').onclick = crear;
     EA.Ingles.wire(() => EA.ir('perfiles'));
+    EA.$('#impP').onclick = () => EA.$('#impPf').click();
+    EA.$('#impPf').onchange = ev =>
+      importarAvance(ev.target, t => {
+        EA.$('#msgP').textContent = t;
+      });
     EA.$('#pn').onkeydown = e => {
       if (e.key === 'Enter') crear();
     };
@@ -348,6 +384,7 @@
       pillsMeta() +
       '</div>' +
       EA.Ingles.html() +
+      EA.Frases.tarjeta().replace('<div class="card">', '<div class="card"><h3>🔑 El inglés del examen</h3>') +
       EA.Frases.idioma() +
       '<div class="card"><h3>🎨 Tema</h3><div class="pills">' +
       [
@@ -378,6 +415,7 @@
     EA.$('#cambiar').onclick = () => EA.ir('perfiles');
     ligarMeta(main(), () => EA.ir('perfil'));
     EA.Extra.wireReportes(() => EA.ir('perfil'));
+    EA.Frases.wire();
     EA.Frases.wireIdioma();
     EA.Ingles.wire(() => EA.ir('perfil'));
     EA.$$('[data-tema]').forEach(
@@ -407,36 +445,7 @@
       }
     };
     EA.$('#impB').onclick = () => EA.$('#imp').click();
-    EA.$('#imp').onchange = async ev => {
-      const f = ev.target.files[0];
-      if (!f) return;
-      try {
-        const o = JSON.parse(await leerArchivo(f));
-        const op = o && o.perfil,
-          v2 = op && op.ex && typeof op.ex === 'object',
-          v1 = op && op.items && typeof op.items === 'object' && op.mods && typeof op.mods === 'object'; // v2: avance por examen (ex); v1: solo CLF
-        if (!o || o.tipo !== 'estudioaws-avance' || !op || typeof op.nombre !== 'string' || !(v2 || v1))
-          throw new Error('No es un archivo de avance de EstudioAWS');
-        const nombre = o.perfil.nombre.trim().slice(0, 24);
-        if (!nombre) throw new Error('El archivo no trae nombre de perfil');
-        o.perfil.nombre = nombre;
-        if (
-          EA.existePerfil(nombre) &&
-          !(await EA.confirmar('Ya existe un perfil «' + nombre + '». ¿Reemplazar su avance con el del archivo?'))
-        ) {
-          msg('Importación cancelada.');
-          ev.target.value = '';
-          return;
-        }
-        EA.importarPerfil(o.perfil);
-        EA.entrar(nombre);
-        EA.toast('Avance importado: ' + nombre);
-        EA.ir('perfil');
-      } catch (e) {
-        msg('No se pudo importar: ' + e.message);
-      }
-      ev.target.value = '';
-    };
+    EA.$('#imp').onchange = ev => importarAvance(ev.target, msg);
     EA.$('#expT').onclick = async () => {
       try {
         const ok = await descargar('estudioaws-tarjeta-' + P.nombre.replace(/[^\w-]+/g, '_') + '.json', mia);

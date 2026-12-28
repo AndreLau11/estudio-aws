@@ -39,7 +39,6 @@ const H = require('./h.js'),
     .filter(k => !q.cor.includes(k))
     .slice(0, q.n)
     .forEach(k => $('.opt[data-k="' + k + '"]').click());
-  L.clic(A, '.cf[data-c="dudo"]');
   const mal = Object.keys(q.op).filter(k => !q.cor.includes(k))[0];
   H.ok($('.recons').textContent.includes(q.opes[mal].slice(0, 12)), 'al fallar cita tu opcion en español');
   // cola nocturna: las opciones salen en el idioma que se esta viendo
@@ -48,15 +47,15 @@ const H = require('./h.js'),
     cola = () => EA.Quiz.colas({ titulo: 'x', items: [it], califica: () => {}, alTerminar: () => {}, salir: () => {} });
   cola();
   H.eq(L.norm($('#qc .q').textContent), L.norm(def.enes), 'cola en español');
-  L.clic(A, '#verop');
+  L.clic(A, '#ver');
   H.ok(ops(def, true), 'cola: opciones en español');
   cola();
   L.clic(A, '.esbtn');
   L.clic(A, '#ver');
   H.ok(ops(def, false), 'cola: si la pasas a ingles, las opciones tambien');
-  EA.ir('inicio');
+  EA.ir('perfil');
   L.clic(A, '[data-idioma="en"]');
-  H.eq(EA.aj.idioma, 'en', 'tambien se cambia desde el inicio');
+  H.eq(EA.aj.idioma, 'en', 'se vuelve a ingles desde Perfil');
   // frases
   const todas = [].concat(...EA.ids.map(id => Object.values(EA.EX[id].Q)));
   const vacias = F.todas.filter(f => !(f.marca === 'guia' || todas.some(x => F.cita(f, x)))).map(f => f.id);
@@ -108,8 +107,8 @@ const H = require('./h.js'),
     L.clic(A, '#frSi');
   }
   H.ok(n === 8 && /7 de 8 a la primera/.test(L.texto(A)), 'practica: la fallada vuelve al final');
-  EA.ir('inicio');
-  H.ok(/Ya sabes 7 de/.test(L.texto(A)), 'el inicio lleva la cuenta');
+  EA.ir('perfil');
+  H.ok(/Ya sabes 7 de/.test(L.texto(A)), 'Perfil lleva la cuenta');
   H.ok(L.errores().length === 0, 'cero errores: ' + L.errores().slice(0, 3).join(' | '));
   H.fin();
 })().catch(e => {

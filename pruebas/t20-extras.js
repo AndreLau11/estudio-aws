@@ -15,7 +15,6 @@ const L = require('./lib.js'),
   // fallada: el chat pide escribir antes el razonamiento
   abrir();
   L.clic(A, '.opt[data-k="' + otra + '"]');
-  L.clic(A, '.cf[data-c="seguro"]');
   let ia = $('.recons .ia');
   H.ok(!ia.getAttribute('href') && $('.recons .iac').disabled, 'sin razonamiento: chat bloqueado');
   const why = $('.why');
@@ -63,7 +62,6 @@ const L = require('./lib.js'),
   EA.setExamen('SCS');
   abrir();
   q.cor.forEach(k => L.clic(A, '.opt[data-k="' + k + '"]'));
-  L.clic(A, '.cf[data-c="seguro"]');
   H.ok(url($('.xtra .ia')).includes('(acerté)') && !$('.recons'), 'acertada: tambien se puede preguntar');
   // largo maximo: todas las preguntas de todos los examenes
   let largas = 0,

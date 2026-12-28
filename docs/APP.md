@@ -42,7 +42,7 @@ PowerShell: `Compress-Archive -Path app\index.html, app\css, app\js, app\data -D
 | `app/js/pomo.js` | pomodoro opcional de la leccion: 20 min, 3 preguntas de lo visto, 5 de descanso |
 | `app/js/frases.js` | frases clave del examen en ingles (guia y practica) e idioma en que aparecen las preguntas |
 | `app/js/orden.js` | ordenar pasos y relacionar columnas (datos a mano en `app/data/<ex>-orden.js`; por ahora solo SCS). Todo o nada; guarda el último resultado en `P.duelos["SCS:ord-01"]`. No entra en simulacros ni en el repaso espaciado |
-| `app/js/quiz.js` | pregunta tipo examen: modo practica (Seguro/Dudo/No se, reconsolidacion al fallar), practica libre, modo examen cronometrado, revision de falladas |
+| `app/js/quiz.js` | pregunta tipo examen: modo practica (se califica al tocar la ultima opcion; «Dudo» se marca antes; reconsolidacion al fallar), practica libre, modo examen cronometrado, revision de falladas |
 | `app/js/lesson.js` | leccion: portada → ¿Que sabes? → tarjetas + practica libre → pares → mini examen → avance |
 | `app/js/sim.js` | Parte 2: escalones de simulacro con tiempos y metas por examen (`CFGS`); la medicion en frio lee solo el banco reservado `EA.medQ`; sesiones de repaso y «regreso relampago» (con el examen que toque) |
 | `app/js/screens.js` | perfiles, perfil y datos (exportar/importar), barra de abajo y menu de la cabecera. Deja en `EA.UI` lo que comparten las pantallas |
@@ -87,7 +87,7 @@ Todo lo de esta seccion vale igual para SAA con sus propios archivos (`contenido
 - Para sumar mas preguntas reservadas: otro archivo `medicion-<n>.json` con ids unicos y correr `node tools/build.mjs --estricto`.
 - **Preguntas `estado: retirada`** no entran a la app; `fuera_alcance: true` solo aparece en «Practica opcional» (pestana Simulacros) y no cuenta para nada.
 - **Ver la pregunta en espanol (🇪🇸).** Cada pregunta tipo examen (mini examen de leccion, banco, simulacros, medicion, repaso, revision de falladas) puede traer dos campos opcionales: `enunciado_es` (texto) y `opciones_es` (objeto con las mismas claves que `opciones`). Si los tiene, junto al enunciado aparece un boton pequeno «🇪🇸» (title «Ver en espanol», `aria-pressed`; en Windows el emoji de bandera se ve como «ES») que alterna enunciado y textos de opciones entre ingles y espanol, antes y despues de responder, sin perder la seleccion (letras/claves iguales; la explicacion sigue en espanol como siempre). Sin traduccion no hay boton. Cada pregunta arranca en ingles (no se recuerda la preferencia, para parecerse al examen). Suena el tap suave al alternar. Codigo: `htmlEnun` / `activarES` en `app/js/quiz.js` (`EA.normQ` en `core.js` guarda `enes` y `opes`), estilos `.qh` y `.esbtn` en `app.css` (40 px de alto tocable a 360 px). `tools/build.mjs` pasa los campos a `clf.js` (lecciones y bancos, incluida la medicion), da error si `opciones_es` no tiene exactamente las claves de `opciones` (o un texto vacio) y en el resumen imprime «Traduccion al espanol: N/total» con aviso (nunca error, tampoco con `--estricto`) por las que faltan o las que traen solo uno de los dos campos. Ojo: un error de claves en un mini examen excluye esa leccion de la app, como cualquier otro error estructural.
-- **Calentamiento «¿Que sabes?»** pide seguridad (Seguro/Dudo/No se) pero no da XP, no entra al repaso ni toca el combo.
+- **Calentamiento «¿Que sabes?»** deja marcar «Dudo» pero no da XP, no entra al repaso ni toca el combo.
 - **Error tipo «par»**: si la pregunta tiene `par_con`, su pareja vuelve manana al repaso.
 - **Acertar con «No se»** no avanza el intervalo: vuelve a 1 dia.
 - **Meta diaria**: minutos activos (tiempo entre interacciones, maximo 60 s por pausa) o numero de preguntas (se cuentan preguntas y practicas libres).
@@ -107,7 +107,7 @@ Todo lo de esta seccion vale igual para SAA con sus propios archivos (`contenido
 
 - Perfiles (crear con nombre + emoji, elegir, ultimo recordado, eliminar), dashboard principal (examenes CLF y SAA activos con su %, DVA «Proximamente», racha, nivel/rango/XP, meta del dia, aviso de racha en riesgo, «Repaso de hoy (N)» con boton por examen, regreso relampago).
 - Dashboard del examen (CLF y SAA): Recorrido (camino con estados bloqueado/disponible/en curso/dominado/en preparacion, examen directo, mapa de la ciudad), Simulacros (bloqueo al 70 %, 4 escalones, «Faltan N preguntas nuevas»), Repaso, Cheat-sheet (#nocturno / ✓ / #dominada) y Estadisticas (dominio ponderado, errores por tipo, semaforo por modulo).
-- Leccion completa (¿Que sabes? → tarjetas con practica libre → pares → mini examen → avance) y pregunta tipo examen igual a la muestra (Seguro/Dudo/No se, reconsolidacion obligatoria al fallar, XP flotante, combo, cofres, confeti, sonidos con `VOL=4`).
+- Leccion completa (¿Que sabes? → tarjetas con practica libre → pares → mini examen → avance) y pregunta tipo examen igual a la muestra (boton «Dudo», reconsolidacion obligatoria al fallar, XP flotante, combo, cofres, confeti, sonidos con `VOL=4`).
 - Modo examen: cronometro (ultimos 10 min en rojo y latiendo mas rapido), sin explicaciones hasta el final, resultado por dominio, regla de decision, revision de falladas con reconsolidacion, repaso dirigido a los modulos mas flojos.
 - Motor de repaso 1→3→7→14→30, intercalado (max 2 seguidas del mismo modulo), insignias, tarjeta de progreso, ranking local, exportar/importar avance, tema claro/oscuro, usable a 360 px.
 - `tools/build.mjs`: valida y genera un archivo por examen activo (CLF y SAA); ignora `*.muestra.json`; se puede volver a correr.
@@ -222,7 +222,12 @@ La app explica su metodo y propone una rutina diaria. Todo sale del metodo de `d
 
 ## Version en ingles (2026-12-26)
 
-- Botón «Español | English» en perfiles, Perfil e Inicio (`EA.aj.lengua`, por dispositivo). Mismo perfil y mismo avance. De fábrica: español, y entonces no se baja ni corre nada del inglés.
+- Botón «Español | English» en perfiles y Perfil (`EA.aj.lengua`, por dispositivo). Mismo perfil y mismo avance. De fábrica: español, y entonces no se baja ni corre nada del inglés.
 - `js/ingles.js` carga `data/en/base.js` y traduce los menús al pintarse (el código de las pantallas sigue en español). Un texto nuevo de menú se agrega en `contenido/en/menus.txt` (`#` = número, `{}` = cualquier texto); la prueba t36 avisa si falta alguno.
 - El contenido va en `contenido/en/<EX>/`, ligado a la huella del texto español: si se corrige el español, esa traducción deja de usarse y vuelve a salir como pendiente en `node tools/ingles.mjs estado`. Cómo traducir: `contenido/en/GUIA.md`.
 - Un examen entra al inglés desde su primera lección completa; lo que falte sale en español con un aviso.
+
+## Iconos (2026-12-27)
+
+- `js/iconos.js`: el codigo de las pantallas sigue escribiendo un emoji al principio del texto; al pintarse, en botones, pestañas, etiquetas y secciones se cambia por un dibujo de Lucide (licencia ISC), y en los titulos solo se quita. Un emoji que no este en su lista se queda.
+- Conservan emoji: explicaciones, avisos, racha, insignias, perfiles, «Dudo» y el mapa. Prueba t37.

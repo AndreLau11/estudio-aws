@@ -305,16 +305,19 @@ function principal([orden, EX, carpeta, ...pedidas]) {
       return r;
     };
     for (const n of listo) {
+      // se empata por el texto en español, no por la posicion: otra parte pudo guardar antes un texto repetido
+      const num = new Map([...separa(path.join(carpeta, n + '.es.txt'))].map(([i, t]) => [t, i]));
       const p = [...pendientes(partes[n], T)],
         en = separa(path.join(carpeta, n + '.en.txt')),
         sal = {};
       let mal = 0;
-      p.forEach(([h, es], i) => {
-        const t = en.get(i + 1),
+      p.forEach(([h, es]) => {
+        const i = num.get(conEtiquetas(es)),
+          t = en.get(i),
           r = t === undefined ? ['no esta'] : revisar(conEtiquetas(es), t);
         // los nombres y el largo solo avisan; lo demas no entra hasta corregirlo
         const grave = r.filter(x => !/^(faltan nombres|largo raro)/.test(x));
-        if (r.length) console.log(`${grave.length ? 'MAL  ' : 'aviso'} ${n} [[${i + 1}]] ${r.join(' · ')}`);
+        if (r.length) console.log(`${grave.length ? 'MAL  ' : 'aviso'} ${n} [[${i}]] ${r.join(' · ')}`);
         if (grave.length) mal++;
         else sal[h] = t;
       });

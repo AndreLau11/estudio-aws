@@ -44,15 +44,19 @@ exports.calMal = (A, mod) => {
     tx = L.norm(q.textContent);
   const c = A.EA.EX.SCS.D.lecciones[mod].calentamiento.find(x => L.norm(x.pregunta) === tx);
   if (!c) throw new Error('no halle la pregunta del calentamiento');
+  A.doc.querySelector('.cf[data-c="dudo"]').click();
   Object.keys(c.opciones)
     .filter(k => !c.correctas.includes(k))
     .slice(0, c.correctas.length)
     .forEach(k => A.doc.querySelector('.opt[data-k="' + k + '"]').click());
-  A.doc.querySelector('.cf[data-c="no se"]').click();
   return c;
 };
 // responde en pantalla de cola (sin opciones): "Ver respuesta" y califica
 exports.cola = (A, ok) => {
   L.clic(A, '#ver');
-  L.clic(A, ok ? '#siC' : '#noC');
+  if (!A.doc.querySelector('.opt')) return L.clic(A, ok ? '#siC' : '#noC');
+  const q = L.preguntaActual(A),
+    mal = Object.keys(q.op).filter(k => !q.cor.includes(k));
+  (ok ? q.cor : mal.slice(0, q.n)).forEach(k => A.doc.querySelector('.opt[data-k="' + k + '"]').click());
+  L.clic(A, '#next');
 };
