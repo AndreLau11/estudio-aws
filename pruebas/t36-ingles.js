@@ -90,6 +90,49 @@ const H = require('./h.js'),
   const v = { ord: Object.keys(q.op), mapa: {} };
   const tx = EA.Extra.IA.texto(q, v, { sel: [Object.keys(q.op)[0]], razon: 'the policy allows it', ok: false });
   H.ok(!ESP.test(tx.replace(/«[^»]*»/g, '')) && /step by step/i.test(tx), 'el mensaje para ChatGPT sale en ingles');
+  // los demas examenes ya traducidos: mismas pantallas, una leccion y una pregunta de cada uno
+  for (const id of W.DATA_EN.listos.filter(x => x !== 'SCS')) {
+    sobra.clear();
+    await EA.cargarExamen(id);
+    EA.setExamen(id);
+    Object.keys(W)
+      .filter(k => k.startsWith('DATA_' + id))
+      .forEach(k => anota(W[k]));
+    for (const t of ['rec', 'sim', 'rep', 'comp', 'cheat', 'est']) {
+      EA.ui.tab = t;
+      EA.ir('examen');
+      await pausa();
+      mira();
+    }
+    const m = Object.keys(EA.D.lecciones)[0];
+    EA.Lesson.abrir(m);
+    await pausa();
+    mira();
+    H.ok(!$('#en-aviso'), id + ': leccion sin aviso de pendiente');
+    EA.Lesson.examenDirecto(m);
+    L.clic(A, '#go');
+    await pausa();
+    L.responder(A, false, 'no se');
+    await pausa();
+    mira();
+    H.ok(L.texto(A).includes('Picture this'), id + ': explicacion en ingles');
+    H.eq([...sobra], [], id + ': no queda español en los menus');
+    // ni un texto en español dentro del contenido
+    const malos = [];
+    const busca = o => {
+      if (typeof o === 'string') {
+        if (/[¿¡]|\b(una|que|para|cuando|porque|también|está|más)\b/i.test(o)) malos.push(o.slice(0, 90));
+      } else if (o && typeof o === 'object') Object.values(o).forEach(busca);
+    };
+    busca(
+      Object.values(EA.D.lecciones).map(l => [l.titulo, l.objetivo, l.tarjetas.map(x => [x.titulo, x.concepto, x.analogia, x.tecnico])])
+    );
+    H.eq(malos, [], id + ': lecciones sin español');
+  }
+  H.ok(
+    ['CLF', 'AIF', 'SCS'].every(x => W.DATA_EN.listos.includes(x)),
+    'listos en ingles: ' + W.DATA_EN.listos.join(' ')
+  );
   const voz = (n, l) => ({ name: n, lang: l, voiceURI: n });
   H.eq(EA.Goat.elegirVoz([voz('Paulina', 'es-MX'), voz('Samantha', 'en-US')]).name, 'Samantha', 'voz inglesa');
 
