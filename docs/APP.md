@@ -238,3 +238,7 @@ La app explica su metodo y propone una rutina diaria. Todo sale del metodo de `d
 - `sw.js`: con internet pide lo ultimo y guarda copia (sin cambios responde 304, unos 14 KB por apertura); sin internet, con la red colgada o el servidor caido usa la copia. Con datos moviles (Android lo dice; iPhone no) o con «Actualizar solo cuando yo lo pida» usa lo guardado. «Actualizar ahora» lo pide todo.
 - La app pesa 238 KB comprimida; todos los examenes, unos 5 MB. Prueba t38; prueba en Edge real apagando el servidor.
 - Al llevarla al artifact: quitar de `index.html` las lineas de manifest, iconos y theme-color, y no subir `sw.js` ni `img/`.
+
+## Pomodoro del repaso semanal (2026-12-28)
+
+- 25 min de estudio; al sonar espera a que termines la pregunta y leas la explicacion; al pasar a la siguiente, 5 min de descanso (siempre 5, sin preguntas extra). Viene encendido (`EA.aj.pomoSem`), aparte del de las lecciones (`EA.aj.pomo`). Usa el mismo `js/pomo.js` con `EA.Pomo.SEM`. Prueba t39.
