@@ -9,6 +9,9 @@
   const M = (EA.Mant = { TANDA: 10, DIAS: [1, 7, 21, 60, 120] });
   const est = () => EA.P.mant;
   M.certs = () => est().certs.filter(id => EA.EX[id]);
+  // Ganada = la marco la persona en Perfil. Solo cambia como se ve el examen; sus temas siguen como estaban
+  M.ganada = id => !!EA.P && est().certs.includes(id);
+  M.sello = '<span class="sello">🎓 Certificado</span>';
   const examen = id => EA.EX[id].D.examen;
   const corto = id => examen(id).nombre.replace(/^AWS Certified /, '');
   M.hechas = () => (est().dia.f === EA.hoy() ? est().dia.n : 0);
@@ -165,9 +168,9 @@
     const h = M.hechas(),
       falta = M.TANDA - h;
     return (
-      '<div class="card mant"><h3>🎓 Mantenimiento de hoy</h3><p class="hint">' +
-      c.map(id => esc(examen(id).codigo)).join(' · ') +
-      '</p><p>' +
+      '<div class="card mant"><h3>🎓 Mantenimiento de hoy</h3><div class="medallas">' +
+      c.map(id => '<span class="sello">🎓 ' + esc(corto(id)) + '</span>').join('') +
+      '</div><p>' +
       (falta > 0
         ? h
           ? 'Llevas ' + h + ' de ' + M.TANDA + ' preguntas.'

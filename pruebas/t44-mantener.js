@@ -21,6 +21,28 @@ const H = require('./h.js'),
   EA.entrar('mant');
   H.eq(EA.P.mant.certs, TRES, 'sigue marcado al volver a entrar');
 
+  EA.ir('inicio');
+  const tarj = id => $('#ex-' + id);
+  H.ok(
+    TRES.every(
+      id =>
+        /Certificado/.test(tarj(id).textContent) &&
+        /^★★★$/.test(tarj(id).querySelector('.est').textContent) &&
+        !tarj(id).querySelector('.est i').textContent
+    ),
+    'ganadas: 3 estrellas doradas y sello'
+  );
+  H.ok(!/Certificado/.test(tarj('SAP').textContent) && /0\/\d+/.test(tarj('SAP').textContent), 'las demas siguen con su avance');
+  EA.entrarExamen('CLF');
+  H.ok(
+    /Ya ganaste esta certificación/.test(L.texto(A)) && /0 temas conquistados/.test(L.texto(A)),
+    'dentro: aviso, y los temas siguen sin conquistar'
+  );
+  EA.P.mant.certs = ['SAA', 'DVA'];
+  EA.ir('inicio');
+  H.ok(!/Certificado/.test(tarj('CLF').textContent), 'al desmarcar vuelve a como estaba');
+  EA.P.mant.certs = TRES.slice();
+
   // ---- 2. que preguntas elige
   let raras = 0,
     repes = 0,
