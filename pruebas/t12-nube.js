@@ -295,10 +295,11 @@ const EXN = EXS.length;
   );
 
   // ---- 7. cambios con la pantalla "ocupada": no se reemplaza a medias, se aplica al volver al inicio
+  // A cambia de pantalla ANTES de que B guarde: si no, el guardado de cada 30 s de A podia traer lo de B estando aun en el inicio
+  A.EA.ir('examen');
   B.EA.P.xp = 2200;
   B.EA.guardar();
   await espera(B);
-  A.EA.ir('examen');
   await A.EA.Nube.sincronizar();
   await espera(A);
   H.ok(A.EA.P.xp === 2000 + 2100 - dos, '7a en una pantalla de estudio no se reemplaza el perfil (xp ' + A.EA.P.xp + ')');
