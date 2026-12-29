@@ -242,3 +242,10 @@ La app explica su metodo y propone una rutina diaria. Todo sale del metodo de `d
 ## Pomodoro del repaso semanal (2026-12-28)
 
 - 25 min de estudio; al sonar espera a que termines la pregunta y leas la explicacion; al pasar a la siguiente, 5 min de descanso (siempre 5, sin preguntas extra). Viene encendido (`EA.aj.pomoSem`), aparte del de las lecciones (`EA.aj.pomo`). Usa el mismo `js/pomo.js` con `EA.Pomo.SEM`. Prueba t39.
+
+## Mantenimiento de certificaciones ganadas (2026-12-29)
+
+- En Perfil se marcan las certificaciones ya ganadas; en el inicio salen 10 preguntas al dia que las mezclan (`js/mantener.js`, estado en `P.mant`).
+- Va aparte de los examenes: no toca temas, repaso, estadisticas ni cual es «su examen». Si suma a racha, XP y meta del dia.
+- Solo usa preguntas con explicacion facil (del banco de DVA ninguna la tiene todavia: de DVA salen las de los mini examenes). Las compartidas entre examenes salen una vez.
+- El examen y la tecnologia se muestran solo despues de responder. Las falladas vuelven al dia siguiente; las acertadas, a los 7, 21, 60 y 120 dias. Prueba t44.

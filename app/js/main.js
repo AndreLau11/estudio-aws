@@ -28,7 +28,7 @@
 
   // ---------- tecla Esc = atrás ----------
   // Hace lo mismo que el botón de salir o volver de la pantalla, con su confirmación. Sin botón, va al inicio.
-  const ATRAS = '#qSalir,#dSalir,#frSal,#ordSal,#bSal,#bVolverMapa,#bVolver,#bIni,#frIni,#gOk1,#dFin,#goatVv,#ordFin,#cgIni,#vv';
+  const ATRAS = '#qSalir,#dSalir,#frSal,#ordSal,#bSal,#bVolverMapa,#bVolver,#bIni,#frIni,#gOk1,#dFin,#goatVv,#ordFin,#cgIni,#mantVv,#vv';
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || e.repeat || e.isComposing || e.defaultPrevented) return;
     const ventana = document.querySelector('.modal-bg,[role="dialog"]');
