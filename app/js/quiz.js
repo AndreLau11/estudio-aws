@@ -352,7 +352,7 @@
     let sel = [],
       conf = null,
       lastBtn = null;
-    const tapar = cfg.tipo === 'mini'; // mini examen: primero piensas la respuesta, luego ves las opciones
+    const tapar = ['mini', 'repaso', 'relampago'].includes(cfg.tipo); // mini examen y repasos: primero piensas la respuesta, luego ves las opciones
     const v = vista(q); // orden barajado fijo mientras la pregunta esta en pantalla (el boton ES no lo cambia)
     main().innerHTML =
       '<div class="card" id="qc"><div class="row sp" style="margin-top:0"><span></span>' +
@@ -369,7 +369,7 @@
       '<div id="ops"' +
       (tapar ? ' hidden' : '') +
       '>' +
-      (tapar ? htmlRecuerdo(q, v) : '') +
+      (tapar && !cfg.aparte ? htmlRecuerdo(q, v) : '') +
       htmlOpciones(q, v) +
       '<div class="hint" id="cfhint" style="margin-top:10px">' +
       (q.n > 1 ? 'Elige ' + q.n + ' opciones' : 'Elige una opción') +

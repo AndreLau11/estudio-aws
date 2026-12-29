@@ -124,6 +124,7 @@
       EA.Quiz.iniciar({
         titulo: 'Mantenimiento',
         modo: 'practica',
+        tipo: 'repaso',
         items: M.elegir(n || M.TANDA),
         aparte: true, // no muestra el tema antes de responder ni toca el avance del examen
         antes: q => EA.setExamen(q.exs[0]),

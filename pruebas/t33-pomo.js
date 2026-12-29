@@ -135,9 +135,9 @@ const H = require('./h.js'),
   H.ok(/Dominaste|Edificio/.test(L.texto(A)), 'y el resultado sigue ahi');
   L.clic(A, '#pomoNo');
   H.ok(!$('#pomo') && EA.aj.pomo === false, 'se apaga con un toque');
-  // otros cuestionarios no se tapan
+  // los repasos tambien
   EA.Goat.cinco();
-  H.ok(!$('#verOps') && (!$('#ops') || !$('#ops').hidden), 'el repaso muestra las opciones de una vez');
+  H.ok($('#verOps') && $('#ops').hidden, 'el repaso tambien tapa las opciones');
   // toda tarjeta de todos los examenes da una pregunta con texto
   let n = 0,
     pista = 0,
