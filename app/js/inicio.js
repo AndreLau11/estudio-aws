@@ -35,11 +35,21 @@
     const lg = EA.conExamen(e.id, EA.logros),
       listo = EA.conExamen(e.id, EA.Sim.listo),
       total = EA.EX[e.id].D.modulos.filter(m => m.tiene_leccion).length,
-      n = estrellasDe(lg.temas, total);
+      ganada = EA.Mant.ganada(e.id),
+      n = ganada ? 3 : estrellasDe(lg.temas, total);
     const det =
-      lg.temas + ' de ' + total + ' temas conquistados · ' + lg.resp + ' preguntas respondidas' + (listo ? ' · Listo para agendar' : '');
+      (ganada ? 'Certificación ganada · ' : '') +
+      lg.temas +
+      ' de ' +
+      total +
+      ' temas conquistados · ' +
+      lg.resp +
+      ' preguntas respondidas' +
+      (listo ? ' · Listo para agendar' : '');
     return (
-      '<button class="exb" id="ex-' +
+      '<button class="exb' +
+      (ganada ? ' ganada' : '') +
+      '" id="ex-' +
       e.id +
       '" data-ex="' +
       e.id +
@@ -55,12 +65,10 @@
       esc(nombreCorto(e)) +
       '</b><small>' +
       esc(e.codigo) +
-      ' · ' +
-      lg.temas +
-      '/' +
-      total +
-      (listo ? ' 🎓' : '') +
-      '</small></button>'
+      (ganada ? '' : ' · ' + lg.temas + '/' + total + (listo ? ' 🎓' : '')) +
+      '</small>' +
+      (ganada ? EA.Mant.sello : '') +
+      '</button>'
     );
   };
   // La lista de los demás exámenes sale abierta; si la cierras, se recuerda mientras uses la app
@@ -94,7 +102,7 @@
     const e = EA.EX[id].D.examen,
       lg = EA.conExamen(id, EA.logros),
       total = EA.EX[id].D.modulos.filter(m => m.tiene_leccion).length,
-      n = estrellasDe(lg.temas, total);
+      n = EA.Mant.ganada(id) ? 3 : estrellasDe(lg.temas, total);
     const p = EA.P.plan,
       d = p && p.ex === id ? EA.diasEntre(EA.hoy(), p.fecha) : -1;
     const dias = d < 0 ? '' : d === 0 ? '¡Tu examen es hoy!' : d === 1 ? 'Falta 1 día' : 'Faltan ' + d + ' días';
@@ -104,7 +112,9 @@
       '" data-ex="' +
       id +
       '">' +
-      '<span class="miex-top"><span class="chip">🎯 Tu examen</span><span class="est" aria-hidden="true">' +
+      '<span class="miex-top">' +
+      (EA.Mant.ganada(id) ? EA.Mant.sello : '<span class="chip">🎯 Tu examen</span>') +
+      '<span class="est" aria-hidden="true">' +
       '★'.repeat(n) +
       '<i>' +
       '★'.repeat(3 - n) +
