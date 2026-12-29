@@ -26,6 +26,27 @@
     EA.ir(destino);
   }
 
+  // ---------- tecla Esc = atrás ----------
+  // Hace lo mismo que el botón de salir o volver de la pantalla, con su confirmación. Sin botón, va al inicio.
+  const ATRAS = '#qSalir,#dSalir,#frSal,#ordSal,#bSal,#bVolverMapa,#bVolver,#bIni,#frIni,#gOk1,#dFin,#goatVv,#ordFin,#cgIni,#vv';
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.repeat || e.isComposing || e.defaultPrevented) return;
+    const ventana = document.querySelector('.modal-bg,[role="dialog"]');
+    if (ventana) {
+      // la del tema no tenía Esc; las demás ya se cierran solas y el descanso del pomodoro se decide con sus botones
+      const cerrar = EA.$('#mC', ventana);
+      if (cerrar) cerrar.click();
+      return;
+    }
+    if (document.getElementById('hud').classList.contains('menu')) return document.getElementById('bMas').click();
+    const foco = document.activeElement;
+    if (foco && /^(INPUT|TEXTAREA|SELECT)$/.test(foco.tagName)) return foco.blur(); // escribiendo: el primer Esc solo sale del cuadro
+    if (!EA.P) return;
+    const boton = EA.$$(ATRAS, EA.main()).find(b => !b.disabled && !b.closest('[hidden]'));
+    if (boton) boton.click();
+    else if (!EA.$('#bSeguir')) nav('inicio'); // #bSeguir: ya está en el inicio
+  });
+
   // ---------- carga por examen ----------
   // Ninguna pantalla pinta contenido de un examen ligero: primero se carga (con «Cargando…») y despues se abre lo pedido.
   // Gana la ultima pantalla pedida: si mientras carga se pinta otra cosa, la tarjeta de carga sale del documento y lo anterior ya no se abre.
