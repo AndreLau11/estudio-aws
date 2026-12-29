@@ -73,6 +73,8 @@ const H = require('./h.js'),
       /^Mantenimiento/.test(chips) && !$('.origen') && !nombres.some(n => chips.includes(n)),
       'antes de responder no dice examen ni tema'
     );
+    H.ok($('#ops').hidden && !$('.recuerdo'), 'opciones tapadas hasta pedirlas');
+    L.clic(A, '#verOps');
     const malas = Object.keys(q.op).filter(k => !q.cor.includes(k));
     (ok ? q.cor : malas.slice(0, q.n)).forEach(k => L.clic(A, '.opt[data-k="' + k + '"]'));
     const o = $('.origen').textContent;
