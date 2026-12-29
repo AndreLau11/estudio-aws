@@ -202,6 +202,8 @@ const EXN = EXS.length;
   await espera(A);
 
   // ---- 5. local mas nuevo gana en un conflicto (A cambia despues de que B subio)
+  const xb = B.EA.P.xp,
+    junto = 1200 + 1500 - xb; // el XP de los dos se suma
   B.EA.P.xp = 1200;
   B.EA.guardar();
   await espera(B);
@@ -212,20 +214,21 @@ const EXN = EXS.length;
   await espera(A);
   await F.dormir(30);
   H.ok(clase(A) === 'nube off' && /Sin conexión: guardado local/.test(texto(A)), '5a sin poder escribir: ' + texto(A));
-  H.ok(A.EA.Store.get('estudioaws:perfil:ana').xp === 1500, '5b lo local queda guardado');
+  H.ok(A.EA.Store.get('estudioaws:perfil:ana').xp === junto, '5b lo local queda guardado');
   A.ctl.modo.escribir = 'ok';
   await A.EA.Nube.sincronizar();
   await espera(A);
   H.ok(
-    srv.docs.get(rp).p.xp === 1500 && A.EA.P.xp === 1500,
-    '5c conflicto: gana lo local mas reciente y se sube (nube xp ' + srv.docs.get(rp).p.xp + ')'
+    srv.docs.get(rp).p.xp === junto && A.EA.P.xp === junto,
+    '5c conflicto: se juntan y se sube una sola vez (nube xp ' + srv.docs.get(rp).p.xp + ')'
   );
   H.ok(clase(A) === 'nube ok', '5d vuelve a "Guardado"');
   await B.EA.Nube.sincronizar();
   await espera(B);
-  H.ok(B.EA.P.xp === 1500, '5e B recibe lo de A');
+  H.ok(B.EA.P.xp === junto, '5e B recibe lo de A');
 
   // ---- 5f. escritura con error + cambio local + sincronizacion por visibilitychange: lo local no se pierde
+  const dos = 1600 + 1710 - junto;
   B.EA.P.xp = 1600;
   B.EA.guardar();
   await espera(B);
@@ -238,7 +241,7 @@ const EXN = EXS.length;
   await espera(A);
   await F.dormir(30);
   H.ok(
-    A.EA.Store.get('estudioaws:perfil:ana').xp === 1710 && clase(A) === 'nube off',
+    A.EA.Store.get('estudioaws:perfil:ana').xp === dos && clase(A) === 'nube off',
     '5f-1 error de escritura: local guardado (xp ' + A.EA.Store.get('estudioaws:perfil:ana').xp + ') y indicador ' + clase(A)
   );
   A.EA.Nube.cfg.resync = 0;
@@ -248,7 +251,7 @@ const EXN = EXS.length;
   await F.dormir(50);
   await espera(A);
   H.ok(
-    A.EA.P.xp === 1710 && A.EA.Store.get('estudioaws:perfil:ana').xp === 1710,
+    A.EA.P.xp === dos && A.EA.Store.get('estudioaws:perfil:ana').xp === dos,
     '5f-2 tras sincronizar por visibilitychange con la escritura fallando: lo local sigue en 1710 (memoria ' +
       A.EA.P.xp +
       ', local ' +
@@ -264,12 +267,12 @@ const EXN = EXS.length;
   await A.EA.Nube.sincronizar();
   await espera(A);
   H.ok(
-    srv.docs.get(rp).p.xp === 1710 && clase(A) === 'nube ok',
+    srv.docs.get(rp).p.xp === dos && clase(A) === 'nube ok',
     '5f-4 al volver la escritura se sube lo local (nube xp ' + srv.docs.get(rp).p.xp + ')'
   );
   await B.EA.Nube.sincronizar();
   await espera(B);
-  H.ok(B.EA.P.xp === 1710, '5f-5 B recibe lo de A (xp ' + B.EA.P.xp + ')');
+  H.ok(B.EA.P.xp === dos, '5f-5 B recibe lo de A (xp ' + B.EA.P.xp + ')');
 
   // ---- 6. la nube mas nueva gana en un conflicto (y queda respaldo de lo local)
   A.ctl.modo.escribir = 'error';
@@ -285,7 +288,7 @@ const EXN = EXS.length;
   await A.EA.Nube.sincronizar();
   await espera(A);
   const rsp = A.w.localStorage.getItem('estudioaws:nube-respaldo:ana');
-  H.ok(A.EA.P.xp === 2100, '6a conflicto: gana la nube mas reciente (xp ' + A.EA.P.xp + ')');
+  H.ok(A.EA.P.xp === 2000 + 2100 - dos, '6a conflicto: se juntan los dos avances (xp ' + A.EA.P.xp + ')');
   H.ok(
     !!rsp && JSON.parse(rsp).perfil.xp === 2000,
     '6b respaldo del perfil local reemplazado (xp ' + (rsp && JSON.parse(rsp).perfil.xp) + ')'
@@ -298,11 +301,11 @@ const EXN = EXS.length;
   A.EA.ir('examen');
   await A.EA.Nube.sincronizar();
   await espera(A);
-  H.ok(A.EA.P.xp === 2100, '7a en una pantalla de estudio no se reemplaza el perfil (xp ' + A.EA.P.xp + ')');
+  H.ok(A.EA.P.xp === 2000 + 2100 - dos, '7a en una pantalla de estudio no se reemplaza el perfil (xp ' + A.EA.P.xp + ')');
   A.EA.ir('inicio');
   await F.dormir(500);
   await espera(A);
-  H.ok(A.EA.P.xp === 2200, '7b al volver al inicio se aplica lo pendiente (xp ' + A.EA.P.xp + ')');
+  H.ok(A.EA.P.xp === 2000 + 2200 - dos, '7b al volver al inicio se aplica lo pendiente (xp ' + A.EA.P.xp + ')');
   A.w.close();
   B.w.close();
 
