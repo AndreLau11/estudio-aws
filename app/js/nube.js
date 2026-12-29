@@ -7,7 +7,7 @@
      data/users/<uid>/p_<hex>               raiz: { version, actualizado (ms), nombre, hashes, partes:{<EXAMEN>:ms}, p:{perfil sin ex} }
      data/users/<uid>/p_<hex>/ex/<EXAMEN>   una parte por examen: { version, actualizado, nombre, examen, d:{avance del examen} }
                                             si pasa de ~200 KB (el limite es 256 KiB): { ..., n } + trozos <EXAMEN>.s1..sN con { s:'<json ASCII>' }
-   Reglas: gana lo mas reciente (actualizado). Se compara con el estado de la ultima sincronizacion (meta local) para saber si
+   Reglas: si solo cambio un lado, gana ese; si cambiaron los dos, se juntan (mezcla). Se compara con el estado de la ultima sincronizacion (meta local) para saber si
    cambio la nube, lo local o ambos; solo se da por "vacia" una nube cuando la lectura NO viene de cache. */
 (function () {
   'use strict';
@@ -133,6 +133,47 @@
     return m && typeof m === 'object' ? m : {};
   };
   const guardaMeta = (n, m) => EA.Store.set(kMeta(n), m);
+  // Copia de lo ultimo sincronizado: con ella se sabe que cambio cada equipo y se pueden juntar los dos avances
+  const kBase = n => 'estudioaws:nube-base:' + G.uidh + ':' + n;
+  const guardaBase = (n, foto) => {
+    try {
+      localStorage.setItem(kBase(n), JSON.stringify(foto));
+    } catch (e) {
+      EA.Store.remove(kBase(n)); // sin espacio: en un conflicto gana lo mas reciente
+    }
+  };
+  const fotoDe = L => clon({ r: L.raiz, e: L.ex });
+
+  // Junta dos versiones que salieron de la misma base. Si algo cambio en un solo lado, se queda ese cambio.
+  // Si cambio en los dos: el XP se suma, las listas que solo crecieron se unen y en lo demas gana lo mas reciente.
+  function mezcla(b, l, n, gana, clave, padre) {
+    const cb = canon(b),
+      cl = canon(l),
+      cn = canon(n);
+    if (cl === cn || cn === cb) return l;
+    if (cl === cb) return n;
+    const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    if (obj(l) && obj(n) && padre !== 'items') {
+      // el estado de una pregunta («items») no se parte: va completo de un lado
+      const r = {},
+        b0 = obj(b) ? b : {};
+      new Set([...Object.keys(n), ...Object.keys(l)]).forEach(k => {
+        const v = mezcla(b0[k], l[k], n[k], gana, k, clave);
+        if (v !== undefined) r[k] = v;
+      });
+      return r;
+    }
+    if (Array.isArray(l) && Array.isArray(n) && Array.isArray(b)) {
+      const crecio = v => v.length >= b.length && canon(v.slice(0, b.length)) === cb;
+      if (crecio(l) && crecio(n)) {
+        const [a, z] = gana === 'local' ? [n, l] : [l, n];
+        return a.concat(z.slice(b.length));
+      }
+    }
+    if (clave === 'xp' && Number.isFinite(l) && Number.isFinite(n)) return l + n - (Number.isFinite(b) ? b : 0);
+    return gana === 'local' ? l : n;
+  }
+  G.mezcla = mezcla;
 
   // ---------- estado e indicador ----------
   const TXT = {
@@ -393,7 +434,8 @@
       if (!L.ex[id]) delete partes[id];
     });
     const cambia = id => todo || !M || !M.pt || !M.pt[id] || !M.hs || !M.hs.e || M.hs.e[id] !== h.e[id];
-    const cuerpos = {};
+    const cuerpos = {},
+      foto = fotoDe(L);
     Object.keys(L.ex).forEach(id => {
       if (cambia(id)) cuerpos[id] = clon(L.ex[id]);
     }); // copia del momento: lo que cambie despues se sube en la siguiente vuelta
@@ -407,6 +449,7 @@
     m.base = t;
     m.pt = partes;
     guardaMeta(nombre, m);
+    guardaBase(nombre, foto);
     exito();
   }
   async function bajar(nombre, C, L, conflicto) {
@@ -414,6 +457,31 @@
       G.reintentar = true;
       return;
     }
+    const ex = await leerPartes(nombre, C);
+    if (!ex) return;
+    if (!puedeAplicar(nombre)) {
+      G.reintentar = true;
+      return;
+    }
+    if (L && conflicto) respaldo(nombre);
+    aplicar(nombre, Object.assign(clon(C.p), { ex }));
+    const L2 = datosLocal(nombre);
+    const m = meta(nombre);
+    m.hs = L2 && L2 !== 'v1' ? hashes(L2) : null;
+    m.base = C.actualizado;
+    m.pt = clon(C.partes);
+    m.mod = C.actualizado;
+    guardaMeta(nombre, m);
+    if (m.hs) guardaBase(nombre, fotoDe(L2));
+    G.cambio = true;
+    exito();
+  }
+  function aplicar(nombre, P) {
+    const act = !!(EA.P && EA.P.nombre === nombre);
+    EA.importarPerfil(P);
+    if (act) EA.entrar(nombre);
+  }
+  async function leerPartes(nombre, C) {
     const col = colPartes(nombre),
       ex = {};
     for (const id of Object.keys(C.partes)) {
@@ -422,27 +490,39 @@
       if (!d) {
         G.incompleto = true;
         reprogramar(20000);
-        return;
+        return null;
       } // subida a medias de otro equipo: se reintenta
       ex[id] = clon(d);
     }
+    return ex;
+  }
+  // Los dos equipos avanzaron desde la ultima sincronizacion: se juntan y se sube el resultado
+  async function fusionar(nombre, C, B) {
+    if (!puedeAplicar(nombre)) {
+      G.reintentar = true; // a mitad de una pregunta no se toca: se junta al volver al inicio
+      return;
+    }
+    const ex = await leerPartes(nombre, C);
+    if (!ex) return;
     if (!puedeAplicar(nombre)) {
       G.reintentar = true;
       return;
     }
-    if (L && conflicto) respaldo(nombre);
-    const act = !!(EA.P && EA.P.nombre === nombre);
-    EA.importarPerfil(Object.assign(clon(C.p), { ex }));
-    if (act) EA.entrar(nombre);
-    const L2 = datosLocal(nombre);
-    const m = meta(nombre);
-    m.hs = L2 && L2 !== 'v1' ? hashes(L2) : null;
-    m.base = C.actualizado;
-    m.pt = clon(C.partes);
-    m.mod = C.actualizado;
-    guardaMeta(nombre, m);
+    const L = datosLocal(nombre); // despues de esperar: puede haber cambiado
+    if (!L || L === 'v1') return;
+    respaldo(nombre);
+    const gana = (meta(nombre).mod || 0) >= C.actualizado ? 'local' : 'nube';
+    const r = mezcla(B.r, L.raiz, C.p, gana),
+      e = mezcla(B.e, L.ex, ex, gana, 'ex');
+    aplicar(nombre, clon(Object.assign({}, r, { ex: e })));
     G.cambio = true;
-    exito();
+    // desde aqui la base es lo que hay en la nube: si la subida falla, se reintenta subir y no se vuelve a juntar
+    const m = meta(nombre);
+    Object.assign(m, { hs: C.hashes, base: C.actualizado, pt: clon(C.partes), mod: Date.now() });
+    guardaMeta(nombre, m);
+    guardaBase(nombre, { r: C.p, e: ex });
+    const L2 = datosLocal(nombre);
+    return subir(nombre, L2, hashes(L2), m, false, C); // solo los examenes que quedaron distintos
   }
 
   // Decide para un perfil: C = documento raiz de la nube (confirmado) o null si la nube CONFIRMADA no lo tiene
@@ -464,13 +544,16 @@
     if (sinc) {
       // la nube cambio por otro equipo
       if (iguales(h, M.hs)) return bajar(nombre, C, L, false); // lo local no cambio: gana la nube
-      // cambiaron las dos: gana lo mas reciente
+      // cambiaron las dos: se juntan; sin copia de la base, gana lo mas reciente
+      const B = EA.Store.get(kBase(nombre));
+      if (B && B.r && B.e) return fusionar(nombre, C, B);
       if ((M.mod || 0) >= C.actualizado) return subir(nombre, L, h, M, true, C);
       return bajar(nombre, C, L, true);
     }
     // nunca sincronizado en este navegador, y la nube ya lo tiene
     if (iguales(h, C.hashes)) {
       guardaMeta(nombre, { hs: h, base: C.actualizado, pt: clon(C.partes), mod: C.actualizado });
+      guardaBase(nombre, fotoDe(L));
       exito();
       return;
     }
@@ -674,6 +757,7 @@
       const r = e0.apply(this, arguments);
       try {
         EA.Store.remove(kMeta(nombre));
+        EA.Store.remove(kBase(nombre));
         G.sucios.delete(nombre);
         G.borrando.add(nombre);
         EA.confirmar(
