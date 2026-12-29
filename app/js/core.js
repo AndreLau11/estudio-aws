@@ -553,7 +553,8 @@
       plan: null,
       reportes: [],
       duelos: {},
-      semana: null
+      semana: null,
+      mant: { certs: [], dia: { f: null, n: 0, ok: 0 }, v: {} }
     };
   }
   const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -761,6 +762,17 @@
       if (/^[A-Z]{2,6}:[a-z0-9-]{1,30}$/.test(k))
         P.duelos[k] = { mejor: Math.max(0, Math.min(100, num(v.mejor))), fecha: fechaOk(v.fecha, h) };
     });
+    // mantenimiento de certificaciones ganadas (js/mantener.js)
+    const m0 = objeto(P.mant),
+      d0 = objeto(m0.dia);
+    P.mant = {
+      certs: [...new Set(Array.isArray(m0.certs) ? m0.certs : [])].filter(id => typeof id === 'string' && ex[id]),
+      dia: { f: fechaOk(d0.f, null), n: Math.max(0, num(d0.n)), ok: Math.max(0, num(d0.ok)) },
+      v: {}
+    };
+    Object.keys(objeto(m0.v)).forEach(k => {
+      if (/^[A-Za-z0-9_.-]{1,80}$/.test(k) && /^\d{4}-\d{2}-\d{2}\|[0-4]$/.test(m0.v[k])) P.mant.v[k] = m0.v[k];
+    });
     const w0 = objeto(P.semana);
     P.semana = null;
     if (fechaOk(w0.lunes, null)) {
@@ -887,7 +899,8 @@
   };
   EA.rachaEnRiesgo = () => EA.P && EA.rachaVisible() > 0 && EA.P.racha.ultimo !== EA.hoy();
   // Llamar en cada accion de estudio: actualiza racha, dia y ultima visita.
-  EA.tocar = () => {
+  // aparte: estudio que no es de un examen (mantenimiento); no cambia cual es su examen
+  EA.tocar = aparte => {
     const P = EA.P;
     if (!P) return;
     EA.rollDia();
@@ -910,7 +923,7 @@
       if (r.n >= 7) EA.dar('racha-7');
     }
     P.ultimaVisita = h;
-    P.ultimoExamen = EA.exId;
+    if (!aparte) P.ultimoExamen = EA.exId;
   };
   // Marca de la rutina (repaso | leccion | noche | semanal): guarda la fecha de hoy (semanal guarda el lunes de la semana)
   EA.marcaDia = (k, valor) => {

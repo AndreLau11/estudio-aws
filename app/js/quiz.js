@@ -96,7 +96,7 @@
       '/' +
       total +
       '</span>' +
-      (q.mods || []).map(m => '<span class="chip">' + esc(EA.modNombre(m)) + '</span>').join('') +
+      (cfg.aparte ? [] : q.mods || []).map(m => '<span class="chip">' + esc(EA.modNombre(m)) + '</span>').join('') +
       (q.upd ? '<span class="chip warn">' + esc(q.upd) + '</span>' : '') +
       '</div>'
     );
@@ -328,6 +328,7 @@
   }
   function pintaPaso(S) {
     const it = S.items[S.pos];
+    if (S.cfg.antes) S.cfg.antes(it);
     window.scrollTo(0, 0);
     if (it.tipo === 'p')
       return Quiz.libre(it, {
@@ -359,7 +360,7 @@
       '<button class="btn ghost sm" id="qSalir">✕ Salir</button></div>' +
       chipsQ(cfg, q, S.pos + 1, S.items.length) +
       (cfg.ayuda && S.pos === 0 ? '<div class="hint ayuda">' + esc(cfg.ayuda) + '</div>' : '') +
-      (tapar ? '' : htmlRecuerdo(q, v)) +
+      (tapar || cfg.aparte ? '' : htmlRecuerdo(q, v)) +
       htmlEnun(q) +
       (q.med ? '' : EA.Frases.html(q)) +
       (tapar
@@ -423,14 +424,15 @@
       EA.$$('.opt,.cf', card).forEach(b => {
         b.disabled = true;
       });
-      if (nota) EA.tocar();
+      if (nota) EA.tocar(cfg.aparte);
       if (!ok) {
         SND.bad();
         card.classList.add('shake');
         if (nota) {
           EA.combo = 0;
           EA.hud();
-          bloqueRecons(card, q, sel, (te, razon) => revelar(false, te, razon), v, true);
+          if (cfg.aparte) revelar(false, null, '');
+          else bloqueRecons(card, q, sel, (te, razon) => revelar(false, te, razon), v, true);
         } else revelar(false, null, '');
       } else {
         SND.ok();
@@ -451,7 +453,11 @@
     }
     function revelar(ok, te, razon) {
       marcar(card, q, sel);
-      if (nota) {
+      if (cfg.registra) {
+        cfg.registra(q.id, ok, conf === 'dudo');
+        EA.contarPregunta(1);
+        EA.guardar();
+      } else if (nota) {
         EA.SRS.reg(q.id, ok, { conf, dudoso: ok && (conf === 'no se' || conf === 'dudo') }); // acertada con "Dudo" o "No se" = insegura: vuelve en 1 dia
         if (!ok) {
           EA.SRS.anotar(q.id, te, razon, sel);
@@ -467,9 +473,12 @@
         '<div style="margin-top:14px">' +
           (ok
             ? '<div class="verdict ok">✅ Correcta</div>'
-            : nota
-              ? ''
-              : '<div class="verdict bad">❌ Todavía no, y está bien: es calentamiento</div>') +
+            : cfg.aparte
+              ? '<div class="verdict bad">❌ Incorrecta</div>'
+              : nota
+                ? ''
+                : '<div class="verdict bad">❌ Todavía no, y está bien: es calentamiento</div>') +
+          (cfg.origen ? cfg.origen(q) : '') +
           htmlExplica(q, cfg.imagen, ok ? [] : sel, v) +
           EA.Extra.html() +
           '<div class="row acciones"><button class="btn" id="next">' +

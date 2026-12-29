@@ -170,6 +170,7 @@
         '</div>';
     if (mio) h += Dia.html(est) + miExamenHtml(mio);
     else h += examenesPorNivel(ex, mio);
+    h += EA.Mant.inicio();
     if (EA.Repaso.relampagoPendiente())
       h +=
         '<div class="card" style="border-color:var(--gold)"><h3>⚡ Regreso relámpago</h3><p>Llevas ' +
@@ -257,6 +258,7 @@
     R.wire(EA.$('#rutina'));
     EA.Extra.Plan.wire();
     EA.Buscar.wire();
+    EA.Mant.wireInicio();
     EA.$$('#bDomingo, #diaSem').forEach(
       b =>
         (b.onclick = () => {

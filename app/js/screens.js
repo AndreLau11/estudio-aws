@@ -346,6 +346,7 @@
       P.xp +
       ' XP</small></h2><button class="btn ghost sm" id="bIni">← Inicio</button></div>' +
       '<div class="card"><h3>💾 Mi avance</h3><p class="hint">Se guarda solo en este navegador. Para pasarlo a otra PC o hacer copia, expórtalo.</p><div class="row"><button class="btn" id="exp">Exportar avance (.json)</button><button class="btn ghost" id="impB">Importar avance</button><input type="file" id="imp" accept=".json,application/json" hidden></div><div id="msg" class="hint"></div></div>' +
+      EA.Mant.perfil() +
       EA.Instalar.html() +
       '<div class="card"><h3>🏆 Tarjeta de progreso y ranking local</h3><p class="hint">Exporta tu tarjeta, pásasela a tus hermanos e importa las suyas. No necesita internet.</p><div class="row"><button class="btn" id="expT">Exportar mi tarjeta</button><button class="btn ghost" id="impTB">Importar tarjetas</button><input type="file" id="impT" accept=".json,application/json" multiple hidden></div>' +
       '<div class="tscroll"><table class="t" style="margin-top:10px"><tr><th>#</th><th>Perfil</th><th>XP</th><th>Nivel</th>' +
@@ -421,6 +422,7 @@
     EA.Frases.wire();
     EA.Frases.wireIdioma();
     EA.Ingles.wire(() => EA.ir('perfil'));
+    EA.Mant.wirePerfil();
     EA.Instalar.wire();
     EA.$$('[data-tema]').forEach(
       b =>
