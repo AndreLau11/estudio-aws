@@ -74,7 +74,20 @@
     'ventaja-competitiva': '🍎',
     'preparacion-ia': '🛫',
     'cambio-personas': '🤝',
-    'escalar-ia': '🚇'
+    'escalar-ia': '🚇',
+    'tf-iac': '📐',
+    'tf-proveedores': '👷',
+    'tf-preparar-obra': '🧰',
+    'tf-plan-apply': '🏗️',
+    'tf-estado': '📒',
+    'tf-recursos': '🧱',
+    'tf-variables': '📋',
+    'tf-expresiones': '🧮',
+    'tf-controles-secretos': '🔐',
+    'tf-modulos': '🏘️',
+    'tf-deriva-importar': '🔎',
+    'tf-hcp-flujo': '🏢',
+    'tf-hcp-equipos': '🤝'
   };
   const emo = id => EMO[id] || '🏙️';
   const EMOJIS = ['🙂', '😎', '🤓', '🦊', '🐼', '🦉', '🚀', '🌟', '🐙', '🦄'];

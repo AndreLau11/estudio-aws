@@ -63,6 +63,21 @@
       /\b((?:[Oo]pci[oó]n(?:es)?|[Oo]ptions?|[Rr]espuestas?|[Aa]lternativas?|[Aa]nswers?|[Ll]etras?|[Cc]hoices?|[Dd]istractor(?:es)?)\s+\(?)([A-H]\b\)?(?:\s*(?:,|y|o|e|u|and|or|&|\/)\s*[A-H]\b\)?)*)/g,
       (m, a, b) => a + lista(b)
     );
+    // Por eso gana: B y E: B une... y E guarda... (en inglés, Why it wins). Después de eso se tocan las letras ya nombradas y
+    // las que abren otra parte ("..., y D impide"). La A puede ser palabra ("A los 30 s", "A role"): se pide más contexto
+    s = s.replace(
+      /((?:[Gg]anan?|[Ww]ins?): |(?:Resultado|Result) → (?=[A-H] (?:y|and) [A-H]\b))([A-H]\b(?:\s*(?:,|y|and)\s*[A-H]\b)*)([^]*)$/,
+      (m, a, b, c) => {
+        const nom = b.match(/\b[A-H]\b/g);
+        const otra = c.replace(/(?<![\w\u0001+\-\/.])([A-H])(?![\w\u0002+\-\/'.]|\.\d)/g, (x, l, i) => {
+          const antes = c.slice(0, i);
+          const abre = /(?:[:,;]| y| and) $/.test(antes);
+          if (nom.includes(l)) return l !== 'A' || abre ? sw(l) : x;
+          return (l === 'A' ? / y $/ : /(?:[,;]| y| and) $/).test(antes) && /^ [a-záéíóúñ]/.test(c.slice(i + 1)) ? sw(l) : x;
+        });
+        return a + lista(b) + otra;
+      }
+    );
     // (A) (B)
     s = s.replace(/\(([A-H])\)/g, (m, l) => '(' + sw(l) + ')');
     // Igual que A / Mismo problema que B
@@ -194,7 +209,11 @@
           '</details>'
         : '') +
       (q.fuente && /^https?:/.test(q.fuente)
-        ? '<div class="hint small">Fuente: <a href="' + esc(q.fuente) + '" target="_blank" rel="noopener">' + esc(q.fuente) + '</a></div>'
+        ? '<div class="hint small fte">Fuente: <a href="' +
+          esc(q.fuente) +
+          '" target="_blank" rel="noopener">' +
+          esc(q.fuente) +
+          '</a></div>'
         : '')
     );
   }

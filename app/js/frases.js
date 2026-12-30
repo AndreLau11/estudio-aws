@@ -308,7 +308,12 @@
   F.MAX = 4;
   const PIDE =
     /\b(?:must|needs?|wants?|requir\w+|should|has to|have to|would like|goal|ensure|asked|instructed|tasked|plan(?:s|ning)|design(?:s|ing)|in order to|policy|cannot|can't)\b|\?\s*(?:\(|$)/i;
-  const oraciones = tx => String(tx || '').split(/(?<=[.?!])\s+(?=[A-Z"'¿])/);
+  // Sin los bloques de codigo (entre ```): las frases clave se buscan solo en lo que la pregunta dice
+  const oraciones = tx =>
+    String(tx || '')
+      .split('```')
+      .filter((_, i) => i % 2 === 0)
+      .flatMap(p => p.split(/(?<=[.?!])\s+(?=[A-Z"'¿])/));
   // La oración donde la pregunta usa la frase con sentido, partida en [antes, frase, después]; null si no aplica
   F.cita = (f, q) => {
     if (f.marca === GUIA) return null;

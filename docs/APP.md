@@ -249,3 +249,10 @@ La app explica su metodo y propone una rutina diaria. Todo sale del metodo de `d
 - Va aparte de los examenes: no toca temas, repaso, estadisticas ni cual es «su examen». Si suma a racha, XP y meta del dia.
 - Solo usa preguntas con explicacion facil (del banco de DVA ninguna la tiene todavia: de DVA salen las de los mini examenes). Las compartidas entre examenes salen una vez.
 - El examen y la tecnologia se muestran solo despues de responder. Las falladas vuelven al dia siguiente; las acertadas, a los 7, 21, 60 y 120 dias. Prueba t44.
+
+## Examenes que no son de AWS (2026-12-30)
+
+- Primer caso: Terraform Associate (`TFA`), 13 lecciones con modulos propios `tf-*` y el ambiente "La otra constructora". En el inicio va en el grupo "HashiCorp" (`nivelDe` en inicio.js).
+- `EA.sinMarca` quita "AWS Certified" o "HashiCorp Certified:" del nombre. `aprobacion: null` en examenes.json = no se publica la nota; "¿Estoy listo?" lo dice.
+- `EA.t` conserva la sangria al inicio de cada linea (HCL). Las opciones True/False no se barajan.
+- Letras en las explicaciones: al barajar tambien se reescribe "Por eso gana: B y E" (en ingles, "Why it wins"); antes quedaba la letra original en unas 600 preguntas. Lo vigila `t45-terraform.js` con todas las preguntas.

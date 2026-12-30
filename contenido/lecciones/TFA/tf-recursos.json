@@ -1,0 +1,472 @@
+{
+  "modulo": "tf-recursos",
+  "examen": "TFA",
+  "orden": 6,
+  "titulo": "resource, data, referencias y dependencias",
+  "imagen": "Plano de cuartos y orden de levantado",
+  "dominios": [
+    "TFA-4"
+  ],
+  "objetivo": "Distinguir resource de data, enlazar bloques con referencias y controlar en qué orden Terraform crea y reemplaza las cosas.",
+  "tareas_guia": [
+    "Objetivo 4a: Use and differentiate resource and data blocks",
+    "Objetivo 4b: Refer to resource attributes and create cross-resource references",
+    "Objetivo 4f: Define resource dependencies in configuration"
+  ],
+  "calentamiento": [
+    {
+      "id": "tfrec-c1",
+      "pregunta": "En la ciudad ya hay un parque hecho por otros. La constructora solo necesita saber su dirección. ¿Qué hace?",
+      "opciones": {
+        "A": "Lo construye otra vez",
+        "B": "Lo consulta sin tocarlo",
+        "C": "Lo anota como cuarto suyo"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: mirar la placa de una calle no te hace dueño de la calle.\n⚙️ Paso a paso:\n1. Si algo ya existe y solo necesitas un dato suyo → se consulta con un bloque data.\n✅ Por eso gana: consultar no construye ni se hace cargo."
+    },
+    {
+      "id": "tfrec-c2",
+      "pregunta": "En el plano, la puerta del comedor pide la medida de la cocina. ¿Cuál se levanta primero?",
+      "opciones": {
+        "A": "La cocina",
+        "B": "El comedor",
+        "C": "Da igual, sale al azar"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: no puedes copiar una medida de un cuarto que todavía no existe.\n⚙️ Paso a paso:\n1. Si un cuarto pide un dato de otro → la constructora levanta primero el que da el dato.\n✅ Por eso gana: el pedido del dato ya marca el orden."
+    },
+    {
+      "id": "tfrec-c3",
+      "pregunta": "Dos cuartos no comparten ningún dato, pero uno solo funciona si el otro ya está listo. ¿Cómo lo sabe la constructora?",
+      "opciones": {
+        "A": "Lo adivina por el nombre",
+        "B": "Por el orden en la página",
+        "C": "Con una nota escrita a mano"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: si el plano no muestra la relación, alguien debe escribirla.\n⚙️ Paso a paso:\n1. Si la relación no se ve en el código → se declara con depends_on.\n✅ Por eso gana: la constructora no adivina lo que no está escrito."
+    },
+    {
+      "id": "tfrec-c4",
+      "pregunta": "Hay que cambiar el único baño de la casa y nadie puede quedarse sin baño. ¿Qué conviene?",
+      "opciones": {
+        "A": "Tumbar el viejo y luego construir",
+        "B": "Construir el nuevo y luego tumbar",
+        "C": "Cerrar la casa una semana"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: primero queda listo el baño nuevo y después se quita el viejo.\n⚙️ Paso a paso:\n1. Si el reemplazo se crea antes de borrar el viejo → no hay hueco sin servicio.\n✅ Por eso gana: eso es lo que hace create_before_destroy."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "tfrec-t1",
+      "titulo": "Bloque resource: el cuarto que se levanta y se cuida",
+      "analogia": "🏠 Imagínalo: cada bloque resource del plano es un cuarto que la constructora levanta, arregla y, si lo borras del plano, derriba.",
+      "concepto": "⚙️ Paso a paso:\n1. Si escribes un bloque resource nuevo → Terraform propone crear ese objeto.\n2. Si cambias un argumento → lo actualiza en el sitio o, si la API no puede, lo destruye y crea otro.\n3. Si quitas el bloque → propone destruir el objeto que está en el estado.\n✅ En corto: resource = Terraform administra la vida completa.",
+      "tecnico": {
+        "base": [
+          "resource \"tipo\" \"nombre\" → declara un objeto que Terraform crea y administra.",
+          "Apply → crea lo que falta, actualiza lo cambiado y destruye lo que ya no está en el plano.",
+          "Estado → guarda la relación entre el bloque y el objeto real."
+        ],
+        "detalle": [
+          "Los tipos de recurso disponibles dependen de los providers instalados."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice que Terraform debe crear y gestionar algo → bloque resource.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/resources"
+    },
+    {
+      "id": "tfrec-t2",
+      "titulo": "Bloque data: consultar sin construir",
+      "analogia": "🏠 Imagínalo: la constructora pregunta en la ventanilla por algo que ya existe en la ciudad. Anota la respuesta y no toca nada.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas un bloque data → Terraform solo lee; no crea, cambia ni borra ese objeto.\n2. Si sus datos ya se conocen → suele leerlo durante el plan.\n3. Si depende de un valor que aún no existe → lo lee durante el apply.\n✅ En corto: data = solo lectura.",
+      "tecnico": {
+        "base": [
+          "data \"tipo\" \"nombre\" → consulta información a un provider, sin crear nada.",
+          "Lectura en el plan → es lo normal cuando los argumentos ya se conocen.",
+          "Lectura diferida → si un argumento aún es desconocido, se lee en el apply y el plan lo avisa."
+        ],
+        "detalle": [
+          "Mientras no se lea, sus atributos aparecen como (known after apply).",
+          "También admite count, for_each y depends_on."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice \"already exists\" o \"managed outside this configuration\" y solo se necesita un dato → data.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/data-sources"
+    },
+    {
+      "id": "tfrec-t3",
+      "titulo": "Direcciones: tipo.nombre y data.tipo.nombre",
+      "analogia": "🏠 Imagínalo: cada cuarto se llama por su clase y su apodo. Lo que solo se consulta lleva delante la palabra data.",
+      "concepto": "⚙️ Paso a paso:\n1. Si es un resource → se nombra como tipo.nombre, por ejemplo random_pet.web.\n2. Si es un data → se nombra como data.tipo.nombre, por ejemplo data.local_file.cfg.\n3. Si quieres un dato suyo → agregas .atributo al final.\n✅ En corto: el prefijo data. distingue lo consultado.",
+      "tecnico": {
+        "base": [
+          "tipo.nombre → dirección de un recurso administrado.",
+          "data.tipo.nombre → dirección de una consulta.",
+          "tipo.nombre.atributo → un dato concreto de ese objeto."
+        ],
+        "detalle": [
+          "Con count se agrega un número: random_pet.web[0].",
+          "Con for_each se agrega una clave: random_pet.web[\"norte\"].",
+          "Dentro de un módulo hijo la dirección empieza con module.nombre."
+        ]
+      },
+      "clave_examen": "Si una opción referencia una consulta sin el prefijo data. → está mal escrita.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.12.x/state/resource-addressing"
+    },
+    {
+      "id": "tfrec-t4",
+      "titulo": "Argumentos y atributos: lo que pides y lo que sabes",
+      "analogia": "🏠 Imagínalo: pides un cuarto de cierto tamaño (argumento). Ya construido, recibe un número de registro (atributo).",
+      "concepto": "⚙️ Paso a paso:\n1. Si escribes algo dentro del bloque → es un argumento: lo que pides.\n2. Si el objeto lo entrega después de existir → es un atributo, como su id.\n3. Si el valor aún no existe en el plan → se muestra (known after apply).\n✅ En corto: argumentos entran, atributos salen. Ambos se pueden referenciar.",
+      "tecnico": {
+        "base": [
+          "Argumento → valor que configuras en el bloque, como length = 2.",
+          "Atributo → dato que el recurso expone, como id.",
+          "(known after apply) → valor que solo se conocerá al aplicar."
+        ],
+        "detalle": [
+          "La documentación de cada provider lista los argumentos que acepta y los atributos que exporta."
+        ]
+      },
+      "clave_examen": "Si un plan muestra (known after apply) → no es un error; el valor aún no existe.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/references"
+    },
+    {
+      "id": "tfrec-t5",
+      "titulo": "Referencias: un bloque usa el dato de otro",
+      "analogia": "🏠 Imagínalo: en vez de copiar a mano el número de la cocina, escribes en el plano «el número del cuarto cocina».",
+      "concepto": "```\ndata \"local_file\" \"cfg\" {\n  filename = \"cfg.txt\"\n}\n\nresource \"local_file\" \"copy\" {\n  filename = \"copy.txt\"\n  content  = data.local_file.cfg.content\n}\n```\n\n⚙️ Paso a paso:\n1. Si cfg.txt ya existe → data lo lee y expone content.\n2. Si copy usa ese content → Terraform administra solo copy.txt.\n✅ En corto: el valor viaja por la referencia, sin copiarlo a mano.",
+      "clave_examen": "Si hay que pasar un dato de un bloque a otro → referencia, no un texto fijo ni entre comillas.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/references"
+    },
+    {
+      "id": "tfrec-t6",
+      "titulo": "Dependencia implícita: el orden sale solo",
+      "analogia": "🏠 Imagínalo: como el comedor pide un dato de la cocina, la constructora ya sabe que la cocina va primero.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un argumento referencia otro recurso → Terraform crea primero el referenciado.\n2. Si dos recursos no se relacionan → no se impone un orden entre ellos.\n3. Si cambias los bloques de lugar en el archivo → el orden de creación no cambia.\n✅ En corto: las referencias arman el orden; la posición en el archivo no.",
+      "tecnico": {
+        "base": [
+          "Dependencia implícita → la que Terraform deduce de una referencia.",
+          "Orden en el archivo → no importa; Terraform mira las relaciones.",
+          "Lenguaje declarativo → describes la meta, no los pasos."
+        ],
+        "detalle": [
+          "Una referencia que pasa por un valor local también se detecta."
+        ]
+      },
+      "clave_examen": "Si ya existe una referencia entre dos recursos → no hace falta depends_on.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/references"
+    },
+    {
+      "id": "tfrec-t7",
+      "titulo": "depends_on: la nota escrita a mano",
+      "analogia": "🏠 Imagínalo: el plano no muestra relación entre dos cuartos, así que pegas una nota: «levanta este después de aquel».",
+      "concepto": "⚙️ Paso a paso:\n1. Si un objeto necesita el efecto de otro, pero no usa ningún dato suyo → declaras depends_on.\n2. Si lo declaras → Terraform termina con la dependencia antes de actuar sobre el que depende.\n3. Si lo pones de más → el plan se vuelve conservador, con más valores desconocidos o reemplazos.\n✅ En corto: depends_on es el último recurso.",
+      "tecnico": {
+        "base": [
+          "depends_on = [tipo.nombre] → dependencia explícita, para relaciones ocultas.",
+          "Lista de referencias → recursos o módulos hijos; no admite expresiones cualquiera.",
+          "Preferir referencias → dicen exactamente qué dato se usa."
+        ],
+        "detalle": [
+          "Se puede usar en bloques resource, data, module, output, check y ephemeral.",
+          "Conviene dejar un comentario que explique por qué hace falta."
+        ]
+      },
+      "clave_examen": "Si el enunciado dice que la relación \"is not visible in the code\" o \"hidden dependency\" → depends_on.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/depends_on"
+    },
+    {
+      "id": "tfrec-t8",
+      "titulo": "create_before_destroy: primero el nuevo",
+      "analogia": "🏠 Imagínalo: antes de derribar el cuarto viejo, la constructora deja terminado el de reemplazo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un cambio obliga a reemplazar → por defecto Terraform destruye y luego crea (-/+).\n2. Si el bloque lleva create_before_destroy = true → crea y luego destruye (+/-).\n3. Si ese recurso depende de otros → Terraform les aplica la misma regla.\n✅ En corto: invierte el orden del reemplazo y se contagia a sus dependencias.",
+      "tecnico": {
+        "base": [
+          "lifecycle { create_before_destroy = true } → crea el reemplazo antes de borrar el actual.",
+          "-/+ en el plan → destruir y luego crear.",
+          "+/- en el plan → crear el reemplazo y luego destruir."
+        ],
+        "detalle": [
+          "Se propaga a las dependencias y no se puede poner en false en ellas.",
+          "Algunos objetos exigen nombre único; hay que prever que convivan el viejo y el nuevo."
+        ]
+      },
+      "clave_examen": "Si el enunciado pide evitar un corte durante un reemplazo → create_before_destroy.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/lifecycle"
+    },
+    {
+      "id": "tfrec-t9",
+      "titulo": "prevent_destroy e ignore_changes",
+      "analogia": "🏠 Imagínalo: un sello de «no demoler» en un cuarto, y un permiso para que otros repinten una pared sin que la constructora la devuelva a su color.",
+      "concepto": "```\nresource \"local_file\" \"db\" {\n  filename = \"db.txt\"\n  content  = \"v1\"\n\n  lifecycle {\n    prevent_destroy = true\n    ignore_changes  = [content]\n  }\n}\n```\n\n⚙️ Paso a paso:\n1. Si un plan destruyera db → Terraform da error (mientras el bloque siga en el plano).\n2. Si luego cambias content → no propone actualizarlo.\n✅ En corto: uno frena el derribo, el otro ignora cambios.",
+      "clave_examen": "prevent_destroy no protege si borras el bloque completo del plano.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/lifecycle"
+    },
+    {
+      "id": "tfrec-t10",
+      "titulo": "replace_triggered_by: rehacer cuando cambie aquello",
+      "analogia": "🏠 Imagínalo: una regla en el plano dice que, si se rehace la tubería, también se rehace el lavamanos.",
+      "concepto": "⚙️ Paso a paso:\n1. Si listas un recurso en replace_triggered_by y se actualiza o reemplaza → este también se reemplaza.\n2. Si listas solo un atributo → cualquier cambio de ese valor dispara el reemplazo.\n3. Si el disparador es una variable o un local → se pasa primero por un recurso terraform_data.\n✅ En corto: fuerza un reemplazo atado a otro recurso.",
+      "tecnico": {
+        "base": [
+          "replace_triggered_by → lista de recursos o atributos que provocan el reemplazo.",
+          "Solo recursos administrados → no acepta variables ni locals directamente.",
+          "terraform_data → recurso incorporado que sirve de puente para un valor simple."
+        ],
+        "detalle": [
+          "Las reglas de lifecycle solo aceptan valores literales o referencias fijas, porque se leen muy temprano."
+        ]
+      },
+      "clave_examen": "Si el enunciado pide reemplazar un recurso cuando otro cambia → replace_triggered_by.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/lifecycle"
+    }
+  ],
+  "practica": [
+    {
+      "id": "tfrec-p1",
+      "despues_de": "tfrec-t2",
+      "pregunta_libre": "¿Qué diferencia hay entre un bloque resource y un bloque data?",
+      "respuesta": "resource crea y administra un objeto (lo crea, lo actualiza y lo destruye). data solo consulta información que ya existe, sin modificar nada.",
+      "nucleo": "resource administra; data solo lee."
+    },
+    {
+      "id": "tfrec-p2",
+      "despues_de": "tfrec-t6",
+      "pregunta_libre": "¿Cómo sabe Terraform qué recurso crear primero cuando no escribes depends_on?",
+      "respuesta": "Por las referencias: si un argumento usa un atributo de otro recurso, Terraform deduce una dependencia implícita y crea primero el referenciado. El orden en el archivo no cuenta.",
+      "nucleo": "Las referencias crean dependencias implícitas."
+    },
+    {
+      "id": "tfrec-p3",
+      "despues_de": "tfrec-t7",
+      "pregunta_libre": "¿Cuándo usarías depends_on y qué problema trae usarlo de más?",
+      "respuesta": "Solo cuando hay una dependencia oculta que ninguna referencia muestra. De más, vuelve el plan conservador: más valores desconocidos y reemplazos innecesarios.",
+      "nucleo": "Solo para dependencias ocultas; de más hace planes conservadores."
+    },
+    {
+      "id": "tfrec-p4",
+      "despues_de": "tfrec-t9",
+      "pregunta_libre": "¿Qué hace prevent_destroy y en qué caso no protege?",
+      "respuesta": "Hace fallar cualquier plan que destruiría el objeto. No protege si se quita el bloque completo de la configuración, porque la regla desaparece con él.",
+      "nucleo": "Frena la destrucción, salvo que se borre el bloque."
+    }
+  ],
+  "pares": [
+    {
+      "a": "resource",
+      "b": "data",
+      "a_es": "Cuarto que se levanta y se cuida",
+      "b_es": "Consulta de algo que ya existe",
+      "como_distinguir": "¿Terraform lo crea y lo borra (resource) o solo lee (data)?"
+    },
+    {
+      "a": "Dependencia implícita",
+      "b": "depends_on",
+      "a_es": "Sale sola de una referencia",
+      "b_es": "Nota a mano para una relación oculta",
+      "como_distinguir": "Si ya usas un dato del otro, no necesitas la nota."
+    },
+    {
+      "a": "create_before_destroy",
+      "b": "prevent_destroy",
+      "a_es": "Nuevo primero, viejo después",
+      "b_es": "Sello de no demoler",
+      "como_distinguir": "¿Quieres reemplazar sin hueco o impedir que se destruya?"
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "tfrec-m1",
+      "dominio": "TFA-4",
+      "seleccion": 1,
+      "enunciado": "cfg.txt already exists. You apply this configuration and later run terraform destroy. What happens to the files?\n\n```\ndata \"local_file\" \"cfg\" {\n  filename = \"cfg.txt\"\n}\n\nresource \"local_file\" \"copy\" {\n  filename = \"copy.txt\"\n  content  = data.local_file.cfg.content\n}\n```",
+      "opciones": {
+        "A": "copy.txt is removed and cfg.txt is left as it was.",
+        "B": "copy.txt and cfg.txt are both removed by the run.",
+        "C": "cfg.txt is removed and copy.txt is left as it was.",
+        "D": "copy.txt and cfg.txt are both left as they were."
+      },
+      "correctas": [
+        "A"
+      ],
+      "enunciado_es": "cfg.txt ya existe. Aplicas esta configuración y después ejecutas terraform destroy. ¿Qué pasa con los archivos?\n\n```\ndata \"local_file\" \"cfg\" {\n  filename = \"cfg.txt\"\n}\n\nresource \"local_file\" \"copy\" {\n  filename = \"copy.txt\"\n  content  = data.local_file.cfg.content\n}\n```",
+      "opciones_es": {
+        "A": "Se elimina copy.txt y cfg.txt queda como estaba.",
+        "B": "La ejecución elimina tanto copy.txt como cfg.txt.",
+        "C": "Se elimina cfg.txt y copy.txt queda como estaba.",
+        "D": "Tanto copy.txt como cfg.txt quedan como estaban."
+      },
+      "palabra_decisiva": "data",
+      "explicacion": "🏠 Imagínalo: la constructora derriba sus cuartos, no lo que solo consultó en la ciudad.\n⚙️ Paso a paso:\n1. Si cfg.txt se declara con data → Terraform solo lo lee.\n2. Si copy.txt se declara con resource → Terraform lo crea y lo administra.\n3. Resultado → destroy borra copy.txt y deja cfg.txt intacto.\n✅ Por eso gana: destroy solo quita lo que Terraform administra, y data no administra nada.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → Terraform borraría algo que solo leyó → no cumple porque un data source nunca modifica objetos.",
+        "C": "Si eliges esto → los papeles quedarían al revés → no cumple porque el archivo administrado es copy.txt.",
+        "D": "Si eliges esto → destroy no haría nada → no cumple porque el bloque resource sí se destruye."
+      },
+      "regla": "resource → destroy lo borra; data → solo lectura, queda intacto.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/data-sources"
+    },
+    {
+      "id": "tfrec-m2",
+      "dominio": "TFA-4",
+      "seleccion": 1,
+      "enunciado": "note.txt must contain the name generated by this resource, and Terraform must create the name first. Which line should the local_file block use?\n\n```\nresource \"random_pet\" \"web\" {\n  length = 2\n}\n```",
+      "opciones": {
+        "A": "content = \"random_pet.web.id\"",
+        "B": "content = random_pet.web.id",
+        "C": "content = data.random_pet.web.id",
+        "D": "content = var.random_pet.web.id"
+      },
+      "correctas": [
+        "B"
+      ],
+      "enunciado_es": "note.txt debe contener el nombre generado por este recurso, y Terraform debe crear el nombre primero. ¿Qué línea debe usar el bloque local_file?\n\n```\nresource \"random_pet\" \"web\" {\n  length = 2\n}\n```",
+      "opciones_es": {
+        "A": "content = \"random_pet.web.id\"",
+        "B": "content = random_pet.web.id",
+        "C": "content = data.random_pet.web.id",
+        "D": "content = var.random_pet.web.id"
+      },
+      "palabra_decisiva": "create the name first",
+      "explicacion": "🏠 Imagínalo: escribes en el plano «el número del cuarto web», no el número copiado.\n⚙️ Paso a paso:\n1. Si la referencia es random_pet.web.id → toma el atributo id del recurso.\n2. Si hay una referencia → Terraform deduce que random_pet va primero.\n3. Resultado → el archivo recibe el nombre y el orden queda garantizado.\n✅ Por eso gana: un recurso se referencia como tipo.nombre.atributo, sin comillas ni prefijo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el archivo tendría ese texto literal → no cumple porque entre comillas no hay referencia ni dependencia.",
+        "C": "Si eliges esto → Terraform buscaría una consulta llamada web → no cumple porque el bloque es resource, no data.",
+        "D": "Si eliges esto → Terraform buscaría una variable de entrada → no cumple porque var. solo nombra variables."
+      },
+      "regla": "recurso → tipo.nombre.atributo; consulta → data.tipo.nombre.atributo.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/references"
+    },
+    {
+      "id": "tfrec-m3",
+      "dominio": "TFA-4",
+      "seleccion": 2,
+      "enunciado": "A team is reviewing how Terraform orders resources. Which two statements are true? (Select TWO.)",
+      "opciones": {
+        "A": "Resources are created in the order their blocks appear in the files.",
+        "B": "A reference to another resource's attribute creates a dependency.",
+        "C": "The depends_on list accepts any expression that returns a resource name.",
+        "D": "The depends_on argument is required whenever an attribute is referenced.",
+        "E": "Extra depends_on entries can make a plan show more unknown values."
+      },
+      "correctas": [
+        "B",
+        "E"
+      ],
+      "enunciado_es": "Un equipo revisa cómo ordena Terraform los recursos. ¿Qué dos afirmaciones son ciertas? (Elige DOS.)",
+      "opciones_es": {
+        "A": "Los recursos se crean en el orden en que sus bloques aparecen en los archivos.",
+        "B": "Referenciar un atributo de otro recurso crea una dependencia.",
+        "C": "La lista de depends_on admite cualquier expresión que devuelva un nombre de recurso.",
+        "D": "El argumento depends_on es obligatorio siempre que se referencia un atributo.",
+        "E": "Entradas de depends_on de más pueden hacer que un plan muestre más valores desconocidos."
+      },
+      "palabra_decisiva": "orders",
+      "explicacion": "🏠 Imagínalo: la constructora lee quién pide datos a quién, no en qué página está cada cuarto.\n⚙️ Paso a paso:\n1. Si un bloque referencia a otro → nace una dependencia implícita (sin escribir nada más).\n2. Si agregas depends_on de más → Terraform duda más y marca más valores como desconocidos.\n3. Resultado → el orden sale de las relaciones y depends_on queda para casos ocultos.\n✅ Por eso gana: las dos correctas describen cómo se arma el orden y el costo de forzarlo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → mover bloques cambiaría el resultado → no cumple porque el orden de los bloques no cuenta.",
+        "C": "Si eliges esto → podrías calcular la lista → no cumple porque depends_on solo admite referencias fijas.",
+        "D": "Si eliges esto → repetirías cada dependencia → no cumple porque la referencia ya la crea sola."
+      },
+      "regla": "referencia → dependencia automática; depends_on → solo relaciones ocultas.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/depends_on"
+    },
+    {
+      "id": "tfrec-m4",
+      "dominio": "TFA-4",
+      "seleccion": 1,
+      "enunciado": "Given this configuration, how does Terraform treat random_pet.app when it has to be replaced?\n\n```\nresource \"random_pet\" \"app\" {\n  length = 2\n}\nresource \"local_file\" \"web\" {\n  filename = \"${random_pet.app.id}.txt\"\n  content  = \"ok\"\n  lifecycle {\n    create_before_destroy = true\n  }\n}\n```",
+      "opciones": {
+        "A": "It destroys it first, because it has no lifecycle block of its own.",
+        "B": "It stops with an error until both blocks declare the same lifecycle.",
+        "C": "It creates the new one first, because web depends on this resource.",
+        "D": "It keeps the old one for good, because web still refers to its value."
+      },
+      "correctas": [
+        "C"
+      ],
+      "enunciado_es": "Con esta configuración, ¿cómo trata Terraform a random_pet.app cuando hay que reemplazarlo?\n\n```\nresource \"random_pet\" \"app\" {\n  length = 2\n}\nresource \"local_file\" \"web\" {\n  filename = \"${random_pet.app.id}.txt\"\n  content  = \"ok\"\n  lifecycle {\n    create_before_destroy = true\n  }\n}\n```",
+      "opciones_es": {
+        "A": "Lo destruye primero, porque no tiene un bloque lifecycle propio.",
+        "B": "Se detiene con error hasta que ambos bloques declaren el mismo lifecycle.",
+        "C": "Crea el nuevo primero, porque web depende de este recurso.",
+        "D": "Conserva el viejo para siempre, porque web aún usa su valor."
+      },
+      "palabra_decisiva": "replaced",
+      "explicacion": "🏠 Imagínalo: si el cuarto nuevo se levanta antes de tumbar el viejo, sus cimientos deben seguir la misma regla.\n⚙️ Paso a paso:\n1. Si web usa random_pet.app.id → web depende de app.\n2. Si web tiene create_before_destroy → Terraform aplica esa regla también a sus dependencias.\n3. Resultado → app se reemplaza creando primero el nuevo, aunque su bloque no lo diga.\n✅ Por eso gana: la regla se contagia hacia los recursos de los que depende web.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → app iría al revés que web → no cumple porque Terraform propaga la regla a las dependencias.",
+        "B": "Si eliges esto → habría que repetir el bloque → no cumple porque Terraform lo aplica de forma implícita.",
+        "D": "Si eliges esto → nunca se borraría el objeto viejo → no cumple porque se destruye después de crear el nuevo."
+      },
+      "regla": "create_before_destroy → también rige en las dependencias del recurso.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/lifecycle"
+    },
+    {
+      "id": "tfrec-m5",
+      "dominio": "TFA-4",
+      "seleccion": 1,
+      "enunciado": "A resource block has prevent_destroy = true. A teammate deletes the whole block from the configuration and runs terraform apply. True or False: Terraform can now plan to destroy that object.",
+      "opciones": {
+        "A": "True",
+        "B": "False"
+      },
+      "correctas": [
+        "A"
+      ],
+      "enunciado_es": "Un bloque resource tiene prevent_destroy = true. Un compañero borra el bloque completo de la configuración y ejecuta terraform apply. Verdadero o falso: ahora Terraform puede planear la destrucción de ese objeto.",
+      "opciones_es": {
+        "A": "Verdadero",
+        "B": "Falso"
+      },
+      "palabra_decisiva": "deletes the whole block",
+      "explicacion": "🏠 Imagínalo: si arrancan la hoja del plano, el sello de «no demoler» se va con ella.\n⚙️ Paso a paso:\n1. Si el bloque ya no está → la regla prevent_destroy tampoco está.\n2. Si el objeto sigue en el estado, pero no en el plano → Terraform propone destruirlo.\n3. Resultado → la protección ya no aplica.\n✅ Por eso gana: prevent_destroy solo actúa mientras su bloque siga en la configuración.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → el estado recordaría el sello → no cumple porque la regla debe estar escrita en la configuración."
+      },
+      "regla": "borrar el bloque → prevent_destroy ya no protege.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/lifecycle"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "tf-variables",
+    "pregunta": "En la hoja de pedido hay dos respuestas distintas para la misma casilla: una en un archivo y otra dicha al dar la orden. ¿A cuál le hace caso la constructora?"
+  },
+  "reglas": [
+    "resource → crea y administra; data → solo lee.",
+    "Referencia → dependencia automática; la posición en el archivo no cuenta.",
+    "depends_on → solo para relaciones que ninguna referencia muestra.",
+    "create_before_destroy → nuevo primero (+/-) y se propaga a las dependencias.",
+    "prevent_destroy → error ante un plan que destruya; no protege si borras el bloque.",
+    "ignore_changes → no corrige esos atributos; replace_triggered_by → reemplaza cuando cambie otro recurso."
+  ],
+  "elementos_nuevos": {
+    "(known after apply)": "Casilla del presupuesto que dice «se sabrá al construir»",
+    "Dirección de recurso": "La clase y el apodo del cuarto, que sirven para señalarlo"
+  },
+  "fuentes": [
+    "https://developer.hashicorp.com/terraform/language/v1.12.x",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/resources",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/data-sources",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/expressions/references",
+    "https://developer.hashicorp.com/terraform/cli/v1.12.x/state/resource-addressing",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/depends_on",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/meta-arguments/lifecycle",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/resources/terraform-data",
+    "https://developer.hashicorp.com/terraform/tutorials/cli/plan",
+    "https://developer.hashicorp.com/terraform/tutorials/state/resource-lifecycle"
+  ]
+}

@@ -20,6 +20,7 @@ HTML + CSS + JavaScript sin dependencias ni CDNs. Funciona abriendo el archivo d
 | Generative AI Developer – Professional | AIP-C01 | 20 | Activo (banco de práctica y medición en frío pendientes) |
 | Machine Learning Engineer – Associate | MLA-C02 | 25 | Activo (banco de práctica y medición en frío pendientes) |
 | AI Business Strategist | AIB-C01 | 15 | Activo (banco de práctica y medición en frío pendientes) |
+| HashiCorp Terraform Associate | 004 | 13 | Activo (simulacro y versión en inglés pendientes) |
 
 ## Cómo usarla
 
@@ -31,7 +32,7 @@ El avance se guarda en el navegador (localStorage). Desde **Perfil → Datos** s
 
 ## Qué trae cada examen
 
-- **Recorrido:** una lección por módulo, con calentamiento, tarjetas, práctica, pares y mini examen, cada dato con fuente oficial de AWS.
+- **Recorrido:** una lección por módulo, con calentamiento, tarjetas, práctica, pares y mini examen, cada dato con fuente oficial (AWS o HashiCorp).
 - **Simulacros:** banco de práctica + mini exámenes, con los pesos por dominio de la guía oficial.
 - **Repaso:** repetición espaciada de lo fallado.
 - **Plan con fecha de examen:** reparte las lecciones por día, avisa si vas atrasado y reserva los últimos días para simulacros.
