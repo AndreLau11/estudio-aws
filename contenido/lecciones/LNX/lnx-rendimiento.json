@@ -1,0 +1,356 @@
+{
+  "modulo": "lnx-rendimiento",
+  "examen": "LNX",
+  "orden": 16,
+  "titulo": "Memoria, CPU y diagnóstico de un servidor lento · Nivel alto",
+  "imagen": "Hotel: la hora pico en recepción",
+  "dominios": [
+    "LNX-3"
+  ],
+  "objetivo": "Con uptime, top, free, vmstat y el journal, decir si un servidor está lento por CPU, por memoria o por esperar al disco.",
+  "tareas_guia": [
+    "Comparar la carga con el número de procesadores",
+    "Leer memoria disponible y swap",
+    "Reconocer un proceso muerto por falta de memoria"
+  ],
+  "calentamiento": [
+    {
+      "id": "lrn-c1",
+      "pregunta": "En recepción hay 2 recepcionistas y 8 personas entre atendidas y esperando. ¿Qué está pasando?",
+      "opciones": {
+        "A": "Sobra personal en el mostrador",
+        "B": "Hay fila: piden más de lo que se puede atender",
+        "C": "Las 8 se atienden a la vez"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: dos recepcionistas atienden a dos personas a la vez.\n⚙️ Paso a paso:\n1. Si hay 8 y solo 2 atendiendo → las otras 6 esperan.\n✅ Por eso gana: la opción B; en el servidor los recepcionistas son los procesadores."
+    },
+    {
+      "id": "lrn-c2",
+      "pregunta": "Varias mesas tienen folletos que puedes retirar al instante. Llega un grupo. ¿Cuentan esas mesas como disponibles?",
+      "opciones": {
+        "A": "Sí, se despejan cuando hagan falta",
+        "B": "No, tienen algo encima",
+        "C": "Solo al día siguiente"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: una mesa con cosas prescindibles no es una mesa perdida.\n⚙️ Paso a paso:\n1. Si hace falta el sitio → se retiran los folletos y la mesa queda libre.\n✅ Por eso gana: la opción A; en memoria pasa igual con la caché."
+    },
+    {
+      "id": "lrn-c3",
+      "pregunta": "Un servidor tiene 4 procesadores y muestra esto. ¿Está saturado?\n```\n$ uptime\n 09:00:02 load average: 0.40, 0.35, 0.30\n```",
+      "opciones": {
+        "A": "Sí, porque hay tres cifras de carga",
+        "B": "Sí, porque la carga supera el cero",
+        "C": "No, la carga es muy inferior a 4"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: el load es la fila media; con 4 recepcionistas y menos de 1 persona, sobran manos.\n⚙️ Paso a paso:\n1. Si el load es 0.40 y hay 4 procesadores → se usa una pequeña parte.\n✅ Por eso gana: la opción C compara la carga con los procesadores."
+    },
+    {
+      "id": "lrn-c4",
+      "pregunta": "Ya no caben más personas y el gerente debe liberar mesas. ¿A quién suele sacar primero?",
+      "opciones": {
+        "A": "Al último que entró, siempre",
+        "B": "Al que ocupa más mesas",
+        "C": "A nadie: espera a que alguien se vaya"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: el gerente busca liberar mucho de una vez.\n⚙️ Paso a paso:\n1. Si no queda memoria → Linux elige un proceso, normalmente uno grande, y lo mata.\n✅ Por eso gana: la opción B; en Linux ese gerente se llama OOM killer."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "lrn-t1",
+      "titulo": "El orden de diagnóstico",
+      "analogia": "🏠 Imagínalo: el jefe no adivina por qué hay fila. Hace siempre la misma ronda, en el mismo orden.",
+      "concepto": "⚙️ Paso a paso:\n1. Pregunta qué cambió: un despliegue, una tarea nueva, más visitas.\n2. Carga (uptime, nproc) → CPU (top) → memoria (free -h, vmstat 1) → disco (df -h, wa).\n3. Luego red (ss -tlnp) y, al final, los logs que confirman (journalctl).\n4. Anota lo que ves antes de reiniciar nada: reiniciar borra pistas.\n✅ En corto: un recurso a la vez, con un comando cada uno.",
+      "fuente": "https://www.brendangregg.com/usemethod.html"
+    },
+    {
+      "id": "lrn-t2",
+      "titulo": "uptime y el load average",
+      "analogia": "🏠 Imagínalo: el load es el largo de la fila, contando a los que atienden y a los que esperan.",
+      "concepto": "```\n$ nproc\n2\n$ uptime\n 14:02:11 load average: 8.10, 6.20, 2.05\n```\n⚙️ Paso a paso:\n1. nproc dice cuántos procesadores hay: aquí 2.\n2. Los tres números son el promedio de 1, 5 y 15 minutos.\n3. Load = procesos usando CPU, esperando CPU o esperando al disco.\n4. Aquí 8.10 en 2 procesadores es mucho, y va subiendo (2.05 → 8.10).\n✅ En corto: compara el load con nproc, no con 100.",
+      "clave_examen": "Load muy por encima de nproc → hay fila; aún falta saber de qué.",
+      "fuente": "https://man7.org/linux/man-pages/man1/uptime.1.html"
+    },
+    {
+      "id": "lrn-t3",
+      "titulo": "top: en qué se va la CPU",
+      "analogia": "🏠 Imagínalo: miras a los recepcionistas y ves si atienden huéspedes, hacen trámites o miran la puerta de la bodega.",
+      "concepto": "```\n$ top\n%Cpu(s): 72.0 us, 8.0 sy, 18.0 id, 2.0 wa, 0.0 st\n```\n⚙️ Paso a paso:\n1. us → tiempo en los programas; sy → tiempo en el kernel (el núcleo de Linux).\n2. id → ocioso.\n3. wa → ocioso esperando al disco.\n4. st → tiempo que te quitó el hipervisor, el programa que reparte la máquina física.\n5. Debajo, %CPU de cada proceso: 100 es un procesador entero.\n✅ En corto: us alto pide CPU; wa alto pide mirar el disco.",
+      "clave_examen": "Tecla q para salir de top.",
+      "fuente": "https://man7.org/linux/man-pages/man1/top.1.html"
+    },
+    {
+      "id": "lrn-t4",
+      "titulo": "Load alto con la CPU ociosa",
+      "analogia": "🏠 Imagínalo: la fila es larga, pero los recepcionistas están plantados esperando que suban una caja de la bodega.",
+      "concepto": "```\n$ top\nload average: 7.80, 7.10, 6.90\n%Cpu(s): 3.0 us, 2.0 sy, 5.0 id, 90.0 wa, 0.0 st\n  PID USER  S  %CPU COMMAND\n  811 app   D   1.0 java\n  812 app   D   0.7 java\n```\n⚙️ Paso a paso:\n1. La columna S es el estado del proceso.\n2. D → espera que no se puede interrumpir, casi siempre del disco.\n3. Esos procesos suman al load aunque no usen CPU.\n4. Con wa alto, el siguiente paso es el disco y sus logs.\n✅ En corto: load alto no siempre es falta de CPU.",
+      "clave_examen": "Procesos en D + wa alto → el disco, no los procesadores.",
+      "fuente": "https://man7.org/linux/man-pages/man1/top.1.html"
+    },
+    {
+      "id": "lrn-t5",
+      "titulo": "free -h: mira available",
+      "analogia": "🏠 Imagínalo: las mesas con folletos se despejan al momento. Lo que importa es cuántas puedes dar, no cuántas están vacías.",
+      "concepto": "```\n$ free -h\n      total   used   free  buff/cache  available\nMem:  7.6Gi  2.6Gi  150Mi       5.2Gi      5.0Gi\nSwap:    0B     0B     0B\n```\n⚙️ Paso a paso:\n1. Gi y Mi son gigas y megas de memoria.\n2. free → memoria sin usar para nada; suele ser poca y está bien.\n3. buff/cache → copias de lo leído del disco; la mayoría se puede liberar.\n4. available → lo que puede usar un programa nuevo sin pasar al disco.\n✅ En corto: aquí quedan 5.0Gi disponibles: no falta memoria.",
+      "clave_examen": "free bajo y available alto → todo normal.",
+      "fuente": "https://man7.org/linux/man-pages/man1/free.1.html"
+    },
+    {
+      "id": "lrn-t6",
+      "titulo": "Swap: la mesa se desborda a la bodega",
+      "analogia": "🏠 Imagínalo: cuando no caben los papeles en la mesa, se bajan a la bodega. Sirve, pero cada viaje es lento.",
+      "concepto": "```\n$ free -h\n      total   used   free  buff/cache  available\nMem:  3.7Gi  3.6Gi   80Mi       150Mi      110Mi\nSwap: 2.0Gi  1.6Gi  412Mi\n```\n⚙️ Paso a paso:\n1. Swap es espacio en disco que hace de memoria de emergencia.\n2. Tener algo de swap usado no es malo por sí solo.\n3. Malo es moverlo sin parar: se ve en las columnas si y so de vmstat.\n4. Si la fila Swap dice 0B, ese servidor no tiene swap.\n✅ En corto: available casi en cero y swap en movimiento → falta memoria.",
+      "fuente": "https://man7.org/linux/man-pages/man1/free.1.html"
+    },
+    {
+      "id": "lrn-t7",
+      "titulo": "vmstat 1: la película, no la foto",
+      "analogia": "🏠 Imagínalo: en vez de una foto de recepción, das una vuelta cada segundo y anotas.",
+      "concepto": "```\n$ vmstat 1\n r  b   swpd   free    si    so us sy id wa st\n 1  0      0 812000     0     0  4  1 94  1  0\n 1  5 524288  90000  2100  3400  8 12 10 70  0\n 0  6 655360  85000  2600  3900  7 13  9 71  0\n```\n⚙️ Paso a paso:\n1. r → procesos con CPU o esperándola; b → bloqueados esperando disco o red.\n2. si y so → memoria que entra y sale del swap cada segundo.\n3. La primera línea es el promedio desde el arranque: ignórala.\n4. Las siguientes son el presente. Ctrl+C para parar.\n✅ En corto: si/so sin parar → el servidor está intercambiando.",
+      "clave_examen": "Primera línea de vmstat = historia, no el momento actual.",
+      "fuente": "https://man7.org/linux/man-pages/man8/vmstat.8.html"
+    },
+    {
+      "id": "lrn-t8",
+      "titulo": "OOM killer: el gerente saca a alguien",
+      "analogia": "🏠 Imagínalo: ya no cabe nadie y el gerente saca a quien ocupa más mesas para que el hotel no se paralice.",
+      "concepto": "```\n$ sudo journalctl -k | grep -i \"out of memory\"\n14:05:11 web-01 kernel: Out of memory: Killed\nprocess 2311 (java) … anon-rss:6912340kB\n$ systemctl status app\n× app.service\n     Active: failed (Result: oom-kill)\n```\n⚙️ Paso a paso:\n1. OOM significa \"out of memory\": se acabó la memoria.\n2. El kernel mata un proceso y lo anota; anon-rss es la memoria que ocupaba.\n3. Aquí unos 6.6 GB: casi toda la de web-01.\n4. ps aux --sort=-%mem muestra quién gasta más ahora.\n✅ En corto: la app \"se cayó sola\" → busca OOM en journalctl -k.",
+      "clave_examen": "Result: oom-kill → memoria, no un error del código de arranque.",
+      "fuente": "https://raw.githubusercontent.com/torvalds/linux/master/mm/oom_kill.c"
+    },
+    {
+      "id": "lrn-t9",
+      "titulo": "Puente AWS: lo que no se ve desde fuera",
+      "analogia": "🏠 Imagínalo: la sala de control mide el carro alquilado desde fuera. Para ver las mesas de dentro hace falta un medidor extra.",
+      "concepto": "Puente AWS: CloudWatch es el servicio de métricas y alarmas de AWS; EC2 es el servidor virtual.\n⚙️ Paso a paso:\n1. EC2 publica por sí solo el uso de CPU, pero no la memoria ni el espacio en disco.\n2. Para eso se instala el agente de CloudWatch dentro del servidor; sus métricas se cobran.\n3. Las instancias T (como t3) acumulan créditos de CPU y los gastan al acelerar.\n4. CPUCreditBalance dice cuántos quedan. En modo unlimited sigue acelerando, con posible cargo.\n✅ En corto: sin agente, CloudWatch no ve tu memoria.",
+      "fuente": "https://repost.aws/knowledge-center/cloudwatch-memory-metrics-ec2"
+    },
+    {
+      "id": "lrn-t10",
+      "titulo": "Opcional: USE, iostat y límites",
+      "analogia": "🏠 Imagínalo: una ronda más fina: qué tan ocupado está cada puesto, cuánta fila y cuántos errores, y cuántas cosas puede cargar cada empleado.",
+      "concepto": "⚙️ Paso a paso:\n1. Método USE: por cada recurso mira uso, saturación (fila) y errores.\n2. iostat -x muestra cuánto trabaja cada disco; pidstat, cada proceso.\n3. \"Too many open files\" → el proceso llegó a su límite de archivos abiertos.\n4. ulimit -n muestra el de tu terminal; en un servicio se ajusta con LimitNOFILE= en su unidad.\n✅ En corto: ese error no es falta de disco, es un límite.",
+      "fuente": "https://man7.org/linux/man-pages/man5/systemd.exec.5.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "lrn-p1",
+      "despues_de": "lrn-t2",
+      "pregunta_libre": "¿Este servidor tiene fila? Explica con los dos datos.\n```\n$ nproc\n8\n$ uptime\n 10:15:40 load average: 4.20, 4.10, 3.90\n```",
+      "respuesta": "✅ Respuesta corta: no; hay 4.2 de carga para 8 procesadores.\n⚙️ Paso a paso:\n1. nproc da 8.\n2. El load (4.20) es cerca de la mitad.\n3. Está estable: los tres promedios se parecen.",
+      "nucleo": "No está saturado porque el load es menor que los 8 procesadores"
+    },
+    {
+      "id": "lrn-p2",
+      "despues_de": "lrn-t4",
+      "pregunta_libre": "El load es alto. ¿Qué recurso miras primero y por qué?\n```\n$ top\nload average: 9.10, 8.70, 8.00\n%Cpu(s): 4.0 us, 3.0 sy, 3.0 id, 90.0 wa, 0.0 st\n```",
+      "respuesta": "✅ Respuesta corta: el disco, porque wa está en 90.\n⚙️ Paso a paso:\n1. us y sy suman solo 7: la CPU no está calculando.\n2. wa 90 → los procesadores esperan al disco.\n3. Sigue: procesos en D, vmstat 1 y journalctl -k.",
+      "nucleo": "El disco: wa alto con poca CPU usada"
+    },
+    {
+      "id": "lrn-p3",
+      "despues_de": "lrn-t5",
+      "pregunta_libre": "Alguien dice que falta memoria porque solo hay 120Mi libres. ¿Qué respondes?\n```\n$ free -h\n      total   used   free  buff/cache  available\nMem:  7.6Gi  3.1Gi  120Mi       4.6Gi      4.5Gi\n```",
+      "respuesta": "✅ Respuesta corta: no falta; hay 4.5Gi disponibles.\n⚙️ Paso a paso:\n1. free solo cuenta memoria sin ningún uso.\n2. buff/cache se libera cuando un programa la necesita.\n3. available (4.5Gi) es el dato que importa.",
+      "nucleo": "Hay que mirar available, no free"
+    },
+    {
+      "id": "lrn-p4",
+      "despues_de": "lrn-t8",
+      "pregunta_libre": "La aplicación se detuvo de madrugada y sospechas de la memoria. ¿Qué dos comandos la confirman?",
+      "respuesta": "✅ Respuesta corta: systemctl status app y sudo journalctl -k | grep -i \"out of memory\".\n⚙️ Paso a paso:\n1. El primero muestra si el resultado fue oom-kill.\n2. El segundo muestra a quién mató el kernel y cuánta memoria usaba.\n3. Si hubo reinicio del servidor, añade -b -1 para ver el arranque anterior.",
+      "nucleo": "Revisar el estado del servicio y el journal del kernel buscando Out of memory"
+    }
+  ],
+  "pares": [
+    {
+      "a": "free",
+      "b": "available",
+      "a_es": "Mesas vacías, sin nada encima.",
+      "b_es": "Mesas que puedes dar ahora, despejando lo prescindible.",
+      "como_distinguir": "Para decidir si falta memoria → available."
+    },
+    {
+      "a": "load average",
+      "b": "uso de CPU",
+      "a_es": "La fila: incluye a quienes esperan al disco.",
+      "b_es": "Lo ocupados que están los recepcionistas.",
+      "como_distinguir": "Load alto y CPU ociosa → mira wa y los procesos en D."
+    },
+    {
+      "a": "wa",
+      "b": "st",
+      "a_es": "Parado esperando al disco.",
+      "b_es": "El hipervisor te quitó el turno.",
+      "como_distinguir": "wa → tu disco; st → la máquina que te alquilan."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "lrn-m1",
+      "dominio": "LNX-3",
+      "seleccion": 1,
+      "enunciado": "web-01 responde muy lento. ¿Cuál es la causa más probable?\n```\n$ nproc\n2\n$ uptime\n 03:10:22 load average: 8.30, 7.90, 7.70\n```\n```\n$ top\n%Cpu(s): 3.0 us, 2.0 sy, 4.0 id, 91.0 wa, 0.0 st\n  PID USER  S  %CPU %MEM COMMAND\n 1201 root  D   1.3  0.4 tar\n 2311 app   D   0.7 22.0 java\n```",
+      "opciones": {
+        "A": "Faltan procesadores para tantos pedidos",
+        "B": "Falta memoria y el kernel mata procesos",
+        "C": "Los procesos están esperando al disco",
+        "D": "El hipervisor les quita tiempo de CPU"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "91.0 wa y procesos en D",
+      "explicacion": "🏠 Imagínalo: la fila es larga y los recepcionistas miran la puerta de la bodega.\n⚙️ Paso a paso:\n1. Si load 8.30 con 2 procesadores → hay fila.\n2. Si us y sy suman 5 → no están calculando.\n3. Si wa es 91 y hay procesos en D → esperan al disco.\n4. Resultado → toca revisar el disco y la tarea tar.\n✅ Por eso gana: la opción C explica a la vez el load alto y la CPU ociosa.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → añades procesadores → no cumple porque us y sy apenas suman 5 %: no les falta capacidad de cálculo.",
+        "B": "Si eliges esto → buscas un OOM → no cumple porque ninguna salida muestra memoria agotada ni procesos muertos.",
+        "D": "Si eliges esto → culpas al hipervisor → no cumple porque st está en 0.0."
+      },
+      "regla": "Load alto + wa alto + procesos en D → el cuello es el disco.",
+      "fuente": "https://man7.org/linux/man-pages/man1/top.1.html"
+    },
+    {
+      "id": "lrn-m2",
+      "dominio": "LNX-3",
+      "seleccion": 1,
+      "enunciado": "Dicen que web-01 va lento porque \"no queda memoria\". ¿Qué muestran estas salidas?\n```\n$ uptime\n 11:40:05 load average: 6.40, 6.10, 5.80\n$ nproc\n2\n$ free -h\n      total   used   free  buff/cache  available\nMem:  7.6Gi  2.6Gi  150Mi       5.2Gi      5.0Gi\n```\n```\n$ top\n%Cpu(s): 95.0 us, 4.0 sy, 1.0 id, 0.0 wa, 0.0 st\n  PID USER  S  %CPU %MEM COMMAND\n 2311 app   R 198.0 22.0 java\n```",
+      "opciones": {
+        "A": "Sí falta memoria: solo hay 150Mi libres",
+        "B": "El disco es lento y los procesos lo esperan",
+        "C": "El servidor va lento por usar mucho swap",
+        "D": "Falta CPU: java ocupa los dos procesadores"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "available 5.0Gi, 95.0 us",
+      "explicacion": "🏠 Imagínalo: sobran mesas, pero los dos recepcionistas están con el mismo huésped.\n⚙️ Paso a paso:\n1. Si available es 5.0Gi → la memoria no es el problema.\n2. Si us es 95 y wa 0 → la CPU está calculando, no esperando.\n3. Si java marca 198 → ocupa casi los 2 procesadores.\n4. Resultado → revisar qué hace java o dar más CPU.\n✅ Por eso gana: la opción D coincide con la carga, con top y con nproc.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → miras free → no cumple porque lo que importa es available, y hay 5.0Gi.",
+        "B": "Si eliges esto → revisas el disco → no cumple porque wa está en 0.0: nadie lo está esperando.",
+        "C": "Si eliges esto → culpas al swap → no cumple porque sobra memoria disponible y nada muestra intercambio."
+      },
+      "regla": "us alto, wa 0 y available de sobra → CPU; mira qué proceso la usa.",
+      "fuente": "https://man7.org/linux/man-pages/man1/free.1.html"
+    },
+    {
+      "id": "lrn-m3",
+      "dominio": "LNX-3",
+      "seleccion": 2,
+      "enunciado": "La app de web-01 se cayó a las 14:05. ¿Qué DOS conclusiones son correctas? (Elige DOS)\n```\n# guardado a las 14:04\n$ free -h\n      total   used   free  buff/cache  available\nMem:  7.6Gi  7.5Gi   90Mi       210Mi      120Mi\nSwap:    0B     0B     0B\n```\n```\n$ sudo journalctl -k | grep -i \"out of memory\"\n14:05:11 web-01 kernel: Out of memory: Killed\nprocess 2311 (java) … anon-rss:6912340kB\n$ systemctl status app\n× app.service\n     Active: failed (Result: oom-kill)\n```",
+      "opciones": {
+        "A": "La app falló por permisos de su usuario",
+        "B": "El kernel mató a java al agotarse la memoria",
+        "C": "El disco se llenó y java no pudo escribir",
+        "D": "Puede repetirse si java sigue gastando igual",
+        "E": "Alguien detuvo java con systemctl stop"
+      },
+      "correctas": [
+        "B",
+        "D"
+      ],
+      "palabra_decisiva": "oom-kill",
+      "explicacion": "🏠 Imagínalo: no quedaban mesas y el gerente sacó al que más ocupaba.\n⚙️ Paso a paso:\n1. Si available era 120Mi y swap 0B → no había de dónde sacar más.\n2. Si journalctl -k dice Killed process → fue el kernel.\n3. Si arrancas sin cambiar nada → java volverá a crecer hasta lo mismo.\n4. Resultado → B y D; después toca limitar java o dar más memoria.\n✅ Por eso gana: B y D: una dice qué pasó y la otra qué riesgo queda.",
+      "distractores": {
+        "A": "Si eliges esto → revisas permisos → no cumple porque el resultado es oom-kill, no un acceso denegado.",
+        "C": "Si eliges esto → buscas el disco lleno → no cumple porque ninguna salida habla del disco.",
+        "E": "⚠️ Trampa: Si eliges esto → crees que fue una parada manual → no cumple porque systemd marcó failed por oom-kill y el kernel lo anotó."
+      },
+      "regla": "Result: oom-kill → memoria agotada; reiniciar no quita la causa.",
+      "fuente": "https://raw.githubusercontent.com/systemd/systemd/main/src/core/service.c"
+    },
+    {
+      "id": "lrn-m4",
+      "dominio": "LNX-3",
+      "seleccion": 1,
+      "enunciado": "app-01 está lento ahora mismo. ¿Qué está pasando?\n```\n$ vmstat 1\n r  b    swpd  free    si    so us sy id wa st\n 1  0  204800 780000   12    20  6  2 89  3  0\n 1  6 1572864  81000 4200  5100  8 14  9 69  0\n 2  5 1638400  79000 3900  4800  7 15  8 70  0\n```",
+      "opciones": {
+        "A": "Le falta memoria y mueve datos al swap",
+        "B": "Está casi ocioso: no hay problema aquí",
+        "C": "Le faltan procesadores: hay cola en r",
+        "D": "Se llenó el disco: hay procesos en b"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "si y so sin parar",
+      "explicacion": "🏠 Imagínalo: suben y bajan papeles de la bodega sin descanso.\n⚙️ Paso a paso:\n1. Si la línea 1 es el promedio desde el arranque → no se usa para juzgar el presente.\n2. Si si y so están en miles → se mueve memoria al disco y de vuelta.\n3. Si wa ronda 70 y free es poco → todo espera a ese ir y venir.\n4. Resultado → falta memoria: busca quién la gasta.\n✅ Por eso gana: la opción A lee las líneas actuales, no el promedio.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → lees la primera línea → no cumple porque es el promedio desde el arranque, no lo que pasa ahora.",
+        "C": "Si eliges esto → añades CPU → no cumple porque r es 1 o 2 y us es bajo.",
+        "D": "Si eliges esto → piensas en disco lleno → no cumple porque b cuenta procesos que esperan, no espacio ocupado."
+      },
+      "regla": "si/so altos en las líneas actuales de vmstat → falta memoria.",
+      "fuente": "https://man7.org/linux/man-pages/man8/vmstat.8.html"
+    },
+    {
+      "id": "lrn-m5",
+      "dominio": "LNX-3",
+      "seleccion": 1,
+      "enunciado": "web-01 es una instancia t3 y va lenta desde hace una hora. ¿Qué conviene revisar primero?\n```\n$ uptime\n 16:20:09 load average: 5.20, 5.00, 4.60\n$ top\n%Cpu(s): 18.0 us, 4.0 sy, 8.0 id, 0.0 wa, 70.0 st\n```",
+      "opciones": {
+        "A": "El disco, porque los procesos esperan leer",
+        "B": "El swap, porque faltará memoria para java",
+        "C": "Los créditos de CPU de la instancia",
+        "D": "La red, porque las peticiones hacen fila"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "70.0 st",
+      "explicacion": "🏠 Imagínalo: a tus recepcionistas les quitan turnos desde fuera: la fila crece sin que ellos fallen.\n⚙️ Paso a paso:\n1. Si st es 70 → el hipervisor no te está dando la CPU.\n2. Si es una instancia T → puede haber agotado sus créditos.\n3. Resultado → mira CPUCreditBalance en CloudWatch.\n✅ Por eso gana: la opción C apunta a lo que está detrás de st en una instancia T.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → revisas el disco → no cumple porque wa está en 0.0: nadie lo espera.",
+        "B": "Si eliges esto → buscas swap → no cumple porque nada señala memoria y el tiempo perdido es st.",
+        "D": "Si eliges esto → miras la red → no cumple porque st es CPU retenida, no tráfico."
+      },
+      "regla": "st alto → la CPU la retiene el hipervisor; en instancias T, mira los créditos.",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-performance-instances-monitoring-cpu-credits.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "lnx-web",
+    "pregunta": "La recepción está tranquila y el pedido de room service vuelve con error. ¿Qué dice la respuesta?"
+  },
+  "reglas": [
+    "Compara el load con nproc; luego mira top para saber de qué es la fila.",
+    "wa alto y procesos en D → disco; us alto → CPU; st alto → hipervisor.",
+    "Falta memoria → mira available, no free.",
+    "vmstat 1: ignora la primera línea; si/so sin parar → swap activo.",
+    "App que \"se cayó sola\" → systemctl status y journalctl -k en busca de OOM."
+  ],
+  "elementos_nuevos": {
+    "Proceso en estado D": "Recepcionista plantado esperando que suban la caja",
+    "Créditos de CPU": "Fichas para pedir refuerzos en hora pico",
+    "Hipervisor": "La administración del edificio que reparte los turnos"
+  },
+  "fuentes": [
+    "https://man7.org/linux/man-pages/man1/uptime.1.html",
+    "https://man7.org/linux/man-pages/man1/nproc.1.html",
+    "https://man7.org/linux/man-pages/man1/top.1.html",
+    "https://man7.org/linux/man-pages/man1/free.1.html",
+    "https://man7.org/linux/man-pages/man8/vmstat.8.html",
+    "https://raw.githubusercontent.com/torvalds/linux/master/mm/oom_kill.c",
+    "https://raw.githubusercontent.com/systemd/systemd/main/src/core/service.c",
+    "https://man7.org/linux/man-pages/man5/systemd.exec.5.html",
+    "https://www.brendangregg.com/usemethod.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-performance-instances-monitoring-cpu-credits.html",
+    "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/metrics-collected-by-CloudWatch-agent.html",
+    "https://repost.aws/knowledge-center/cloudwatch-memory-metrics-ec2",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-performance-instances-unlimited-mode-concepts.html"
+  ]
+}

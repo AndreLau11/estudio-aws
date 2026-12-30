@@ -1,0 +1,347 @@
+{
+  "modulo": "lnx-punta-a-punta",
+  "examen": "LNX",
+  "orden": 18,
+  "titulo": "Seguir una falla de red de punta a punta · Nivel alto",
+  "imagen": "Hotel: el recorrido del jefe de mantenimiento",
+  "dominios": [
+    "LNX-5"
+  ],
+  "objetivo": "Recorrer nombre, ruta, puerto, certificado y aplicación, y decir en qué eslabón se corta un pedido, con las salidas en la mano.",
+  "tareas_guia": [
+    "Probar un eslabón a la vez",
+    "Leer una captura de tcpdump",
+    "Comparar lo que ve el cliente con lo que ve el servidor"
+  ],
+  "calentamiento": [
+    {
+      "id": "lpp-c1",
+      "pregunta": "Un pedido del hotel no llega y hay cinco tramos posibles. ¿Cómo lo buscas?",
+      "opciones": {
+        "A": "Cambiando varias cosas a la vez",
+        "B": "Empezando por el tramo que más te gusta",
+        "C": "Revisando tramo por tramo, en orden"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: el jefe recorre el pasillo puerta por puerta.\n⚙️ Paso a paso:\n1. Si revisas en orden → sabes hasta dónde llegó el pedido.\n✅ Por eso gana: la opción C no deja tramos sin mirar."
+    },
+    {
+      "id": "lpp-c2",
+      "pregunta": "Tocas una puerta. En un caso gritan \"¡aquí no atendemos!\". En otro, silencio. ¿Qué te dice el grito?",
+      "opciones": {
+        "A": "Que nunca llegaste a la puerta",
+        "B": "Que llegaste, pero no atienden",
+        "C": "Que la puerta no existe"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: para que te griten, alguien tuvo que oír tu golpe.\n⚙️ Paso a paso:\n1. Si hay rechazo inmediato → el pedido llegó.\n2. Si hay silencio → se perdió o alguien lo ignoró.\n✅ Por eso gana: la opción B separa rechazo de silencio."
+    },
+    {
+      "id": "lpp-c3",
+      "pregunta": "El ping a web-01 responde. ¿Ya sabes que la página funciona?\n```\n$ ping -c 2 10.0.1.25\n2 packets transmitted, 2 received, 0% packet loss\n```",
+      "opciones": {
+        "A": "No: faltan puerto, certificado y aplicación",
+        "B": "Sí: si responde, todo está bien",
+        "C": "No: el ping demuestra que está caído"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: que el portero conteste no dice que la cocina esté cocinando.\n⚙️ Paso a paso:\n1. Si ping responde → la dirección se alcanza.\n2. Si quieres saber de la página → hay que probar más tramos.\n✅ Por eso gana: la opción A: ping no toca ni el puerto ni la aplicación."
+    },
+    {
+      "id": "lpp-c4",
+      "pregunta": "El jefe movió tres perillas a la vez y la avería desapareció. ¿Qué problema queda?",
+      "opciones": {
+        "A": "Ninguno: ya funciona",
+        "B": "No sabe cuál de las tres lo arregló",
+        "C": "Debe mover una cuarta perilla"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: sin saber qué funcionó, no puede repetirlo ni deshacer lo demás.\n⚙️ Paso a paso:\n1. Si cambia una sola cosa y prueba → ve su efecto.\n✅ Por eso gana: la opción B; además, las otras dos pueden haber dejado algo abierto."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "lpp-t1",
+      "titulo": "Los cinco eslabones",
+      "analogia": "🏠 Imagínalo: el jefe de mantenimiento recorre el camino del pedido en el mismo orden, siempre.",
+      "concepto": "⚙️ Paso a paso:\n1. Nombre → ¿a qué IP se traduce? getent hosts, dig.\n2. Ruta → ¿por dónde sale? ip route get.\n3. Puerto → ¿alguien atiende? nc -zv, y ss en el servidor.\n4. Certificado → ¿se acepta? openssl s_client.\n5. Aplicación → ¿qué responde? curl -v y journalctl.\n✅ En corto: el primer eslabón que falla es por donde se empieza.",
+      "clave_examen": "No avances al siguiente eslabón sin probar el anterior.",
+      "fuente": "https://curl.se/docs/manpage.html"
+    },
+    {
+      "id": "lpp-t2",
+      "titulo": "Eslabón 1: el nombre",
+      "analogia": "🏠 Imagínalo: antes de caminar, confirmas qué habitación le toca a ese nombre.",
+      "concepto": "```\n$ getent hosts app.example.com\n10.0.1.25       app.example.com\n$ dig +short app.example.com\n10.0.1.25\n```\n⚙️ Paso a paso:\n1. getent hosts resuelve como los programas: mira también /etc/hosts.\n2. dig pregunta directo al DNS y no mira /etc/hosts.\n3. Si difieren → sospecha de /etc/hosts o de la configuración local.\n4. Si no sale nada → el nombre no se resuelve: para aquí.\n✅ En corto: usa los dos cuando algo no cuadre.",
+      "fuente": "https://man7.org/linux/man-pages/man1/getent.1.html"
+    },
+    {
+      "id": "lpp-t3",
+      "titulo": "Eslabón 2: la ruta",
+      "analogia": "🏠 Imagínalo: miras por qué pasillo y por qué puerta saldrá el aviso.",
+      "concepto": "```\n$ ip route get 10.0.1.25\n10.0.1.25 via 10.0.2.1 dev ens5 src 10.0.2.40\n```\n⚙️ Paso a paso:\n1. via → la puerta de enlace que recibe el paquete.\n2. dev → la interfaz por la que sale: ens5.\n3. src → la IP con la que sales.\n4. \"Network is unreachable\" → no hay ruta hacia ese destino.\n✅ En corto: esto es la ruta del servidor, no lo que hay en el camino después.",
+      "fuente": "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+    },
+    {
+      "id": "lpp-t4",
+      "titulo": "Eslabón 3: el puerto",
+      "analogia": "🏠 Imagínalo: tocas la ventanilla. Puede abrir, rechazarte al instante o no contestar nunca.",
+      "concepto": "```\n$ nc -zv -w 3 10.0.1.25 8080\nnc: connect to 10.0.1.25 port 8080 (tcp) failed:\nConnection refused\n$ nc -zv -w 3 10.0.1.25 5432\nnc: connect to 10.0.1.25 port 5432 (tcp) timed out:\nOperation now in progress\n```\n⚙️ Paso a paso:\n1. Desde app-01: -z no envía datos; -v cuenta el resultado; -w 3 espera 3 segundos.\n2. succeeded! → hay alguien escuchando y se llega.\n3. refused → llegaste y te rechazaron: nadie escucha, o un firewall rechaza.\n4. timed out → nada volvió: algo descarta o el destino no está.\n✅ En corto: rechazo rápido y silencio son averías distintas.",
+      "clave_examen": "refused → mira el servicio; timeout → mira el camino y los filtros.",
+      "fuente": "https://man.openbsd.org/nc.1"
+    },
+    {
+      "id": "lpp-t5",
+      "titulo": "Los cuatro códigos de curl",
+      "analogia": "🏠 Imagínalo: la nota de devolución trae un número que dice en qué tramo se quedó el sobre.",
+      "concepto": "```\ncurl: (6) Could not resolve host: app.example.com\ncurl: (7) Failed to connect to app.example.com\ncurl: (28) Connection timed out after 5002 ms\ncurl: (60) SSL certificate problem: ...\n```\n⚙️ Paso a paso:\n1. 6 → eslabón nombre.\n2. 7 → no conectó: puerto cerrado o sin camino.\n3. 28 → se acabó el tiempo de espera.\n4. 60 → llegó, pero el certificado no se acepta.\n5. Un código HTTP (403, 502) → ya estás en la aplicación.\n✅ En corto: el número de curl te ahorra pasos.",
+      "clave_examen": "Estas cuatro líneas son ejemplos sueltos, no una sola salida.",
+      "fuente": "https://curl.se/libcurl/c/libcurl-errors.html"
+    },
+    {
+      "id": "lpp-t6",
+      "titulo": "Probar desde los dos lados",
+      "analogia": "🏠 Imagínalo: uno llama desde una habitación y otro se queda en la de destino para ver si suena.",
+      "concepto": "```\n# en web-01 (el servidor)\n$ sudo ss -tlnp | grep ':443'\nLISTEN 0.0.0.0:443 users:((\"nginx\",pid=902,fd=6))\n$ curl -sk -o /dev/null -w '%{http_code}\\n' \\\n    https://127.0.0.1/\n200\n```\n⚙️ Paso a paso:\n1. En el servidor: ¿hay alguien escuchando y contesta en local?\n2. Si en local funciona y desde fuera no → el problema está en el camino o en un filtro.\n3. -k no revisa el certificado: se usa solo para probar, porque 127.0.0.1 no está en él.\n4. En el cliente: la misma prueba hacia la IP real.\n✅ En corto: comparar los dos lados parte el problema en dos.",
+      "fuente": "https://curl.se/docs/manpage.html"
+    },
+    {
+      "id": "lpp-t7",
+      "titulo": "tcpdump: mirar los sobres pasar",
+      "analogia": "🏠 Imagínalo: te sientas en el pasillo y apuntas cada sobre que pasa, sin abrirlo.",
+      "concepto": "```\n$ sudo tcpdump -tni ens5 host 10.0.2.40 and port 443\nIP 10.0.2.40.51514 > 10.0.1.25.443: Flags [S]\nIP 10.0.1.25.443 > 10.0.2.40.51514: Flags [S.]\nIP 10.0.2.40.51514 > 10.0.1.25.443: Flags [.]\n```\n⚙️ Paso a paso:\n1. Una captura de paquetes anota lo que pasa por la interfaz.\n2. -i elige la interfaz; -n deja números; -t quita la hora.\n3. host y port filtran; Ctrl+C detiene.\n4. [S] es SYN (pido hablar), [S.] su respuesta, [.] confirmo: conexión lista.\n✅ En corto: esas tres líneas son el saludo de TCP.\n\n⚠️ Aviso: una captura puede ver datos privados. Filtra siempre y pide permiso.",
+      "clave_examen": "La flecha > dice quién envía a quién: origen.puerto > destino.puerto.",
+      "fuente": "https://www.tcpdump.org/manpages/tcpdump.1.html"
+    },
+    {
+      "id": "lpp-t8",
+      "titulo": "Silencio o RST",
+      "analogia": "🏠 Imagínalo: el sobre se va y nada regresa, o vuelve al instante con un «aquí no atendemos».",
+      "concepto": "```\n# caso 1\nIP 10.0.2.40.51514 > 10.0.1.25.443: Flags [S]\nIP 10.0.2.40.51514 > 10.0.1.25.443: Flags [S]\n# caso 2\nIP 10.0.2.40.50200 > 10.0.1.25.8080: Flags [S]\nIP 10.0.1.25.8080 > 10.0.2.40.50200: Flags [R.]\n```\n⚙️ Paso a paso:\n1. [S] repetido → se reintenta porque nadie contesta.\n2. [R.] → RST: corte o rechazo de la conexión.\n3. La captura se toma antes del firewall del propio equipo.\n4. Por eso, ver llegar el [S] no prueba que se haya aceptado.\n✅ En corto: silencio → filtro o camino; RST → puerto sin quien atienda.",
+      "clave_examen": "El servidor recibe [S] y no responde → mira su firewall.",
+      "fuente": "https://www.tcpdump.org/manpages/tcpdump.1.html"
+    },
+    {
+      "id": "lpp-t9",
+      "titulo": "Puente AWS: filtros fuera del servidor",
+      "analogia": "🏠 Imagínalo: antes de tu puerta están la garita de la calle, las señales del camino y el portero de cada casa.",
+      "concepto": "Puente AWS: security group es el portero (filtro de cada servidor) y NACL la garita (filtro de la subred).\n⚙️ Paso a paso:\n1. Si el security group o la NACL descartan la ida, el cliente ve silencio y el servidor no ve nada.\n2. El security group recuerda la conexión; en la NACL se permite ida y vuelta por separado. Mira también rutas y salud del destino.\n3. Flow Logs anota IP, puertos y si fue ACCEPT o REJECT, sin el contenido. Se activa antes y tiene costo.\n4. Reachability Analyzer analiza la configuración, sin enviar tus datos, y señala qué pieza bloquea.\n✅ En corto: tcpdump mira dentro; Flow Logs, en la red de AWS.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html"
+    },
+    {
+      "id": "lpp-t10",
+      "titulo": "El método: una perilla a la vez",
+      "analogia": "🏠 Imagínalo: foto del hotel en un día normal, una sola perilla por prueba y una nota al final.",
+      "concepto": "⚙️ Paso a paso:\n1. Línea base → guarda cómo se ve todo cuando funciona.\n2. Cambia una sola cosa y vuelve a probar.\n3. Si no sirvió, deshazla antes de seguir.\n4. Escribe qué viste, qué probaste y qué lo arregló.\n5. Opcional: tcpdump -w guarda la captura en un archivo .pcap; mtr sigue la ruta en vivo.\n✅ En corto: probar ordenado ahorra tiempo.\n\n⚠️ Aviso: cierra lo que abriste para probar. Un .pcap puede tener datos sensibles.",
+      "fuente": "https://www.tcpdump.org/manpages/tcpdump.1.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "lpp-p1",
+      "despues_de": "lpp-t3",
+      "pregunta_libre": "En app-01 sale esto. ¿Qué eslabón está roto y qué miras?\n```\n$ ip route get 10.0.1.25\nRTNETLINK answers: Network is unreachable\n```",
+      "respuesta": "✅ Respuesta corta: la ruta; se revisa ip route y que exista la ruta por defecto.\n⚙️ Paso a paso:\n1. El sistema no sabe por dónde enviar el paquete.\n2. ip route debe tener una línea default.\n3. ip -br a confirma que la interfaz esté arriba y con IP.",
+      "nucleo": "Falla la ruta; revisar ip route (default) e interfaz"
+    },
+    {
+      "id": "lpp-p2",
+      "despues_de": "lpp-t5",
+      "pregunta_libre": "¿En qué eslabón está la falla y qué dos comandos siguen?\n```\n$ curl https://app.example.com/\ncurl: (6) Could not resolve host: app.example.com\n```",
+      "respuesta": "✅ Respuesta corta: en el nombre; getent hosts y dig.\n⚙️ Paso a paso:\n1. El código 6 dice que no hubo IP.\n2. getent hosts muestra lo que ven los programas.\n3. dig muestra lo que responde el DNS.",
+      "nucleo": "El nombre; usar getent hosts y dig"
+    },
+    {
+      "id": "lpp-p3",
+      "despues_de": "lpp-t7",
+      "pregunta_libre": "La captura muestra el saludo completo y curl da error 60. ¿Qué descartas y qué revisas?\n```\nIP 10.0.2.40.51514 > 10.0.1.25.443: Flags [S]\nIP 10.0.1.25.443 > 10.0.2.40.51514: Flags [S.]\nIP 10.0.2.40.51514 > 10.0.1.25.443: Flags [.]\n$ curl https://app.example.com/\ncurl: (60) SSL certificate problem: certificate has\nexpired\n```",
+      "respuesta": "✅ Respuesta corta: red y puerto están bien; se revisa el certificado.\n⚙️ Paso a paso:\n1. [S], [S.], [.] → la conexión TCP se abrió.\n2. El (60) llega después, en TLS.\n3. Con openssl se mira la fecha y se renueva.",
+      "nucleo": "La red está bien; el problema es el certificado vencido"
+    },
+    {
+      "id": "lpp-p4",
+      "despues_de": "lpp-t8",
+      "pregunta_libre": "El cliente ve timeout y en el servidor tcpdump no muestra nada. ¿Dónde buscas?",
+      "respuesta": "✅ Respuesta corta: antes del servidor: security group, NACL y rutas.\n⚙️ Paso a paso:\n1. Si el paquete no aparece, no llegó a la interfaz.\n2. El firewall del servidor no sería: la captura va antes que él.\n3. Flow Logs puede mostrar el REJECT.",
+      "nucleo": "En el camino: filtros de AWS o rutas, no en el servidor"
+    }
+  ],
+  "pares": [
+    {
+      "a": "SYN sin respuesta",
+      "b": "RST",
+      "a_es": "El sobre se va y nada vuelve: timeout.",
+      "b_es": "Rechazo al instante: refused.",
+      "como_distinguir": "¿Tarda hasta rendirse? → silencio. ¿Falla enseguida? → RST."
+    },
+    {
+      "a": "Probar desde el cliente",
+      "b": "Probar desde el servidor",
+      "a_es": "Muestra lo que sufre quien llama.",
+      "b_es": "Muestra si el servicio atiende y si el paquete llegó.",
+      "como_distinguir": "Funciona en local y no desde fuera → camino o filtro."
+    },
+    {
+      "a": "tcpdump",
+      "b": "Flow Logs",
+      "a_es": "Paquete a paquete, dentro del servidor, en vivo.",
+      "b_es": "Registro de la red de AWS: ACCEPT o REJECT.",
+      "como_distinguir": "¿No llega al servidor? → Flow Logs; ¿llega y no responde? → tcpdump."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "lpp-m1",
+      "dominio": "LNX-5",
+      "seleccion": 1,
+      "enunciado": "app-01 no llega a web-01 por el 443. Se capturó en los dos a la vez. ¿Qué pasa?\n```\n# en app-01\n$ curl --connect-timeout 5 https://10.0.1.25/\ncurl: (28) Connection timed out after 5001 ms\n$ sudo tcpdump -tni ens5 host 10.0.1.25 and port 443\nIP 10.0.2.40.51514 > 10.0.1.25.443: Flags [S]\nIP 10.0.2.40.51514 > 10.0.1.25.443: Flags [S]\n```\n```\n# en web-01, al mismo tiempo\n$ sudo tcpdump -tni ens5 host 10.0.2.40 and port 443\n(sin ningún paquete)\n```",
+      "opciones": {
+        "A": "La aplicación de web-01 está detenida",
+        "B": "Los paquetes se pierden antes de web-01",
+        "C": "El certificado de web-01 está vencido",
+        "D": "El firewall de web-01 descarta los pedidos"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "web-01 no ve ningún paquete",
+      "explicacion": "🏠 Imagínalo: el sobre sale de la habitación y nunca suena en la de destino.\n⚙️ Paso a paso:\n1. Si app-01 repite [S] → nadie le contesta.\n2. Si web-01 no ve nada → no llegó a su interfaz.\n3. Resultado → revisar security group, NACL y rutas.\n✅ Por eso gana: la opción B es la única que explica que web-01 no vea el paquete.",
+      "distractores": {
+        "A": "Si eliges esto → culpas a la aplicación → no cumple porque web-01 vería el [S] y contestaría [R.].",
+        "C": "Si eliges esto → miras el certificado → no cumple porque no hubo conexión: TLS ni empezó.",
+        "D": "⚠️ Trampa: Si eliges esto → revisas el firewall local → no cumple porque la captura va antes que él y aun así vería el [S]."
+      },
+      "regla": "El [S] sale y el destino no lo ve → filtro o ruta en el camino.",
+      "fuente": "https://www.tcpdump.org/manpages/tcpdump.1.html"
+    },
+    {
+      "id": "lpp-m2",
+      "dominio": "LNX-5",
+      "seleccion": 2,
+      "enunciado": "app-01 debe usar el puerto 8080 de web-01. ¿Qué DOS afirmaciones son correctas? (Elige DOS)\n```\n# en app-01\n$ nc -zv 10.0.1.25 8080\nnc: connect to 10.0.1.25 port 8080 (tcp) failed:\nConnection refused\n```\n```\n# en web-01\n$ sudo ss -tlnp | grep ':8080'\nLISTEN 127.0.0.1:8080 users:((\"java\",pid=2311,fd=7))\n```",
+      "opciones": {
+        "A": "java solo atiende pedidos hechos desde web-01",
+        "B": "Un security group está descartando los pedidos",
+        "C": "java debe escuchar en 10.0.1.25 o en 0.0.0.0",
+        "D": "El proceso java está detenido desde hace rato",
+        "E": "app-01 no logra resolver el nombre de web-01"
+      },
+      "correctas": [
+        "A",
+        "C"
+      ],
+      "palabra_decisiva": "127.0.0.1:8080",
+      "explicacion": "🏠 Imagínalo: la ventanilla existe, pero solo abre hacia dentro de la propia habitación.\n⚙️ Paso a paso:\n1. Si escucha en 127.0.0.1 → solo la alcanza el mismo equipo.\n2. Si app-01 llega a 10.0.1.25 → no hay nadie en esa dirección y responden RST.\n3. Si cambias la dirección de escucha y reinicias → ya se puede llegar.\n4. Resultado → A y C, abriendo el filtro solo a quien lo necesite.\n✅ Por eso gana: A explica el rechazo y C lo arregla.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → culpas al security group → no cumple porque descartar da timeout, no refused.",
+        "D": "Si eliges esto → das java por detenido → no cumple porque ss lo muestra escuchando con PID 2311.",
+        "E": "Si eliges esto → revisas nombres → no cumple porque la prueba usa la IP directa."
+      },
+      "regla": "Refused desde fuera y escucha en 127.0.0.1 → cambiar la dirección de escucha.",
+      "fuente": "https://man.openbsd.org/nc.1"
+    },
+    {
+      "id": "lpp-m3",
+      "dominio": "LNX-5",
+      "seleccion": 1,
+      "enunciado": "La página falla desde app-01. ¿Qué eslabón está roto?\n```\n$ getent hosts app.example.com\n10.0.1.25       app.example.com\n$ nc -zv 10.0.1.25 443\nConnection to 10.0.1.25 443 port [tcp/https] succeeded!\n```\n```\n$ openssl s_client -connect 10.0.1.25:443 \\\n    -servername app.example.com </dev/null 2>/dev/null \\\n    | openssl x509 -noout -ext subjectAltName\nX509v3 Subject Alternative Name:\n    DNS:old.example.com\n```",
+      "opciones": {
+        "A": "El nombre: app.example.com se traduce mal",
+        "B": "La ruta: no hay camino hasta 10.0.1.25",
+        "C": "El puerto: nadie atiende en el 443 de web-01",
+        "D": "El certificado: no cubre el nombre pedido"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "DNS:old.example.com",
+      "explicacion": "🏠 Imagínalo: llegas a la puerta correcta y la identificación dice otro nombre.\n⚙️ Paso a paso:\n1. Si getent da 10.0.1.25 → el nombre está bien.\n2. Si nc dice succeeded → ruta y puerto están bien.\n3. Si el SAN solo tiene old.example.com → el cliente lo rechazará.\n4. Resultado → instalar un certificado que incluya app.example.com.\n✅ Por eso gana: la opción D es el primer eslabón que falla.",
+      "distractores": {
+        "A": "Si eliges esto → culpas al nombre → no cumple porque se traduce a la IP de web-01.",
+        "B": "Si eliges esto → revisas la ruta → no cumple porque nc conectó: hay camino de ida y vuelta.",
+        "C": "⚠️ Trampa: Si eliges esto → buscas el puerto cerrado → no cumple porque nc dice succeeded en el 443."
+      },
+      "regla": "Nombre y puerto bien, SAN sin tu nombre → el eslabón roto es el certificado.",
+      "fuente": "https://curl.se/docs/manpage.html"
+    },
+    {
+      "id": "lpp-m4",
+      "dominio": "LNX-5",
+      "seleccion": 1,
+      "enunciado": "Desde app-01 la página no responde; desde otros equipos sí. ¿Cuál es la causa?\n```\n$ dig +short app.example.com\n10.0.1.25\n$ getent hosts app.example.com\n10.0.3.9        app.example.com\n```\n```\n$ curl --connect-timeout 5 https://app.example.com/\ncurl: (28) Connection timed out after 5002 ms\n```",
+      "opciones": {
+        "A": "El registro del DNS apunta a una IP antigua",
+        "B": "El firewall de web-01 bloquea a app-01",
+        "C": "El certificado que presenta web-01 venció",
+        "D": "Una línea en /etc/hosts de app-01 desvía el nombre"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "getent y dig difieren",
+      "explicacion": "🏠 Imagínalo: el directorio oficial dice una habitación, pero alguien pegó una nota vieja en tu puerta.\n⚙️ Paso a paso:\n1. Si dig da 10.0.1.25 → el DNS está bien.\n2. Si getent da 10.0.3.9 → algo local manda, normalmente /etc/hosts.\n3. Si curl usa esa IP → espera en una dirección equivocada.\n4. Resultado → corregir esa línea y volver a probar.\n✅ Por eso gana: la opción D explica que solo app-01 falle.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → cambias el DNS → no cumple porque dig ya devuelve la IP correcta.",
+        "B": "Si eliges esto → revisas web-01 → no cumple porque app-01 ni siquiera le está hablando: usa 10.0.3.9.",
+        "C": "Si eliges esto → miras el certificado → no cumple porque el error es timeout, antes de TLS."
+      },
+      "regla": "dig bien y getent distinto → /etc/hosts del cliente.",
+      "fuente": "https://man7.org/linux/man-pages/man1/getent.1.html"
+    },
+    {
+      "id": "lpp-m5",
+      "dominio": "LNX-5",
+      "seleccion": 1,
+      "enunciado": "app-01 ve timeout hacia web-01:443. En web-01 se ve esto. ¿Qué revisas ahora?\n```\n$ sudo ss -tlnp | grep ':443'\nLISTEN 0.0.0.0:443 users:((\"nginx\",pid=902,fd=6))\n$ sudo tcpdump -tni ens5 host 10.0.2.40 and port 443\nIP 10.0.2.40.51514 > 10.0.1.25.443: Flags [S]\nIP 10.0.2.40.51514 > 10.0.1.25.443: Flags [S]\nIP 10.0.2.40.51514 > 10.0.1.25.443: Flags [S]\n```",
+      "opciones": {
+        "A": "El firewall del propio web-01",
+        "B": "El security group de web-01",
+        "C": "El servicio nginx, que no escucha",
+        "D": "El DNS que usa app-01"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "llega el [S] y no sale respuesta",
+      "explicacion": "🏠 Imagínalo: el sobre llega al pasillo, pero alguien en la propia habitación lo tira sin contestar.\n⚙️ Paso a paso:\n1. Si web-01 ve el [S] → pasó el security group, la NACL y la ruta.\n2. Si nginx escucha en 0.0.0.0 y no sale [S.] ni [R.] → algo descarta dentro.\n3. Resultado → sudo nft list ruleset o sudo ufw status.\n✅ Por eso gana: la opción A es lo único que queda entre la interfaz y nginx.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → revisas el security group → no cumple porque el paquete ya llegó al servidor.",
+        "C": "Si eliges esto → arrancas nginx → no cumple porque ss lo muestra escuchando en 443.",
+        "D": "Si eliges esto → miras el DNS → no cumple porque los paquetes ya llegan a la IP de web-01."
+      },
+      "regla": "Llega el [S], escucha el servicio y no hay respuesta → firewall del servidor.",
+      "fuente": "https://www.tcpdump.org/manpages/tcpdump.1.html"
+    }
+  ],
+  "reglas": [
+    "Orden: nombre, ruta, puerto, certificado, aplicación; un comando por eslabón.",
+    "refused o [R.] → nadie atiende ahí; timeout o solo [S] → algo descarta o no llega.",
+    "curl: 6 nombre, 7 conexión, 28 tiempo, 60 certificado.",
+    "Captura en los dos lados: si el destino no ve el [S], el fallo está en el camino.",
+    "Una sola cosa por prueba, deshaz lo que no sirvió y anota.",
+    "Filtra las capturas y cierra lo que abriste para probar."
+  ],
+  "elementos_nuevos": {
+    "SYN": "Sobre que pide permiso para hablar",
+    "Archivo .pcap": "Fotos de todos los sobres que pasaron"
+  },
+  "fuentes": [
+    "https://www.tcpdump.org/manpages/tcpdump.1.html",
+    "https://curl.se/libcurl/c/libcurl-errors.html",
+    "https://man.openbsd.org/nc.1",
+    "https://man7.org/linux/man-pages/man1/getent.1.html",
+    "https://man7.org/linux/man-pages/man8/ip-route.8.html",
+    "https://curl.se/docs/manpage.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html",
+    "https://docs.aws.amazon.com/vpc/latest/reachability/what-is-reachability-analyzer.html"
+  ]
+}
