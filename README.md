@@ -21,6 +21,7 @@ HTML + CSS + JavaScript sin dependencias ni CDNs. Funciona abriendo el archivo d
 | Machine Learning Engineer – Associate | MLA-C02 | 25 | Activo (banco de práctica y medición en frío pendientes) |
 | AI Business Strategist | AIB-C01 | 15 | Activo (banco de práctica y medición en frío pendientes) |
 | HashiCorp Terraform Associate | 004 | 13 | Activo (simulacro y versión en inglés pendientes) |
+| Ruta práctica: Linux y redes | — | 18 | Activo (para el trabajo, sin examen oficial; versión en inglés pendiente) |
 
 ## Cómo usarla
 

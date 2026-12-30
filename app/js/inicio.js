@@ -115,7 +115,7 @@
       id +
       '">' +
       '<span class="miex-top">' +
-      (EA.Mant.ganada(id) ? EA.Mant.sello : '<span class="chip">🎯 Tu examen</span>') +
+      (EA.Mant.ganada(id) ? EA.Mant.sello : '<span class="chip">' + (EA.esRuta(id) ? '🎯 Tu ruta' : '🎯 Tu examen') + '</span>') +
       '<span class="est" aria-hidden="true">' +
       '★'.repeat(n) +
       '<i>' +

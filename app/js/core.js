@@ -20,6 +20,8 @@
   EA.sinCod = s => String(s || '').replace(/```\n?/g, '');
   // Nombre del examen sin la marca de quien lo da
   EA.sinMarca = n => n.replace(/^(AWS Certified |HashiCorp Certified: |Ruta práctica: )/, '');
+  // Ruta práctica (Linux y redes…): se aprende para el trabajo, no hay examen oficial
+  EA.esRuta = id => /^Ruta/.test((id ? EA.EX[id].D : EA.D).examen.nombre);
   EA.$ = (sel, root) => (root || document).querySelector(sel);
   EA.$$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   EA.main = () => document.getElementById('app');

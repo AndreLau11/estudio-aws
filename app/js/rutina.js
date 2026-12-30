@@ -714,7 +714,7 @@
         )
         .join('') +
       '</ol>' +
-      (EA.P.plan ? '' : '<button class="btn ghost sm" id="diaFecha">📅 Poner la fecha de mi examen</button>') +
+      (EA.P.plan || EA.esRuta() ? '' : '<button class="btn ghost sm" id="diaFecha">📅 Poner la fecha de mi examen</button>') +
       '</div>'
     );
   };

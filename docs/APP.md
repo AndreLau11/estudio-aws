@@ -256,3 +256,10 @@ La app explica su metodo y propone una rutina diaria. Todo sale del metodo de `d
 - `EA.sinMarca` quita "AWS Certified" o "HashiCorp Certified:" del nombre. `aprobacion: null` en examenes.json = no se publica la nota; "¿Estoy listo?" lo dice.
 - `EA.t` conserva la sangria al inicio de cada linea (HCL). Las opciones True/False no se barajan.
 - Letras en las explicaciones: al barajar tambien se reescribe "Por eso gana: B y E" (en ingles, "Why it wins"); antes quedaba la letra original en unas 600 preguntas. Lo vigila `t45-terraform.js` con todas las preguntas.
+
+## Rutas prácticas y carreras (2026-12-30)
+
+- Una ruta práctica no tiene examen oficial. Primer caso: Linux y redes (`LNX`), 18 lecciones con módulos `lnx-*` y el ambiente "El gran hotel". Las preguntas van en español porque se practica para el trabajo.
+- `EA.esRuta(id)` la reconoce por el nombre ("Ruta práctica: …"). Con ella la app dice "Tu ruta", "Recuerda" y no pide fecha de examen; los simulacros terminan en el completo, sin medición en frío.
+- "¿Qué quiero ser?" (`js/carreras.js`, estado en `P.carrera`): cada carrera es una lista de exámenes y rutas en tres tramos. Un paso sin lecciones sale "Próximamente" y se activa solo cuando existe un examen con ese id. "Sigue este" es el examen con fecha si pertenece a la carrera; si no, el primero sin terminar.
+- Pruebas: t46 (carreras) y t47 (Linux: ninguna marca de código a la vista).
