@@ -87,7 +87,25 @@
     'tf-modulos': '🏘️',
     'tf-deriva-importar': '🔎',
     'tf-hcp-flujo': '🏢',
-    'tf-hcp-equipos': '🤝'
+    'tf-hcp-equipos': '🤝',
+    'lnx-inicio': '🛎️',
+    'lnx-archivos': '🗂️',
+    'lnx-permisos': '🗝️',
+    'lnx-texto': '🍳',
+    'lnx-red-base': '📨',
+    'lnx-paquetes': '📦',
+    'lnx-servicios': '🧑‍🍳',
+    'lnx-logs': '📓',
+    'lnx-acceso': '🔑',
+    'lnx-disco': '🗄️',
+    'lnx-ip': '☎️',
+    'lnx-rutas': '🪧',
+    'lnx-dns': '📇',
+    'lnx-puertos': '🪟',
+    'lnx-scripts': '📝',
+    'lnx-rendimiento': '⏱️',
+    'lnx-web': '💌',
+    'lnx-punta-a-punta': '🧭'
   };
   const emo = id => EMO[id] || '🏙️';
   const EMOJIS = ['🙂', '😎', '🤓', '🦊', '🐼', '🦉', '🚀', '🌟', '🐙', '🦄'];
