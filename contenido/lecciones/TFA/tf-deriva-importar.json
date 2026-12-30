@@ -1,0 +1,459 @@
+{
+  "modulo": "tf-deriva-importar",
+  "examen": "TFA",
+  "orden": 11,
+  "titulo": "Deriva, refactorizar, importar, inspeccionar y registros",
+  "imagen": "Visita de auditoría al terreno",
+  "dominios": ["TFA-6", "TFA-7"],
+  "objetivo": "Saber qué hacer cuando la realidad, el plano y el libro de obra no coinciden, y cómo mirar el estado y los registros.",
+  "tareas_guia": [
+    "Objetivo 6d: Manage resource drift and Terraform state",
+    "Objetivo 7a: Import existing infrastructure into your Terraform workspace",
+    "Objetivo 7b: Use the CLI to inspect state",
+    "Objetivo 7c: Describe when and how to use verbose logging"
+  ],
+  "calentamiento": [
+    {
+      "id": "tfder-c1",
+      "pregunta": "Alguien pintó a mano una pared que la constructora cuida. ¿Cómo se llama eso?",
+      "opciones": {"A": "Deriva: la casa cambió sin pasar por el plano", "B": "Una obra nueva", "C": "Un plano con errores de escritura"},
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: el auditor llega y ve un color que no está en el plano ni en el libro.\n⚙️ Paso a paso:\n1. Si alguien cambia la infraestructura por fuera → aparece la deriva.\n✅ Por eso gana: deriva es la diferencia entre lo anotado y lo real."
+    },
+    {
+      "id": "tfder-c2",
+      "pregunta": "Ya existía una bodega antes de contratar a la constructora. ¿Cómo logras que la cuide?",
+      "opciones": {"A": "Demolerla y volverla a levantar", "B": "Anotarla en su libro de obra y describirla en el plano", "C": "Esperar a que la descubra sola"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la constructora solo cuida lo que está en su libro.\n⚙️ Paso a paso:\n1. Si la bodega ya existe → se anota en el libro, sin construirla de nuevo.\n2. Si está en el libro → el plano también debe describirla.\n✅ Por eso gana: eso es importar."
+    },
+    {
+      "id": "tfder-c3",
+      "pregunta": "Cambias en el plano el nombre de un cuarto. ¿Qué quieres que pase con el cuarto real?",
+      "opciones": {"A": "Que lo tumben y levanten otro igual", "B": "Que quede sin dueño", "C": "Que siga en pie, solo con el nombre nuevo"},
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: una nota en el plano dice que el cuarto cambió de nombre.\n⚙️ Paso a paso:\n1. Si avisas del cambio de nombre → la constructora no tumba nada.\n✅ Por eso gana: renombrar no debería costar una demolición."
+    },
+    {
+      "id": "tfder-c4",
+      "pregunta": "El capataz hizo algo raro y quieres saber paso por paso qué hizo. ¿Qué pides?",
+      "opciones": {"A": "Que repita la obra en silencio", "B": "Que prenda la grabadora con más detalle", "C": "Que cambie de plano"},
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: la grabadora del capataz anota cada movimiento.\n⚙️ Paso a paso:\n1. Si subes el nivel de detalle → ves qué estaba haciendo cuando falló.\n✅ Por eso gana: los registros detallados sirven para depurar."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "tfder-t1",
+      "titulo": "Qué es la deriva (drift)",
+      "analogia": "🏠 Imagínalo: alguien remodeló la casa sin pasar por el plano. El libro de obra ya no cuenta la verdad.",
+      "concepto": "⚙️ Paso a paso:\n1. Si alguien cambia un recurso desde la consola → la realidad cambia, el estado no.\n2. Si Terraform compara de nuevo → descubre la diferencia.\n✅ En corto: deriva = cambios hechos fuera del flujo de Terraform.",
+      "tecnico": {
+        "base": [
+          "Drift → diferencia entre lo que dice el estado y la infraestructura real.",
+          "Causa típica → cambios manuales hechos fuera de Terraform."
+        ],
+        "detalle": [
+          "Consejo oficial → no cambiar a mano recursos que Terraform administra."
+        ]
+      },
+      "clave_examen": "\"changed outside of Terraform\" → deriva.",
+      "fuente": "https://developer.hashicorp.com/terraform/tutorials/state/resource-drift"
+    },
+    {
+      "id": "tfder-t2",
+      "titulo": "plan ya mira la realidad antes de comparar",
+      "analogia": "🏠 Imagínalo: antes de presupuestar, la constructora siempre mira cómo está la casa hoy.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ejecutas plan o apply → Terraform primero refresca lo que sabe de los recursos.\n2. Si algo cambió por fuera → el plan normal propone volver a lo que dice el plano.\n3. Si usas -refresh=false → no mira la realidad e ignora esos cambios.\n✅ En corto: un apply normal corrige la casa para que iguale al plano.",
+      "tecnico": {
+        "base": [
+          "Modo normal → refresca y propone cambiar la infraestructura para que coincida con la configuración."
+        ],
+        "opcional": [
+          "-refresh=false → planea más rápido, pero el plan puede salir incompleto o incorrecto."
+        ]
+      },
+      "clave_examen": "Cambio manual + plan normal → Terraform intenta revertirlo.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/plan"
+    },
+    {
+      "id": "tfder-t3",
+      "titulo": "-refresh-only: actualizar el libro sin tocar la casa",
+      "analogia": "🏠 Imagínalo: el auditor anota en el libro lo que ve. No mueve ni un ladrillo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ejecutas plan -refresh-only → solo ves qué cambiaría en el estado.\n2. Si ejecutas apply -refresh-only → guardas esos cambios en el estado, tras confirmar.\n3. Si el plano sigue igual → un apply normal posterior puede revertir el cambio.\n✅ En corto: acepta la realidad en el libro; la casa queda como está.",
+      "tecnico": {
+        "base": [
+          "-refresh-only → actualiza estado y salidas raíz; no modifica objetos reales.",
+          "Funciona con → terraform plan y terraform apply."
+        ],
+        "detalle": [
+          "terraform refresh → obsoleto; equivale a apply -refresh-only -auto-approve, sin revisión."
+        ]
+      },
+      "clave_examen": "\"update state to match, without changing infrastructure\" → apply -refresh-only.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/refresh"
+    },
+    {
+      "id": "tfder-t4",
+      "titulo": "Bloque moved: renombrar sin demoler",
+      "analogia": "🏠 Imagínalo: una nota dice que el cuarto cambió de nombre en el plano. No se tumba.",
+      "concepto": "⚙️ Paso a paso:\n1. Si solo renombras un resource → Terraform propone destruir uno y crear otro.\n2. Si agregas moved con from y to → cambia la dirección en el estado.\n3. Si el plan queda así → el objeto real se conserva.\n\nmoved {\n  from = random_pet.web\n  to   = random_pet.app\n}",
+      "clave_examen": "Renombrar o meter en un módulo sin recrear → moved.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/moved"
+    },
+    {
+      "id": "tfder-t5",
+      "titulo": "Bloque removed: sacar del libro",
+      "analogia": "🏠 Imagínalo: borras el cuarto del libro. Tú decides si además se demuele.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quitas el bloque resource y agregas removed → Terraform lo saca del estado.\n2. Si pones destroy = false → el objeto real sigue vivo.\n3. Si pones destroy = true → también lo destruye.\n\nremoved {\n  from = random_pet.web\n  lifecycle {\n    destroy = false\n  }\n}",
+      "clave_examen": "Dejar de administrar sin borrar → removed con destroy = false.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/removed"
+    },
+    {
+      "id": "tfder-t6",
+      "titulo": "state mv y state rm: corregir el libro a mano",
+      "analogia": "🏠 Imagínalo: con un lapicero cambias un renglón del libro o lo tachas. La casa no se toca.",
+      "concepto": "⚙️ Paso a paso:\n1. Si usas state mv → el mismo objeto queda bajo una dirección nueva.\n2. Si usas state rm → Terraform olvida el objeto, sin destruirlo.\n3. Si el bloque resource sigue en el plano → el siguiente plan propone crear otro.\n✅ En corto: son la vía por comando; moved y removed son la vía escrita.",
+      "tecnico": {
+        "base": [
+          "terraform state mv <origen> <destino> → cambia la dirección en el estado.",
+          "terraform state rm <dirección> → quita el vínculo; el objeto sigue existiendo."
+        ],
+        "opcional": [
+          "-dry-run → muestra qué afectaría, sin hacerlo."
+        ],
+        "detalle": [
+          "Subcomandos que modifican el estado → siempre escriben un respaldo."
+        ]
+      },
+      "clave_examen": "\"stop managing but keep it\" por comando → state rm.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/rm"
+    },
+    {
+      "id": "tfder-t7",
+      "titulo": "terraform import: adoptar una casa que ya existía",
+      "analogia": "🏠 Imagínalo: dibujas el cuarto en el plano y anotas en el libro la casa que ya estaba. Una a la vez.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el recurso ya existe → primero escribes su bloque resource.\n2. Si ejecutas terraform import <dirección> <id> → queda anotado en el estado.\n3. Si luego ejecutas plan → comparas tu plano con lo real y lo ajustas.\n✅ En corto: el comando escribe en el libro, no en el plano.",
+      "tecnico": {
+        "orden": [
+          "Escribir el bloque resource → puede empezar con el cuerpo incompleto.",
+          "terraform import <dirección> <id> → guarda la relación en el estado.",
+          "terraform plan → muestra lo que falta alinear."
+        ],
+        "detalle": [
+          "ID → depende del tipo de recurso; lo explica la documentación del provider.",
+          "Cada objeto real → se importa a una sola dirección."
+        ]
+      },
+      "clave_examen": "terraform import no genera configuración y maneja un recurso por vez.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.12.x/import/usage"
+    },
+    {
+      "id": "tfder-t8",
+      "titulo": "Bloque import y borrador del plano",
+      "analogia": "🏠 Imagínalo: la adopción queda escrita en el plano. Se ve en el presupuesto antes de hacerla.",
+      "concepto": "⚙️ Paso a paso:\n1. Si escribes un bloque import → el plan muestra qué se va a importar.\n2. Si aplicas → el recurso entra al estado.\n3. Si falta el resource → plan -generate-config-out=nuevo.tf escribe un borrador.\n\nimport {\n  to = random_pet.web\n  id = \"sunny-otter\"\n}",
+      "clave_examen": "Importar varios, revisados en el plan → bloques import. -generate-config-out es experimental.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/import/generating-configuration"
+    },
+    {
+      "id": "tfder-t9",
+      "titulo": "state list y state show",
+      "analogia": "🏠 Imagínalo: primero miras el índice del libro y después abres la ficha de un cuarto.",
+      "concepto": "⚙️ Paso a paso:\n1. Si no sabes qué administra Terraform → state list muestra las direcciones.\n2. Si quieres los datos de una → state show <dirección> muestra sus atributos.\n✅ En corto: list = todos los nombres; show = el detalle de uno.",
+      "tecnico": {
+        "base": [
+          "terraform state list → direcciones de los recursos, con los de módulos.",
+          "terraform state show <dirección> → atributos de un solo recurso."
+        ],
+        "opcional": [
+          "state list <dirección> → filtra, por ejemplo por un módulo."
+        ],
+        "detalle": [
+          "Funcionan igual con estado remoto → solo pueden tardar más."
+        ]
+      },
+      "clave_examen": "\"list all resources\" → state list; \"attributes of one\" → state show.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/show"
+    },
+    {
+      "id": "tfder-t10",
+      "titulo": "terraform show y terraform output",
+      "analogia": "🏠 Imagínalo: puedes leer el libro completo o solo el acta de entrega.",
+      "concepto": "⚙️ Paso a paso:\n1. Si ejecutas terraform show → ves el estado completo en forma legible.\n2. Si le das un archivo de plan → te muestra ese plan.\n3. Si ejecutas terraform output → ves solo las salidas del módulo raíz.\n✅ En corto: show = todo; output = lo publicado.",
+      "tecnico": {
+        "base": [
+          "terraform show → estado o archivo de plan.",
+          "terraform output [nombre] → salidas raíz guardadas en el estado."
+        ],
+        "opcional": [
+          "-json o -raw → para otros programas."
+        ],
+        "detalle": [
+          "Con -json o -raw → los valores sensibles salen en texto claro."
+        ]
+      },
+      "clave_examen": "\"human-readable view of a saved plan\" → terraform show <archivo>.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/show"
+    },
+    {
+      "id": "tfder-t11",
+      "titulo": "TF_LOG: la grabadora y sus niveles",
+      "analogia": "🏠 Imagínalo: la grabadora del capataz anota poco o muchísimo, según el botón que elijas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si defines la variable de entorno TF_LOG → aparecen registros detallados en pantalla.\n2. Si pides más detalle → subes de ERROR hacia TRACE.\n✅ En corto: TRACE > DEBUG > INFO > WARN > ERROR, de más a menos detalle.",
+      "tecnico": {
+        "base": [
+          "TF_LOG → activa los registros; salen por stderr (la salida de errores).",
+          "Niveles → TRACE, DEBUG, INFO, WARN, ERROR (de más a menos detalle)."
+        ],
+        "opcional": [
+          "TF_LOG=JSON → formato legible por programas, a nivel TRACE o más."
+        ]
+      },
+      "clave_examen": "\"most verbose\" → TRACE.",
+      "fuente": "https://developer.hashicorp.com/terraform/internals/v1.12.x/debugging"
+    },
+    {
+      "id": "tfder-t12",
+      "titulo": "Guardar y separar los registros",
+      "analogia": "🏠 Imagínalo: la grabación se puede guardar en un archivo, o grabar solo a la constructora o solo a las cuadrillas.",
+      "concepto": "⚙️ Paso a paso:\n1. Si quieres conservar los registros → defines TF_LOG_PATH con un archivo.\n2. Si no está definido TF_LOG → TF_LOG_PATH solo no activa nada.\n3. Si el problema es del programa o de un provider → usas TF_LOG_CORE o TF_LOG_PROVIDER.\n✅ En corto: nivel, archivo y parte que se graba.",
+      "tecnico": {
+        "base": [
+          "TF_LOG_PATH → archivo donde se van agregando los registros."
+        ],
+        "opcional": [
+          "TF_LOG_CORE → registros solo de Terraform.",
+          "TF_LOG_PROVIDER → registros solo de los providers."
+        ],
+        "detalle": [
+          "TF_LOG_CORE y TF_LOG_PROVIDER → usan los mismos niveles que TF_LOG."
+        ]
+      },
+      "clave_examen": "\"log to a file\" → TF_LOG + TF_LOG_PATH.",
+      "fuente": "https://developer.hashicorp.com/terraform/internals/v1.12.x/debugging"
+    }
+  ],
+  "practica": [
+    {
+      "id": "tfder-p1",
+      "despues_de": "tfder-t3",
+      "pregunta_libre": "Cambiaste a mano una etiqueta y quieres conservarla. ¿Basta con apply -refresh-only?",
+      "respuesta": "✅ Respuesta corta: No del todo: también hay que escribir la etiqueta en el plano.\n⚙️ Paso a paso:\n1. apply -refresh-only actualiza solo el estado.\n2. Si el plano no cambia, un apply normal puede quitar la etiqueta.",
+      "nucleo": "Actualizar también la configuración"
+    },
+    {
+      "id": "tfder-p2",
+      "despues_de": "tfder-t5",
+      "pregunta_libre": "Otro equipo se hará cargo de una base de datos. ¿Cómo dejas de administrarla sin borrarla, usando código?",
+      "respuesta": "✅ Respuesta corta: Quitas su bloque resource y agregas removed con destroy = false.\n⚙️ Paso a paso:\n1. removed saca el objeto del estado.\n2. destroy = false deja el objeto real funcionando.\n3. El plan lo muestra antes de aplicar.",
+      "nucleo": "removed con destroy = false"
+    },
+    {
+      "id": "tfder-p3",
+      "despues_de": "tfder-t8",
+      "pregunta_libre": "Menciona dos diferencias entre terraform import y el bloque import.",
+      "respuesta": "✅ Respuesta corta: El bloque se revisa en el plan y puede traer varios; el comando importa uno y actúa de inmediato.\n⚙️ Paso a paso:\n1. Comando: un recurso por vez, directo al estado.\n2. Bloque: queda escrito, se ve en plan y se hace con apply.",
+      "nucleo": "El bloque se previsualiza en el plan; el comando va directo al estado"
+    },
+    {
+      "id": "tfder-p4",
+      "despues_de": "tfder-t12",
+      "pregunta_libre": "Un provider falla y soporte pide un archivo con el máximo detalle. ¿Qué dos variables defines?",
+      "respuesta": "✅ Respuesta corta: TF_LOG=TRACE y TF_LOG_PATH con el nombre del archivo.\n⚙️ Paso a paso:\n1. TRACE es el nivel con más detalle.\n2. TF_LOG_PATH guarda los registros en el archivo.",
+      "nucleo": "TF_LOG=TRACE y TF_LOG_PATH"
+    }
+  ],
+  "pares": [
+    {
+      "a": "terraform import",
+      "b": "bloque import",
+      "a_es": "Comando que anota de inmediato un recurso en el estado.",
+      "b_es": "Bloque escrito que se revisa en plan y se hace con apply.",
+      "como_distinguir": "Si quieren verlo antes en el plan → bloque."
+    },
+    {
+      "a": "removed con destroy = false",
+      "b": "destroy",
+      "a_es": "Saca del estado y deja vivo el objeto real.",
+      "b_es": "Elimina el objeto real.",
+      "como_distinguir": "¿Debe seguir existiendo? Entonces removed con destroy = false."
+    },
+    {
+      "a": "state list",
+      "b": "state show",
+      "a_es": "Muestra las direcciones de los recursos.",
+      "b_es": "Muestra los atributos de un recurso.",
+      "como_distinguir": "Muchos nombres → list; una ficha → show."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "tfder-m1",
+      "dominio": "TFA-6",
+      "seleccion": 1,
+      "enunciado": "During an incident, an engineer changed a managed server's size in the cloud console. The team will update the code tomorrow. Right now they want the state to record the new size without changing any infrastructure. Which command should they run?",
+      "enunciado_es": "Durante un incidente, una ingeniera cambió en la consola el tamaño de un servidor administrado. El equipo actualizará el código mañana. Ahora quieren que el estado registre el tamaño nuevo sin cambiar infraestructura. ¿Qué comando deben ejecutar?",
+      "opciones": {
+        "A": "terraform apply",
+        "B": "terraform apply -refresh-only",
+        "C": "terraform plan -refresh-only",
+        "D": "terraform state rm on that server"
+      },
+      "opciones_es": {
+        "A": "terraform apply",
+        "B": "terraform apply -refresh-only",
+        "C": "terraform plan -refresh-only",
+        "D": "terraform state rm sobre ese servidor"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "state to record + without changing infrastructure",
+      "explicacion": "🏠 Imagínalo: el auditor anota en el libro la pared nueva, sin mover un ladrillo.\n⚙️ Paso a paso:\n1. Si usas -refresh-only → Terraform solo actualiza estado y salidas.\n2. Si usas apply y confirmas → el cambio queda guardado.\n3. Resultado → el estado refleja el tamaño real y el servidor no se toca.\n✅ Por eso gana: la opción B guarda el dato sin modificar nada real.",
+      "distractores": {
+        "A": "Si eliges esto → Terraform intenta volver al tamaño del código → no cumple porque cambia la infraestructura.",
+        "C": "⚠️ Trampa: Si eliges esto → solo ves la diferencia → no cumple porque plan no guarda nada en el estado.",
+        "D": "Si eliges esto → Terraform olvida el servidor → no cumple porque pierdes el registro en lugar de actualizarlo."
+      },
+      "regla": "Registrar deriva sin tocar la infraestructura → apply -refresh-only.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/plan"
+    },
+    {
+      "id": "tfder-m2",
+      "dominio": "TFA-6",
+      "seleccion": 1,
+      "enunciado": "You only renamed a resource label from web to app, and the plan shows:\n\n# random_pet.app will be created\n# random_pet.web will be destroyed\nPlan: 1 to add, 0 to change, 1 to destroy.\n\nHow do you keep the existing object?",
+      "enunciado_es": "Solo cambiaste la etiqueta de un recurso de web a app y el plan muestra lo de arriba (crear app, destruir web). ¿Cómo conservas el objeto existente?",
+      "opciones": {
+        "A": "Run terraform apply -refresh-only before applying the new plan",
+        "B": "Add a removed block for random_pet.web with destroy = false",
+        "C": "Add prevent_destroy = true to the resource now labeled app",
+        "D": "Add a moved block from random_pet.web to random_pet.app"
+      },
+      "opciones_es": {
+        "A": "Ejecutar terraform apply -refresh-only antes de aplicar el plan nuevo",
+        "B": "Agregar un bloque removed para random_pet.web con destroy = false",
+        "C": "Agregar prevent_destroy = true al recurso que ahora se llama app",
+        "D": "Agregar un bloque moved de random_pet.web a random_pet.app"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "only renamed + keep the existing object",
+      "explicacion": "🏠 Imagínalo: una nota en el plano avisa que el cuarto cambió de nombre.\n⚙️ Paso a paso:\n1. Si cambias la etiqueta → cambia la dirección y Terraform cree que son dos cosas.\n2. Si agregas moved → Terraform cambia la dirección en el estado.\n3. Resultado → el plan ya no destruye ni crea.\n✅ Por eso gana: la opción D une la dirección vieja con la nueva.",
+      "distractores": {
+        "A": "Si eliges esto → actualizas datos del estado → no cumple porque las direcciones siguen siendo distintas.",
+        "B": "⚠️ Trampa: Si eliges esto → el objeto viejo sobrevive sin dueño → no cumple porque app igual se crea como objeto nuevo.",
+        "C": "Si eliges esto → proteges el recurso nuevo → no cumple porque el objeto viejo está en otra dirección."
+      },
+      "regla": "Renombrar un resource sin recrearlo → moved.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/block/moved"
+    },
+    {
+      "id": "tfder-m3",
+      "dominio": "TFA-7",
+      "seleccion": 2,
+      "enunciado": "A run fails in a way you cannot explain. You need the most detailed logs Terraform offers, kept in a file you can share. Which TWO environment variable settings should you use? (Select TWO.)",
+      "enunciado_es": "Una ejecución falla y no entiendes por qué. Necesitas los registros más detallados que ofrece Terraform, guardados en un archivo para compartir. ¿Cuáles DOS variables de entorno debes usar? (Elige DOS.)",
+      "opciones": {
+        "A": "TF_LOG=ERROR",
+        "B": "TF_LOG=TRACE",
+        "C": "TF_LOG_LEVEL=TRACE",
+        "D": "TF_LOG_FILE=./terraform.log",
+        "E": "TF_LOG_PATH=./terraform.log"
+      },
+      "opciones_es": {
+        "A": "TF_LOG=ERROR",
+        "B": "TF_LOG=TRACE",
+        "C": "TF_LOG_LEVEL=TRACE",
+        "D": "TF_LOG_FILE=./terraform.log",
+        "E": "TF_LOG_PATH=./terraform.log"
+      },
+      "correctas": ["B", "E"],
+      "palabra_decisiva": "most detailed + kept in a file",
+      "explicacion": "🏠 Imagínalo: pones la grabadora al máximo y guardas la cinta.\n⚙️ Paso a paso:\n1. Si quieres el máximo detalle → TF_LOG=TRACE.\n2. Si quieres un archivo → TF_LOG_PATH con su ruta.\n3. Resultado → cada paso queda escrito en terraform.log.\n✅ Por eso gana: las opciones B y E son los nombres reales del nivel y del archivo.",
+      "distractores": {
+        "A": "Si eliges esto → solo quedan errores → no cumple porque es el nivel con menos detalle.",
+        "C": "⚠️ Trampa: Si eliges esto → defines un nombre que Terraform no usa → no cumple porque el nivel va en TF_LOG.",
+        "D": "Si eliges esto → ningún archivo se llena → no cumple porque la variable del archivo es TF_LOG_PATH."
+      },
+      "regla": "Máximo detalle en archivo → TF_LOG=TRACE + TF_LOG_PATH.",
+      "fuente": "https://developer.hashicorp.com/terraform/internals/v1.12.x/debugging"
+    },
+    {
+      "id": "tfder-m4",
+      "dominio": "TFA-7",
+      "seleccion": 1,
+      "enunciado": "True or False: With an import block, terraform plan lets you review the pending import before Terraform records the resource in state.",
+      "enunciado_es": "Verdadero o falso: con un bloque import, terraform plan permite revisar la importación pendiente antes de que Terraform anote el recurso en el estado.",
+      "opciones": {"A": "True", "B": "False"},
+      "opciones_es": {"A": "Verdadero", "B": "Falso"},
+      "correctas": ["A"],
+      "palabra_decisiva": "import block + review before",
+      "explicacion": "🏠 Imagínalo: la adopción está escrita en el plano y sale en el presupuesto.\n⚙️ Paso a paso:\n1. Si hay un bloque import → el plan anuncia qué se va a importar.\n2. Si no te convence → corriges antes de aplicar.\n3. Si aplicas → el recurso entra al estado.\n✅ Por eso gana: es verdadero, porque importar así forma parte del plan y el apply.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → confundes el bloque con el comando terraform import → no cumple porque el bloque sí aparece en el plan."
+      },
+      "regla": "Bloque import → se ve en plan y se ejecuta con apply.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/import"
+    },
+    {
+      "id": "tfder-m5",
+      "dominio": "TFA-7",
+      "seleccion": 1,
+      "enunciado": "terraform state list prints:\n\nrandom_pet.name\nmodule.web.random_pet.name\n\nYou need all the attributes of the resource inside the web module. Which command shows only that resource?",
+      "enunciado_es": "terraform state list muestra esas dos direcciones. Necesitas todos los atributos del recurso que está dentro del módulo web. ¿Qué comando muestra solo ese recurso?",
+      "opciones": {
+        "A": "terraform state show random_pet.name",
+        "B": "terraform output module.web.random_pet",
+        "C": "terraform state show module.web.random_pet.name",
+        "D": "terraform state list module.web.random_pet.name"
+      },
+      "opciones_es": {
+        "A": "terraform state show random_pet.name",
+        "B": "terraform output module.web.random_pet",
+        "C": "terraform state show module.web.random_pet.name",
+        "D": "terraform state list module.web.random_pet.name"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "all the attributes + inside the web module",
+      "explicacion": "🏠 Imagínalo: abres la ficha exacta del cuarto que está dentro de la casa modelo.\n⚙️ Paso a paso:\n1. Si el recurso vive en un módulo → su dirección empieza con module.web.\n2. Si quieres atributos → usas state show con esa dirección completa.\n3. Resultado → ves solo esa ficha.\n✅ Por eso gana: la opción C combina el comando correcto con la dirección completa.",
+      "distractores": {
+        "A": "Si eliges esto → abres la ficha del recurso de la raíz → no cumple porque no es el del módulo web.",
+        "B": "Si eliges esto → pides una salida → no cumple porque output lee salidas raíz, no atributos por dirección.",
+        "D": "⚠️ Trampa: Si eliges esto → ves la dirección listada → no cumple porque list no muestra atributos."
+      },
+      "regla": "Atributos de un recurso → state show con la dirección completa.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/show"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "tf-hcp-flujo",
+    "pregunta": "Hasta ahora el libro de obra vive en tu mesa. ¿Qué cambia si la sede central de la constructora guarda el libro y levanta la obra?"
+  },
+  "reglas": [
+    "Plan normal con deriva → propone volver a lo que dice el código.",
+    "Aceptar la realidad en el estado → apply -refresh-only; terraform refresh está obsoleto.",
+    "Renombrar sin recrear → moved. Dejar de administrar sin borrar → removed con destroy = false.",
+    "state rm no destruye; si el resource sigue en el código, el plan propone crear otro.",
+    "terraform import → uno a la vez, con el resource ya escrito; no genera código.",
+    "Bloque import → se revisa en plan; -generate-config-out (experimental) escribe un borrador.",
+    "state list → direcciones; state show → atributos; output → salidas raíz.",
+    "TRACE es el nivel más detallado; TF_LOG_PATH necesita TF_LOG."
+  ],
+  "fuentes": [
+    "https://developer.hashicorp.com/terraform/tutorials/state/resource-drift",
+    "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/plan",
+    "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/refresh",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/block/moved",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/block/removed",
+    "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state",
+    "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/mv",
+    "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/rm",
+    "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/list",
+    "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/state/show",
+    "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/show",
+    "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/output",
+    "https://developer.hashicorp.com/terraform/cli/v1.12.x/import/usage",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/import",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/import/generating-configuration",
+    "https://developer.hashicorp.com/terraform/internals/v1.12.x/debugging"
+  ]
+}
