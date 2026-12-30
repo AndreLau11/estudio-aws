@@ -19,7 +19,7 @@
   // Para listas, buscador y voz: el mismo texto sin las marcas de codigo
   EA.sinCod = s => String(s || '').replace(/```\n?/g, '');
   // Nombre del examen sin la marca de quien lo da
-  EA.sinMarca = n => n.replace(/^(AWS Certified |HashiCorp Certified: )/, '');
+  EA.sinMarca = n => n.replace(/^(AWS Certified |HashiCorp Certified: |Ruta práctica: )/, '');
   EA.$ = (sel, root) => (root || document).querySelector(sel);
   EA.$$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   EA.main = () => document.getElementById('app');
@@ -566,7 +566,8 @@
       reportes: [],
       duelos: {},
       semana: null,
-      mant: { certs: [], dia: { f: null, n: 0, ok: 0 }, v: {} }
+      mant: { certs: [], dia: { f: null, n: 0, ok: 0 }, v: {} },
+      carrera: null
     };
   }
   const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -774,6 +775,7 @@
       if (/^[A-Z]{2,6}:[a-z0-9-]{1,30}$/.test(k))
         P.duelos[k] = { mejor: Math.max(0, Math.min(100, num(v.mejor))), fecha: fechaOk(v.fecha, h) };
     });
+    P.carrera = /^[a-z]{2,20}$/.test(P.carrera) ? P.carrera : null; // carrera elegida (js/carreras.js)
     // mantenimiento de certificaciones ganadas (js/mantener.js)
     const m0 = objeto(P.mant),
       d0 = objeto(m0.dia);

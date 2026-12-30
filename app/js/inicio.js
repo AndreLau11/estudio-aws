@@ -18,9 +18,10 @@
     ['pro', 'Professional', /professional/i],
     ['esp', 'Specialty', /specialty/i],
     ['has', 'HashiCorp', /^HashiCorp/],
+    ['rut', 'Rutas prácticas', /^Ruta práctica/],
     ['otr', 'Otros', /./]
   ];
-  const nivelDe = e => (/^HashiCorp/.test(e.nombre) ? 'has' : NIVELES.find(n => n[2].test(e.nombre))[0]);
+  const nivelDe = e => (/^HashiCorp/.test(e.nombre) ? 'has' : /^Ruta/.test(e.nombre) ? 'rut' : NIVELES.find(n => n[2].test(e.nombre))[0]);
   const nombreCorto = e => EA.sinMarca(e.nombre).replace(/ - (Associate|Professional|Specialty)$/, '');
   // 0 = sin empezar, 1 = ya empezaste, 2 = la mitad de los temas, 3 = todos
   const estrellasDe = (n, total) => (!n || !total ? 0 : n >= total ? 3 : n * 2 >= total ? 2 : 1);
@@ -181,7 +182,7 @@
         '</div>';
     if (mio) h += Dia.html(est) + miExamenHtml(mio);
     else h += examenesPorNivel(ex, mio);
-    h += EA.Mant.inicio();
+    h += EA.Carreras.inicio() + EA.Mant.inicio();
     if (EA.Repaso.relampagoPendiente())
       h +=
         '<div class="card" style="border-color:var(--gold)"><h3>⚡ Regreso relámpago</h3><p>Llevas ' +
@@ -269,6 +270,7 @@
     R.wire(EA.$('#rutina'));
     EA.Extra.Plan.wire();
     EA.Buscar.wire();
+    EA.Carreras.wireInicio();
     EA.Mant.wireInicio();
     EA.$$('#bDomingo, #diaSem').forEach(
       b =>
