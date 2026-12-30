@@ -7,7 +7,13 @@
   const esc = s =>
     String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   EA.esc = esc;
-  EA.t = s => esc(s).replace(/\r?\n/g, '<br>');
+  // La sangría al inicio de una línea se conserva (código de Terraform dentro de una pregunta o tarjeta)
+  EA.t = s =>
+    esc(s)
+      .replace(/(\n)( +)/g, (_, n, e) => n + '\u00a0'.repeat(e.length))
+      .replace(/\r?\n/g, '<br>');
+  // Nombre del examen sin la marca de quien lo da
+  EA.sinMarca = n => n.replace(/^(AWS Certified |HashiCorp Certified: )/, '');
   EA.$ = (sel, root) => (root || document).querySelector(sel);
   EA.$$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   EA.main = () => document.getElementById('app');

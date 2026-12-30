@@ -13,7 +13,7 @@
   M.ganada = id => !!EA.P && est().certs.includes(id);
   M.sello = '<span class="sello">🎓 Certificado</span>';
   const examen = id => EA.EX[id].D.examen;
-  const corto = id => examen(id).nombre.replace(/^AWS Certified /, '');
+  const corto = id => EA.sinMarca(examen(id).nombre);
   M.hechas = () => (est().dia.f === EA.hoy() ? est().dia.n : 0);
 
   // ---------- elegir las preguntas ----------

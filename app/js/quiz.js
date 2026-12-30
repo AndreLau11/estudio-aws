@@ -26,9 +26,12 @@
   // Opciones que no se mueven (quedan al final): "All/None of the above", "Todas/Ninguna de las anteriores", etc.
   const OP_FIJA =
     /^\s*(?:(?:all|none|both)(?: of)? (?:the )?(?:above|these|them)\b|(?:all|none) (?:of )?the (?:given|listed) (?:options|choices|answers)|(?:todas|ninguna|ambas)(?: de)?(?: las)? anteriores|todas las (?:opciones|respuestas) (?:dadas|anteriores)|ninguna de (?:las|los) (?:opciones|anteriores)|ninguna es correcta|todas son correctas)/i;
+  // Verdadero o falso: siempre en ese orden, como en el examen
+  const VF = q => Object.values(q.op).join('|') === 'True|False';
   // Orden de claves originales para mostrar: Fisher-Yates sobre las movibles; las fijas van al final en su orden original.
   function ordenarOpciones(q, rnd) {
     const ks = Object.keys(q.op).sort();
+    if (VF(q)) return ks;
     const fija = k => OP_FIJA.test(q.op[k]) || !!(q.opes && q.opes[k] && OP_FIJA.test(q.opes[k]));
     const mov = ks.filter(k => !fija(k)),
       fin = ks.filter(fija);

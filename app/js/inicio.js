@@ -17,10 +17,11 @@
     ['aso', 'Associate', /associate/i],
     ['pro', 'Professional', /professional/i],
     ['esp', 'Specialty', /specialty/i],
+    ['has', 'HashiCorp', /^HashiCorp/],
     ['otr', 'Otros', /./]
   ];
-  const nivelDe = e => NIVELES.find(n => n[2].test(e.nombre))[0];
-  const nombreCorto = e => e.nombre.replace(/^AWS Certified /, '').replace(/ - (Associate|Professional|Specialty)$/, '');
+  const nivelDe = e => (/^HashiCorp/.test(e.nombre) ? 'has' : NIVELES.find(n => n[2].test(e.nombre))[0]);
+  const nombreCorto = e => EA.sinMarca(e.nombre).replace(/ - (Associate|Professional|Specialty)$/, '');
   // 0 = sin empezar, 1 = ya empezaste, 2 = la mitad de los temas, 3 = todos
   const estrellasDe = (n, total) => (!n || !total ? 0 : n >= total ? 3 : n * 2 >= total ? 2 : 1);
   const botonExamen = e => {

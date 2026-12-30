@@ -83,8 +83,8 @@ const conRepaso = ex => (p, A) => {
     H.ok(!A.w.DATA_SCS && !A.w.DATA_SCS_REGLAS && !A.w.DATA_SCS_DUELOS, '1b ningun examen cargado');
     A.EA.ir('inicio');
     H.ok(
-      A.doc.querySelectorAll('[data-ex]').length === A.EA.ids.length && A.EA.ids.length === 12 && !cargando(A),
-      '1c el inicio sale sin esperar (12 examenes)'
+      A.doc.querySelectorAll('[data-ex]').length === A.EA.ids.length && A.EA.ids.length === 13 && !cargando(A),
+      '1c el inicio sale sin esperar (13 examenes)'
     );
     await dormir(500);
     H.eq(datos().length, 3, '1d perfil sin plan ni examen estudiado: no se precarga nada');
