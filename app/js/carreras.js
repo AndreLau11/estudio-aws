@@ -10,7 +10,6 @@
   // Lo que todavía no tiene lecciones. Cuando exista un examen con ese id, la app usa el de verdad
   const PRONTO = {
     LNX: 'Linux y redes',
-    ENG: 'Inglés técnico',
     ISO: 'ISO 27001',
     IA: 'Trabajar con IA',
     GIT: 'Git',
@@ -31,8 +30,7 @@
       d: 'Mantienes los servidores y la red funcionando, y decides cómo protegerlos.',
       base: [
         ['LNX', 'Entender qué pasa dentro de un servidor y por qué no llega la red'],
-        ['CLF', 'Conocer los servicios de AWS'],
-        ['ENG', 'Leer documentación, escribir tickets y hablar en un incidente']
+        ['CLF', 'Conocer los servicios de AWS']
       ],
       esp: [
         ['SAA', 'Diseñar sistemas que aguanten fallas'],
