@@ -20,8 +20,8 @@ HTML + CSS + JavaScript sin dependencias ni CDNs. Funciona abriendo el archivo d
 | Generative AI Developer – Professional | AIP-C01 | 20 | Activo (banco de práctica y medición en frío pendientes) |
 | Machine Learning Engineer – Associate | MLA-C02 | 25 | Activo (banco de práctica y medición en frío pendientes) |
 | AI Business Strategist | AIB-C01 | 15 | Activo (banco de práctica y medición en frío pendientes) |
-| HashiCorp Terraform Associate | 004 | 13 | Activo (60 preguntas de práctica propias; versión en inglés pendiente) |
-| HashiCorp Terraform Infrastructure Engineer Professional | 002 | 19 | Activo (60 preguntas de práctica propias; versión en inglés pendiente) |
+| HashiCorp Terraform Associate | 004 | 13 | Activo (60 preguntas de práctica propias; también en inglés) |
+| HashiCorp Terraform Infrastructure Engineer Professional | 002 | 19 | Activo (60 preguntas de práctica propias; también en inglés) |
 | Ruta práctica: Linux y redes | — | 18 | Activo (para el trabajo, sin examen oficial; versión en inglés pendiente) |
 | Ruta práctica: Git | — | 5 | Activo (para el trabajo, sin examen oficial; versión en inglés pendiente) |
 | Ruta práctica: Python para automatizar | — | 8 | Activo (para el trabajo, sin examen oficial; versión en inglés pendiente) |
