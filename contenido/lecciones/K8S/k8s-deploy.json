@@ -1,0 +1,379 @@
+{
+  "modulo": "k8s-deploy",
+  "examen": "K8S",
+  "orden": 5,
+  "titulo": "Deployments: versiones y réplicas · Nivel medio",
+  "imagen": "Puerto: cambiar cajas sin parar el puerto",
+  "dominios": [
+    "K8S-2"
+  ],
+  "objetivo": "Mantener varias copias, cambiar de versión sin corte, volver atrás y elegir entre Deployment, StatefulSet, Job y CronJob.",
+  "tareas_guia": [
+    "Desplegar, escalar y actualizar aplicaciones"
+  ],
+  "calentamiento": [
+    {
+      "id": "kde-c1",
+      "pregunta": "La orden del puerto dice «siempre tres cajas». Alguien retira una con sus manos. ¿Qué hace el capitán?",
+      "opciones": {
+        "A": "Acepta que ahora hay dos y cambia la orden",
+        "B": "Pone otra caja para volver a tener tres",
+        "C": "Retira las otras dos para que queden parejas"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: la orden sigue diciendo tres.\n⚙️ Paso a paso:\n1. Si hay dos y la orden dice tres → falta una.\n2. Si falta una → se pone otra igual.\n✅ Por eso gana: la opción B cumple la orden, que nadie cambió."
+    },
+    {
+      "id": "kde-c2",
+      "pregunta": "Vas a cambiar las cajas viejas por nuevas sin dejar de atender. ¿Cómo lo haces?",
+      "opciones": {
+        "A": "De a pocas, comprobando las nuevas",
+        "B": "Todas a la vez, para terminar antes",
+        "C": "Cerrando el puerto mientras dure el cambio"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: siempre queda alguien atendiendo mientras entran las nuevas.\n⚙️ Paso a paso:\n1. Si cambias de a pocas → las viejas siguen atendiendo.\n2. Si la nueva falla → la mayoría aún funciona.\n✅ Por eso gana: la opción A cambia sin apagar el servicio."
+    },
+    {
+      "id": "kde-c3",
+      "pregunta": "Las cajas nuevas salieron mal. Vuelves a las anteriores, pero tu papel aún pide las nuevas. ¿Qué pasa si lo entregas otra vez?",
+      "opciones": {
+        "A": "El capitán recuerda que fallaron y lo ignora",
+        "B": "Se mezclan y queda la versión anterior",
+        "C": "Vuelven las cajas nuevas, las que fallaban"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: el capitán obedece el papel que le entregas.\n⚙️ Paso a paso:\n1. Si vuelves atrás de palabra → el papel no cambia.\n2. Si entregas el papel → pide otra vez lo nuevo.\n✅ Por eso gana: la opción C muestra por qué hay que corregir también el papel."
+    },
+    {
+      "id": "kde-c4",
+      "pregunta": "Hay que contar la mercancía una vez cada noche y luego no hacer nada más. ¿Qué le pides al puerto?",
+      "opciones": {
+        "A": "Una caja siempre encendida que repita sin parar",
+        "B": "Un encargo programado que corre y termina",
+        "C": "Tres cajas iguales que atiendan a la vez"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: es una tarea con principio y fin, a una hora.\n⚙️ Paso a paso:\n1. Si la caja debe estar siempre → volvería a empezar al terminar.\n2. Si es un encargo con horario → corre, termina y espera a la próxima noche.\n✅ Por eso gana: la opción B encaja con algo que termina."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "kde-t1",
+      "titulo": "Deployment: la orden de tantas cajas",
+      "analogia": "🏠 Imagínalo: la orden escrita «quiero tres cajas de esta versión».",
+      "concepto": "Un Deployment describe qué pod quieres y cuántas copias (réplicas).\n```\napiVersion: apps/v1\nkind: Deployment\nmetadata: {name: tienda, namespace: tienda}\nspec:\n  replicas: 3\n  selector: {matchLabels: {app: tienda}}\n  template:\n    metadata: {labels: {app: tienda}}\n    spec:\n      containers:\n        - name: web\n          image: registry.example.com/tienda:1.4.2\n```\ntemplate es el molde del pod; selector dice qué pods son suyos, y debe coincidir con sus etiquetas. {…} escribe en una línea lo que iría sangrado.",
+      "clave_examen": "replicas = cuántos; template = cómo es cada pod.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+    },
+    {
+      "id": "kde-t2",
+      "titulo": "ReplicaSet y pods",
+      "analogia": "🏠 Imagínalo: la orden nombra un contador que solo vigila que no falte ninguna caja.",
+      "concepto": "El Deployment crea un ReplicaSet, y el ReplicaSet crea los pods.\n```\n$ kubectl get pods -n tienda\nNAME                      READY   STATUS\ntienda-7c9d8b6f5-2kq8x    1/1     Running\ntienda-7c9d8b6f5-9hj4m    1/1     Running\ntienda-7c9d8b6f5-w7ptz    1/1     Running\n```\n⚙️ Paso a paso:\n1. El ReplicaSet cuenta los pods con su etiqueta.\n2. Si borras uno, crea otro con distinto nombre.\n3. Para apagar la aplicación no borres pods: reaparecen.\n4. Con cada versión nueva del molde nace otro ReplicaSet.\n✅ En corto: tú manejas el Deployment; él maneja el resto.",
+      "clave_examen": "Pods que reaparecen → hay un Deployment detrás.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+    },
+    {
+      "id": "kde-t3",
+      "titulo": "Escalar: más o menos copias",
+      "analogia": "🏠 Imagínalo: cambias el número de la orden: hoy cinco cajas, por la noche una.",
+      "concepto": "Escalar es cambiar cuántas réplicas hay, sin cambiar la versión.\n⚠️ Aviso: con 0 réplicas la aplicación deja de atender. Antes mira con kubectl get deploy -n tienda.\n```\n$ kubectl scale deploy/tienda --replicas=5 -n tienda\ndeployment.apps/tienda scaled\n```\n⚙️ Paso a paso:\n1. Lo ideal: cambia replicas en el archivo y aplica.\n2. scale sirve para salir del paso, pero el próximo apply vuelve al número del archivo.\n3. Para apagar sin borrar nada: --replicas=0.\n4. Escalar no crea una versión nueva en el historial.\n✅ En corto: el número se cambia en la orden.",
+      "clave_examen": "Apagar → réplicas en 0, no borrar pods.",
+      "fuente": "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_scale/"
+    },
+    {
+      "id": "kde-t4",
+      "titulo": "Actualización gradual",
+      "analogia": "🏠 Imagínalo: entra una caja nueva, se comprueba, y recién entonces sale una vieja.",
+      "concepto": "Desplegar es poner una versión a funcionar. En tienda.yaml cambias la imagen del molde de 1.4.2 a 1.5.0 y aplicas. El Deployment hace entonces una actualización gradual (rolling update).\n```\n$ kubectl apply -f tienda.yaml\ndeployment.apps/tienda configured\n```\n⚙️ Paso a paso:\n1. Crea un ReplicaSet nuevo para la 1.5.0.\n2. Sube pods nuevos y baja viejos, poco a poco.\n3. El ReplicaSet viejo queda con 0 pods, guardado para volver.\n4. Si nada cambia en template, no hay actualización.\n✅ En corto: cambiar el molde = nueva versión.",
+      "clave_examen": "Solo un cambio en template crea una revisión.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+    },
+    {
+      "id": "kde-t5",
+      "titulo": "maxSurge y maxUnavailable",
+      "analogia": "🏠 Imagínalo: cuántas cajas de más caben en el muelle y cuántas pueden faltar durante el cambio.",
+      "concepto": "Son los dos límites del cambio gradual. Se escriben dentro de spec del Deployment, en strategy.rollingUpdate. Con 3 réplicas, maxSurge: 1 y maxUnavailable: 0:\n```\n$ kubectl get pods -n tienda\nNAME           READY   STATUS\ntienda-7c9..a  1/1     Running\ntienda-7c9..b  1/1     Running\ntienda-7c9..c  1/1     Running\ntienda-5f4..d  0/1     ContainerCreating\n```\n⚙️ Paso a paso:\n1. maxSurge: cuántos pods de más se permiten.\n2. maxUnavailable: cuántos pueden faltar de los pedidos.\n3. Con 1 y 0: nunca menos de 3 disponibles, hasta 4 a la vez.\n4. Los dos valen 25 % por defecto; no pueden ser 0 a la vez.\n✅ En corto: surge = extra; unavailable = faltantes.",
+      "clave_examen": "Sin perder capacidad → maxUnavailable: 0 (hace falta sitio extra).",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+    },
+    {
+      "id": "kde-t6",
+      "titulo": "rollout status: ¿terminó?",
+      "analogia": "🏠 Imagínalo: preguntas por radio cuántas cajas nuevas ya están colocadas.",
+      "concepto": "```\n$ kubectl rollout status deploy/tienda -n tienda\nWaiting for rollout to finish: 1 out of 3 new\nreplicas have been updated...\n$ kubectl get pods -n tienda\nNAME           READY   STATUS\ntienda-7c9...  1/1     Running\ntienda-5f4...  0/1     ImagePullBackOff\n```\n⚙️ Paso a paso:\n1. status espera y va informando; Ctrl+C solo deja de mirar.\n2. Si se queda ahí, un pod nuevo no llega a estar listo.\n3. ImagePullBackOff: no pudo descargar la imagen; describe lo explica.\n4. Los viejos siguen atendiendo: el cambio se detiene.\n✅ En corto: atascado no es caído.",
+      "clave_examen": "Despliegue a medias → mirar los pods nuevos con get y describe.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+    },
+    {
+      "id": "kde-t7",
+      "titulo": "history y undo: volver atrás",
+      "analogia": "🏠 Imagínalo: el capitán guarda las órdenes anteriores y puede volver a una.",
+      "concepto": "```\n$ kubectl rollout history deploy/tienda -n tienda\nREVISION  CHANGE-CAUSE\n1         <none>\n2         <none>\n$ kubectl rollout undo deploy/tienda -n tienda\ndeployment.apps/tienda rolled back\n```\n⚙️ Paso a paso:\n1. history lista las revisiones guardadas.\n2. undo vuelve a la anterior (rollback).\n3. --to-revision=1 elige una en concreto.\n4. ⚠️ Tu archivo sigue pidiendo la versión mala: corrígelo antes del siguiente apply.\n✅ En corto: undo apaga el incendio; el archivo lo evita mañana.",
+      "clave_examen": "Después de un undo, igualar el archivo a lo que corre.",
+      "fuente": "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/"
+    },
+    {
+      "id": "kde-t8",
+      "titulo": "latest no actualiza nada",
+      "analogia": "🏠 Imagínalo: la orden dice lo mismo de ayer, así que el capitán no cambia ninguna caja.",
+      "concepto": "Si el archivo usa tienda:latest y subes una imagen nueva con ese nombre, el texto del molde no cambió.\n```\n$ kubectl apply -f tienda.yaml\ndeployment.apps/tienda unchanged\n```\n⚙️ Paso a paso:\n1. apply compara lo que declaras con lo que hay.\n2. Sin diferencia en template, no hay cambio gradual.\n3. Además, un pod nuevo podría bajar otra imagen distinta a la de sus hermanos.\n4. Con etiqueta nueva (1.5.0) el cambio se ve y se puede deshacer.\n5. kubectl rollout restart fuerza pods nuevos, pero no aclara qué versión corre.\n✅ En corto: cada versión, su etiqueta.",
+      "clave_examen": "«Subí la imagen y no cambió nada» → misma etiqueta.",
+      "fuente": "https://kubernetes.io/docs/concepts/containers/images/"
+    },
+    {
+      "id": "kde-t9",
+      "titulo": "Job y CronJob",
+      "analogia": "🏠 Imagínalo: un encargo que se hace y termina; o el mismo encargo repetido según un horario.",
+      "concepto": "Un Job corre pods hasta que la tarea termina bien. Un CronJob crea Jobs según un horario.\n```\napiVersion: batch/v1\nkind: CronJob\nmetadata: {name: reporte}\nspec:\n  schedule: \"0 2 * * *\"\n  jobTemplate:\n    spec:\n      template:\n        spec:\n          restartPolicy: OnFailure\n          containers: [{name: reporte,\n            image: \"registry.example.com/reporte:2.0\"}]\n```\n\"0 2 * * *\" = minuto 0, hora 2, todos los días. La zona horaria es la del plano de control, salvo que pongas timeZone.",
+      "clave_examen": "Tarea que termina → Job; con horario → CronJob.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/"
+    },
+    {
+      "id": "kde-t10",
+      "titulo": "StatefulSet y DaemonSet",
+      "analogia": "🏠 Imagínalo: cajas con nombre y bodega propios, o una caja fija en cada muelle.",
+      "concepto": "Las réplicas de un Deployment son intercambiables. Hay dos casos en que no basta.\n⚙️ Paso a paso:\n1. StatefulSet: cada pod tiene un nombre fijo y ordenado (db-0, db-1) y, si se declara, su propio disco.\n2. Al reponer db-0, vuelve como db-0 con el mismo disco.\n3. Sirve para bases de datos y similares.\n4. DaemonSet: un pod en cada nodo, por ejemplo para recoger logs.\n5. Una web sin datos propios → Deployment.\n✅ En corto: identidad → StatefulSet; uno por nodo → DaemonSet.",
+      "clave_examen": "Necesita nombre y disco propios → StatefulSet.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/"
+    },
+    {
+      "id": "kde-t11",
+      "titulo": "Protecciones y ajustes extra",
+      "analogia": "🏠 Imagínalo: una regla que impide retirar demasiadas cajas a la vez durante un mantenimiento.",
+      "concepto": "Además: PodDisruptionBudget, progressDeadlineSeconds y revisionHistoryLimit.",
+      "tecnico": {
+        "base": [
+          "kubectl get rs -n tienda → ver los ReplicaSets, el nuevo y los viejos."
+        ],
+        "opcional": [
+          "PodDisruptionBudget → mínimo de pods que deben seguir ante interrupciones voluntarias, como vaciar un nodo.",
+          "revisionHistoryLimit → cuántos ReplicaSets viejos se guardan para volver."
+        ],
+        "detalle": [
+          "progressDeadlineSeconds → pasado ese tiempo sin avanzar, el Deployment se marca como fallido; no hace undo solo.",
+          "PodDisruptionBudget → no evita caídas por fallo de un nodo."
+        ]
+      },
+      "clave_examen": "El PodDisruptionBudget protege ante mantenimientos, no ante averías.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/pods/disruptions/"
+    }
+  ],
+  "practica": [
+    {
+      "id": "kde-p1",
+      "despues_de": "kde-t2",
+      "pregunta_libre": "Borras los tres pods de tienda para apagarla y al momento hay tres otra vez. ¿Qué haces para apagarla?",
+      "respuesta": "✅ Respuesta corta: kubectl scale deploy/tienda --replicas=0 -n tienda\n⚙️ Paso a paso:\n1. El Deployment repone lo que falta.\n2. Cambiando el número a 0 dejas de pedir pods.",
+      "nucleo": "Escalar el Deployment a 0 réplicas"
+    },
+    {
+      "id": "kde-p2",
+      "despues_de": "kde-t5",
+      "pregunta_libre": "Con 4 réplicas quieres que nunca haya menos de 4 disponibles durante el cambio. ¿Qué pones en maxSurge y maxUnavailable?",
+      "respuesta": "✅ Respuesta corta: maxUnavailable: 0 y maxSurge: 1 (o más).\n⚙️ Paso a paso:\n1. 0 faltantes obliga a crear primero la nueva.\n2. maxSurge permite ese pod de más.",
+      "nucleo": "maxUnavailable 0 y maxSurge 1 o mayor"
+    },
+    {
+      "id": "kde-p3",
+      "despues_de": "kde-t7",
+      "pregunta_libre": "Hiciste kubectl rollout undo y todo funciona. ¿Qué te falta hacer antes de irte?",
+      "respuesta": "✅ Respuesta corta: corregir la imagen en el archivo YAML.\n⚙️ Paso a paso:\n1. El archivo todavía pide la versión mala.\n2. El próximo apply la volvería a desplegar.",
+      "nucleo": "Dejar el archivo con la versión buena"
+    },
+    {
+      "id": "kde-p4",
+      "despues_de": "kde-t9",
+      "pregunta_libre": "Hay que migrar datos una sola vez y que termine. ¿Qué objeto usas y por qué no un Deployment?",
+      "respuesta": "✅ Respuesta corta: un Job.\n⚙️ Paso a paso:\n1. El Job termina cuando la tarea acaba bien.\n2. Un Deployment volvería a arrancar el programa una y otra vez.",
+      "nucleo": "Job: corre hasta terminar; Deployment lo reiniciaría"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Deployment",
+      "b": "StatefulSet",
+      "a_es": "Cajas iguales e intercambiables.",
+      "b_es": "Cajas con nombre y bodega propios.",
+      "como_distinguir": "¿Da igual qué copia atiende (Deployment) o cada una tiene identidad (StatefulSet)?"
+    },
+    {
+      "a": "Job",
+      "b": "CronJob",
+      "a_es": "Un encargo que se hace y termina.",
+      "b_es": "El mismo encargo según un horario.",
+      "como_distinguir": "¿Una vez (Job) o repetido a horas fijas (CronJob)?"
+    },
+    {
+      "a": "Escalar",
+      "b": "Actualizar",
+      "a_es": "Cambiar cuántas cajas hay.",
+      "b_es": "Cambiar qué versión llevan.",
+      "como_distinguir": "¿Cambia el número (escalar) o la imagen del molde (actualizar)?"
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "kde-m1",
+      "dominio": "K8S-2",
+      "seleccion": 1,
+      "enunciado": "```\n$ kubectl rollout status deploy/tienda -n tienda\nWaiting for rollout to finish: 1 out of 3 new\nreplicas have been updated...\n$ kubectl get pods -n tienda\ntienda-7c9...  1/1  Running\ntienda-7c9...  1/1  Running\ntienda-7c9...  1/1  Running\ntienda-5f4...  0/1  ImagePullBackOff\n```\n¿Qué haces primero?",
+      "opciones": {
+        "A": "Borrar los tres pods viejos para hacer lugar",
+        "B": "Esperar: los pods viejos están frenando la descarga",
+        "C": "Revisar con describe el pod nuevo y su imagen",
+        "D": "Escalar a 6 réplicas para que alguna descargue"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "el pod nuevo está en ImagePullBackOff",
+      "explicacion": "🏠 Imagínalo: la caja nueva no llega porque no pudieron traer su plano.\n⚙️ Paso a paso:\n1. Si dice ImagePullBackOff → el fallo es descargar la imagen.\n2. Si miras describe → los eventos dicen si el nombre, la etiqueta o el permiso fallan.\n3. Si los viejos siguen → hay servicio mientras lo arreglas.\n✅ Por eso gana: la opción C busca la causa sin tocar lo que funciona.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → quitas los pods sanos → no cumple porque pierdes servicio y la imagen sigue sin bajar.",
+        "B": "Si eliges esto → esperas → no cumple porque un nombre o permiso mal no se arregla con tiempo.",
+        "D": "Si eliges esto → pides más copias → no cumple porque el número no cambia la imagen que falla."
+      },
+      "regla": "Despliegue atascado → mirar el pod nuevo.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+    },
+    {
+      "id": "kde-m2",
+      "dominio": "K8S-2",
+      "seleccion": 1,
+      "enunciado": "La versión 1.5.0 de tienda falló. Ejecutaste kubectl rollout undo y volvió la 1.4.2. El archivo tienda.yaml todavía dice 1.5.0. ¿Qué pasa si alguien ejecuta kubectl apply -f tienda.yaml?",
+      "opciones": {
+        "A": "Se despliega otra vez la versión 1.5.0",
+        "B": "Nada: undo bloqueó la versión con fallos",
+        "C": "apply avisa del fallo anterior y se detiene",
+        "D": "Conviven las dos versiones a partes iguales"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "el archivo todavía dice 1.5.0",
+      "explicacion": "🏠 Imagínalo: entregan de nuevo el papel que pide las cajas malas.\n⚙️ Paso a paso:\n1. Si undo cambió el objeto → el archivo no se enteró.\n2. Si apply lo entrega → el molde vuelve a decir 1.5.0.\n3. Resultado → empieza otra actualización hacia la versión mala.\n✅ Por eso gana: la opción A sigue lo que dice el archivo.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → confías en un bloqueo → no cumple porque undo no prohíbe ninguna versión.",
+        "C": "Si eliges esto → esperas una advertencia → no cumple porque apply no revisa fallos pasados.",
+        "D": "Si eliges esto → imaginas un reparto → no cumple porque un Deployment tiende a una sola versión."
+      },
+      "regla": "Tras undo → corregir el archivo.",
+      "fuente": "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/"
+    },
+    {
+      "id": "kde-m3",
+      "dominio": "K8S-2",
+      "seleccion": 1,
+      "enunciado": "El equipo publica cada vez registry.example.com/tienda:latest y ejecuta kubectl apply, pero la salida dice «unchanged» y sigue la versión vieja. ¿Qué conviene cambiar?",
+      "opciones": {
+        "A": "Ejecutar apply dos veces seguidas en cada entrega",
+        "B": "Borrar el Deployment y crearlo después de cada imagen",
+        "C": "Aumentar maxSurge para que entren los pods nuevos",
+        "D": "Usar una etiqueta nueva por versión en el archivo"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "unchanged con latest",
+      "explicacion": "🏠 Imagínalo: el papel dice exactamente lo mismo que ayer.\n⚙️ Paso a paso:\n1. Si el texto del molde no cambia → no hay actualización.\n2. Si cada versión tiene su etiqueta → el molde cambia.\n3. Resultado → cambio gradual, historial claro y posibilidad de volver.\n✅ Por eso gana: la opción D hace visible cada versión.",
+      "distractores": {
+        "A": "Si eliges esto → repites la misma orden → no cumple porque sigue sin haber diferencia.",
+        "B": "⚠️ Trampa: Si eliges esto → borras para forzar → no cumple porque causa un corte y sigues sin saber qué versión corre.",
+        "C": "Si eliges esto → cambias el ritmo → no cumple porque maxSurge no dispara una actualización."
+      },
+      "regla": "«unchanged» con latest → etiqueta fija nueva.",
+      "fuente": "https://kubernetes.io/docs/concepts/containers/images/"
+    },
+    {
+      "id": "kde-m4",
+      "dominio": "K8S-2",
+      "seleccion": 1,
+      "enunciado": "Una web sin datos propios debe tener tres copias y poder cambiar de versión sin corte. ¿Qué objeto usas?",
+      "opciones": {
+        "A": "Un StatefulSet, porque son tres copias",
+        "B": "Un Deployment con tres réplicas",
+        "C": "Un CronJob que la arranque cada minuto",
+        "D": "Tres pods sueltos con el mismo archivo"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "sin datos propios y sin corte",
+      "explicacion": "🏠 Imagínalo: cajas iguales que puedes cambiar de a pocas.\n⚙️ Paso a paso:\n1. Si las copias son intercambiables → no necesitan identidad.\n2. Si usas un Deployment → repone, escala y actualiza de a poco.\n3. Resultado → tres copias y cambios sin apagar.\n✅ Por eso gana: la opción B es el objeto hecho para copias iguales.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → das identidad a cada copia → no cumple porque tener varias copias no exige nombres fijos ni discos.",
+        "C": "Si eliges esto → usas tareas que terminan → no cumple porque una web debe estar siempre.",
+        "D": "Si eliges esto → los creas a mano → no cumple porque no se reponen ni se actualizan solos."
+      },
+      "regla": "Web sin datos propios → Deployment.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+    },
+    {
+      "id": "kde-m5",
+      "dominio": "K8S-2",
+      "seleccion": 2,
+      "enunciado": "Un Deployment tiene replicas: 3, maxSurge: 1 y maxUnavailable: 0. Durante el cambio de versión, ¿qué DOS afirmaciones son correctas? (Elige DOS.)",
+      "opciones": {
+        "A": "Primero se apagan las tres réplicas antiguas",
+        "B": "Puede haber hasta seis pods a la vez",
+        "C": "Puede haber hasta cuatro pods a la vez",
+        "D": "Puede quedar una sola réplica atendiendo",
+        "E": "Se mantienen al menos tres disponibles"
+      },
+      "correctas": [
+        "C",
+        "E"
+      ],
+      "palabra_decisiva": "maxSurge 1, maxUnavailable 0",
+      "explicacion": "🏠 Imagínalo: cabe una caja extra y no puede faltar ninguna.\n⚙️ Paso a paso:\n1. Si maxSurge es 1 → como mucho 3 + 1 pods.\n2. Si maxUnavailable es 0 → siempre 3 disponibles.\n3. Resultado → entra una nueva y, cuando está lista, sale una vieja.\n✅ Por eso gana: C es el techo y E es el piso del cambio.",
+      "distractores": {
+        "A": "Si eliges esto → piensas en un cambio de golpe → no cumple porque con 0 faltantes no se apagan antes.",
+        "B": "⚠️ Trampa: Si eliges esto → duplicas todo → no cumple porque maxSurge limita el extra a uno.",
+        "D": "Si eliges esto → permites faltantes → no cumple porque maxUnavailable es 0."
+      },
+      "regla": "Techo y piso del cambio → réplicas + maxSurge y réplicas - maxUnavailable.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "k8s-red",
+    "pregunta": "Cada pod nuevo llega con otra dirección. ¿Cómo sabe el cliente a qué ventanilla ir?"
+  },
+  "reglas": [
+    "Deployment → ReplicaSet → pods.",
+    "Apagar = réplicas 0, no borrar pods.",
+    "Cambio en template = nueva versión.",
+    "Atascado → mirar el pod nuevo; los viejos siguen.",
+    "Tras undo, corregir el archivo.",
+    "Etiqueta nueva por versión, nunca latest.",
+    "Termina → Job; con horario → CronJob."
+  ],
+  "elementos_nuevos": {
+    "maxSurge": "Cuántas cajas de más caben durante el cambio",
+    "maxUnavailable": "Cuántas cajas pueden faltar durante el cambio",
+    "Job": "Un encargo que se hace y termina",
+    "CronJob": "El encargo repetido según un horario",
+    "PodDisruptionBudget": "La regla que impide retirar demasiadas cajas a la vez"
+  },
+  "fuentes": [
+    "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/daemonset/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_rollout/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/job/",
+    "https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_scale/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/disruptions/",
+    "https://kubernetes.io/docs/concepts/containers/images/"
+  ]
+}
