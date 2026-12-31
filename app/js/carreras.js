@@ -30,7 +30,9 @@
       d: 'Mantienes los servidores y la red funcionando, y decides cómo protegerlos.',
       base: [
         ['LNX', 'Entender qué pasa dentro de un servidor y por qué no llega la red'],
-        ['CLF', 'Conocer los servicios de AWS']
+        ['CLF', 'Conocer los servicios de AWS'],
+        ['GIT', 'Guardar y revisar cada cambio'],
+        ['PY', 'Automatizar lo que se repite']
       ],
       esp: [
         ['SAA', 'Diseñar sistemas que aguanten fallas'],
