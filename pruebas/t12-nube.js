@@ -16,7 +16,30 @@ const crea = (A, n, xp) => {
   A.EA.guardar();
 };
 const espera = A => A.EA.Nube.espera();
-const EXS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA', 'AIP', 'MLA', 'AIB', 'TFA', 'LNX', 'GIT', 'PY', 'IA', 'WIN', 'K8S', 'GHA', 'OBS', 'COS']; // examenes activos (uno por parte en la nube)
+const EXS = [
+  'CLF',
+  'SAA',
+  'SCS',
+  'DVA',
+  'AIF',
+  'SOA',
+  'SAP',
+  'DOP',
+  'DEA',
+  'AIP',
+  'MLA',
+  'AIB',
+  'TFA',
+  'LNX',
+  'GIT',
+  'PY',
+  'IA',
+  'WIN',
+  'K8S',
+  'GHA',
+  'OBS',
+  'COS'
+]; // examenes activos (uno por parte en la nube)
 const EXN = EXS.length;
 
 (async () => {
@@ -214,7 +237,7 @@ const EXN = EXS.length;
   await espera(A);
   await F.dormir(30);
   H.ok(clase(A) === 'nube off' && /Sin conexión: guardado local/.test(texto(A)), '5a sin poder escribir: ' + texto(A));
-  H.ok(A.EA.Store.get('estudioaws:perfil:ana').xp === junto, '5b lo local queda guardado');
+  H.ok(A.EA.Store.get('estudioaws:perfil:ana').xp === 1500, '5b lo local queda guardado (se junta al volver la conexion)');
   A.ctl.modo.escribir = 'ok';
   await A.EA.Nube.sincronizar();
   await espera(A);
@@ -467,6 +490,45 @@ const EXN = EXS.length;
       '11 rechazo invalid_argument: indicador sin conexion, no reintenta y guarda local'
     );
     X.w.close();
+  }
+
+  // ---- 11b. dos equipos guardan en el mismo instante: nadie pisa a nadie
+  {
+    const s2 = F.servidor(),
+      X = await F.equipo(s2, { uid: 'u7' });
+    crea(X, 'par', 0);
+    await espera(X);
+    const Y = await F.equipo(s2, { uid: 'u7' });
+    await espera(Y);
+    Y.EA.entrar('par');
+    await espera(Y);
+    await X.EA.Nube.sincronizar();
+    [X, Y].forEach(Z => {
+      Z.EA.ir('inicio');
+      Z.ctl.modo.retardoEsc = 5;
+    });
+    const xp = X.EA.P.xp,
+      ids = X.EA.EX.SCS.D.banco.slice(0, 8).map(q => q.id);
+    for (let i = 0; i < ids.length; i += 2) {
+      [X, Y].forEach((Z, j) => {
+        Z.EA.P.ex.SCS.items[ids[i + j]] = { vistas: 1, aciertos: 1, nivel: 1, prox: '2026-12-26', ultimo: 'ok', fecha: '2026-12-25' };
+        Z.EA.P.xp += j ? 100 : 1; // distinto: dos sumas iguales cuentan como el mismo cambio
+        Z.EA.guardar();
+      });
+      await Promise.all([X, Y].map(Z => Z.EA.Nube.sincronizar()));
+      await Promise.all([X, Y].map(espera));
+    }
+    for (const Z of [X, Y, X]) await Z.EA.Nube.sincronizar();
+    H.eq(
+      [X, Y].map(Z => [ids.filter(i => copia(Z, 'par').ex.SCS.items[i]).length, copia(Z, 'par').xp - xp]),
+      [
+        [8, 404],
+        [8, 404]
+      ],
+      '11b cuatro guardados simultaneos: los dos equipos conservan las 8 respuestas'
+    );
+    X.w.close();
+    Y.w.close();
   }
 
   // ---- 12. sin errores de consola
