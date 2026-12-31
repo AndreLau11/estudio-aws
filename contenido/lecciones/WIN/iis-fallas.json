@@ -1,0 +1,387 @@
+{
+  "modulo": "iis-fallas",
+  "examen": "WIN",
+  "orden": 9,
+  "titulo": "IIS: 500, 502, 503 y logs · Nivel intermedio",
+  "imagen": "Aeropuerto: vuelos que no salen",
+  "dominios": [
+    "WIN-3"
+  ],
+  "objetivo": "Leer los registros de IIS y del sistema para saber quién falló ante un 404, 500, 502, 503 o 504.",
+  "tareas_guia": [
+    "Diagnosticar errores de sitios en IIS cruzando sus registros con los eventos y el balanceador"
+  ],
+  "calentamiento": [
+    {
+      "id": "isf-c1",
+      "pregunta": "Un pasajero dice «mi vuelo no salió». ¿Qué dato te ayuda primero a saber por qué?",
+      "opciones": {
+        "A": "El color de la pantalla donde lo vio",
+        "B": "El código de cómo terminó su trámite y la hora",
+        "C": "Cuántos pasajeros hay hoy en el aeropuerto"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: cada trámite queda en una lista con su resultado y su hora.\n⚙️ Paso a paso:\n1. Si sabes el resultado → reduces los posibles culpables.\n2. Si sabes la hora → encuentras su línea y lo que pasó alrededor.\n✅ Por eso gana: la opción B ubica el caso exacto."
+    },
+    {
+      "id": "isf-c2",
+      "pregunta": "La lista de la puerta está en la hora de la torre central, que va 6 horas adelante de tu reloj. Algo pasó a tus 14:00. ¿Qué hora buscas?",
+      "opciones": {
+        "A": "Las 14:00, la hora no cambia",
+        "B": "Las 08:00, restando las horas",
+        "C": "Las 20:00, sumando las horas"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: la torre usa un solo reloj para todos.\n⚙️ Paso a paso:\n1. Si va 6 horas adelante → a tus 14:00 marca 20:00.\n2. Si buscas a las 14:00 → miras otro momento.\n✅ Por eso gana: la opción C convierte tu hora a la de la lista."
+    },
+    {
+      "id": "isf-c3",
+      "pregunta": "Un pasajero llegó, pero no había nadie en la puerta. Otro habló con el personal y este se equivocó. ¿Son el mismo problema?",
+      "opciones": {
+        "A": "No: uno no tuvo quién lo atienda y el otro sí",
+        "B": "Sí: en los dos casos el vuelo no salió y ya",
+        "C": "Sí: los dos se arreglan cambiando el letrero"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: no hallar a nadie y ser mal atendido se arreglan distinto.\n⚙️ Paso a paso:\n1. Si no hay personal → se revisa por qué la puerta está cerrada.\n2. Si hubo error al atender → se revisa lo que hizo.\n✅ Por eso gana: la opción A separa dos causas."
+    },
+    {
+      "id": "isf-c4",
+      "pregunta": "La persona de una puerta se desmaya una y otra vez en pocos minutos. ¿Qué hace un aeropuerto prudente?",
+      "opciones": {
+        "A": "Sigue poniendo relevos sin fin, pase lo que pase",
+        "B": "Cierra esa puerta y avisa para que investiguen",
+        "C": "Cierra todas las puertas de la terminal a la vez"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: tras varias caídas seguidas, se cierra la puerta.\n⚙️ Paso a paso:\n1. Si sigues relevando → se gastan recursos y el fallo sigue.\n2. Si cierras solo esa → las demás atienden y se investiga.\n✅ Por eso gana: la opción B protege lo que sí funciona."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "isf-t1",
+      "titulo": "Leer una línea del log de IIS",
+      "analogia": "🏠 Imagínalo: es la lista de cada pasajero atendido: qué pidió, cómo le fue y cuánto esperó.",
+      "concepto": "El log de IIS es un archivo de texto con una línea por pedido. Cada sitio escribe en C:\\inetpub\\logs\\LogFiles\\W3SVC y su número.\n```\n#Fields: date time cs-method cs-uri-stem c-ip\n sc-status sc-substatus sc-win32-status time-taken\n2026-12-30 20:07:12 GET /pagos 10.0.1.45 500 0 0 231\n```\n⚙️ Paso a paso:\n1. #Fields → nombra las columnas; el orden puede cambiar de un servidor a otro.\n2. cs-uri-stem → la ruta pedida; c-ip → desde qué IP.\n3. sc-status → el código HTTP; sc-substatus → el detalle del código.\n4. sc-win32-status → código de Windows; time-taken → milisegundos.\n✅ En corto: primero lee la cabecera, después la línea.",
+      "clave_examen": "500 0 0 = estado 500, subestado 0, sin error de Windows.",
+      "fuente": "https://learn.microsoft.com/en-us/iis/configuration/system.applicationhost/sites/site/logfile/"
+    },
+    {
+      "id": "isf-t2",
+      "titulo": "La hora del log está en UTC",
+      "analogia": "🏠 Imagínalo: la lista usa el reloj de la torre central, no el de tu muñeca.",
+      "concepto": "Las líneas de log en formato W3C (el que usa IIS por defecto) guardan la hora en UTC.\n```\n2026-12-30 20:07:12 GET /pagos ... 500\n# En una zona UTC-6 son las 14:07:12\n```\n⚙️ Paso a paso:\n1. UTC-6 → resta 6 horas a la hora del log para tener la local.\n2. Al revés: suma 6 a la hora del usuario para buscar en el log.\n3. El archivo del día también puede cortar según UTC: una falla de la noche cae en el archivo del día siguiente.\n4. El Visor de eventos muestra hora local: no las mezcles sin convertir.\n✅ En corto: antes de comparar, una sola zona horaria.",
+      "clave_examen": "Log de IIS = UTC.",
+      "fuente": "https://learn.microsoft.com/en-us/iis/configuration/system.applicationhost/sites/site/logfile/"
+    },
+    {
+      "id": "isf-t3",
+      "titulo": "404 y 500",
+      "analogia": "🏠 Imagínalo: uno es pedir un vuelo que no existe; el otro, que el personal se equivoca al atenderte.",
+      "concepto": "404 significa que no se encontró lo pedido. 500 es un error interno al atenderlo.\n```\n2026-12-30 20:01:03 GET /fotos/a.png ... 404 0 2 4\n2026-12-30 20:01:09 GET /pagos ...       500 19 5 6\n```\n⚙️ Paso a paso:\n1. 404 0 → no encontrado; win32 2 = no existe el archivo.\n2. 404 7 → la extensión del archivo está bloqueada a propósito.\n3. 500 0 → error de módulo o de la aplicación; mira el registro Application.\n4. 500 19 → la configuración (web.config o applicationHost.config) no es válida o no se puede leer. win32 5 = acceso denegado.\n✅ En corto: el subestado dice mucho más que el número solo.",
+      "clave_examen": "500 solo en una ruta → esa ruta o su web.config.",
+      "fuente": "https://learn.microsoft.com/en-us/troubleshoot/developer/webapps/iis/health-diagnostic-performance/http-status-code"
+    },
+    {
+      "id": "isf-t4",
+      "titulo": "503: nadie para atender",
+      "analogia": "🏠 Imagínalo: el pasajero llega y la puerta está cerrada: no hubo quién lo atendiera.",
+      "concepto": "503 significa servicio no disponible. En IIS suele indicar que el app pool está detenido o su cola está llena.\n```\nPS C:\\> C:\\Windows\\System32\\inetsrv\\appcmd.exe `\n>>   list apppool TiendaPool\n\nAPPPOOL \"TiendaPool\" (MgdVersion:v4.0,\n  MgdMode:Integrated,state:Stopped)\n```\n⚙️ Paso a paso:\n1. state:Stopped → el pool está parado: no hay w3wp.exe para TiendaPool.\n2. 503 0 → pool detenido o deshabilitado.\n3. 503 2 → se pasó el límite de pedidos a la vez.\n4. Antes de arrancarlo, averigua por qué paró: registro System, origen WAS.\n✅ En corto: 503 = no hubo quien atendiera; busca por qué.",
+      "clave_examen": "503 con pool detenido: la aplicación ni se enteró.",
+      "fuente": "https://learn.microsoft.com/en-us/troubleshoot/developer/webapps/iis/health-diagnostic-performance/http-status-code"
+    },
+    {
+      "id": "isf-t5",
+      "titulo": "HTTPERR: los que no pasaron de la entrada",
+      "analogia": "🏠 Imagínalo: hay una lista aparte en la puerta de la terminal para quienes no llegaron a ningún mostrador.",
+      "concepto": "HTTP.sys es la pieza de Windows que recibe los pedidos antes que IIS. Lo que rechaza lo anota en C:\\Windows\\System32\\LogFiles\\HTTPERR.\n```\n2026-12-30 20:09:40 10.0.1.45 50412 10.0.1.30 80\n  HTTP/1.1 GET /pagos 503 - AppOffline\n```\n⚙️ Paso a paso:\n1. Esos pedidos pueden no aparecer en el log de IIS.\n2. La última columna es la razón (reason phrase).\n3. AppOffline → 503 porque errores de la aplicación la sacaron de servicio.\n4. QueueFull → la cola de pedidos del pool está llena.\n5. La hora también es UTC. La línea real va en un solo renglón.\n✅ En corto: si no está en el log de IIS, mira HTTPERR.",
+      "clave_examen": "Pedido que no aparece en el log de IIS → HTTPERR.",
+      "fuente": "https://learn.microsoft.com/en-us/windows/win32/http/format-of-the-http-server-api-error-logs"
+    },
+    {
+      "id": "isf-t6",
+      "titulo": "Rapid-Fail Protection",
+      "analogia": "🏠 Imagínalo: tras varias caídas seguidas del personal, la torre cierra esa puerta.",
+      "concepto": "La protección contra fallas rápidas (Rapid-Fail Protection) detiene un pool cuyo proceso se cae muchas veces. Por defecto: 5 caídas en 5 minutos.\n```\n5009  WAS\nA process serving application pool 'TiendaPool'\nterminated unexpectedly.\n\n5002  WAS\nApplication pool 'TiendaPool' is being automatically\ndisabled due to a series of failures.\n```\n⚙️ Paso a paso:\n1. 5009 → un proceso del pool terminó de golpe (WAS: Windows Process Activation Service, quien arranca los w3wp).\n2. 5002 → el pool se deshabilita por las caídas seguidas.\n3. Con el pool detenido, los pedidos reciben 503.\n4. La causa de cada caída suele estar en Application, con la misma hora.\n✅ En corto: el 503 es consecuencia; la causa es lo que tumba el proceso.",
+      "clave_examen": "Valores por defecto: 5 fallas en 5 minutos.",
+      "fuente": "https://learn.microsoft.com/en-us/iis/configuration/system.applicationhost/applicationpools/add/failure"
+    },
+    {
+      "id": "isf-t7",
+      "titulo": "502 y 504: cuando hay un intermediario",
+      "analogia": "🏠 Imagínalo: un agente de tránsito recibe al pasajero y lo lleva a la puerta: o le responden mal, o no le responden a tiempo.",
+      "concepto": "Un balanceador de carga o un proxy (intermediario) reenvía el pedido al servidor. 502 significa que recibió una respuesta inválida o que la conexión se cortó o se rechazó. 504 significa que el destino no respondió, o no conectó, dentro del tiempo de espera. El número lo pone el intermediario, así que hay que mirar qué hizo el servidor a esa hora.",
+      "tecnico": {
+        "base": [
+          "502 → respuesta inválida o conexión cortada o rechazada por el destino.",
+          "504 → el destino no respondió o no conectó a tiempo.",
+          "Quién lo genera → un intermediario: balanceador o proxy."
+        ],
+        "opcional": [
+          "IIS como proxy (módulo ARR) → también responde 502 con subestados, por ejemplo 502.3."
+        ],
+        "detalle": [
+          "Un 502 del balanceador puede nacer en el servidor: un pool que se cae corta la conexión a medio pedido.",
+          "Un balanceador de AWS espera 10 segundos para conectar antes de dar 504."
+        ]
+      },
+      "clave_examen": "502: respuesta mala; 504: respuesta que no llegó a tiempo.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html"
+    },
+    {
+      "id": "isf-t8",
+      "titulo": "time-taken: cuánto esperó",
+      "analogia": "🏠 Imagínalo: el reloj de cada trámite: desde que llegó el pasajero hasta que se fue.",
+      "concepto": "time-taken es cuánto duró el pedido, en milisegundos. Sirve para hallar lo lento aunque termine bien.\n```\n2026-12-30 20:07:01 GET /inicio ... 200 0 0 85\n2026-12-30 20:07:02 GET /pagos  ... 200 0 0 61250\n```\n⚙️ Paso a paso:\n1. 61250 milisegundos son 61,25 segundos: el pedido salió bien, pero tardísimo.\n2. Incluye el envío de la respuesta: una red lenta también lo sube.\n3. Compara con la misma ruta en un día normal.\n4. Si el intermediario espera menos que eso, él dará 504 aunque IIS anote 200.\n✅ En corto: 200 no quiere decir que fue rápido.",
+      "clave_examen": "Lentitud → ordena por time-taken.",
+      "fuente": "https://learn.microsoft.com/en-us/windows/win32/http/w3c-logging"
+    },
+    {
+      "id": "isf-t9",
+      "titulo": "Cruzar las fuentes a la misma hora",
+      "analogia": "🏠 Imagínalo: se comparan la lista de la puerta, la bitácora y el reporte del agente en el mismo minuto.",
+      "concepto": "Una sola fuente cuenta una parte. Juntas cuentan la historia.\n```\n20:06:58 Application  1000  w3wp.exe se cierra\n20:07:00 System       5009  WAS: proceso terminado\n20:07:00 Balanceador  502   conexión cortada\n20:07:12 HTTPERR      503   AppOffline\n```\n⚙️ Paso a paso:\n1. Pasa todo a la misma zona horaria.\n2. Log de IIS y HTTPERR → qué se pidió y qué se respondió.\n3. Application y System → qué se rompió dentro del servidor.\n4. Balanceador → qué vio desde fuera. Guarda una copia antes de reiniciar.\n✅ En corto: ordena por hora y la cadena aparece.",
+      "clave_examen": "Antes de culpar al balanceador, mira el servidor a esa hora.",
+      "fuente": "https://learn.microsoft.com/en-us/troubleshoot/developer/webapps/iis/site-behavior-performance/troubleshoot-http-error-code"
+    },
+    {
+      "id": "isf-t10",
+      "titulo": "Cuando los logs no alcanzan",
+      "analogia": "🏠 Imagínalo: para un fallo que no se deja ver, se graba el trámite completo o se guarda una foto del personal al caer.",
+      "concepto": "Failed Request Tracing graba paso a paso los pedidos que cumplan una condición de falla, como un código de estado. Un volcado de memoria es una copia de la memoria del proceso para analizarla después.",
+      "tecnico": {
+        "base": [
+          "Failed Request Tracing → guarda el detalle solo de los pedidos que fallan según tu regla.",
+          "Volcado (dump) → copia de la memoria de w3wp.exe para quien programa."
+        ],
+        "opcional": [
+          "Condición → un código, como 500, o un tiempo máximo.",
+          "Se activa por sitio → y se apaga al terminar, porque escribe archivos."
+        ],
+        "detalle": [
+          "⚠️ Un volcado puede contener datos de usuarios y claves: guárdalo protegido."
+        ]
+      },
+      "clave_examen": "Fallo repetible y poco claro → rastreo del pedido fallido.",
+      "fuente": "https://learn.microsoft.com/en-us/iis/troubleshoot/using-failed-request-tracing/troubleshooting-failed-requests-using-tracing-in-iis"
+    }
+  ],
+  "practica": [
+    {
+      "id": "isf-p1",
+      "despues_de": "isf-t2",
+      "pregunta_libre": "Un usuario en UTC-6 falló a las 09:30. ¿Qué hora buscas en el log de IIS?",
+      "respuesta": "✅ Respuesta corta: Las 15:30 en UTC.\n⚙️ Paso a paso:\n1. El log está en UTC.\n2. UTC-6 va 6 horas atrás: se suman.",
+      "nucleo": "15:30 UTC"
+    },
+    {
+      "id": "isf-p2",
+      "despues_de": "isf-t3",
+      "pregunta_libre": "Toda la tienda funciona, menos /pagos, que da 500. ¿Qué miras?",
+      "respuesta": "✅ Respuesta corta: El subestado en el log de IIS, el registro Application a esa hora y el web.config de esa ruta.\n⚙️ Paso a paso:\n1. Si es 500.19 → problema de configuración.\n2. Si es 500.0 → error de la aplicación; su detalle está en Application.",
+      "nucleo": "Subestado, Application y configuración de la ruta"
+    },
+    {
+      "id": "isf-p3",
+      "despues_de": "isf-t6",
+      "pregunta_libre": "La tienda responde 503 en todo y ayer no se tocó nada. ¿Qué compruebas, en orden?",
+      "respuesta": "✅ Respuesta corta: Estado del pool, eventos de WAS en System y los errores en Application a la misma hora.\n⚙️ Paso a paso:\n1. Si el pool está detenido → ya sabes el porqué del 503.\n2. Los eventos dicen si fue por caídas seguidas.\n3. Application muestra qué tumbaba el proceso.",
+      "nucleo": "Pool detenido, eventos WAS y causa de las caídas"
+    },
+    {
+      "id": "isf-p4",
+      "despues_de": "isf-t8",
+      "pregunta_libre": "El balanceador da 504 en un reporte, pero el log de IIS marca 200. ¿Cómo se explica?",
+      "respuesta": "✅ Respuesta corta: IIS terminó bien, pero tarde: el intermediario ya había dejado de esperar.\n⚙️ Paso a paso:\n1. Se mira time-taken de ese pedido.\n2. Se compara con el tiempo de espera del balanceador.",
+      "nucleo": "Respuesta más lenta que la espera del balanceador"
+    }
+  ],
+  "pares": [
+    {
+      "a": "500",
+      "b": "503",
+      "a_es": "El personal atendió y se equivocó.",
+      "b_es": "No había nadie en la puerta.",
+      "como_distinguir": "500: la aplicación corrió y falló. 503: no hubo proceso que atendiera."
+    },
+    {
+      "a": "Log de IIS",
+      "b": "HTTPERR",
+      "a_es": "La lista de pasajeros atendidos.",
+      "b_es": "La lista de los que no pasaron de la entrada.",
+      "como_distinguir": "¿El pedido no aparece en el log de IIS? Busca en HTTPERR."
+    },
+    {
+      "a": "502",
+      "b": "504",
+      "a_es": "El agente recibió una respuesta mala o le colgaron.",
+      "b_es": "El agente se cansó de esperar.",
+      "como_distinguir": "Respuesta inválida → 502. Sin respuesta a tiempo → 504."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "isf-m1",
+      "dominio": "WIN-3",
+      "seleccion": 1,
+      "enunciado": "Rapid-Fail Protection deshabilitó TiendaPool tras cinco caídas en pocos minutos. Con los valores por defecto, ¿qué reciben ahora los usuarios de la tienda?",
+      "opciones": {
+        "A": "Un 500, porque la aplicación contesta con su error",
+        "B": "Un 404, porque el sitio ya no existe en el servidor",
+        "C": "Un 504, porque IIS espera antes de responder",
+        "D": "Un 503, porque no queda proceso que los atienda"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "pool deshabilitado",
+      "explicacion": "🏠 Imagínalo: la torre cerró la puerta después de tantas caídas.\n⚙️ Paso a paso:\n1. Si el pool está deshabilitado → no hay w3wp.exe.\n2. Si llega un pedido → HTTP.sys contesta por él con 503.\n3. Resultado → conviene buscar qué causaba las caídas.\n✅ Por eso gana: la opción D describe una puerta sin personal.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → esperas un error de la aplicación → no cumple porque la aplicación ni se ejecuta.",
+        "B": "Si eliges esto → crees que el sitio desapareció → no cumple porque sigue configurado; lo parado es el pool.",
+        "C": "Si eliges esto → esperas un tiempo agotado → no cumple porque la respuesta de no disponible es inmediata."
+      },
+      "regla": "Pool detenido → 503.",
+      "fuente": "https://learn.microsoft.com/en-us/iis/configuration/system.applicationhost/applicationpools/add/failure"
+    },
+    {
+      "id": "isf-m2",
+      "dominio": "WIN-3",
+      "seleccion": 1,
+      "enunciado": "Un usuario en UTC-6 dice que vio un error a las 14:07. En el log de IIS no hay nada raro a las 14:07. ¿Qué haces?",
+      "opciones": {
+        "A": "Concluir que el error nunca ocurrió en el servidor",
+        "B": "Reiniciar el pool y esperar a que vuelva a pasar",
+        "C": "Buscar en el log alrededor de las 20:07",
+        "D": "Buscar en el log alrededor de las 08:07"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "UTC-6, a las 14:07",
+      "explicacion": "🏠 Imagínalo: la lista usa el reloj de la torre central.\n⚙️ Paso a paso:\n1. Si el log está en UTC → 14:07 en UTC-6 es 20:07.\n2. Si miras las 20:07 → ves el pedido del usuario.\n3. Resultado → la línea aparece donde corresponde.\n✅ Por eso gana: la opción C convierte bien la hora.",
+      "distractores": {
+        "A": "Si eliges esto → cierras el caso → no cumple porque miraste otro momento.",
+        "B": "Si eliges esto → reinicias sin evidencia → no cumple porque pierdes el estado y no explicas lo que pasó.",
+        "D": "⚠️ Trampa: Si eliges esto → restas en vez de sumar → no cumple porque UTC va adelante de UTC-6."
+      },
+      "regla": "Log de IIS → UTC; convierte antes de buscar.",
+      "fuente": "https://learn.microsoft.com/en-us/iis/configuration/system.applicationhost/sites/site/logfile/"
+    },
+    {
+      "id": "isf-m3",
+      "dominio": "WIN-3",
+      "seleccion": 1,
+      "enunciado": "```\n2026-12-30 20:01:09 GET /pagos 500 19 5 6\n```\nLas columnas son ruta, sc-status, sc-substatus, sc-win32-status y time-taken. ¿Qué revisas primero?",
+      "opciones": {
+        "A": "Que la base de datos acepte más conexiones",
+        "B": "Que se pueda leer el web.config de /pagos",
+        "C": "Que el pool esté iniciado y no deshabilitado",
+        "D": "Que el balanceador espere más de 6 segundos"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "500 19 con win32 5",
+      "explicacion": "🏠 Imagínalo: el personal no pudo abrir su hoja de instrucciones: la puerta estaba con llave.\n⚙️ Paso a paso:\n1. Si es 500.19 → falla la configuración.\n2. Si win32 es 5 → acceso denegado.\n3. Resultado → permisos de lectura de la identidad del pool sobre ese web.config.\n✅ Por eso gana: la opción B une el subestado con el código de Windows.",
+      "distractores": {
+        "A": "Si eliges esto → piensas en la base de datos → no cumple porque 500.19 ocurre al leer configuración, antes de usar la base.",
+        "C": "⚠️ Trampa: Si eliges esto → revisas el pool → no cumple porque un pool detenido daría 503, no 500.19.",
+        "D": "Si eliges esto → piensas en tiempos → no cumple porque el pedido duró 6 milisegundos."
+      },
+      "regla": "500.19 → configuración; win32 5 → permiso de lectura.",
+      "fuente": "https://learn.microsoft.com/en-us/troubleshoot/developer/webapps/iis/health-diagnostic-performance/http-status-code"
+    },
+    {
+      "id": "isf-m4",
+      "dominio": "WIN-3",
+      "seleccion": 2,
+      "enunciado": "El balanceador marca 502 a las 20:07 y alguien quiere abrir un caso a su proveedor. ¿Qué DOS cosas haces antes? (Elige DOS.)",
+      "opciones": {
+        "A": "Buscar en Application y System eventos a esa hora",
+        "B": "Cambiar de inmediato el tiempo de espera del balanceador",
+        "C": "Ejecutar iisreset para que desaparezca el error",
+        "D": "Revisar si el log de IIS y HTTPERR muestran el pedido",
+        "E": "Dar por hecho que el 502 siempre nace en el balanceador"
+      },
+      "correctas": [
+        "A",
+        "D"
+      ],
+      "palabra_decisiva": "502 antes de culpar al balanceador",
+      "explicacion": "🏠 Imagínalo: antes de culpar al agente de tránsito, mira qué pasó en la puerta.\n⚙️ Paso a paso:\n1. Si hubo caídas del proceso → están en los eventos.\n2. Si el pedido llegó → aparece en el log de IIS o en HTTPERR.\n3. Resultado → sabes si el servidor cortó o respondió mal.\n✅ Por eso gana: las opciones A y D juntan evidencia del lado del servidor.",
+      "distractores": {
+        "B": "Si eliges esto → cambias la espera → no cumple porque eso se relaciona más con 504 y aún no hay causa.",
+        "C": "⚠️ Trampa: Si eliges esto → reinicias IIS → no cumple porque tumbas los sitios y borras el estado a investigar.",
+        "E": "Si eliges esto → lo das por hecho → no cumple porque un servidor que corta la conexión también produce 502."
+      },
+      "regla": "502 → mira el servidor a la misma hora antes de culpar.",
+      "fuente": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html"
+    },
+    {
+      "id": "isf-m5",
+      "dominio": "WIN-3",
+      "seleccion": 1,
+      "enunciado": "Los usuarios dicen que /reporte «se cae», pero el log de IIS muestra 200 con time-taken de 95000 y el balanceador marca 504. ¿Cuál es la lectura correcta?",
+      "opciones": {
+        "A": "La aplicación tarda demasiado; hay que ver por qué",
+        "B": "IIS no recibió el pedido; es un problema de DNS",
+        "C": "El pool está detenido y por eso no hay respuesta",
+        "D": "Todo está bien, porque el estado en IIS es 200"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "200 en IIS, 504 en el balanceador",
+      "explicacion": "🏠 Imagínalo: el personal terminó el trámite cuando el agente ya se había ido.\n⚙️ Paso a paso:\n1. Si time-taken es 95000 → tardó 95 segundos.\n2. Si el intermediario espera menos → responde 504.\n3. Resultado → investigar la lentitud de esa ruta.\n✅ Por eso gana: la opción A explica los dos registros a la vez.",
+      "distractores": {
+        "B": "Si eliges esto → culpas al DNS → no cumple porque el pedido llegó: está en el log de IIS.",
+        "C": "Si eliges esto → culpas al pool → no cumple porque un pool detenido no habría contestado 200.",
+        "D": "⚠️ Trampa: Si eliges esto → miras solo el 200 → no cumple porque el usuario nunca recibió la respuesta."
+      },
+      "regla": "200 lento + 504 → la aplicación tardó más que la espera.",
+      "fuente": "https://learn.microsoft.com/en-us/windows/win32/http/w3c-logging"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "win-punta-a-punta",
+    "pregunta": "Varios avisos suenan a la vez en la torre. ¿En qué orden sigues a un pasajero desde la calle hasta el avión?"
+  },
+  "reglas": [
+    "Log de IIS y HTTPERR → horas en UTC.",
+    "500 = atendió y falló; 503 = no hubo quien atendiera.",
+    "Lee estado, subestado y win32 juntos.",
+    "No está en el log de IIS → HTTPERR.",
+    "Rapid-Fail: 5 caídas en 5 minutos, por defecto.",
+    "502 mala respuesta; 504 tardanza; mira el servidor.",
+    "Guarda evidencia antes de reiniciar."
+  ],
+  "elementos_nuevos": {
+    "Balanceador": "El agente de tránsito que reparte pasajeros entre puertas",
+    "Failed Request Tracing": "Grabar paso a paso el trámite que falla",
+    "Volcado de memoria": "La foto de todo lo que tenía en la mano quien se desplomó"
+  },
+  "fuentes": [
+    "https://learn.microsoft.com/en-us/troubleshoot/developer/webapps/iis/health-diagnostic-performance/http-status-code",
+    "https://learn.microsoft.com/en-us/iis/configuration/system.applicationhost/applicationpools/add/failure",
+    "https://learn.microsoft.com/en-us/windows/win32/http/error-logging-in-the-http-server-api",
+    "https://learn.microsoft.com/en-us/windows/win32/http/format-of-the-http-server-api-error-logs",
+    "https://learn.microsoft.com/en-us/windows/win32/http/types-of-errors-logged-by-the-http-server-api",
+    "https://learn.microsoft.com/en-us/windows/win32/http/configuring-http-server-api-error-logging",
+    "https://learn.microsoft.com/en-us/windows/win32/http/w3c-logging",
+    "https://learn.microsoft.com/en-us/iis/configuration/system.applicationhost/sites/site/logfile/",
+    "https://learn.microsoft.com/en-us/troubleshoot/developer/webapps/iis/site-behavior-performance/troubleshoot-http-error-code",
+    "https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-",
+    "https://learn.microsoft.com/en-us/troubleshoot/mem/intune/certificates/certificateregistrationsvc-verify-request-error",
+    "https://learn.microsoft.com/en-us/iis/troubleshoot/using-failed-request-tracing/troubleshooting-failed-requests-using-tracing-in-iis",
+    "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html"
+  ]
+}
