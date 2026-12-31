@@ -1,0 +1,386 @@
+{
+  "modulo": "k8s-salud",
+  "examen": "K8S",
+  "orden": 8,
+  "titulo": "Recursos, sondas y escalado · Nivel intermedio",
+  "imagen": "Puerto: peso máximo y revisión médica",
+  "dominios": [
+    "K8S-3"
+  ],
+  "objetivo": "Reservar y limitar recursos, poner sondas que ayuden en vez de dañar y escalar réplicas sabiendo dónde está el tope.",
+  "tareas_guia": [
+    "Mantener sanas y escalar las aplicaciones en Kubernetes"
+  ],
+  "calentamiento": [
+    {
+      "id": "ksa-c1",
+      "pregunta": "Un muelle tiene 10 espacios. Llega una caja que pide reservar 4 y ya hay reservados 8. ¿Qué hace el capitán?",
+      "opciones": {
+        "A": "La deja fuera de ese muelle",
+        "B": "La mete y aprieta a las demás",
+        "C": "Le recorta la reserva a la mitad"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: se acomoda por lo reservado, no por lo que se usa en ese momento.\n⚙️ Paso a paso:\n1. Si quedan 2 espacios → una reserva de 4 no cabe.\n2. Si hay otro muelle libre → la pone allí.\n✅ Por eso gana: la opción A: sin espacio reservable, ese muelle no sirve."
+    },
+    {
+      "id": "ksa-c2",
+      "pregunta": "Una caja está viva, pero todavía está cargando su catálogo. ¿Qué conviene hacer con los pedidos?",
+      "opciones": {
+        "A": "Enviárselos igual, ya se pondrá al día",
+        "B": "Tirar la caja y abrir otra nueva",
+        "C": "No enviárselos hasta que esté lista"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: estar viva y estar lista para atender son dos cosas.\n⚙️ Paso a paso:\n1. Si aún carga → un pedido fallaría.\n2. Si la reinicias → empieza a cargar otra vez desde cero.\n✅ Por eso gana: la opción C: se espera y luego recibe pedidos."
+    },
+    {
+      "id": "ksa-c3",
+      "pregunta": "Una caja se quedó trabada: sigue encendida, pero ya no responde nunca. ¿Qué la recupera?",
+      "opciones": {
+        "A": "Dejar de mirarla un rato",
+        "B": "Apagarla y ponerla en marcha otra vez",
+        "C": "Enviarle más pedidos"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: cuando no se destraba sola, hay que reiniciarla.\n⚙️ Paso a paso:\n1. Si solo esperas → sigue trabada.\n2. Si la reinicias → vuelve a empezar limpia.\n✅ Por eso gana: la opción B: el reinicio es lo que la saca del bloqueo."
+    },
+    {
+      "id": "ksa-c4",
+      "pregunta": "Pides diez cajas más, pero todos los muelles están llenos. ¿Qué pasa con las nuevas?",
+      "opciones": {
+        "A": "Quedan esperando a que haya espacio",
+        "B": "El puerto construye solo un muelle nuevo",
+        "C": "Desplazan a las cajas que ya estaban"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: pedir cajas no crea muelles.\n⚙️ Paso a paso:\n1. Si no hay espacio → las cajas esperan.\n2. Si alguien agrega un muelle → entonces se colocan.\n✅ Por eso gana: la opción A: hace falta espacio nuevo, y eso es otra decisión."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "ksa-t1",
+      "titulo": "requests y limits",
+      "analogia": "🏠 Imagínalo: una cosa es el espacio que reservas en el muelle; otra, el máximo que puedes ocupar.",
+      "concepto": "```\napiVersion: v1\nkind: Pod\nmetadata: {name: tienda, namespace: tienda}\nspec:\n  containers:\n  - name: web\n    image: registry.example.com/tienda:1.4.2\n    resources:\n      requests: {cpu: 100m, memory: 128Mi}\n      limits: {cpu: 500m, memory: 256Mi}\n```\n⚙️ Paso a paso:\n1. CPU → capacidad de cálculo; 100m es 0.1 de un núcleo.\n2. Memoria → 128Mi son unos 134 millones de bytes.\n3. requests → lo que se reserva para colocar el pod.\n4. limits → el techo que no puede pasar.\n✅ En corto: request reserva, limit frena.",
+      "clave_examen": "request = reserva; limit = tope.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+    },
+    {
+      "id": "ksa-t2",
+      "titulo": "Con los requests se elige el nodo",
+      "analogia": "🏠 Imagínalo: el capitán suma reservas y busca un muelle donde quepa la nueva.",
+      "concepto": "```\nWarning  FailedScheduling  23s  default-scheduler\n  0/2 nodes available: insufficient cpu\n```\n⚙️ Paso a paso:\n1. El scheduler es quien elige el nodo para cada pod.\n2. Suma los requests de los pods ya colocados.\n3. Si el nuevo no cabe en ningún nodo → queda Pending.\n4. Cuenta lo reservado, aunque hoy se use muy poco.\n5. Sin requests, coloca a ciegas y un nodo puede saturarse.\n✅ En corto: el request decide dónde cabe.",
+      "clave_examen": "Pending + insufficient cpu o memory → revisa requests y capacidad.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+    },
+    {
+      "id": "ksa-t3",
+      "titulo": "Pasarse del limit: CPU y memoria",
+      "analogia": "🏠 Imagínalo: si trabajas de más te frenan; si ocupas de más, te sacan.",
+      "concepto": "```\n$ kubectl describe pod tienda -n tienda   # recortado\n    Last State:  Terminated\n      Reason:    OOMKilled\n      Exit Code: 137\n```\n⚙️ Paso a paso:\n1. Llega al limit de CPU → se le frena; sigue vivo, más lento.\n2. Pasa el limit de memoria → el sistema puede terminarlo.\n3. OOMKilled → terminado por falta de memoria (Out Of Memory).\n4. Si el pod debe seguir corriendo, el contenedor se reinicia.\n5. Con un limit muy justo, un pico normal lo mata.\n✅ En corto: CPU frena; memoria termina.",
+      "clave_examen": "OOMKilled y código 137 → memoria.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+    },
+    {
+      "id": "ksa-t4",
+      "titulo": "readiness: ¿ya puede atender?",
+      "analogia": "🏠 Imagínalo: antes de pasarle pedidos, se le pregunta si está lista.",
+      "concepto": "```\napiVersion: v1\nkind: Pod\nmetadata: {name: tienda, namespace: tienda}\nspec:\n  containers:\n  - name: web\n    image: registry.example.com/tienda:1.4.2\n    readinessProbe:\n      httpGet: {path: /ready, port: 8080}\n      periodSeconds: 5\n```\n⚙️ Paso a paso:\n1. Sonda → una comprobación que Kubernetes repite sola.\n2. httpGet → pide esa ruta web; 200 a 399 es éxito.\n3. Si falla → el pod sale de los endpoints del Service.\n4. No se reinicia; al recuperarse vuelve a recibir pedidos.\n✅ En corto: readiness controla el tráfico.",
+      "clave_examen": "readiness falla → sin tráfico, sin reinicio.",
+      "fuente": "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/"
+    },
+    {
+      "id": "ksa-t5",
+      "titulo": "liveness: ¿hay que reiniciarla?",
+      "analogia": "🏠 Imagínalo: si la caja no da señales de vida, se apaga y se enciende.",
+      "concepto": "```\nWarning  Unhealthy\n  Liveness probe failed: HTTP probe failed with\n  statuscode: 500\nNormal   Killing\n  Container web failed liveness probe, will be\n  restarted\n```\n⚙️ Paso a paso:\n1. livenessProbe → se escribe igual que readinessProbe.\n2. Si falla varias veces seguidas → el kubelet reinicia.\n3. Sirve para un programa trabado que no se cierra solo.\n4. La columna RESTARTS de get pods va subiendo.\n✅ En corto: liveness reinicia; úsala con cuidado.",
+      "clave_examen": "liveness mal puesta → reinicios en bucle.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+    },
+    {
+      "id": "ksa-t6",
+      "titulo": "startup: esperar el arranque",
+      "analogia": "🏠 Imagínalo: a la caja lenta se le da tiempo antes de empezar la revisión médica.",
+      "concepto": "```\n    startupProbe:\n      httpGet: {path: /healthz, port: 8080}\n      periodSeconds: 10\n      failureThreshold: 30\n```\n⚙️ Paso a paso:\n1. Este trozo va dentro del contenedor, como readiness.\n2. Mientras no pase → liveness y readiness no se ejecutan.\n3. 30 intentos cada 10 s → hasta 300 segundos para arrancar.\n4. Cuando pasa una vez → no vuelve a correr.\n5. Si nunca pasa → el contenedor se reinicia.\n✅ En corto: arranque lento → startup, no liveness flexible.",
+      "clave_examen": "Arranque lento → startupProbe.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+    },
+    {
+      "id": "ksa-t7",
+      "titulo": "Escribir sondas sin crear el problema",
+      "analogia": "🏠 Imagínalo: una revisión médica pregunta por la caja, no por el almacén de enfrente.",
+      "concepto": "Cada sonda responde una pregunta distinta.",
+      "tecnico": {
+        "base": [
+          "liveness → solo comprueba que el propio programa responde.",
+          "readiness → puede comprobar además lo que necesita para atender, como la base de datos.",
+          "Si liveness depende de la base → al caer la base se reinician todos los pods, sin arreglar nada."
+        ],
+        "opcional": [
+          "httpGet, tcpSocket, exec o grpc → formas de comprobar; cada sonda usa una sola."
+        ],
+        "detalle": [
+          "Valores por defecto → initialDelaySeconds 0, periodSeconds 10, timeoutSeconds 1, failureThreshold 3."
+        ]
+      },
+      "clave_examen": "liveness no debe depender de la base de datos.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+    },
+    {
+      "id": "ksa-t8",
+      "titulo": "HPA: más cajas cuando sube la demanda",
+      "analogia": "🏠 Imagínalo: cuando las cajas van muy cargadas, se piden más; al bajar, se retiran.",
+      "concepto": "```\n$ kubectl autoscale deployment tienda -n tienda \\\n    --cpu=50% --min=2 --max=6\nhorizontalpodautoscaler.autoscaling/tienda autoscaled\n```\n⚙️ Paso a paso:\n1. HPA (autoescalador horizontal) → cambia las réplicas.\n2. --cpu=50% → busca ese uso medio respecto al request.\n3. --min y --max → nunca baja ni sube de ahí.\n4. Necesita metrics-server, que mide el consumo.\n5. En kubectl viejos la opción era --cpu-percent.\n✅ En corto: HPA ajusta cuántos pods hay.",
+      "clave_examen": "El porcentaje del HPA se mide contra el request.",
+      "fuente": "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/"
+    },
+    {
+      "id": "ksa-t9",
+      "titulo": "HPA en <unknown>",
+      "analogia": "🏠 Imagínalo: el capitán quiere decidir, pero no le llega la medición o no sabe contra qué compararla.",
+      "concepto": "```\n$ kubectl get hpa -n tienda      # recortado\nNAME    TARGETS             MINPODS  MAXPODS  REPLICAS\ntienda  cpu: <unknown>/50%  2        6        2\n```\n⚙️ Paso a paso:\n1. <unknown> → no tiene el dato de uso actual.\n2. ¿Está instalado metrics-server? Sin él no hay medidas.\n3. ¿Todos los contenedores tienen request de CPU?\n4. Sin request no se puede calcular el porcentaje.\n5. kubectl describe hpa tienda muestra los eventos.\n✅ En corto: unknown → métricas o requests.",
+      "clave_examen": "HPA unknown → metrics-server o requests.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+    },
+    {
+      "id": "ksa-t10",
+      "titulo": "Más pods no crean nodos",
+      "analogia": "🏠 Imagínalo: pedir cajas no construye muelles.",
+      "concepto": "```\n$ kubectl get pods -n tienda   # recortado\nNAME                    READY  STATUS\ntienda-7d9c5b6f4-x2kqp  1/1    Running\ntienda-7d9c5b6f4-9mzrt  0/1    Pending\n```\n⚙️ Paso a paso:\n1. El HPA pide más réplicas; los nodos siguen siendo los mismos.\n2. Si no caben → quedan Pending.\n3. Un autoescalador de nodos agrega máquinas, si lo instalas.\n4. En la nube esas máquinas se cobran.\n✅ En corto: HPA escala pods; otro componente, nodos.",
+      "clave_examen": "Réplicas en Pending → falta capacidad en los nodos.",
+      "fuente": "https://kubernetes.io/docs/concepts/cluster-administration/node-autoscaling/"
+    },
+    {
+      "id": "ksa-t11",
+      "titulo": "Clases QoS: a quién sacan primero",
+      "analogia": "🏠 Imagínalo: cuando el muelle se queda sin sitio, salen antes las cajas que no reservaron nada.",
+      "concepto": "QoS (calidad de servicio) es la clase que Kubernetes pone a cada pod.",
+      "tecnico": {
+        "base": [
+          "BestEffort → ningún request ni limit; son las primeras candidatas a ser desalojadas.",
+          "Burstable → tiene algo reservado, pero no cumple lo de Guaranteed.",
+          "Guaranteed → cada contenedor con request igual a limit, en CPU y memoria."
+        ],
+        "detalle": [
+          "Desalojar (evict) → sacar un pod de un nodo que se queda sin recursos."
+        ]
+      },
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/"
+    }
+  ],
+  "practica": [
+    {
+      "id": "ksa-p1",
+      "despues_de": "ksa-t3",
+      "pregunta_libre": "Un contenedor aparece reiniciado con Reason: OOMKilled. ¿Qué pasó y qué revisas?",
+      "respuesta": "✅ Respuesta corta: Se pasó de memoria; revisar su límite y cuánto usa de verdad.\n⚙️ Paso a paso:\n1. OOMKilled es falta de memoria.\n2. Se compara el consumo con el limit.\n3. Se sube el limit o se arregla la fuga.",
+      "nucleo": "memoria: limit frente a consumo"
+    },
+    {
+      "id": "ksa-p2",
+      "despues_de": "ksa-t4",
+      "pregunta_libre": "La readiness de un pod falla. ¿Se reinicia? ¿Qué le pasa al tráfico?",
+      "respuesta": "✅ Respuesta corta: No se reinicia; sale de los endpoints y deja de recibir pedidos.\n⚙️ Paso a paso:\n1. readiness controla quién atiende.\n2. Al pasar otra vez, vuelve a la lista.",
+      "nucleo": "sin tráfico y sin reinicio"
+    },
+    {
+      "id": "ksa-p3",
+      "despues_de": "ksa-t6",
+      "pregunta_libre": "Un programa tarda hasta 4 minutos en arrancar y la liveness lo mata antes. ¿Qué agregas?",
+      "respuesta": "✅ Respuesta corta: Una startupProbe con margen suficiente, por ejemplo 30 intentos cada 10 s.\n⚙️ Paso a paso:\n1. Mientras corre startup, liveness espera.\n2. 30 × 10 s = 300 s, más que 4 minutos.",
+      "nucleo": "startupProbe"
+    },
+    {
+      "id": "ksa-p4",
+      "despues_de": "ksa-t10",
+      "pregunta_libre": "El HPA subió a 6 réplicas y 2 quedan en Pending. ¿Por qué no basta el HPA?",
+      "respuesta": "✅ Respuesta corta: Porque agrega pods, no nodos; falta capacidad.\n⚙️ Paso a paso:\n1. Los requests no caben en los nodos actuales.\n2. Se agregan nodos o se revisan los requests.",
+      "nucleo": "faltan nodos o capacidad"
+    }
+  ],
+  "pares": [
+    {
+      "a": "request",
+      "b": "limit",
+      "a_es": "El espacio que reservas en el muelle.",
+      "b_es": "El máximo que puedes usar.",
+      "como_distinguir": "Colocar el pod → request; frenarlo → limit."
+    },
+    {
+      "a": "readiness",
+      "b": "liveness",
+      "a_es": "¿Ya puede atender?",
+      "b_es": "¿Sigue viva o hay que reiniciarla?",
+      "como_distinguir": "Quitar tráfico → readiness; reiniciar → liveness."
+    },
+    {
+      "a": "HPA",
+      "b": "Autoescalador de nodos",
+      "a_es": "Más cajas en los muelles que hay.",
+      "b_es": "Más muelles.",
+      "como_distinguir": "Pods de más → HPA; espacio de más → nodos."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "ksa-m1",
+      "dominio": "K8S-3",
+      "seleccion": 1,
+      "enunciado": "La API pedidos se reinicia cada pocas horas. describe muestra Reason: OOMKilled y Exit Code: 137. Tiene límite de memoria 128Mi y en uso normal llega a 200Mi. ¿Qué haces?",
+      "opciones": {
+        "A": "Subir el límite de CPU del contenedor",
+        "B": "Subir el request y el límite de memoria",
+        "C": "Agregar una livenessProbe más exigente",
+        "D": "Cambiar el Service a type: NodePort"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "OOMKilled con límite menor que el uso",
+      "explicacion": "🏠 Imagínalo: la caja necesita más sitio del máximo que se le permitió.\n⚙️ Paso a paso:\n1. Si el uso normal supera el limit → el sistema la termina.\n2. Si subes memory en limits y requests → cabe y se reserva.\n3. Resultado → deja de morir por memoria.\n✅ Por eso gana: la opción B ajusta justo el recurso que se agotó.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → das más cálculo → no cumple porque la CPU frena, pero no causa OOMKilled.",
+        "C": "Si eliges esto → vigilas más → no cumple porque la sonda no da memoria y puede reiniciar más.",
+        "D": "Si eliges esto → cambias la entrada → no cumple porque el problema está dentro del contenedor."
+      },
+      "regla": "OOMKilled → memoria, no CPU.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+    },
+    {
+      "id": "ksa-m2",
+      "dominio": "K8S-3",
+      "seleccion": 1,
+      "enunciado": "La liveness de la tienda llama a una ruta que consulta la base de datos. La base estuvo lenta dos minutos y todas las réplicas se reiniciaron en cadena. ¿Qué cambias?",
+      "opciones": {
+        "A": "Quitar la readiness y dejar la liveness igual",
+        "B": "Duplicar las réplicas para aguantar mejor los reinicios",
+        "C": "Subir el límite de memoria de la tienda",
+        "D": "Que la liveness solo compruebe el propio programa"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "liveness que consulta la base",
+      "explicacion": "🏠 Imagínalo: la revisión médica preguntaba por el almacén de enfrente, no por la caja.\n⚙️ Paso a paso:\n1. Si la base falla → esa liveness falla en todas las réplicas.\n2. Si liveness mira solo el programa → no se reinicia por culpa ajena.\n3. Resultado → la base se recupera sin una tormenta de reinicios.\n✅ Por eso gana: la opción D corta la relación entre la base y el reinicio.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → quitas el control del tráfico → no cumple porque los reinicios siguen igual.",
+        "B": "Si eliges esto → hay más pods → no cumple porque todos fallarían a la vez.",
+        "C": "Si eliges esto → das memoria → no cumple porque nadie murió por memoria."
+      },
+      "regla": "liveness solo del propio proceso; dependencias en readiness.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+    },
+    {
+      "id": "ksa-m3",
+      "dominio": "K8S-3",
+      "seleccion": 1,
+      "enunciado": "Una versión nueva tarda 2 minutos en arrancar. Tiene livenessProbe cada 10 s con 3 fallos, y el pod entra en reinicios sin llegar a estar listo. ¿Qué conviene?",
+      "opciones": {
+        "A": "Agregar una startupProbe con margen",
+        "B": "Quitar la readinessProbe que tiene el contenedor",
+        "C": "Pasar el Deployment a una sola réplica",
+        "D": "Subir el request de CPU del contenedor"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "tarda 2 minutos y se reinicia",
+      "explicacion": "🏠 Imagínalo: la están revisando antes de que termine de abrirse.\n⚙️ Paso a paso:\n1. Si liveness empieza enseguida → a los 30 s aprox. la reinicia.\n2. Si hay startupProbe → las otras sondas esperan.\n3. Resultado → arranca completa y luego se vigila.\n✅ Por eso gana: la opción A da tiempo de arranque sin debilitar la vigilancia posterior.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → quitas la sonda de tráfico → no cumple porque quien reinicia es liveness.",
+        "C": "Si eliges esto → hay menos pods → no cumple porque ese pod seguirá reiniciándose.",
+        "D": "Si eliges esto → reservas más cálculo → no cumple porque no asegura bajar de 30 segundos."
+      },
+      "regla": "Arranque lento + reinicios → startupProbe.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/pods/probes/"
+    },
+    {
+      "id": "ksa-m4",
+      "dominio": "K8S-3",
+      "seleccion": 2,
+      "enunciado": "Creaste un HPA por CPU y kubectl get hpa muestra cpu: <unknown>/50% desde hace rato. ¿Qué DOS cosas revisas? (Elige DOS.)",
+      "opciones": {
+        "A": "Que el Service sea de tipo LoadBalancer",
+        "B": "Que metrics-server esté instalado y funcione",
+        "C": "Que la imagen use una etiqueta distinta",
+        "D": "Que los contenedores tengan request de CPU",
+        "E": "Que exista un Ingress para la aplicación"
+      },
+      "correctas": [
+        "B",
+        "D"
+      ],
+      "palabra_decisiva": "<unknown> en TARGETS",
+      "explicacion": "🏠 Imagínalo: falta la medición o la referencia contra la que comparar.\n⚙️ Paso a paso:\n1. Si no hay metrics-server → nadie entrega el consumo.\n2. Si no hay request de CPU → no hay base para el porcentaje.\n3. Resultado → con ambas cosas aparece un número.\n✅ Por eso gana: B y D son las dos piezas que el cálculo necesita.",
+      "distractores": {
+        "A": "Si eliges esto → miras la entrada → no cumple porque el HPA no mide el tráfico del Service aquí.",
+        "C": "Si eliges esto → miras la versión → no cumple porque la etiqueta no afecta las medidas.",
+        "E": "Si eliges esto → miras la recepción → no cumple porque el HPA por CPU no usa el Ingress."
+      },
+      "regla": "HPA unknown → metrics-server + requests.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/"
+    },
+    {
+      "id": "ksa-m5",
+      "dominio": "K8S-3",
+      "seleccion": 1,
+      "enunciado": "En horas pico el HPA pide 8 réplicas. Tres quedan Pending con «insufficient cpu» y los requests ya reflejan el consumo real. ¿Qué corresponde?",
+      "opciones": {
+        "A": "Subir maxReplicas del HPA a 12",
+        "B": "Borrar los pods Pending para recrearlos",
+        "C": "Agregar capacidad de nodos al clúster",
+        "D": "Bajar el objetivo del HPA a 30 %"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "Pending por insufficient cpu",
+      "explicacion": "🏠 Imagínalo: los muelles están llenos; pedir más cajas no ayuda.\n⚙️ Paso a paso:\n1. Si no cabe el request → el pod espera.\n2. Si sumas nodos, a mano o con autoescalador → hay sitio.\n3. Resultado → los Pending se colocan.\n✅ Por eso gana: la opción C agrega lo que falta: espacio.",
+      "distractores": {
+        "A": "Si eliges esto → pides aún más → no cumple porque las nuevas también quedarían Pending.",
+        "B": "Si eliges esto → vuelven a crearse → no cumple porque siguen sin caber.",
+        "D": "⚠️ Trampa: Si eliges esto → el HPA querrá más pods → no cumple porque agrava la falta de sitio."
+      },
+      "regla": "Pending por recursos con requests correctos → más nodos.",
+      "fuente": "https://kubernetes.io/docs/concepts/cluster-administration/node-autoscaling/"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "k8s-fallas",
+    "pregunta": "Una caja nueva lleva diez minutos sin ponerse en marcha. ¿Por dónde empiezas a mirar?"
+  },
+  "reglas": [
+    "request coloca; limit frena.",
+    "CPU se frena; memoria de más termina el contenedor (OOMKilled).",
+    "readiness quita tráfico; liveness reinicia.",
+    "Arranque lento → startupProbe.",
+    "HPA unknown → metrics-server y requests.",
+    "Más réplicas no crean nodos."
+  ],
+  "elementos_nuevos": {
+    "CPU y memoria": "La fuerza y el espacio del muelle",
+    "Scheduler": "El que asigna muelle a cada caja",
+    "metrics-server": "La báscula que mide cada caja",
+    "Autoescalador de nodos": "La cuadrilla que abre muelles nuevos",
+    "Clases QoS": "El orden en que salen las cajas si falta sitio"
+  },
+  "fuentes": [
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/probes/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+    "https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/",
+    "https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/",
+    "https://kubernetes.io/docs/concepts/cluster-administration/node-autoscaling/",
+    "https://kubernetes.io/docs/reference/kubectl/generated/kubectl_autoscale/"
+  ]
+}

@@ -1,0 +1,397 @@
+{
+  "modulo": "k8s-config",
+  "examen": "K8S",
+  "orden": 7,
+  "titulo": "Configuración, secretos y almacenamiento · Nivel intermedio",
+  "imagen": "Puerto: papeles y bodegas",
+  "dominios": [
+    "K8S-2"
+  ],
+  "objetivo": "Sacar ajustes y claves de la imagen, pedir disco que dure y dar a un programa solo los permisos que necesita.",
+  "tareas_guia": [
+    "Configurar aplicaciones, secretos, almacenamiento y permisos en Kubernetes"
+  ],
+  "calentamiento": [
+    {
+      "id": "kcf-c1",
+      "pregunta": "La misma caja sale a dos puertos distintos y cada uno tiene otra dirección de base de datos. ¿Dónde conviene escribirla?",
+      "opciones": {
+        "A": "Dentro de la caja, antes de sellarla bien",
+        "B": "En dos cajas selladas, una para cada puerto",
+        "C": "En una hoja aparte, fuera de la caja"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: la caja viaja igual y la hoja de instrucciones cambia según el puerto.\n⚙️ Paso a paso:\n1. Si el dato va dentro → cada cambio obliga a sellar otra caja.\n2. Si va en una hoja aparte → la misma caja sirve en los dos.\n✅ Por eso gana: la opción C: el plano no cambia; solo cambia la hoja."
+    },
+    {
+      "id": "kcf-c2",
+      "pregunta": "Alguien escribe una clave «al revés» y dice que así ya está protegida. ¿Qué opinas?",
+      "opciones": {
+        "A": "Cualquiera que la vea la puede voltear",
+        "B": "Está protegida si nadie conoce el truco",
+        "C": "Está protegida mientras la hoja sea corta"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: escribir al revés cambia la forma, no esconde nada.\n⚙️ Paso a paso:\n1. Si el truco es conocido → se deshace en un segundo.\n2. Si quieres proteger la clave → hay que controlar quién la lee.\n✅ Por eso gana: la opción A: cambiar la forma no es lo mismo que cifrar."
+    },
+    {
+      "id": "kcf-c3",
+      "pregunta": "Una caja se reemplaza y lo que guardaba dentro se va con ella. ¿Cómo conservas los pedidos?",
+      "opciones": {
+        "A": "Prohibiendo que la caja se reemplace nunca",
+        "B": "En una bodega fuera de la caja",
+        "C": "Haciendo la caja mucho más grande que antes"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: la bodega queda aunque cambies la caja.\n⚙️ Paso a paso:\n1. Si el dato vive dentro → se pierde al cambiarla.\n2. Si vive en la bodega → la caja nueva lo encuentra.\n✅ Por eso gana: la opción B: el dato dura más que la caja."
+    },
+    {
+      "id": "kcf-c4",
+      "pregunta": "Una caja necesita leer una sola hoja de la oficina del puerto. ¿Qué credencial le das?",
+      "opciones": {
+        "A": "Una que solo abre esa hoja",
+        "B": "La llave maestra del puerto entero",
+        "C": "Ninguna: que la pida prestada a otra"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: cada quien recibe la llave de lo que necesita, nada más.\n⚙️ Paso a paso:\n1. Si la caja tiene llave maestra → un fallo suyo lo abre todo.\n2. Si solo abre una hoja → el daño posible es pequeño.\n✅ Por eso gana: la opción A: es el permiso mínimo que alcanza."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "kcf-t1",
+      "titulo": "ConfigMap: los ajustes fuera de la imagen",
+      "analogia": "🏠 Imagínalo: la hoja de instrucciones que se cambia sin rehacer la caja.",
+      "concepto": "```\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: tienda-conf\n  namespace: tienda\ndata:\n  API_URL: http://pedidos:3000\n  LOG_LEVEL: info\n```\n⚙️ Paso a paso:\n1. ConfigMap → un objeto que guarda pares nombre: valor.\n2. data → ahí van los ajustes que cambian entre ambientes.\n3. La imagen queda igual en pruebas y en producción.\n4. No sirve para claves: no las oculta.\n✅ En corto: ajustes normales, fuera de la imagen.",
+      "clave_examen": "ConfigMap → datos que no son secretos.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/configmap/"
+    },
+    {
+      "id": "kcf-t2",
+      "titulo": "Usarlo como variables o como archivos",
+      "analogia": "🏠 Imagínalo: la caja lee la hoja al arrancar, o la tiene pegada dentro como cartel.",
+      "concepto": "```\napiVersion: v1\nkind: Pod\nmetadata: {name: tienda, namespace: tienda}\nspec:\n  containers:\n  - name: web\n    image: registry.example.com/tienda:1.4.2\n    envFrom: [{configMapRef: {name: tienda-conf}}]\n    volumeMounts: [{name: conf, mountPath: /etc/tienda}]\n  volumes:\n  - {name: conf, configMap: {name: tienda-conf}}\n```\n⚙️ Paso a paso:\n1. envFrom → cada clave se vuelve variable de entorno.\n2. volumes + volumeMounts → cada clave se vuelve un archivo.\n3. El ConfigMap debe estar en el mismo namespace.\n4. Aquí es un pod para leerlo; va igual en un Deployment.\n✅ En corto: variable o archivo, del mismo ConfigMap.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/configmap/"
+    },
+    {
+      "id": "kcf-t3",
+      "titulo": "Cambiaste el ConfigMap, ¿y ahora?",
+      "analogia": "🏠 Imagínalo: la hoja pegada se actualiza sola al rato; lo que ya memorizaste al entrar, no.",
+      "concepto": "```\n$ kubectl apply -f tienda-conf.yaml\nconfigmap/tienda-conf configured\n$ kubectl rollout restart deployment/tienda -n tienda\ndeployment.apps/tienda restarted\n```\n⚙️ Paso a paso:\n1. Variables de entorno → no cambian en un pod que ya corre.\n2. Para que las tome → hay que crear pods nuevos.\n3. rollout restart → los reemplaza de a poco.\n4. Archivos montados → se actualizan solos, con demora.\n5. El programa debe volver a leer el archivo.\n✅ En corto: con variables, cambiar y reiniciar.",
+      "clave_examen": "La variable no se actualiza sola.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/configmap/"
+    },
+    {
+      "id": "kcf-t4",
+      "titulo": "Secret: el sobre de las claves",
+      "analogia": "🏠 Imagínalo: el sobre con claves va aparte de la hoja de instrucciones.",
+      "concepto": "⚠️ Aviso: un archivo así, con la clave escrita, no se sube a Git.\n```\napiVersion: v1\nkind: Secret\nmetadata: {name: tienda-db, namespace: tienda}\ntype: Opaque\nstringData:\n  DB_PASSWORD: cambia-esto\n```\n⚙️ Paso a paso:\n1. Secret → como un ConfigMap, pensado para claves.\n2. type: Opaque → datos libres, el tipo normal.\n3. stringData → escribes el texto tal cual.\n4. Se usa igual: como variable o como archivo.\n✅ En corto: las claves van en Secret, fuera de la imagen y de Git.",
+      "clave_examen": "Secret en Git = clave publicada.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/secret/"
+    },
+    {
+      "id": "kcf-t5",
+      "titulo": "base64 no es cifrado",
+      "analogia": "🏠 Imagínalo: escribir al revés no es guardar bajo llave.",
+      "concepto": "```\n$ printf 'cambia-esto' | base64\nY2FtYmlhLWVzdG8=\n$ echo 'Y2FtYmlhLWVzdG8=' | base64 -d\ncambia-esto\n```\n⚙️ Paso a paso:\n1. base64 → otra forma de escribir los mismos datos.\n2. Cualquiera la deshace; no hace falta ninguna clave.\n3. Cifrar sí exige una clave para volver a leer.\n4. Por defecto, los Secrets se guardan sin cifrar en etcd (la base de datos del clúster).\n5. El cifrado en reposo se activa aparte.\n✅ En corto: un Secret se protege con permisos y cifrado.",
+      "clave_examen": "base64 oculta a la vista, no protege.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/secret/"
+    },
+    {
+      "id": "kcf-t6",
+      "titulo": "Quién puede leer un Secret",
+      "analogia": "🏠 Imagínalo: no basta con cerrar el sobre: importa quién entra a la oficina.",
+      "concepto": "Los permisos deciden quién lee las claves.",
+      "tecnico": {
+        "base": [
+          "get, list o watch sobre secrets → deja leerlos; list los muestra todos.",
+          "Crear pods o Deployments en el namespace → permite leer sus Secrets montándolos."
+        ],
+        "opcional": [
+          "Cifrado en reposo en etcd → protege lo guardado en la base del clúster.",
+          "Gestor de secretos externo → las claves viven fuera del clúster; por ejemplo con Secrets Store CSI Driver."
+        ],
+        "detalle": [
+          "Un nodo recibe un Secret solo si un pod suyo lo necesita."
+        ]
+      },
+      "clave_examen": "Crear pods en un namespace permite leer sus Secrets.",
+      "fuente": "https://kubernetes.io/docs/concepts/security/secrets-good-practices/"
+    },
+    {
+      "id": "kcf-t7",
+      "titulo": "PVC, PV y StorageClass",
+      "analogia": "🏠 Imagínalo: llenas una solicitud de bodega; el puerto te asigna una según el tipo disponible.",
+      "concepto": "```\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata: {name: datos, namespace: tienda}\nspec:\n  accessModes: [ReadWriteOnce]\n  resources:\n    requests:\n      storage: 5Gi\n```\n⚙️ Paso a paso:\n1. PVC → tu solicitud: cuánto espacio y cómo se usa.\n2. PV → el disco que existe de verdad en el clúster.\n3. StorageClass → tipo de disco; puede crear el PV solo.\n4. ReadWriteOnce → un nodo a la vez lo monta para escribir.\n5. El pod monta el PVC con persistentVolumeClaim.\n✅ En corto: pides con el PVC; el PV es lo entregado.",
+      "fuente": "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+    },
+    {
+      "id": "kcf-t8",
+      "titulo": "Política de borrado: mirar antes",
+      "analogia": "🏠 Imagínalo: al devolver la bodega, unas se vacían y se demuelen; otras se guardan.",
+      "concepto": "⚠️ Aviso: borrar un PVC puede borrar el disco y sus datos. Mira antes la política.\n```\n$ kubectl get pv -o custom-columns=\\\nNAME:.metadata.name,\\\nPOLICY:.spec.persistentVolumeReclaimPolicy\nNAME       POLICY\npvc-3f9a   Delete\n```\n⚙️ Paso a paso:\n1. Delete → al borrar el PVC se borran PV y disco.\n2. Retain → el PV y los datos se quedan; se limpian a mano.\n3. Un disco creado por StorageClass hereda su política, que por defecto es Delete.\n4. Ten un respaldo antes de tocar nada.\n✅ En corto: Delete destruye; Retain conserva.",
+      "clave_examen": "Antes de borrar un PVC: kubectl get pv y mirar la política.",
+      "fuente": "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+    },
+    {
+      "id": "kcf-t9",
+      "titulo": "PVC en Pending",
+      "analogia": "🏠 Imagínalo: tu solicitud está en la ventanilla: nadie te ha asignado bodega.",
+      "concepto": "```\n$ kubectl describe pvc datos -n tienda   # recortado\nStatus:  Pending\nEvents:\n  Type    Reason         Message\n  Normal  FailedBinding  no persistent volumes\n    available for this claim and no storage class is set\n```\n⚙️ Paso a paso:\n1. Pending → todavía no hay PV unido a la solicitud.\n2. Aquí no hay StorageClass ni un PV que sirva.\n3. kubectl get storageclass → mira cuáles hay.\n4. «waiting for first consumer» es normal en algunas: espera a que un pod lo use.\n✅ En corto: el motivo está en los Events.",
+      "clave_examen": "PVC Pending → lee sus Events.",
+      "fuente": "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+    },
+    {
+      "id": "kcf-t10",
+      "titulo": "ServiceAccount y RBAC",
+      "analogia": "🏠 Imagínalo: la credencial de la caja y la lista de puertas que abre.",
+      "concepto": "```\napiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata: {name: lee-config, namespace: tienda}\nrules:\n- apiGroups: [\"\"]\n  resources: [\"configmaps\"]\n  verbs: [\"get\", \"list\"]\n```\n⚙️ Paso a paso:\n1. RBAC → permisos según el papel que se asigna.\n2. ServiceAccount → identidad que usa un programa en un pod.\n3. Role → qué acciones, sobre qué objetos, en un namespace.\n4. RoleBinding → entrega ese Role a alguien.\n5. Solo se suman permisos; no existe la regla «negar».\n✅ En corto: identidad + Role + RoleBinding.",
+      "clave_examen": "Role vale en un namespace; ClusterRole, en todo el clúster.",
+      "fuente": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+    },
+    {
+      "id": "kcf-t11",
+      "titulo": "Entregar el permiso y comprobarlo",
+      "analogia": "🏠 Imagínalo: se anota en la credencial de la caja qué hoja de permisos le toca.",
+      "concepto": "```\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata: {name: lee-config, namespace: tienda}\nsubjects:\n- {kind: ServiceAccount, name: tienda, namespace: tienda}\nroleRef:\n  apiGroup: rbac.authorization.k8s.io\n  kind: Role\n  name: lee-config\n```\n```\n$ kubectl auth can-i list secrets -n tienda \\\n    --as system:serviceaccount:tienda:tienda\nno\n```\n⚙️ Paso a paso:\n1. kubectl create serviceaccount tienda -n tienda la crea.\n2. El pod la usa con serviceAccountName: tienda.\n3. auth can-i responde yes o no sin ejecutar la acción.\n✅ En corto: ante Forbidden, pregunta antes de ampliar.",
+      "clave_examen": "Forbidden = la identidad no tiene ese permiso.",
+      "fuente": "https://kubernetes.io/docs/reference/access-authn-authz/authorization/"
+    },
+    {
+      "id": "kcf-t12",
+      "titulo": "Permisos en la nube (EKS)",
+      "analogia": "🏠 Imagínalo: el pase del puerto no abre los almacenes de la ciudad; para eso hay otro carné.",
+      "concepto": "RBAC controla lo que se hace dentro del clúster, no en los servicios de la nube.",
+      "tecnico": {
+        "base": [
+          "RBAC → permisos sobre objetos de Kubernetes.",
+          "ServiceAccount → toda caja tiene una; si no eliges, usa la llamada default de su namespace."
+        ],
+        "opcional": [
+          "EKS Pod Identity → en EKS, asocia un rol de AWS (IAM) a una ServiceAccount; así el pod no guarda claves de AWS."
+        ],
+        "detalle": [
+          "automountServiceAccountToken: false → el pod no recibe credenciales del clúster si no las necesita."
+        ]
+      },
+      "fuente": "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "kcf-p1",
+      "despues_de": "kcf-t3",
+      "pregunta_libre": "Cambiaste API_URL en el ConfigMap, pero la tienda sigue llamando a la dirección vieja. La lee como variable de entorno. ¿Qué haces?",
+      "respuesta": "✅ Respuesta corta: Reiniciar el Deployment para crear pods nuevos (kubectl rollout restart).\n⚙️ Paso a paso:\n1. Las variables se leen al arrancar el pod.\n2. Un pod nuevo lee el valor actualizado.",
+      "nucleo": "crear pods nuevos, por ejemplo con rollout restart"
+    },
+    {
+      "id": "kcf-p2",
+      "despues_de": "kcf-t5",
+      "pregunta_libre": "Un compañero dice: «la clave está en base64, puedo subir el archivo a Git». ¿Qué le respondes?",
+      "respuesta": "✅ Respuesta corta: No: base64 se deshace sin clave; la contraseña quedaría publicada.\n⚙️ Paso a paso:\n1. base64 solo cambia la forma de escribir.\n2. La clave debe quedar fuera de Git o en un gestor de secretos.",
+      "nucleo": "base64 no es cifrado; no subirlo"
+    },
+    {
+      "id": "kcf-p3",
+      "despues_de": "kcf-t8",
+      "pregunta_libre": "Vas a borrar un PVC que ya nadie usa. ¿Qué miras antes y por qué?",
+      "respuesta": "✅ Respuesta corta: La política del PV (Delete o Retain) y que haya respaldo.\n⚙️ Paso a paso:\n1. Con Delete se borra también el disco.\n2. Con Retain los datos se quedan.",
+      "nucleo": "mirar la reclaim policy (y respaldo)"
+    },
+    {
+      "id": "kcf-p4",
+      "despues_de": "kcf-t11",
+      "pregunta_libre": "Un pod recibe Forbidden al listar ConfigMaps. ¿Qué tres piezas revisas?",
+      "respuesta": "✅ Respuesta corta: La ServiceAccount del pod, el Role y el RoleBinding.\n⚙️ Paso a paso:\n1. La ServiceAccount dice quién pide.\n2. El Role dice qué se permite.\n3. El RoleBinding une a los dos en el namespace.",
+      "nucleo": "ServiceAccount, Role y RoleBinding"
+    }
+  ],
+  "pares": [
+    {
+      "a": "ConfigMap",
+      "b": "Secret",
+      "a_es": "La hoja de instrucciones.",
+      "b_es": "El sobre con claves.",
+      "como_distinguir": "¿Lo podrías mostrar en una reunión? Sí → ConfigMap; no → Secret."
+    },
+    {
+      "a": "Variable de entorno",
+      "b": "Archivo montado",
+      "a_es": "Lo que memorizas al entrar.",
+      "b_es": "El cartel pegado en la pared.",
+      "como_distinguir": "Variable: exige pod nuevo; archivo: se actualiza solo con demora."
+    },
+    {
+      "a": "PV",
+      "b": "PVC",
+      "a_es": "La bodega que existe.",
+      "b_es": "La solicitud de bodega.",
+      "como_distinguir": "El PVC pide; el PV es lo que se entrega."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "kcf-m1",
+      "dominio": "K8S-2",
+      "seleccion": 1,
+      "enunciado": "La tienda toma LOG_LEVEL de un ConfigMap con envFrom. Aplicaste el ConfigMap con el valor nuevo y kubectl lo confirma, pero el programa se comporta igual. ¿Qué haces?",
+      "opciones": {
+        "A": "Borrar el ConfigMap y crearlo de nuevo",
+        "B": "Reconstruir la imagen con el valor nuevo",
+        "C": "Cambiar el ConfigMap por un Secret",
+        "D": "Reiniciar el Deployment para tener pods nuevos"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "envFrom: el valor se lee al arrancar",
+      "explicacion": "🏠 Imagínalo: el trabajador memorizó la hoja al entrar; hace falta un turno nuevo.\n⚙️ Paso a paso:\n1. Si el dato entra como variable → queda fijo en ese pod.\n2. Si reinicias el Deployment → nacen pods que leen el valor actual.\n3. Resultado → el cambio se nota, sin tocar la imagen.\n✅ Por eso gana: la opción D es lo que obliga a leer el ConfigMap otra vez.",
+      "distractores": {
+        "A": "Si eliges esto → tienes el mismo objeto otra vez → no cumple porque el pod sigue con su variable vieja.",
+        "B": "Si eliges esto → metes el ajuste en la imagen → no cumple porque pierdes la ventaja del ConfigMap.",
+        "C": "⚠️ Trampa: Si eliges esto → cambias de tipo de objeto → no cumple porque las variables de un Secret tampoco se refrescan."
+      },
+      "regla": "ConfigMap como variable → pod nuevo para verlo.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/configmap/"
+    },
+    {
+      "id": "kcf-m2",
+      "dominio": "K8S-2",
+      "seleccion": 1,
+      "enunciado": "Un equipo guarda su Secret en Git porque «los valores de data están en base64». ¿Cuál es el problema?",
+      "opciones": {
+        "A": "Git no acepta archivos con base64",
+        "B": "Quien lea el repositorio obtiene la clave",
+        "C": "Kubernetes rechaza Secrets escritos en YAML",
+        "D": "La clave caduca cuando el archivo se sube"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "base64 en un repositorio",
+      "explicacion": "🏠 Imagínalo: mandar el sobre transparente no protege la clave.\n⚙️ Paso a paso:\n1. Si alguien copia el valor → lo pasa por base64 -d.\n2. Si queda en el historial de Git → sigue ahí aunque borres la línea.\n3. Resultado → la clave debe considerarse expuesta y cambiarse.\n✅ Por eso gana: la opción B: base64 no exige ninguna clave para leerse.",
+      "distractores": {
+        "A": "Si eliges esto → culpas a Git → no cumple porque Git guarda cualquier texto.",
+        "C": "Si eliges esto → crees que el formato no vale → no cumple porque los Secrets se escriben en YAML.",
+        "D": "⚠️ Trampa: Si eliges esto → esperas una caducidad → no cumple porque subir un archivo no cambia la clave."
+      },
+      "regla": "base64 ≠ cifrado → nunca Secrets reales en Git.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/secret/"
+    },
+    {
+      "id": "kcf-m3",
+      "dominio": "K8S-2",
+      "seleccion": 1,
+      "enunciado": "Creaste un PVC y queda en Pending. describe muestra: «no persistent volumes available for this claim and no storage class is set». ¿Qué corresponde?",
+      "opciones": {
+        "A": "Subir las réplicas del Deployment que lo usa",
+        "B": "Borrar el PVC y volver a aplicar el archivo",
+        "C": "Añadir un ConfigMap con la ruta del disco",
+        "D": "Indicar un StorageClass que exista"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "no storage class is set",
+      "explicacion": "🏠 Imagínalo: la solicitud no dice qué tipo de bodega y no hay ninguna libre.\n⚙️ Paso a paso:\n1. Si no hay clase ni PV → nadie puede crear o asignar el disco.\n2. Si pones storageClassName de una que exista → se crea el PV.\n3. Resultado → el PVC pasa a Bound (unido).\n✅ Por eso gana: la opción D da lo que el mensaje dice que falta.",
+      "distractores": {
+        "A": "Si eliges esto → pides más pods → no cumple porque todos esperan el mismo disco.",
+        "B": "⚠️ Trampa: Si eliges esto → repites la misma solicitud → no cumple porque nada cambió.",
+        "C": "Si eliges esto → guardas un texto → no cumple porque un ConfigMap no crea discos."
+      },
+      "regla": "PVC Pending sin clase → revisa kubectl get storageclass.",
+      "fuente": "https://kubernetes.io/docs/concepts/storage/storage-classes/"
+    },
+    {
+      "id": "kcf-m4",
+      "dominio": "K8S-2",
+      "seleccion": 1,
+      "enunciado": "```\nError from server (Forbidden): configmaps is forbidden:\nUser \"system:serviceaccount:tienda:tienda\" cannot list\nresource \"configmaps\" in API group \"\" in the\nnamespace \"tienda\"\n```\n¿Qué es lo correcto?",
+      "opciones": {
+        "A": "Dar cluster-admin a la ServiceAccount tienda",
+        "B": "Cambiar el ConfigMap a un Secret",
+        "C": "Un Role de lectura y su RoleBinding",
+        "D": "Reiniciar el pod para renovar sus credenciales"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "cannot list resource en un namespace",
+      "explicacion": "🏠 Imagínalo: a la credencial le falta una puerta; se le agrega esa, no todas.\n⚙️ Paso a paso:\n1. Si creas un Role con get y list de configmaps → define el permiso.\n2. Si lo unes con RoleBinding → la ServiceAccount lo recibe.\n3. Resultado → puede listar ahí y nada más.\n✅ Por eso gana: la opción C da justo el permiso que el mensaje nombra.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → desaparece el error → no cumple porque entrega control de todo el clúster.",
+        "B": "Si eliges esto → cambias el objeto → no cumple porque el permiso que falta sigue faltando.",
+        "D": "Si eliges esto → vuelve la misma identidad → no cumple porque sus permisos no cambiaron."
+      },
+      "regla": "Forbidden → Role mínimo + RoleBinding.",
+      "fuente": "https://kubernetes.io/docs/reference/access-authn-authz/rbac/"
+    },
+    {
+      "id": "kcf-m5",
+      "dominio": "K8S-2",
+      "seleccion": 2,
+      "enunciado": "Vas a borrar el PVC datos de la base de pedidos de pruebas. Su PV tiene la política Delete y los datos todavía interesan. ¿Qué DOS cosas haces antes? (Elige DOS.)",
+      "opciones": {
+        "A": "Sacar un respaldo de los datos",
+        "B": "Reiniciar el Deployment de la tienda",
+        "C": "Pasar el ConfigMap a archivo montado",
+        "D": "Subir las réplicas de la base a dos",
+        "E": "Cambiar la política del PV a Retain"
+      },
+      "correctas": [
+        "A",
+        "E"
+      ],
+      "palabra_decisiva": "política Delete y datos que interesan",
+      "explicacion": "🏠 Imagínalo: antes de devolver la bodega, sacas copia y cambias la regla para que no la demuelan.\n⚙️ Paso a paso:\n1. Si hay respaldo → puedes recuperar aunque algo falle.\n2. Si el PV queda en Retain → borrar el PVC conserva el disco.\n3. Resultado → borrar la solicitud ya no destruye los datos.\n✅ Por eso gana: A y E protegen los datos por dos caminos distintos.",
+      "distractores": {
+        "B": "Si eliges esto → reinicias otra aplicación → no cumple porque no protege el disco.",
+        "C": "Si eliges esto → cambias cómo se lee un ajuste → no cumple porque no toca los datos.",
+        "D": "⚠️ Trampa: Si eliges esto → crees que dos réplicas son una copia → no cumple porque no es un respaldo."
+      },
+      "regla": "PVC con Delete → respaldo y Retain antes de borrar.",
+      "fuente": "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "k8s-salud",
+    "pregunta": "Una caja empieza a ocupar medio muelle y otra deja de contestar. ¿Cómo lo nota el capitán?"
+  },
+  "reglas": [
+    "Ajustes → ConfigMap; claves → Secret.",
+    "Variable de entorno → pod nuevo para ver el cambio.",
+    "base64 no es cifrado; Secrets reales fuera de Git.",
+    "PVC pide disco; PV es el disco.",
+    "Antes de borrar un PVC, mira la política del PV.",
+    "Permiso mínimo: Role + RoleBinding."
+  ],
+  "elementos_nuevos": {
+    "base64": "Escribir lo mismo con otro alfabeto, sin candado",
+    "PersistentVolume": "La bodega que existe de verdad",
+    "Política de borrado": "Qué pasa con la bodega cuando devuelves la solicitud",
+    "Gestor de secretos externo": "Una caja fuerte fuera del puerto",
+    "RBAC (Role y RoleBinding)": "La lista de puertas y a quién se le entrega",
+    "etcd": "El archivo central del capitán",
+    "EKS Pod Identity": "El carné de la caja para entrar a los almacenes de la nube"
+  },
+  "fuentes": [
+    "https://kubernetes.io/docs/concepts/configuration/configmap/",
+    "https://kubernetes.io/docs/concepts/configuration/secret/",
+    "https://kubernetes.io/docs/concepts/security/secrets-good-practices/",
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+    "https://kubernetes.io/docs/concepts/storage/storage-classes/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+    "https://kubernetes.io/docs/concepts/security/service-accounts/",
+    "https://kubernetes.io/docs/reference/access-authn-authz/authorization/",
+    "https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html"
+  ]
+}

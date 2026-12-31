@@ -1,0 +1,354 @@
+{
+  "modulo": "gha-aws",
+  "examen": "GHA",
+  "orden": 4,
+  "titulo": "Entrar a AWS sin llaves (OIDC) · Nivel intermedio",
+  "imagen": "Imprenta: el pase de un solo día",
+  "dominios": [
+    "GHA-2"
+  ],
+  "objetivo": "Conectar un flujo con AWS sin guardar claves, decidir quién puede entrar y qué puede hacer, y leer los errores más comunes.",
+  "tareas_guia": [
+    "Configurar OIDC entre GitHub y un rol de IAM con condiciones estrictas",
+    "Diagnosticar fallas de entrada y de permisos, y ver el uso del rol"
+  ],
+  "calentamiento": [
+    {
+      "id": "gao-c1",
+      "pregunta": "Un repartidor entra al almacén con una copia de la llave que nunca vence. La pierde. ¿Cuál es el problema?",
+      "opciones": {
+        "A": "Que tendrá que pedir otra copia igual cada vez que quiera entrar",
+        "B": "Que la copia solo abre una vez",
+        "C": "Que quien la halle puede entrar cuando quiera"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: una llave que no caduca sirve a cualquiera que la tenga.\n⚙️ Paso a paso:\n1. Si se copia o se pierde → sigue abriendo.\n2. Si nadie la cambia → sigue abriendo meses después.\n✅ Por eso gana: el riesgo de una llave fija es que no muere sola."
+    },
+    {
+      "id": "gao-c2",
+      "pregunta": "En vez de llave, la puerta pide un pase firmado que dice quién eres y sirve solo hoy. ¿Qué mejora?",
+      "opciones": {
+        "A": "No hay nada fijo guardado que robar",
+        "B": "Ya no hace falta revisar quién entra",
+        "C": "El pase abre todas las puertas"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: el guardia revisa la firma y los datos del pase, y el pase vence pronto.\n⚙️ Paso a paso:\n1. Si cada visita recibe un pase nuevo → no hay llave guardada.\n2. Si alguien roba uno → sirve poco tiempo.\n✅ Por eso gana: se cambia un secreto permanente por un permiso corto."
+    },
+    {
+      "id": "gao-c3",
+      "pregunta": "El guardia reconoce la firma de la imprenta. ¿Basta con eso para dejar pasar a cualquiera con pase de ella?",
+      "opciones": {
+        "A": "Sí, porque la firma ya garantiza que quien llega es de confianza",
+        "B": "No, hay que mirar de qué mesa y para qué viene",
+        "C": "Sí, si el pase todavía no venció"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: la firma dice que el pase es auténtico, no que deba entrar.\n⚙️ Paso a paso:\n1. Si solo miras la firma → entra gente de otras mesas.\n2. Si además lees el renglón de origen → entra solo la que esperabas.\n✅ Por eso gana: auténtico no es lo mismo que autorizado."
+    },
+    {
+      "id": "gao-c4",
+      "pregunta": "Alguien entra con su pase, llega al almacén y no puede abrir un cajón. ¿Qué pasó?",
+      "opciones": {
+        "A": "El pase era falso y por eso lo dejaron a medio camino",
+        "B": "La firma del pase venció al abrir",
+        "C": "Su uniforme no da derecho a ese cajón"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: ya entró; ahora cuenta lo que su uniforme puede tocar.\n⚙️ Paso a paso:\n1. Si cruzó la puerta → su pase fue aceptado.\n2. Si un cajón no abre → falta ese permiso.\n✅ Por eso gana: entrar y poder hacer son dos revisiones distintas."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "gao-t1",
+      "titulo": "Por qué no guardar llaves de AWS",
+      "analogia": "🏠 Imagínalo: una llave copiada en un cajón de la imprenta, que abre el almacén de la ciudad.",
+      "concepto": "Una llave de acceso de AWS es un par de datos fijos que no vencen solos.\n⚙️ Paso a paso:\n1. Guardarla como secreto de GitHub funciona, pero queda viva siempre.\n2. Si se filtra → sirve hasta que alguien la desactive.\n3. Hay que cambiarla a mano cada cierto tiempo.\n4. OIDC → AWS entrega credenciales temporales en cada corrida.\n✅ En corto: la mejor llave guardada es la que no existe.",
+      "fuente": "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws"
+    },
+    {
+      "id": "gao-t2",
+      "titulo": "OIDC: el recorrido del pase",
+      "analogia": "🏠 Imagínalo: la imprenta firma un pase del día; AWS revisa la firma y presta un uniforme.",
+      "concepto": "OIDC (OpenID Connect) es una forma de probar quién eres con un token (pase digital) firmado.\n```\njob  ->  GitHub : quiero un pase\nGitHub ->  job  : pase firmado (repo, rama)\njob  ->  AWS    : este es mi pase, dame el rol\nAWS  ->  job    : credenciales por un rato\n```\n⚙️ Paso a paso:\n1. GitHub firma el pase con datos de la corrida.\n2. STS (el servicio de AWS que da credenciales temporales) lo revisa.\n3. Si cumple las condiciones → presta un rol (una identidad con permisos).\n4. Por defecto, esas credenciales duran 1 hora.\n✅ En corto: pase firmado a cambio de permiso temporal.",
+      "clave_examen": "El job no guarda nada: pide un pase en cada corrida.",
+      "fuente": "https://github.com/aws-actions/configure-aws-credentials"
+    },
+    {
+      "id": "gao-t3",
+      "titulo": "El proveedor de identidad en IAM",
+      "analogia": "🏠 Imagínalo: el guardia de AWS guarda una muestra de la firma de GitHub para reconocerla.",
+      "concepto": "IAM es el servicio de AWS que decide quién puede hacer qué. Allí se registra a GitHub una vez por cuenta.\n```\nTipo          : OpenID Connect\nProvider URL  :\nhttps://token.actions.githubusercontent.com\nAudience      : sts.amazonaws.com\n```\n⚙️ Paso a paso:\n1. Provider URL → quién emite los pases.\n2. Audience → para quién son: STS de AWS.\n3. Esto solo hace que AWS reconozca la firma.\n4. Todavía no da ningún permiso.\n✅ En corto: el proveedor presenta a GitHub ante AWS.",
+      "clave_examen": "Proveedor = reconocer la firma; los permisos van en el rol.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_oidc.html"
+    },
+    {
+      "id": "gao-t4",
+      "titulo": "La política de confianza: aud y sub",
+      "analogia": "🏠 Imagínalo: la lista en la puerta del uniforme: quién puede ponérselo.",
+      "concepto": "El rol tiene una política de confianza: dice quién puede asumirlo (usarlo).\n```\nEfecto    : Allow\nPrincipal : el proveedor de GitHub\nAccion    : sts:AssumeRoleWithWebIdentity\n```\nY las condiciones:\n```\n\"Condition\": {\n  \"StringEquals\": {\n    \"token.actions.githubusercontent.com:aud\":\n      \"sts.amazonaws.com\",\n    \"token.actions.githubusercontent.com:sub\":\n      \"repo:example/tienda:ref:refs/heads/main\"\n  }\n}\n```\n⚙️ Paso a paso:\n1. aud → para quién es el pase.\n2. sub → de quién viene: repositorio y rama.\n3. StringEquals → debe coincidir letra por letra.\n✅ En corto: sin un sub preciso, entra quien no debe.",
+      "clave_examen": "aud: para quién es; sub: quién lo pide.",
+      "fuente": "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws"
+    },
+    {
+      "id": "gao-t5",
+      "titulo": "El renglón sub cambia según la corrida",
+      "analogia": "🏠 Imagínalo: el pase dice «rama main», «pull request» o «puerta de producción», según de dónde sales.",
+      "concepto": "El texto de sub se arma con el origen de la corrida.\n```\nRama main:\nrepo:example/tienda:ref:refs/heads/main\nPull request:\nrepo:example/tienda:pull_request\nJob con environment:\nrepo:example/tienda:environment:produccion\n```\n⚙️ Paso a paso:\n1. Si el job declara environment → sub lleva el ambiente, no la rama.\n2. Si es un pull request sin environment → sub dice pull_request.\n3. Repositorios creados tras el 15 de julio de 2026 → sub incluye además números: example@1234/tienda@5678.\n✅ En corto: copia el sub real, no lo adivines.",
+      "clave_examen": "«Funciona en main y no en el PR» → el sub es distinto.",
+      "fuente": "https://docs.github.com/en/actions/reference/security/oidc"
+    },
+    {
+      "id": "gao-t6",
+      "titulo": "id-token: write y la action",
+      "analogia": "🏠 Imagínalo: primero pides permiso para sacar el pase; luego una herramienta lo cambia por el uniforme.",
+      "concepto": "configure-aws-credentials hace el canje. ROL_AWS es una variable con el nombre completo (ARN) del rol: arn:aws:iam::111122223333:role/tienda-deploy\n```\non: push\npermissions: {id-token: write, contents: read}\njobs:\n  ver:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: aws-actions/configure-aws-credentials@SHA\n        with:\n          role-to-assume: ${{ vars.ROL_AWS }}\n          aws-region: us-east-1\n      - run: aws sts get-caller-identity\n```\n⚙️ Paso a paso:\n1. id-token: write → solo deja pedir el pase; no escribe nada.\n2. Es de terceros → en vez de SHA pega las 40 letras y números del commit que revisaste.\n3. get-caller-identity → pregunta a AWS quién eres.",
+      "clave_examen": "Sin id-token: write no hay pase.",
+      "fuente": "https://github.com/aws-actions/configure-aws-credentials"
+    },
+    {
+      "id": "gao-t7",
+      "titulo": "Permisos del rol: lo mínimo",
+      "analogia": "🏠 Imagínalo: el uniforme de reparto abre el andén, no la oficina del director.",
+      "concepto": "La política de permisos del rol dice qué puede hacer ya dentro.\n```\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [{\n    \"Effect\": \"Allow\",\n    \"Action\": \"s3:PutObject\",\n    \"Resource\": \"arn:aws:s3:::example-tienda-web/*\"\n  }]\n}\n```\n⚙️ Paso a paso:\n1. Action → qué operación: subir un objeto a S3 (almacén de archivos).\n2. Resource → sobre qué: solo ese bucket (contenedor de S3).\n3. Nada de administrador «para que no falle».\n✅ En corto: confianza dice quién entra; permisos, qué toca.",
+      "clave_examen": "AccessDenied después de entrar → falta un permiso del rol.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html"
+    },
+    {
+      "id": "gao-t8",
+      "titulo": "Un rol por ambiente",
+      "analogia": "🏠 Imagínalo: un uniforme para la mesa de pruebas y otro para la de la calle.",
+      "concepto": "Un ambiente (environment) es un destino con sus reglas, como test o produccion.\n```\non: push\npermissions: {id-token: write, contents: read}\njobs:\n  subir:\n    runs-on: ubuntu-latest\n    environment: produccion\n    steps:\n      - run: echo \"Rol ${{ vars.ROL_AWS }}\"\n```\n⚙️ Paso a paso:\n1. ROL_AWS se define en cada environment con otro valor.\n2. test → tienda-deploy-test. produccion → tienda-deploy.\n3. Cada rol confía solo en su environment:... del sub.\n4. Limita en el environment qué ramas pueden usarlo.\n✅ En corto: un error en pruebas no toca producción.",
+      "fuente": "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws"
+    },
+    {
+      "id": "gao-t9",
+      "titulo": "Leer los errores de entrada",
+      "analogia": "🏠 Imagínalo: en la puerta se traba antes de entrar; en el almacén, después.",
+      "concepto": "Los mensajes dicen en qué etapa falló.\n```\nAssuming role with OIDC\nError: Could not assume role with OIDC: Not\nauthorized to perform sts:AssumeRoleWithWebIdentity\n```\n⚙️ Paso a paso:\n1. Ese mensaje → la confianza no aceptó el pase: revisa sub y aud.\n2. «Did you mean to set the `id-token` permission?» → falta id-token: write.\n3. AccessDenied en un comando posterior → ya entraste; faltan permisos del rol.\n✅ En corto: primero ubica la etapa, luego cambia una cosa.",
+      "clave_examen": "Not authorized... WebIdentity → confianza. AccessDenied → permisos.",
+      "fuente": "https://github.com/aws-actions/configure-aws-credentials"
+    },
+    {
+      "id": "gao-t10",
+      "titulo": "Ver el uso en CloudTrail",
+      "analogia": "🏠 Imagínalo: el cuaderno de la entrada: quién se puso el uniforme y a qué hora.",
+      "concepto": "CloudTrail registra las llamadas a AWS.\n```\neventName : AssumeRoleWithWebIdentity\nuserName  : repo:example/tienda:ref:refs/heads/main\nroleArn   : arn:aws:iam::111122223333:role/tienda-deploy\n```\n⚙️ Paso a paso:\n1. eventName → alguien cambió un pase por un rol.\n2. userName → el sub: qué repositorio y origen.\n3. roleSessionName es GitHubActions si no lo cambias.\n4. Lo que hizo después sale en otros eventos con ese rol.\n✅ En corto: el sub queda escrito; puedes rastrear quién entró.",
+      "clave_examen": "Quién usó el rol → CloudTrail, evento AssumeRoleWithWebIdentity.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "gao-p1",
+      "despues_de": "gao-t2",
+      "pregunta_libre": "Explica en orden qué pasa desde que el job empieza hasta que puede usar AWS con OIDC.",
+      "respuesta": "✅ Respuesta corta: el job pide un pase a GitHub, lo entrega a AWS y AWS devuelve credenciales temporales del rol.\n⚙️ Paso a paso:\n1. GitHub firma el pase.\n2. STS revisa firma, aud y sub.\n3. Presta el rol por un rato.",
+      "nucleo": "Pase de GitHub, validación en AWS, credenciales temporales"
+    },
+    {
+      "id": "gao-p2",
+      "despues_de": "gao-t6",
+      "pregunta_libre": "El log dice «Did you mean to set the `id-token` permission?». ¿Qué agregas al flujo?",
+      "respuesta": "✅ Respuesta corta: permissions con id-token: write (y contents: read si hay checkout).\n⚙️ Paso a paso:\n1. Sin ese permiso no se puede pedir el pase.\n2. Se pone arriba o en el job.",
+      "nucleo": "permissions: id-token: write"
+    },
+    {
+      "id": "gao-p3",
+      "despues_de": "gao-t5",
+      "pregunta_libre": "La confianza acepta refs/heads/main. El mismo job ahora declara environment: produccion y falla. ¿Por qué?",
+      "respuesta": "✅ Respuesta corta: con environment, el sub cambia a repo:example/tienda:environment:produccion.\n⚙️ Paso a paso:\n1. El pase ya no menciona la rama.\n2. Se ajusta la condición sub del rol de producción.",
+      "nucleo": "El sub cambia al usar environment"
+    },
+    {
+      "id": "gao-p4",
+      "despues_de": "gao-t7",
+      "pregunta_libre": "El job entra bien, pero aws s3 cp responde AccessDenied. ¿Dónde miras?",
+      "respuesta": "✅ Respuesta corta: la política de permisos del rol: acción y recurso.\n⚙️ Paso a paso:\n1. La entrada ya funcionó.\n2. Falta permitir s3:PutObject sobre ese bucket.",
+      "nucleo": "Permisos del rol, no la confianza"
+    }
+  ],
+  "pares": [
+    {
+      "a": "OIDC",
+      "b": "Llaves guardadas",
+      "a_es": "Un pase del día, pedido cada vez.",
+      "b_es": "Una llave fija en un cajón.",
+      "como_distinguir": "¿Hay algo permanente guardado en GitHub? Entonces no es OIDC."
+    },
+    {
+      "a": "Política de confianza",
+      "b": "Política de permisos",
+      "a_es": "La lista de quién puede ponerse el uniforme.",
+      "b_es": "Lo que ese uniforme puede tocar.",
+      "como_distinguir": "No puede entrar → confianza; entra y no puede hacer → permisos."
+    },
+    {
+      "a": "aud",
+      "b": "sub",
+      "a_es": "Para quién es el pase.",
+      "b_es": "Quién lo pide y desde dónde.",
+      "como_distinguir": "aud es casi siempre sts.amazonaws.com; sub cambia por repositorio, rama o ambiente."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "gao-m1",
+      "dominio": "GHA-2",
+      "seleccion": 1,
+      "enunciado": "El job corre en la rama main. La confianza pide sub = repo:example/tienda:ref:refs/heads/arreglo-login. El log dice «Not authorized to perform sts:AssumeRoleWithWebIdentity». ¿Qué corriges?",
+      "opciones": {
+        "A": "Dar más permisos al rol sobre S3",
+        "B": "Poner contents: write en permissions",
+        "C": "Guardar llaves de acceso como secretos",
+        "D": "Poner en sub la rama main"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "la confianza espera otra rama",
+      "explicacion": "🏠 Imagínalo: el pase dice «main» y la lista de la puerta pide otra mesa.\n⚙️ Paso a paso:\n1. Si sub no coincide letra por letra → AWS rechaza el pase.\n2. Si la condición dice refs/heads/main → coincide con la corrida.\n3. Resultado → el job asume el rol.\n✅ Por eso gana: corrige la condición que no coincide.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → tocas permisos → no cumple porque el job ni siquiera ha entrado.",
+        "B": "Si eliges esto → cambias el token de GitHub → no cumple porque contents no tiene que ver con el rol de AWS.",
+        "C": "Si eliges esto → vuelves a claves fijas → no cumple porque cambia un arreglo chico por un riesgo grande."
+      },
+      "regla": "No puede asumir el rol → compara el sub.",
+      "fuente": "https://docs.github.com/en/actions/reference/security/oidc"
+    },
+    {
+      "id": "gao-m2",
+      "dominio": "GHA-2",
+      "seleccion": 1,
+      "enunciado": "El flujo entra a AWS en los push a main, pero el mismo job falla en cada pull request. La confianza exige sub = repo:example/tienda:ref:refs/heads/main. ¿Qué conviene hacer si los pull requests necesitan leer algo de AWS?",
+      "opciones": {
+        "A": "Crear otro rol de solo lectura para pull_request",
+        "B": "Cambiar el sub a repo:example/* para aceptar cualquier origen",
+        "C": "Quitar la condición sub y dejar solo aud",
+        "D": "Cambiar el flujo a pull_request_target"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "en un pull request el sub es distinto",
+      "explicacion": "🏠 Imagínalo: el pase de un pull request dice otra cosa; se le da un uniforme más limitado.\n⚙️ Paso a paso:\n1. Si es un pull request sin environment → sub termina en :pull_request.\n2. Si creas un rol de lectura con ese sub → entra sin tocar el de producción.\n3. Resultado → cada origen tiene lo justo.\n✅ Por eso gana: no abre el rol de despliegue a código sin revisar.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → usas asterisco → no cumple porque entraría cualquier repositorio y rama de la organización.",
+        "C": "Si eliges esto → quitas sub → no cumple porque AWS lo exige para GitHub y abriría el rol a ajenos.",
+        "D": "Si eliges esto → usas el evento privilegiado → no cumple porque el job tendría secretos frente a código sin revisar."
+      },
+      "regla": "Pull request → su propio rol, con menos permisos.",
+      "fuente": "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws"
+    },
+    {
+      "id": "gao-m3",
+      "dominio": "GHA-2",
+      "seleccion": 1,
+      "enunciado": "El log muestra que la action entró con el rol tienda-deploy. Después, aws s3 cp falla con AccessDenied. ¿Cuál es la causa más probable?",
+      "opciones": {
+        "A": "La condición aud está mal escrita",
+        "B": "Al rol le falta permiso sobre ese bucket",
+        "C": "Falta id-token: write en el flujo",
+        "D": "El proveedor OIDC no está creado en esa cuenta de AWS"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "ya entró y el comando posterior falla",
+      "explicacion": "🏠 Imagínalo: pasó la puerta con su uniforme; el cajón es otra cosa.\n⚙️ Paso a paso:\n1. Si ya asumió el rol → pase, proveedor y confianza funcionaron.\n2. Si un comando da AccessDenied → la política de permisos no lo permite.\n3. Resultado → se agrega la acción y el recurso exactos.\n✅ Por eso gana: es la única causa que ocurre después de entrar.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → revisas la entrada → no cumple porque con aud mal no habría asumido el rol.",
+        "C": "Si eliges esto → miras el permiso del pase → no cumple porque sin él no habría obtenido ningún pase.",
+        "D": "Si eliges esto → culpas al proveedor → no cumple porque la entrada ya funcionó."
+      },
+      "regla": "AccessDenied tras entrar → política de permisos.",
+      "fuente": "https://github.com/aws-actions/configure-aws-credentials"
+    },
+    {
+      "id": "gao-m4",
+      "dominio": "GHA-2",
+      "seleccion": 1,
+      "enunciado": "Un flujo nuevo usa la action correcta con el ARN del rol. La confianza es correcta, pero el log pregunta si olvidaste el permiso id-token. ¿Qué agregas?",
+      "opciones": {
+        "A": "permissions: write-all, para asegurar",
+        "B": "Un secreto con la llave de acceso",
+        "C": "sts:AssumeRole a la política de permisos",
+        "D": "permissions con id-token: write"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "no puede pedir el pase",
+      "explicacion": "🏠 Imagínalo: falta la autorización para sacar el pase en la ventanilla.\n⚙️ Paso a paso:\n1. Si no está id-token: write → el job no puede pedir el token.\n2. Si lo agregas → GitHub lo firma.\n3. Resultado → la action hace el canje.\n✅ Por eso gana: da exactamente el permiso que falta.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → funcionaría → no cumple porque además entrega escritura en todo lo demás.",
+        "B": "Si eliges esto → vuelves a claves guardadas → no cumple porque abandona OIDC.",
+        "C": "Si eliges esto → tocas el rol → no cumple porque el problema está en el permiso del flujo en GitHub."
+      },
+      "regla": "id-token: write → permiso para pedir el pase.",
+      "fuente": "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws"
+    },
+    {
+      "id": "gao-m5",
+      "dominio": "GHA-2",
+      "seleccion": 2,
+      "enunciado": "La confianza de un rol tiene: StringLike, sub = repo:example/*. ¿Qué DOS afirmaciones son correctas? (Elige DOS.)",
+      "opciones": {
+        "A": "Solo la rama main puede asumirlo",
+        "B": "Cualquier repo de example puede asumirlo",
+        "C": "Conviene nombrar el repo y la rama exactos",
+        "D": "El asterisco limita los permisos del rol",
+        "E": "El aud hace innecesario revisar el sub"
+      },
+      "correctas": [
+        "B",
+        "C"
+      ],
+      "palabra_decisiva": "asterisco que cubre toda la organización",
+      "explicacion": "🏠 Imagínalo: la lista de la puerta dice «cualquiera de la imprenta».\n⚙️ Paso a paso:\n1. Si sub termina en * sobre la organización → todos sus repositorios coinciden.\n2. Si escribes repo y rama → entra solo ese origen.\n3. Resultado → un repositorio de juguete ya no puede desplegar.\n✅ Por eso gana: B y C: describen el riesgo y cómo cerrarlo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → supones que main va implícita → no cumple porque el * acepta cualquier rama y ambiente.",
+        "D": "Si eliges esto → mezclas las dos políticas → no cumple porque la confianza dice quién entra, no qué puede hacer.",
+        "E": "Si eliges esto → confías en aud → no cumple porque todos los repositorios piden pases con ese mismo aud."
+      },
+      "regla": "sub exacto; nada de asterisco para toda la organización.",
+      "fuente": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "gha-despliegue",
+    "pregunta": "La imprenta ya puede entrar al almacén. ¿Quién firma la prueba de imprenta antes de que salga a la calle?"
+  },
+  "reglas": [
+    "Flujo a AWS → OIDC; nada de llaves guardadas.",
+    "Confianza → quién entra; permisos → qué hace.",
+    "No puede asumir el rol → compara sub y aud.",
+    "Sin id-token: write → no hay pase.",
+    "Un rol por ambiente, con los permisos mínimos.",
+    "sub → repositorio y origen exactos, sin comodines amplios."
+  ],
+  "elementos_nuevos": {
+    "STS": "La ventanilla de AWS que cambia el pase por un uniforme temporal",
+    "aud": "El renglón del pase que dice para quién es",
+    "Política de permisos": "Los cajones que el uniforme puede abrir",
+    "CloudTrail": "El cuaderno de la entrada: quién usó el uniforme",
+    "configure-aws-credentials": "La herramienta que hace el canje del pase",
+    "Llave de acceso": "La copia de la llave que no vence sola"
+  },
+  "fuentes": [
+    "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws",
+    "https://docs.github.com/en/actions/reference/security/oidc",
+    "https://github.com/aws-actions/configure-aws-credentials",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_oidc.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-idp_oidc.html",
+    "https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html"
+  ]
+}
