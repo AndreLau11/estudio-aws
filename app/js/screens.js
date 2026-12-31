@@ -105,7 +105,27 @@
     'lnx-scripts': '📝',
     'lnx-rendimiento': '⏱️',
     'lnx-web': '💌',
-    'lnx-punta-a-punta': '🧭'
+    'lnx-punta-a-punta': '🧭',
+    'git-inicio': '🎙️',
+    'git-historial': '⏪',
+    'git-ramas': '🎚️',
+    'git-remoto': '💿',
+    'git-equipo': '🎧',
+    'py-inicio': '🫙',
+    'py-decidir': '🍞',
+    'py-repetir': '🥖',
+    'py-funciones': '📖',
+    'py-datos': '🗂️',
+    'py-archivos': '📓',
+    'py-errores': '🔥',
+    'py-automatizar': '⏰',
+    'iat-inicio': '🤖',
+    'iat-pedir': '📝',
+    'iat-verificar': '🔎',
+    'iat-privacidad': '🔐',
+    'iat-documentos': '📄',
+    'iat-codigo': '💻',
+    'iat-agentes': '🗝️'
   };
   const emo = id => EMO[id] || '🏙️';
   const EMOJIS = ['🙂', '😎', '🤓', '🦊', '🐼', '🦉', '🚀', '🌟', '🐙', '🦄'];
