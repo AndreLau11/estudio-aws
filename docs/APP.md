@@ -262,4 +262,6 @@ La app explica su metodo y propone una rutina diaria. Todo sale del metodo de `d
 - Una ruta práctica no tiene examen oficial. Primer caso: Linux y redes (`LNX`), 18 lecciones con módulos `lnx-*` y el ambiente "El gran hotel". Las preguntas van en español porque se practica para el trabajo.
 - `EA.esRuta(id)` la reconoce por el nombre ("Ruta práctica: …"). Con ella la app dice "Tu ruta", "Recuerda" y no pide fecha de examen; los simulacros terminan en el completo, sin medición en frío.
 - "¿Qué quiero ser?" (`js/carreras.js`, estado en `P.carrera`): cada carrera es una lista de exámenes y rutas en tres tramos. Un paso sin lecciones sale "Próximamente" y se activa solo cuando existe un examen con ese id. "Sigue este" es el examen con fecha si pertenece a la carrera; si no, el primero sin terminar.
-- Pruebas: t46 (carreras) y t47 (Linux: ninguna marca de código a la vista).
+- También son rutas Git (`GIT`, 5 lecciones), Python (`PY`, 8) y Trabajar con IA (`IA`, 7). Sus módulos empiezan con `git-*`, `py-*` e `iat-*`.
+- Terraform Associate (`TFA`) tiene un banco propio de 60 preguntas en inglés, escrito desde los objetivos públicos y la documentación oficial: `contenido/preguntas/TFA/practica-original-1.json`.
+- Pruebas: t46 (carreras) y t47 (las rutas prácticas: ninguna marca de código a la vista).

@@ -1,34 +1,41 @@
-// Ruta "Linux y redes": abre las 18 lecciones, los bloques de terminal se ven como codigo y no salen datos de AWS inventados
+// Rutas prácticas (Linux, Git, Python, IA): abre todas las lecciones, los bloques de código se ven como codigo y no salen datos de AWS inventados
 const H = require('./h.js'),
   L = H.L;
 (async () => {
   const A = await H.arranca('2026-12-30', 10, 'lnx'),
     EA = A.EA;
-  EA.setExamen('LNX');
-  const D = EA.D;
-  H.eq(D.modulos.filter(m => m.tiene_leccion).length, 18, '1a 18 lecciones');
-  H.eq(D.examen.aprobacion, null, '1b no inventa nota para aprobar');
+  const RUTAS = { LNX: 18, GIT: 5, PY: 8, IA: 7 };
+  const D = EA.EX.LNX.D;
+  for (const id in RUTAS) {
+    EA.setExamen(id);
+    H.eq(EA.D.modulos.filter(m => m.tiene_leccion).length, RUTAS[id], '1a ' + id + ' con todas sus lecciones');
+    H.ok(EA.esRuta(id) && EA.D.examen.aprobacion === null, '1b ' + id + ' es ruta: no inventa nota para aprobar');
+  }
   const malas = [];
   let bloques = 0;
-  for (const m of D.modulos) {
-    EA.ir('inicio');
-    EA.Lesson.abrir(m.id);
-    if (/```/.test(L.texto(A))) malas.push(m.id + ': portada');
-    const l = D.lecciones[m.id];
-    const textos = l.calentamiento
-      .map(c => c.pregunta)
-      .concat(
-        l.tarjetas.map(t => t.concepto),
-        l.practica.map(p => p.pregunta_libre),
-        l.mini_examen.map(q => q.enunciado)
-      );
-    textos.forEach((s, i) => {
-      const caja = A.doc.createElement('div');
-      caja.innerHTML = EA.t(s);
-      bloques += caja.querySelectorAll('pre.cod').length;
-      if (/```/.test(caja.textContent)) malas.push(m.id + ': marca suelta ' + i);
-    });
+  for (const id in RUTAS) {
+    EA.setExamen(id);
+    for (const m of EA.D.modulos) {
+      EA.ir('inicio');
+      EA.Lesson.abrir(m.id);
+      if (/```/.test(L.texto(A))) malas.push(m.id + ': portada');
+      const l = EA.D.lecciones[m.id];
+      const textos = l.calentamiento
+        .map(c => c.pregunta)
+        .concat(
+          l.tarjetas.map(t => t.concepto),
+          l.practica.map(p => p.pregunta_libre),
+          l.mini_examen.map(q => q.enunciado)
+        );
+      textos.forEach((s, i) => {
+        const caja = A.doc.createElement('div');
+        caja.innerHTML = EA.t(s);
+        bloques += caja.querySelectorAll('pre.cod').length;
+        if (/```/.test(caja.textContent)) malas.push(m.id + ': marca suelta ' + i);
+      });
+    }
   }
+  EA.setExamen('LNX');
   H.eq(malas, [], '2a ninguna marca de codigo a la vista');
   H.ok(bloques > 200, '2b los bloques de terminal salen como codigo (' + bloques + ')');
 
