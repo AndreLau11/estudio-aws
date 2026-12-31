@@ -1,0 +1,415 @@
+{
+  "modulo": "tf-variables",
+  "examen": "TFP",
+  "orden": 2,
+  "titulo": "Seguir un dato: variables, locals, outputs y tfvars",
+  "imagen": "Hoja de pedido del cliente y acta de entrega",
+  "dominios": [
+    "TFP-1",
+    "TFP-3",
+    "TFP-4"
+  ],
+  "objetivo": "Seguir un valor desde la hoja de pedido hasta el acta de entrega y decir qué valor llega, qué se pierde en el camino y por qué.",
+  "tareas_guia": [
+    "Objetivo 1c: Trace input variables, local values, and outputs to identify the source of a configuration issue",
+    "Objetivo 3h: Input and output data from infrastructure projects",
+    "Objetivo 4d: Overwrite Terraform variables using auto.tfvars / .tfvars"
+  ],
+  "calentamiento": [
+    {
+      "id": "tfp-var-c1",
+      "pregunta": "La misma casilla está llena en dos hojas y además dicha en la puerta con -var. ¿Cuál manda?",
+      "opciones": {
+        "A": "Lo dicho en la puerta",
+        "B": "La hoja más antigua",
+        "C": "Se suman las tres"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: manda lo que llega más cerca de la orden final.\n⚙️ Paso a paso:\n1. Si pasas -var en el comando → ese valor gana a los archivos .tfvars.\n✅ Por eso gana: la instrucción en la línea de comandos tiene la mayor fuerza."
+    },
+    {
+      "id": "tfp-var-c2",
+      "pregunta": "La casa modelo se encarga desde el plano principal. ¿Puede leer sola la hoja de pedido del cliente?",
+      "opciones": {
+        "A": "Sí, ve todas las hojas",
+        "B": "No, solo lo que le pasan",
+        "C": "Solo si la hoja es .tfvars"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: la casa modelo tiene su propia hoja de pedido y alguien debe llenarla.\n⚙️ Paso a paso:\n1. Si el módulo hijo necesita un dato → el padre se lo pasa como argumento del bloque module.\n✅ Por eso gana: cada módulo tiene sus propias variables."
+    },
+    {
+      "id": "tfp-var-c3",
+      "pregunta": "La casa modelo entrega su acta. ¿Aparece sola en el acta final del cliente?",
+      "opciones": {
+        "A": "Sí, siempre",
+        "B": "Solo si es un número",
+        "C": "No, el plano principal la copia"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: el plano principal decide qué parte de cada acta le enseña al cliente.\n⚙️ Paso a paso:\n1. Si quieres ver una salida del hijo → declaras un output en la raíz que use module.nombre.salida.\n✅ Por eso gana: la consola muestra las salidas de la raíz."
+    },
+    {
+      "id": "tfp-var-c4",
+      "pregunta": "Tapas un dato con cinta (sensitive) y lo copias al acta de entrega. ¿Qué pasa con la cinta?",
+      "opciones": {
+        "A": "Se cae al copiar",
+        "B": "Se contagia al dato copiado",
+        "C": "Borra el dato del libro"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: todo lo que se calcula con un dato tapado sale tapado.\n⚙️ Paso a paso:\n1. Si una expresión usa una variable sensitive → Terraform trata el resultado como sensible.\n✅ Por eso gana: la marca viaja con el dato."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "tfp-var-t1",
+      "titulo": "Recuerdas del Associate",
+      "analogia": "🏠 Imagínalo: varias hojas llenas para la misma casilla; manda la más cercana a la orden.",
+      "concepto": "⚙️ Paso a paso:\n1. De menor a mayor fuerza → default, TF_VAR_, terraform.tfvars, terraform.tfvars.json.\n2. Después → *.auto.tfvars y *.auto.tfvars.json, en orden alfabético.\n3. Lo más fuerte → -var y -var-file, en el orden en que los escribes.\n✅ En corto: el último valor de la cadena gana. En HCP Terraform, sus variables también pesan como las de la línea de comandos.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/values/variables"
+    },
+    {
+      "id": "tfp-var-t2",
+      "titulo": "Qué hojas se recogen solas",
+      "analogia": "🏠 Imagínalo: la constructora recoge las hojas con nombre conocido; las demás hay que entregárselas en la puerta.",
+      "concepto": "⚙️ Paso a paso:\n1. Si se llama terraform.tfvars o termina en .auto.tfvars → se carga sola.\n2. Si se llama dev.tfvars → se ignora hasta que pases -var-file=\"dev.tfvars\".\n3. Si dos fuentes dan un map → gana una entera; las claves no se mezclan.\n```\n# terraform.tfvars\ntags = { team = \"web\", cost = \"lab\" }\n\n# prod.auto.tfvars\ntags = { env = \"prod\" }\n\n# var.tags queda: { env = \"prod\" }\n```\n✅ En corto: el nombre del archivo decide si se carga; un map se reemplaza, no se suma.",
+      "clave_examen": "«dev.tfvars exists, but the default is used» → faltó -var-file.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.1.x/values/variables"
+    },
+    {
+      "id": "tfp-var-t3",
+      "titulo": "Seguir un dato de punta a punta",
+      "analogia": "🏠 Imagínalo: sigues el dato desde la hoja de pedido hasta el acta, casa por casa.",
+      "concepto": "⚙️ Paso a paso:\n1. Raíz: var.env → se pasa como argumento en el bloque module.\n2. Hijo: lo recibe en su variable y lo usa en un local.\n3. Hijo: lo publica con output.\n4. Raíz: lo lee como module.app.name y lo publica con otro output.\n```\n# main.tf (raíz)\nmodule \"app\" {\n  source = \"./app\"\n  env    = var.env\n}\n\noutput \"name\" {\n  value = module.app.name\n}\n```\n✅ En corto: si el valor sale mal, revisa cada paso: el fallo suele estar en un argumento escrito a mano.",
+      "clave_examen": "«the output is wrong» → sigue variable → argumento → local → output.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/values/outputs"
+    },
+    {
+      "id": "tfp-var-t4",
+      "titulo": "Cada casa tiene su propia hoja",
+      "analogia": "🏠 Imagínalo: la casa modelo no abre los cajones del plano principal.",
+      "concepto": "⚙️ Paso a paso:\n1. Si el hijo declara una variable sin default → el bloque module debe darle valor.\n2. Si pones TF_VAR_ o un .tfvars → solo llenan variables de la raíz.\n3. Si la raíz no declara un output → la salida del hijo no se muestra.\n✅ En corto: los datos entran al hijo por argumentos y salen por outputs.",
+      "tecnico": {
+        "orden": [
+          "Valor en la raíz → CLI, archivo .tfvars, entorno o default.",
+          "Raíz a hijo → argumento del bloque module.",
+          "Hijo a raíz → output del hijo, leído como module.nombre.salida.",
+          "Raíz hacia fuera → output de la raíz."
+        ],
+        "detalle": [
+          "Un local solo existe dentro de su módulo.",
+          "Con for_each en el módulo → module.app es un map: module.app[\"web\"].name."
+        ]
+      },
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/references"
+    },
+    {
+      "id": "tfp-var-t5",
+      "titulo": "Tipos: qué se convierte y qué no",
+      "analogia": "🏠 Imagínalo: la casilla pide una clase de dato; la constructora traduce si puede.",
+      "concepto": "⚙️ Paso a paso:\n1. Si pide number y recibe \"3\" → lo convierte a 3.\n2. Si recibe \"tres\" → error: no es un número.\n3. Si un objeto trae atributos de más → se descartan.\n```\nvariable \"port\" {\n  type = number\n}\n\n# -var=\"port=8080\"   vale: 8080\n# -var=\"port=http\"   error de tipo\n```\n✅ En corto: número y booleano pasan a texto y vuelven solo si el texto los representa.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/type-constraints"
+    },
+    {
+      "id": "tfp-var-t6",
+      "titulo": "optional() y nullable",
+      "analogia": "🏠 Imagínalo: casillas que puedes dejar vacías y lo que la constructora anota en su lugar.",
+      "concepto": "⚙️ Paso a paso:\n1. optional(number, 2) sin valor → recibe 2.\n2. Si envías null en ese atributo → también recibe 2.\n3. optional(string) sin segundo dato → queda null.\n4. En una variable con nullable = false → nunca llega null.\n```\nvariable \"svc\" {\n  type = object({\n    name     = string\n    replicas = optional(number, 2)\n    owner    = optional(string)\n  })\n}\n```\n✅ En corto: optional permite omitir un atributo; su segundo argumento es el valor de respaldo.",
+      "clave_examen": "En una variable, nullable vale true si no dices otra cosa.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/type-constraints"
+    },
+    {
+      "id": "tfp-var-t7",
+      "titulo": "La cinta sensitive se contagia",
+      "analogia": "🏠 Imagínalo: lo que se arma con un dato tapado sale tapado, y el libro igual lo anota.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un valor usa var.password (sensitive) → también es sensible.\n2. Si un output lo usa sin sensitive = true → error.\n3. terraform output -raw o -json → lo muestra en claro.\n```\noutput \"conn\" {\n  value     = \"db://app:${var.password}@db\"\n  sensitive = true\n}\n```\n✅ En corto: sensitive oculta en pantalla; no cifra ni saca el dato del estado.",
+      "clave_examen": "«Output refers to sensitive values» → falta sensitive = true.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/manage-sensitive-data"
+    },
+    {
+      "id": "tfp-var-t8",
+      "titulo": "const: casilla que se llena antes (1.15)",
+      "analogia": "🏠 Imagínalo: una casilla que hay que llenar antes de abrir los planos, porque decide qué casa modelo se trae.",
+      "concepto": "⚙️ Paso a paso:\n1. En el Associate (1.12) esto era distinto: source de un módulo solo admitía texto fijo.\n2. En 1.15, source y version admiten variables y locals.\n3. Esa variable debe declarar const = true.\n4. Como init necesita el valor → la mayoría de comandos aceptan -var.\n```\nvariable \"mod_version\" {\n  type  = string\n  const = true\n}\n\nmodule \"net\" {\n  source  = \"hashicorp/consul/aws\"\n  version = var.mod_version\n}\n```\n✅ En corto: const = valor conocido desde el principio; no puede depender de resultados del plan.",
+      "clave_examen": "Variable en source o version sin const = true → error.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/block/module"
+    },
+    {
+      "id": "tfp-var-t9",
+      "titulo": "deprecated y type en el acta (1.15)",
+      "analogia": "🏠 Imagínalo: una casilla marcada «ya no se usa» y un acta que dice de qué clase es cada cosa.",
+      "concepto": "⚙️ Paso a paso:\n1. En el Associate (1.12) esto era distinto: no existían estas dos opciones.\n2. Si una variable tiene deprecated → Terraform avisa cuando alguien le pasa valor.\n3. Si un output de un módulo hijo tiene deprecated → avisa a quien lo usa.\n4. Si un output tiene type → su valor debe cumplir esa clase.\n```\noutput \"ids\" {\n  type       = list(string)\n  value      = random_pet.web[*].id\n  deprecated = \"Use pet_ids.\"\n}\n```\n✅ En corto: deprecated avisa, no bloquea; en outputs solo vale en módulos hijos.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/block/output"
+    },
+    {
+      "id": "tfp-var-t10",
+      "titulo": "Datos que salen del proyecto",
+      "analogia": "🏠 Imagínalo: el acta de entrega también la pueden leer otra obra o un robot.",
+      "concepto": "⚙️ Paso a paso:\n1. Si la raíz declara un output → se ve tras apply y con terraform output.\n2. Si otra configuración lee ese estado remoto → usa terraform_remote_state y solo ve outputs de la raíz.\n3. Si un script necesita los datos → terraform output -json.\n✅ En corto: lo que no está en un output de la raíz no sale del proyecto por estas vías.",
+      "clave_examen": "«share a value with another configuration» → output en la raíz.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/values/outputs"
+    },
+    {
+      "id": "tfp-var-t11",
+      "titulo": "Valores que nadie pidió",
+      "analogia": "🏠 Imagínalo: un dato para una casilla que no existe en la hoja.",
+      "concepto": "⚙️ Paso a paso:\n1. Si llega por TF_VAR_ → se ignora sin avisar.\n2. Si viene en un archivo de valores → Terraform avisa.\n3. Si viene con -var → error.\n✅ En corto: un nombre mal escrito puede pasar en silencio en el entorno.",
+      "clave_examen": "Variable de la tubería «que no hace nada» → revisa el nombre de TF_VAR_.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/values/variables"
+    }
+  ],
+  "practica": [
+    {
+      "id": "tfp-var-p1",
+      "despues_de": "tfp-var-t2",
+      "pregunta_libre": "Tienes dev.tfvars en la carpeta y el plan usa el valor por defecto. ¿Qué pasa y cómo lo arreglas?",
+      "respuesta": "dev.tfvars no se carga solo: hay que pasar -var-file=\"dev.tfvars\" (o usar un nombre que termine en .auto.tfvars).",
+      "nucleo": "no se carga solo; -var-file"
+    },
+    {
+      "id": "tfp-var-p2",
+      "despues_de": "tfp-var-t4",
+      "pregunta_libre": "Un módulo hijo tiene el output «ip», pero tras apply no lo ves. ¿Qué falta?",
+      "respuesta": "Un output en la raíz con value = module.nombre.ip.",
+      "nucleo": "output en la raíz con module.x.ip"
+    },
+    {
+      "id": "tfp-var-p3",
+      "despues_de": "tfp-var-t6",
+      "pregunta_libre": "Con replicas = optional(number, 2), el usuario manda replicas = null. ¿Qué recibe el módulo?",
+      "respuesta": "Recibe 2: un atributo opcional con respaldo no nulo también lo usa cuando llega null.",
+      "nucleo": "2"
+    },
+    {
+      "id": "tfp-var-p4",
+      "despues_de": "tfp-var-t8",
+      "pregunta_libre": "Quieres elegir la versión de un módulo con una variable. ¿Qué debe declarar esa variable?",
+      "respuesta": "const = true, para que Terraform conozca su valor desde init.",
+      "nucleo": "const = true"
+    }
+  ],
+  "pares": [
+    {
+      "a": ".tfvars",
+      "b": ".auto.tfvars",
+      "a_es": "Hoja que entregas en la puerta (salvo terraform.tfvars)",
+      "b_es": "Hoja que se recoge sola",
+      "como_distinguir": "¿Se carga sin -var-file?"
+    },
+    {
+      "a": "const",
+      "b": "variable normal",
+      "a_es": "Se conoce antes de abrir los planos",
+      "b_es": "Se evalúa al planear",
+      "como_distinguir": "¿Se usa en source o version?"
+    },
+    {
+      "a": "output de raíz",
+      "b": "output de hijo",
+      "a_es": "Acta que ve el cliente",
+      "b_es": "Acta que solo ve quien encargó la casa",
+      "como_distinguir": "¿Quién puede leerlo?"
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "tfp-var-m1",
+      "dominio": "TFP-4",
+      "seleccion": 1,
+      "enunciado": "A pipeline runs terraform plan without any -var or -var-file option. The variable size has default \"tiny\". The files and environment are shown below. Which value does var.size get?\n\n```\n# terraform.tfvars\nsize = \"small\"\n\n# ci.auto.tfvars\nsize = \"medium\"\n\n# prod.tfvars\nsize = \"xlarge\"\n\n# pipeline environment\nTF_VAR_size=large\n```",
+      "opciones": {
+        "A": "large",
+        "B": "small",
+        "C": "medium",
+        "D": "xlarge"
+      },
+      "correctas": [
+        "C"
+      ],
+      "enunciado_es": "Una tubería ejecuta terraform plan sin ninguna opción -var ni -var-file. La variable size tiene default \"tiny\". Abajo están los archivos y el entorno. ¿Qué valor recibe var.size?\n\n```\n# terraform.tfvars\nsize = \"small\"\n\n# ci.auto.tfvars\nsize = \"medium\"\n\n# prod.tfvars\nsize = \"xlarge\"\n\n# pipeline environment\nTF_VAR_size=large\n```",
+      "opciones_es": {
+        "A": "large",
+        "B": "small",
+        "C": "medium",
+        "D": "xlarge"
+      },
+      "palabra_decisiva": "without any -var",
+      "explicacion": "🏠 Imagínalo: entre las hojas que se recogen solas y el recado del entorno, gana la más fuerte.\n⚙️ Paso a paso:\n1. Si no hay -var-file → prod.tfvars no se carga.\n2. Si existe TF_VAR_size → gana al default, pero pierde ante terraform.tfvars.\n3. Si hay un *.auto.tfvars → gana a terraform.tfvars.\n4. Resultado → var.size vale medium.\n✅ Por eso gana: ci.auto.tfvars es la fuente más fuerte de las que sí se cargan.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el entorno mandaría → no cumple porque los archivos cargados pesan más que TF_VAR_.",
+        "B": "Si eliges esto → terraform.tfvars sería lo último → no cumple porque los *.auto.tfvars pesan más.",
+        "D": "Si eliges esto → prod.tfvars se cargaría solo → no cumple porque ese nombre pide -var-file."
+      },
+      "regla": "default < TF_VAR_ < terraform.tfvars < *.auto.tfvars < -var.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/values/variables"
+    },
+    {
+      "id": "tfp-var-m2",
+      "dominio": "TFP-1",
+      "seleccion": 1,
+      "enunciado": "terraform.tfvars contains env = \"prod\", but the name output still shows \"shop-test\". Why?\n\n```\n# root\nvariable \"env\" { default = \"dev\" }\nmodule \"app\" {\n  source = \"./app\"\n  env    = \"test\"\n}\noutput \"name\" { value = module.app.name }\n\n# ./app\nvariable \"env\" { default = \"lab\" }\noutput \"name\" { value = \"shop-${var.env}\" }\n```",
+      "opciones": {
+        "A": "The module block passes a fixed string",
+        "B": "The child default overrides the root value",
+        "C": "terraform.tfvars loses to the root default",
+        "D": "The child module reads TF_VAR_env first"
+      },
+      "correctas": [
+        "A"
+      ],
+      "enunciado_es": "terraform.tfvars contiene env = \"prod\", pero la salida name sigue mostrando \"shop-test\". ¿Por qué?\n\n```\n# root\nvariable \"env\" { default = \"dev\" }\nmodule \"app\" {\n  source = \"./app\"\n  env    = \"test\"\n}\noutput \"name\" { value = module.app.name }\n\n# ./app\nvariable \"env\" { default = \"lab\" }\noutput \"name\" { value = \"shop-${var.env}\" }\n```",
+      "opciones_es": {
+        "A": "El bloque module pasa un texto fijo",
+        "B": "El default del hijo pisa el valor de la raíz",
+        "C": "terraform.tfvars pierde contra el default de la raíz",
+        "D": "El módulo hijo lee primero TF_VAR_env"
+      },
+      "palabra_decisiva": "still shows",
+      "explicacion": "🏠 Imagínalo: en la orden a la casa modelo alguien escribió la medida a mano.\n⚙️ Paso a paso:\n1. Si tfvars define env = prod → var.env de la raíz vale prod.\n2. Si el bloque module dice env = \"test\" → no usa var.env.\n3. Resultado → el hijo recibe test; hay que escribir env = var.env.\n✅ Por eso gana: el argumento del bloque module es lo único que llega al hijo.",
+      "distractores": {
+        "B": "Si eliges esto → el hijo usaría lab → no cumple porque un default solo vale cuando no se pasa argumento.",
+        "C": "Si eliges esto → la raíz usaría dev → no cumple porque los archivos de valores pesan más que default.",
+        "D": "⚠️ Trampa: Si eliges esto → el entorno llenaría al hijo → no cumple porque TF_VAR_ solo llena variables de la raíz."
+      },
+      "regla": "Valor raro en el hijo → mira los argumentos del bloque module.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/references"
+    },
+    {
+      "id": "tfp-var-m3",
+      "dominio": "TFP-1",
+      "seleccion": 2,
+      "enunciado": "This is a root module. Which TWO statements are true? (Select TWO.)\n\n```\nvariable \"password\" {\n  type      = string\n  sensitive = true\n}\n\noutput \"conn\" {\n  value = \"db://app:${var.password}@db\"\n}\n```",
+      "opciones": {
+        "A": "The output prints in plain text unless hidden",
+        "B": "Terraform errors until the output is sensitive",
+        "C": "Sensitive values are left out of the state",
+        "D": "Once sensitive, output -raw shows the value",
+        "E": "Marking it sensitive encrypts it in state"
+      },
+      "correctas": [
+        "B",
+        "D"
+      ],
+      "enunciado_es": "Este es un módulo raíz. ¿Qué DOS afirmaciones son ciertas? (Elige DOS.)\n\n```\nvariable \"password\" {\n  type      = string\n  sensitive = true\n}\n\noutput \"conn\" {\n  value = \"db://app:${var.password}@db\"\n}\n```",
+      "opciones_es": {
+        "A": "La salida se imprime en claro si no se oculta",
+        "B": "Terraform da error hasta que la salida sea sensitive",
+        "C": "Los valores sensibles se omiten del estado",
+        "D": "Ya marcada, output -raw muestra el valor",
+        "E": "Marcarla como sensible la cifra en el estado"
+      },
+      "palabra_decisiva": "Select TWO",
+      "explicacion": "🏠 Imagínalo: la cinta se contagia, pero solo tapa la pantalla.\n⚙️ Paso a paso:\n1. Si el output usa una variable sensible sin declararlo → Terraform da error.\n2. Si añades sensitive = true → plan y apply la ocultan.\n3. Si pides terraform output -raw conn → se muestra en claro.\n4. Resultado → B y D son ciertas.\n✅ Por eso gana: B y D: la marca es obligatoria en la salida y -raw revela el valor.",
+      "distractores": {
+        "A": "Si eliges esto → la clave saldría a la vista → no cumple porque Terraform detiene antes la operación.",
+        "C": "⚠️ Trampa: Si eliges esto → el estado quedaría limpio → no cumple porque sensitive no lo omite; eso es ephemeral.",
+        "E": "Si eliges esto → sensitive cifraría → no cumple porque solo oculta en CLI y UI."
+      },
+      "regla": "sensitive → oculta en pantalla; el estado lo conserva.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/manage-sensitive-data"
+    },
+    {
+      "id": "tfp-var-m4",
+      "dominio": "TFP-3",
+      "seleccion": 1,
+      "enunciado": "The file passes replicas = null and an extra attribute x. What does var.svc contain?\n\n```\nvariable \"svc\" {\n  type = object({\n    name     = string\n    replicas = optional(number, 2)\n  })\n}\n\n# terraform.tfvars\nsvc = { name = \"web\", replicas = null, x = 1 }\n```",
+      "opciones": {
+        "A": "An error, because x is not declared",
+        "B": "name, replicas as null, and x",
+        "C": "name and replicas as null",
+        "D": "name and replicas as 2"
+      },
+      "correctas": [
+        "D"
+      ],
+      "enunciado_es": "El archivo pasa replicas = null y un atributo extra x. ¿Qué contiene var.svc?\n\n```\nvariable \"svc\" {\n  type = object({\n    name     = string\n    replicas = optional(number, 2)\n  })\n}\n\n# terraform.tfvars\nsvc = { name = \"web\", replicas = null, x = 1 }\n```",
+      "opciones_es": {
+        "A": "Un error, porque x no está declarado",
+        "B": "name, replicas en null y x",
+        "C": "name y replicas en null",
+        "D": "name y replicas en 2"
+      },
+      "palabra_decisiva": "replicas = null",
+      "explicacion": "🏠 Imagínalo: la casilla opcional tiene respaldo, y lo que la hoja no pide se tira.\n⚙️ Paso a paso:\n1. Si replicas llega como null y tiene respaldo 2 → Terraform pone 2.\n2. Si el objeto trae x, que no está en el tipo → se descarta.\n3. Resultado → name = \"web\" y replicas = 2.\n✅ Por eso gana: optional con respaldo sustituye el null y la conversión de tipo quita lo sobrante.",
+      "distractores": {
+        "A": "Si eliges esto → un atributo de más rompería → no cumple porque al convertir a object se descarta.",
+        "B": "Si eliges esto → todo pasaría tal cual → no cumple porque el tipo recorta y rellena.",
+        "C": "⚠️ Trampa: Si eliges esto → null ganaría al respaldo → no cumple porque el respaldo también cubre null."
+      },
+      "regla": "optional(tipo, respaldo) → omitido o null dan el respaldo.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/type-constraints"
+    },
+    {
+      "id": "tfp-var-m5",
+      "dominio": "TFP-3",
+      "seleccion": 1,
+      "enunciado": "With Terraform 1.15, terraform init rejects this configuration. Which change is required to use the variable there?\n\n```\nvariable \"net_version\" {\n  type = string\n}\n\nmodule \"net\" {\n  source  = \"hashicorp/consul/aws\"\n  version = var.net_version\n}\n```",
+      "opciones": {
+        "A": "Add nullable = false to the variable",
+        "B": "Add const = true to the variable",
+        "C": "Add sensitive = true to the variable",
+        "D": "Move version into a locals block only"
+      },
+      "correctas": [
+        "B"
+      ],
+      "enunciado_es": "Con Terraform 1.15, terraform init rechaza esta configuración. ¿Qué cambio hace falta para usar ahí la variable?\n\n```\nvariable \"net_version\" {\n  type = string\n}\n\nmodule \"net\" {\n  source  = \"hashicorp/consul/aws\"\n  version = var.net_version\n}\n```",
+      "opciones_es": {
+        "A": "Agregar nullable = false a la variable",
+        "B": "Agregar const = true a la variable",
+        "C": "Agregar sensitive = true a la variable",
+        "D": "Solo mover version a un bloque locals"
+      },
+      "palabra_decisiva": "terraform init",
+      "explicacion": "🏠 Imagínalo: esa casilla decide qué casa modelo traer, así que debe llenarse antes.\n⚙️ Paso a paso:\n1. Si version usa una variable → init necesita su valor antes de planear.\n2. Si declaras const = true → Terraform la acepta en source y version.\n3. Resultado → init puede descargar el módulo con el valor que pases.\n✅ Por eso gana: const permite usar la variable en la carga inicial de la configuración.",
+      "distractores": {
+        "A": "Si eliges esto → prohibirías null → no cumple porque no permite leerla en init.",
+        "C": "Si eliges esto → ocultarías el valor → no cumple porque sensitive no tiene que ver con la carga.",
+        "D": "⚠️ Trampa: Si eliges esto → un local haría de puente → no cumple porque sigue dependiendo de una variable sin const."
+      },
+      "regla": "Variable en source o version → const = true.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/block/variable"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "tf-expresiones",
+    "pregunta": "El dibujante junta dos listas y dos casilleros en su mesa. Si las dos traen la misma etiqueta, ¿cuál se queda?"
+  },
+  "reglas": [
+    "Fuerza: default < TF_VAR_ < terraform.tfvars < terraform.tfvars.json < *.auto.tfvars < -var y -var-file.",
+    "Un archivo con otro nombre → solo con -var-file.",
+    "map entre fuentes → se reemplaza entero.",
+    "El hijo recibe argumentos y entrega outputs; la raíz decide qué mostrar.",
+    "Valor sensible en un output → sensitive = true; el estado lo guarda igual.",
+    "optional(tipo, respaldo) → cubre omitido y null.",
+    "Variable en source o version → const = true (1.15)."
+  ],
+  "elementos_nuevos": {
+    "nullable": "Casilla que acepta que la dejen expresamente en blanco",
+    "optional()": "Casilla del formulario que se puede saltar, con un respaldo anotado"
+  },
+  "fuentes": [
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/values/variables",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/block/variable",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/values/outputs",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/block/output",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/values/locals",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/type-constraints",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/references",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/manage-sensitive-data",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/block/module",
+    "https://developer.hashicorp.com/terraform/language/v1.1.x/values/variables",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/modules/syntax",
+    "https://developer.hashicorp.com/terraform/tutorials/configuration-language/sensitive-variables",
+    "https://github.com/hashicorp/terraform/blob/v1.15/CHANGELOG.md"
+  ]
+}
