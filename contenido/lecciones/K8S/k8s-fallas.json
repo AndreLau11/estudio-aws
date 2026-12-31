@@ -1,0 +1,370 @@
+{
+  "modulo": "k8s-fallas",
+  "examen": "K8S",
+  "orden": 9,
+  "titulo": "Diagnosticar un pod que no arranca · Nivel intermedio",
+  "imagen": "Puerto: la caja detenida en la aduana",
+  "dominios": [
+    "K8S-3"
+  ],
+  "objetivo": "Leer el estado de un pod, encontrar la causa en eventos y logs y elegir la siguiente acción sin perder la evidencia.",
+  "tareas_guia": [
+    "Diagnosticar pods que no arrancan o se reinician"
+  ],
+  "calentamiento": [
+    {
+      "id": "kfa-c1",
+      "pregunta": "Una caja está detenida y no sabes por qué. ¿Qué haces primero?",
+      "opciones": {
+        "A": "Tirarla enseguida y pedir otra igual",
+        "B": "Leer el parte de lo que le pasó",
+        "C": "Cambiar el muelle de sitio"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: en la aduana cada caja parada tiene un parte con el motivo.\n⚙️ Paso a paso:\n1. Si la tiras → se pierde lo que decía.\n2. Si lees el parte → sabes qué paso falló.\n✅ Por eso gana: la opción B: primero se mira, después se actúa."
+    },
+    {
+      "id": "kfa-c2",
+      "pregunta": "Una caja nunca llegó a abrirse. ¿Sirve preguntarle qué dijo por dentro?",
+      "opciones": {
+        "A": "No: hay que mirar qué pasó fuera de ella",
+        "B": "Sí: toda caja parada deja algo dicho dentro",
+        "C": "Sí: basta con esperar a que conteste"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: si nunca se abrió, no hubo nadie dentro que hablara.\n⚙️ Paso a paso:\n1. Si no arrancó → no escribió mensajes.\n2. Si miras la bitácora del puerto → ves por qué no abrió.\n✅ Por eso gana: la opción A: el motivo está fuera de la caja."
+    },
+    {
+      "id": "kfa-c3",
+      "pregunta": "Una caja se abre, falla y se cierra, una y otra vez. ¿Qué dato te ayuda más?",
+      "opciones": {
+        "A": "El tamaño que tiene la caja por fuera",
+        "B": "La hora en que llegó el primer barco",
+        "C": "Lo último que dijo antes de cerrarse"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: el último mensaje antes de caer suele señalar la causa.\n⚙️ Paso a paso:\n1. Si miras la caja nueva → quizá aún no dijo nada.\n2. Si miras la anterior → está el error.\n✅ Por eso gana: la opción C: interesa el intento que falló."
+    },
+    {
+      "id": "kfa-c4",
+      "pregunta": "No hay ningún muelle con sitio para una caja nueva. ¿En qué estado queda?",
+      "opciones": {
+        "A": "Se abre igual, más despacio",
+        "B": "Esperando fuera hasta que haya sitio",
+        "C": "Se borra sola de la lista del capitán"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: sin muelle, la caja espera en el patio.\n⚙️ Paso a paso:\n1. Si no cabe → no se coloca.\n2. Si se libera espacio → entonces entra.\n✅ Por eso gana: la opción B: esperar no es fallar por dentro."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "kfa-t1",
+      "titulo": "El orden para diagnosticar",
+      "analogia": "🏠 Imagínalo: en la aduana se sigue la misma fila: lista, parte, bitácora y lo que dijo la caja.",
+      "concepto": "```\n$ kubectl get pods -n tienda\n$ kubectl describe pod NOMBRE -n tienda\n$ kubectl get events -n tienda\n$ kubectl logs NOMBRE -n tienda\n$ kubectl logs NOMBRE -n tienda --previous\n```\n⚙️ Paso a paso:\n1. get → qué pod falla y en qué estado está.\n2. describe → detalle del pod y, al final, sus Events.\n3. get events → lo que pasó en todo el namespace.\n4. logs → lo que escribió el programa.\n5. --previous → lo que escribió el intento anterior.\n✅ En corto: estado, parte, bitácora y logs.",
+      "clave_examen": "Primero el estado; el estado dice qué mirar.",
+      "fuente": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+    },
+    {
+      "id": "kfa-t2",
+      "titulo": "Leer la columna STATUS",
+      "analogia": "🏠 Imagínalo: cada sello de la aduana indica en qué paso se quedó la caja.",
+      "concepto": "```\n$ kubectl get pods -n tienda    # recortado\nNAME          READY  STATUS                     RESTARTS\ntienda-x2kqp  0/1    Pending                    0\ntienda-9mzrt  0/1    ImagePullBackOff           0\ntienda-q7w2d  0/1    CrashLoopBackOff           6\npedidos-h4n8  0/1    CreateContainerConfigError 0\n```\n⚙️ Paso a paso:\n1. Pending → aquí, sin nodo asignado.\n2. ImagePullBackOff → no pudo bajar la imagen.\n3. CrashLoopBackOff → arranca, cae y reintenta.\n4. CreateContainerConfigError → falta configuración.\n5. READY 0/1 → ningún contenedor listo de uno.\n✅ En corto: el estado señala el tramo que falló.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+    },
+    {
+      "id": "kfa-t3",
+      "titulo": "describe y los Events",
+      "analogia": "🏠 Imagínalo: la bitácora del capitán: qué intentó hacer con la caja y qué le salió mal.",
+      "concepto": "```\nEvents:\n  Type    Reason     From               Message\n  Normal  Scheduled  default-scheduler  ...\n  Normal  Pulling    kubelet            ...\n  Normal  Started    kubelet            ...\n```\n⚙️ Paso a paso:\n1. Un evento es una nota de algo que ocurrió con el objeto.\n2. Scheduled → ya tiene nodo. Pulling → bajando la imagen.\n3. Started → el contenedor se puso en marcha.\n4. El paso que falta, o el Warning, marca el problema.\n5. Los eventos se borran pasado un tiempo: míralos pronto.\n✅ En corto: Events cuenta hasta dónde llegó.",
+      "clave_examen": "El motivo de casi todo está en los Events.",
+      "fuente": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+    },
+    {
+      "id": "kfa-t4",
+      "titulo": "Pending: recursos o taints",
+      "analogia": "🏠 Imagínalo: no hay muelle con sitio, o el muelle tiene un cartel de «aquí no».",
+      "concepto": "```\nWarning  FailedScheduling  default-scheduler\n  0/2 nodes are available:\n  2 node(s) had untolerated taint(s).\n```\n⚙️ Paso a paso:\n1. «Insufficient cpu» o «memory» → el request no cabe.\n2. Taint → marca en un nodo que rechaza pods.\n3. Toleration → permiso del pod para aceptar esa marca.\n4. kubectl describe node NOMBRE → muestra Taints y uso.\n5. El texto exacto cambia según la versión.\n✅ En corto: el scheduler dice por qué no lo colocó.",
+      "clave_examen": "Pending → lee el FailedScheduling.",
+      "fuente": "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+    },
+    {
+      "id": "kfa-t5",
+      "titulo": "Pending: el PVC no está listo",
+      "analogia": "🏠 Imagínalo: la caja necesita una bodega que todavía no le asignaron.",
+      "concepto": "```\nWarning  FailedScheduling  default-scheduler\n  pod has unbound immediate PersistentVolumeClaims\n```\n⚙️ Paso a paso:\n1. unbound → el PVC aún no tiene disco unido.\n2. kubectl get pvc -n tienda → mira su STATUS.\n3. kubectl describe pvc NOMBRE → sus Events dan la causa.\n4. Causas típicas: clase que no existe o sin disco libre.\n✅ En corto: arregla el PVC y el pod avanza solo.",
+      "fuente": "https://kubernetes.io/docs/concepts/storage/persistent-volumes/"
+    },
+    {
+      "id": "kfa-t6",
+      "titulo": "ImagePullBackOff",
+      "analogia": "🏠 Imagínalo: el plano no llega: mal el nombre, mal la versión o sin permiso para sacarlo del almacén.",
+      "concepto": "```\nWarning  Failed   kubelet\n  Failed to pull image\n  \"registry.example.com/tienda:1.4.3\": ...\nNormal   BackOff  kubelet\n  Back-off pulling image\n  \"registry.example.com/tienda:1.4.3\"\n```\n⚙️ Paso a paso:\n1. BackOff → reintenta, esperando cada vez más.\n2. Nombre o etiqueta mal escritos → dice que no existe.\n3. Registro privado → dice que no está autorizado.\n4. Para privados se usa un Secret en imagePullSecrets.\n✅ En corto: lee el final del mensaje de Failed.",
+      "clave_examen": "ImagePullBackOff → nombre, etiqueta o permiso.",
+      "fuente": "https://kubernetes.io/docs/concepts/containers/images/"
+    },
+    {
+      "id": "kfa-t7",
+      "titulo": "CrashLoopBackOff",
+      "analogia": "🏠 Imagínalo: la caja abre, se cae y el capitán la vuelve a abrir, cada vez más despacio.",
+      "concepto": "```\nWarning  BackOff  kubelet\n  Back-off restarting failed container web\n  in pod tienda-q7w2d_tienda(...)\n```\n⚙️ Paso a paso:\n1. La imagen sí bajó y el contenedor sí arrancó.\n2. Después el programa terminó, o una sonda lo reinició.\n3. La espera entre intentos crece de 10 s hasta 300 s.\n4. Causas comunes: error del programa, ajuste que falta, comando equivocado o poca memoria.\n5. La pista está en logs --previous y en Last State.\n✅ En corto: no es la causa; es el síntoma de caer.",
+      "clave_examen": "CrashLoopBackOff → logs --previous.",
+      "fuente": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+    },
+    {
+      "id": "kfa-t8",
+      "titulo": "logs y logs --previous",
+      "analogia": "🏠 Imagínalo: lo que dice la caja ahora frente a lo último que dijo antes de caer.",
+      "concepto": "```\n$ kubectl logs tienda-q7w2d -n tienda --previous\nIniciando tienda en el puerto 8080\nError: falta la variable API_URL\n```\n⚙️ Paso a paso:\n1. logs → el contenedor que está ahora.\n2. --previous → el que se cayó antes.\n3. Recién reiniciado, el actual puede estar vacío.\n4. Si hay varios contenedores → -c NOMBRE elige uno.\n5. Un pod que nunca arrancó no tiene logs: mira Events.\n✅ En corto: tras una caída, pide --previous.",
+      "clave_examen": "--previous = lo último antes de caer.",
+      "fuente": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+    },
+    {
+      "id": "kfa-t9",
+      "titulo": "El código de salida",
+      "analogia": "🏠 Imagínalo: la nota que deja la caja al cerrarse.",
+      "concepto": "```\n$ kubectl describe pod tienda-q7w2d -n tienda\n    Last State:  Terminated\n      Reason:    Error\n      Exit Code: 1\n```\n⚙️ Paso a paso:\n1. Exit Code → número con el que terminó el proceso.\n2. 0 → terminó sin error; un servicio no debería acabar.\n3. 1 → el programa reportó un error; mira sus logs.\n4. 137 → lo mataron a la fuerza (señal SIGKILL).\n5. 137 con OOMKilled → fue por memoria; confirma Reason.\n✅ En corto: lee Reason junto al número.",
+      "clave_examen": "137 no siempre es memoria: mira Reason.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/"
+    },
+    {
+      "id": "kfa-t10",
+      "titulo": "CreateContainerConfigError",
+      "analogia": "🏠 Imagínalo: a la caja le falta un papel: sin él no la dejan abrir.",
+      "concepto": "```\nWarning  Failed  kubelet\n  Error: secret \"tienda-db\" not found\n```\n⚙️ Paso a paso:\n1. La imagen está, pero no se puede armar el contenedor.\n2. Suele faltar un Secret o ConfigMap que el pod nombra.\n3. O falta una clave dentro de ellos.\n4. Revisa el nombre exacto y el namespace.\n5. Al crear lo que falta, el kubelet reintenta solo.\n✅ En corto: compara lo que pide con lo que existe.",
+      "clave_examen": "Config error → falta Secret, ConfigMap o clave.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/secret/"
+    },
+    {
+      "id": "kfa-t11",
+      "titulo": "kubectl debug: cuando no puedes entrar",
+      "analogia": "🏠 Imagínalo: le acercas a la caja un inspector con sus propias herramientas.",
+      "concepto": "```\n$ kubectl debug -it tienda-x2kqp -n tienda \\\n    --image=busybox:1.28 --target=web\n```\n⚙️ Paso a paso:\n1. kubectl exec entra al contenedor, si tiene herramientas.\n2. Muchas imágenes mínimas no traen ni una terminal.\n3. debug agrega un contenedor temporal (efímero) al pod.\n4. --target → comparte los procesos de ese contenedor.\n5. Queda anotado en el pod hasta que el pod se reemplace.\n✅ En corto: sirve cuando exec no alcanza.",
+      "fuente": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+    },
+    {
+      "id": "kfa-t12",
+      "titulo": "Guardar la evidencia antes de borrar",
+      "analogia": "🏠 Imagínalo: antes de retirar la caja, se fotografía el parte.",
+      "concepto": "⚠️ Aviso: borrar el pod borra sus logs del nodo.\n```\n$ kubectl describe pod tienda-q7w2d -n tienda \\\n    > describe.txt\n$ kubectl logs tienda-q7w2d -n tienda --previous \\\n    > antes.log\n```\n⚙️ Paso a paso:\n1. > guarda la salida en un archivo de tu equipo.\n2. Guarda el parte y los logs anteriores.\n3. kubectl top pod muestra consumo (usa metrics-server).\n4. Recién entonces reinicia o borra.\n✅ En corto: primero evidencia, después acción.",
+      "clave_examen": "Borrar primero = perder la pista.",
+      "fuente": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+    }
+  ],
+  "practica": [
+    {
+      "id": "kfa-p1",
+      "despues_de": "kfa-t4",
+      "pregunta_libre": "Un pod lleva rato en Pending. ¿Qué comando usas y qué parte de la salida lees?",
+      "respuesta": "✅ Respuesta corta: kubectl describe pod, la sección Events (FailedScheduling).\n⚙️ Paso a paso:\n1. Pending: aún no tiene nodo.\n2. El scheduler escribe allí el motivo.",
+      "nucleo": "describe pod y leer los Events"
+    },
+    {
+      "id": "kfa-p2",
+      "despues_de": "kfa-t6",
+      "pregunta_libre": "Un pod está en ImagePullBackOff. ¿Qué tres cosas compruebas?",
+      "respuesta": "✅ Respuesta corta: Nombre de la imagen, etiqueta y permiso al registro.\n⚙️ Paso a paso:\n1. Que el nombre esté bien escrito.\n2. Que esa versión exista.\n3. Que haya credencial si el registro es privado.",
+      "nucleo": "nombre, etiqueta y permiso"
+    },
+    {
+      "id": "kfa-p3",
+      "despues_de": "kfa-t8",
+      "pregunta_libre": "Un pod se acaba de reiniciar y kubectl logs sale casi vacío. ¿Qué haces?",
+      "respuesta": "✅ Respuesta corta: Pedir kubectl logs con --previous.\n⚙️ Paso a paso:\n1. El log actual es del intento nuevo.\n2. El error quedó en el anterior.",
+      "nucleo": "logs --previous"
+    },
+    {
+      "id": "kfa-p4",
+      "despues_de": "kfa-t10",
+      "pregunta_libre": "El estado es CreateContainerConfigError. ¿Sirve mirar los logs? ¿Dónde está la pista?",
+      "respuesta": "✅ Respuesta corta: No: el contenedor no arrancó; la pista está en describe, en los Events.\n⚙️ Paso a paso:\n1. Sin contenedor no hay logs.\n2. El evento nombra el Secret, ConfigMap o clave que falta.",
+      "nucleo": "describe / Events, no logs"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Pending",
+      "b": "CrashLoopBackOff",
+      "a_es": "La caja espera muelle.",
+      "b_es": "La caja abre y se cae.",
+      "como_distinguir": "Pending: no corre. CrashLoop: corrió y falló."
+    },
+    {
+      "a": "describe",
+      "b": "logs",
+      "a_es": "El parte de la aduana.",
+      "b_es": "Lo que dice la caja.",
+      "como_distinguir": "Fallo antes de arrancar → describe; fallo del programa → logs."
+    },
+    {
+      "a": "logs",
+      "b": "logs --previous",
+      "a_es": "Lo que dice ahora.",
+      "b_es": "Lo último antes de caer.",
+      "como_distinguir": "Tras un reinicio → --previous."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "kfa-m1",
+      "dominio": "K8S-3",
+      "seleccion": 1,
+      "enunciado": "```\nWarning  FailedScheduling  default-scheduler\n  0/2 nodes are available:\n  2 node(s) had untolerated taint(s).\n```\nEl pod lleva 10 minutos en Pending. ¿Qué haces?",
+      "opciones": {
+        "A": "Ver los taints de los nodos y si el pod debe tolerarlos",
+        "B": "Leer los logs anteriores del contenedor con --previous",
+        "C": "Subir el límite de memoria del contenedor",
+        "D": "Cambiar la etiqueta de la imagen por otra"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "untolerated taint",
+      "explicacion": "🏠 Imagínalo: los dos muelles tienen un cartel de «aquí no» y la caja no trae pase.\n⚙️ Paso a paso:\n1. Si miras describe node → ves qué marca tiene y para qué.\n2. Si el pod debe ir allí → se le agrega la toleration.\n3. Resultado → el scheduler ya puede colocarlo.\n✅ Por eso gana: la opción A atiende el motivo que escribió el scheduler.",
+      "distractores": {
+        "B": "Si eliges esto → pides logs → no cumple porque el pod nunca arrancó.",
+        "C": "⚠️ Trampa: Si eliges esto → tratas la memoria → no cumple porque el mensaje habla de taints, no de recursos.",
+        "D": "Si eliges esto → cambias la imagen → no cumple porque todavía no se intentó bajarla."
+      },
+      "regla": "untolerated taint → revisa taints y tolerations.",
+      "fuente": "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/"
+    },
+    {
+      "id": "kfa-m2",
+      "dominio": "K8S-3",
+      "seleccion": 1,
+      "enunciado": "La API pedidos está en CrashLoopBackOff con 8 reinicios. kubectl logs muestra solo la línea de arranque del intento actual. ¿Qué haces para saber por qué cae?",
+      "opciones": {
+        "A": "kubectl delete pod y observar el pod nuevo",
+        "B": "kubectl get service para ver sus endpoints",
+        "C": "kubectl logs con --previous en ese pod",
+        "D": "Reiniciar el nodo donde corre el pod"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "8 reinicios y log actual sin error",
+      "explicacion": "🏠 Imagínalo: interesa lo que dijo la caja que ya se cayó.\n⚙️ Paso a paso:\n1. Si usas --previous → ves el intento que falló.\n2. Si el error dice qué falta → corriges la causa.\n3. Resultado → dejas de adivinar.\n✅ Por eso gana: la opción C muestra el último mensaje antes de la caída.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → nace un pod nuevo → no cumple porque borras la pista y volverá a caer.",
+        "B": "Si eliges esto → miras la red → no cumple porque el proceso se cae antes de atender.",
+        "D": "Si eliges esto → mueves todo → no cumple porque el fallo viaja con la aplicación."
+      },
+      "regla": "CrashLoopBackOff → logs --previous.",
+      "fuente": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+    },
+    {
+      "id": "kfa-m3",
+      "dominio": "K8S-3",
+      "seleccion": 1,
+      "enunciado": "Tras un despliegue, el pod está en ImagePullBackOff. El evento dice que registry.example.com/tienda:1.4.3 no existe. En el registro la última versión es 1.4.2. ¿Qué corresponde?",
+      "opciones": {
+        "A": "Crear un imagePullSecret para entrar a ese registro privado",
+        "B": "Corregir la etiqueta en el archivo o publicar la 1.4.3",
+        "C": "Borrar el pod para que vuelva a descargar",
+        "D": "Agregar más nodos para repetir la descarga"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "la etiqueta no existe en el registro",
+      "explicacion": "🏠 Imagínalo: se pidió un plano con un número que el almacén no tiene.\n⚙️ Paso a paso:\n1. Si la etiqueta no existe → ningún reintento la traerá.\n2. Si aplicas una etiqueta real → el pod baja la imagen.\n3. Resultado → arranca con la versión que decidas.\n✅ Por eso gana: la opción B corrige justo el dato que está mal.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → das credenciales → no cumple porque el mensaje no habla de permiso.",
+        "C": "Si eliges esto → se repite la descarga → no cumple porque pedirá la misma etiqueta.",
+        "D": "Si eliges esto → hay más muelles → no cumple porque el problema está en el almacén."
+      },
+      "regla": "«not found» → nombre o etiqueta.",
+      "fuente": "https://kubernetes.io/docs/concepts/containers/images/"
+    },
+    {
+      "id": "kfa-m4",
+      "dominio": "K8S-3",
+      "seleccion": 1,
+      "enunciado": "Un pod queda en CreateContainerConfigError y describe muestra: Error: secret \"tienda-db\" not found. El Secret existe en el namespace pruebas; el pod está en tienda. ¿Qué haces?",
+      "opciones": {
+        "A": "Reconstruir la imagen con la clave dentro",
+        "B": "Subir las réplicas para que una arranque",
+        "C": "Cambiar el tipo de Service del pod",
+        "D": "Crear el Secret en el namespace tienda"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "secret not found y está en otro namespace",
+      "explicacion": "🏠 Imagínalo: el papel está en la oficina de otra zona del puerto.\n⚙️ Paso a paso:\n1. Si el pod busca el Secret → solo mira su namespace.\n2. Si lo creas en tienda → el kubelet lo encuentra.\n3. Resultado → el contenedor arranca.\n✅ Por eso gana: la opción D pone el Secret donde el pod lo busca.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → arranca sin Secret → no cumple porque la clave queda expuesta en la imagen.",
+        "B": "Si eliges esto → hay más pods → no cumple porque todos buscan el mismo Secret.",
+        "C": "Si eliges esto → tocas la red → no cumple porque el contenedor ni ha arrancado."
+      },
+      "regla": "Secret y ConfigMap deben estar en el namespace del pod.",
+      "fuente": "https://kubernetes.io/docs/concepts/configuration/secret/"
+    },
+    {
+      "id": "kfa-m5",
+      "dominio": "K8S-3",
+      "seleccion": 2,
+      "enunciado": "La tienda se cae cada tanto y un compañero quiere borrar el pod «para que arranque limpio». ¿Qué DOS cosas guardas antes? (Elige DOS.)",
+      "opciones": {
+        "A": "El Dockerfile de la imagen de la tienda",
+        "B": "La lista de nodos del clúster completo",
+        "C": "La salida de kubectl describe pod",
+        "D": "El YAML del Service de la tienda",
+        "E": "La salida de kubectl logs con --previous"
+      },
+      "correctas": [
+        "C",
+        "E"
+      ],
+      "palabra_decisiva": "antes de borrar el pod",
+      "explicacion": "🏠 Imagínalo: antes de retirar la caja, se guardan el parte y sus últimas palabras.\n⚙️ Paso a paso:\n1. Si borras sin guardar → los logs del pod se van.\n2. Si guardas describe → tienes estado, motivo y eventos.\n3. Si guardas --previous → tienes el error del programa.\n4. Resultado → puedes investigar aunque el pod ya no esté.\n✅ Por eso gana: C y E son lo que desaparece con el pod.",
+      "distractores": {
+        "A": "Si eliges esto → guardas cómo se construye → no cumple porque sigue en el repositorio aunque borres.",
+        "B": "Si eliges esto → guardas nodos → no cumple porque no dice por qué cayó.",
+        "D": "Si eliges esto → guardas la ventanilla → no cumple porque el Service no se borra."
+      },
+      "regla": "Antes de borrar: describe y logs --previous.",
+      "fuente": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "k8s-produccion",
+    "pregunta": "Todo funciona en pruebas. ¿Qué revisas antes de dejar entrar al público sin que el puerto se pare?"
+  },
+  "reglas": [
+    "Orden: get, describe, eventos, logs, logs --previous.",
+    "Pending → recursos, taints o PVC.",
+    "ImagePullBackOff → nombre, etiqueta o permiso.",
+    "CrashLoopBackOff → logs --previous.",
+    "CreateContainerConfigError → Secret, ConfigMap o clave.",
+    "Evidencia antes de borrar."
+  ],
+  "elementos_nuevos": {
+    "Taint y toleration": "El cartel de «aquí no» del muelle y el pase para entrar",
+    "Código de salida": "La nota que deja la caja al cerrarse",
+    "kubectl debug": "El inspector que llega con sus herramientas",
+    "imagePullSecrets": "El carné para sacar planos de un almacén privado",
+    "describe": "El parte completo de la caja"
+  },
+  "fuentes": [
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/",
+    "https://kubernetes.io/docs/concepts/containers/images/",
+    "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
+    "https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/",
+    "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+    "https://kubernetes.io/docs/concepts/configuration/secret/",
+    "https://kubernetes.io/docs/concepts/storage/persistent-volumes/",
+    "https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/"
+  ]
+}

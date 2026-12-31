@@ -1,0 +1,368 @@
+{
+  "modulo": "k8s-red",
+  "examen": "K8S",
+  "orden": 6,
+  "titulo": "Services, Ingress y DNS · Nivel intermedio",
+  "imagen": "Puerto: ventanillas y letreros",
+  "dominios": [
+    "K8S-2"
+  ],
+  "objetivo": "Dar a una aplicación una dirección que no cambie, publicarla por un nombre y encontrar en qué eslabón se corta el tráfico.",
+  "tareas_guia": [
+    "Exponer aplicaciones con Services e Ingress y diagnosticar la conexión"
+  ],
+  "calentamiento": [
+    {
+      "id": "kre-c1",
+      "pregunta": "En el puerto, las cajas se cambian seguido y cada una queda en otro sitio. ¿Qué le das a quien las busca?",
+      "opciones": {
+        "A": "El sitio exacto de la caja que está hoy",
+        "B": "Una ventanilla fija que sabe dónde están",
+        "C": "Una lista en papel, copiada el lunes"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: quien llega pregunta siempre en la misma ventanilla.\n⚙️ Paso a paso:\n1. Si cambian las cajas → la ventanilla sigue en su lugar.\n2. Si hay varias cajas → la ventanilla reparte los pedidos.\n✅ Por eso gana: la opción B: lo que no cambia es la ventanilla; el sitio de cada caja sí."
+    },
+    {
+      "id": "kre-c2",
+      "pregunta": "Una ventanilla atiende con las cajas que llevan la etiqueta «tienda». Alguien las etiqueta «tiendas». ¿Qué pasa?",
+      "opciones": {
+        "A": "Adivina que es casi el mismo nombre",
+        "B": "Atiende con cualquier caja que encuentre",
+        "C": "Se queda sin cajas para atender"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: la ventanilla busca la etiqueta letra por letra.\n⚙️ Paso a paso:\n1. Si sobra una letra → para ella es otra etiqueta.\n2. Si ninguna caja coincide → no hay a quién pasar el pedido.\n✅ Por eso gana: la opción C: las etiquetas tienen que ser idénticas."
+    },
+    {
+      "id": "kre-c3",
+      "pregunta": "Gente de fuera llega al puerto pidiendo «la tienda» o «los pedidos». ¿Qué conviene en la entrada?",
+      "opciones": {
+        "A": "Una recepción que lee el nombre y reparte",
+        "B": "Una puerta nueva en la calle por cada caja",
+        "C": "Que cada visitante recorra los muelles"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: una sola recepción con un letrero para cada nombre.\n⚙️ Paso a paso:\n1. Si piden la tienda → la recepción los manda a su ventanilla.\n2. Si piden los pedidos → los manda a la otra.\n✅ Por eso gana: la opción A: una entrada sirve para varios destinos."
+    },
+    {
+      "id": "kre-c4",
+      "pregunta": "Quieres saber si una caja atiende bien, sin abrir nada al público. ¿Qué haces?",
+      "opciones": {
+        "A": "Abrir la puerta de la calle un rato",
+        "B": "Tender un paso privado desde tu escritorio",
+        "C": "Esperar a que un cliente avise"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: un pasillo privado entre tu mesa y la ventanilla.\n⚙️ Paso a paso:\n1. Si solo tú usas el pasillo → nadie de fuera entra.\n2. Si la caja responde → sabes que ella está bien.\n✅ Por eso gana: la opción B: pruebas sin exponer nada."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "kre-t1",
+      "titulo": "Por qué no sirve la IP del pod",
+      "analogia": "🏠 Imagínalo: las cajas se cambian y cada una queda en otro lugar; la ventanilla no se mueve.",
+      "concepto": "Una IP es el número de dirección de un equipo dentro de una red. Cada pod recibe la suya, y un pod nuevo trae otra.\n```\n$ kubectl get pods -n tienda -o wide   # recortado\nNAME                    STATUS    IP\ntienda-7d9c5b6f4-x2kqp  Running   10.1.1.5\n```\n⚙️ Paso a paso:\n1. -o wide → muestra más columnas, entre ellas la IP.\n2. Si ese pod se borra → el Deployment crea otro, con otro nombre y otra IP.\n3. Un Service da una dirección y un nombre que no cambian.\n4. El Service reparte los pedidos entre los pods.\n✅ En corto: habla con el Service, nunca con la IP de un pod.",
+      "clave_examen": "La IP de un pod es temporal; la del Service se mantiene.",
+      "fuente": "https://kubernetes.io/docs/concepts/services-networking/service/"
+    },
+    {
+      "id": "kre-t2",
+      "titulo": "El YAML de un Service",
+      "analogia": "🏠 Imagínalo: la ventanilla tiene un letrero (su nombre), sabe qué etiqueta buscar y por qué número atiende.",
+      "concepto": "```\napiVersion: v1\nkind: Service\nmetadata:\n  name: tienda\n  namespace: tienda\nspec:\n  selector:\n    app: tienda\n  ports:\n  - port: 80\n    targetPort: 8080\n```\n⚙️ Paso a paso:\n1. Una etiqueta es un par nombre: valor pegado a un objeto.\n2. selector → elige los pods que llevan esa etiqueta.\n3. port → el puerto (número de puerta) del Service.\n4. targetPort → el puerto donde escucha el programa en el pod.\n✅ En corto: entra por 80, llega al 8080 del pod.",
+      "clave_examen": "port es la puerta del Service; targetPort, la del programa.",
+      "fuente": "https://kubernetes.io/docs/concepts/services-networking/service/"
+    },
+    {
+      "id": "kre-t3",
+      "titulo": "Los tipos de Service",
+      "analogia": "🏠 Imagínalo: ventanilla interna, ventanilla en cada muelle o entrada propia desde la calle.",
+      "concepto": "El tipo decide desde dónde se puede llegar.",
+      "tecnico": {
+        "base": [
+          "ClusterIP → el valor por defecto; una IP que solo se alcanza desde dentro del clúster.",
+          "NodePort → además abre el mismo puerto en cada nodo, por defecto entre 30000 y 32767.",
+          "LoadBalancer → pide al proveedor de la nube un balanceador (repartidor de tráfico) externo."
+        ],
+        "opcional": [
+          "Un balanceador en la nube suele cobrarse aparte, uno por cada Service de este tipo.",
+          "ExternalName → no reparte nada: devuelve como alias otro nombre de dominio."
+        ],
+        "detalle": [
+          "LoadBalancer depende de la nube o de un componente instalado; sin él, la IP externa queda en <pending>."
+        ]
+      },
+      "clave_examen": "Si no escribes type, el Service es ClusterIP: solo por dentro.",
+      "fuente": "https://kubernetes.io/docs/concepts/services-networking/service/"
+    },
+    {
+      "id": "kre-t4",
+      "titulo": "El DNS interno: llamar por el nombre",
+      "analogia": "🏠 Imagínalo: el letrero de cada ventanilla; desde otro muelle hay que decir también de qué zona es.",
+      "concepto": "El DNS traduce nombres a direcciones IP. El clúster suele traer uno propio que da un nombre a cada Service.\n```\n# desde un pod del namespace tienda\nhttp://pedidos:3000\n\n# desde un pod de otro namespace\nhttp://pedidos.tienda:3000\n\n# nombre completo\nhttp://pedidos.tienda.svc.cluster.local:3000\n```\n⚙️ Paso a paso:\n1. Nombre solo → se busca en el namespace de quien pregunta.\n2. nombre.namespace → llega al de otro namespace.\n3. cluster.local es el final habitual; puede ser otro.\n✅ En corto: mismo namespace, nombre; otro, nombre.namespace.",
+      "clave_examen": "El nombre corto solo funciona dentro del mismo namespace.",
+      "fuente": "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+    },
+    {
+      "id": "kre-t5",
+      "titulo": "Service sin cajas detrás",
+      "analogia": "🏠 Imagínalo: la lista de cajas listas está en blanco: la ventanilla existe, pero no tiene a quién pasar el pedido.",
+      "concepto": "Kubernetes anota en un EndpointSlice las IP de los pods que coinciden con el selector.\n```\n$ kubectl get endpointslices -n tienda\nNAME          ADDRESSTYPE  PORTS    ENDPOINTS  AGE\ntienda-7k2mq  IPv4         <unset>  <unset>    5m\n```\n⚙️ Paso a paso:\n1. ENDPOINTS vacío → el Service no tiene destino.\n2. kubectl get pods --show-labels → mira sus etiquetas.\n3. Compáralas con el selector, letra por letra.\n4. Un pod que no está listo tampoco recibe tráfico.\n✅ En corto: lista vacía → revisa selector y pods.",
+      "clave_examen": "Lo primero ante un Service que no responde: ¿tiene endpoints?",
+      "fuente": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+    },
+    {
+      "id": "kre-t6",
+      "titulo": "port-forward: probar sin exponer",
+      "analogia": "🏠 Imagínalo: un pasillo privado desde tu escritorio hasta la caja.",
+      "concepto": "```\n$ kubectl port-forward -n tienda service/tienda 8080:80\nForwarding from 127.0.0.1:8080 -> 8080\nForwarding from [::1]:8080 -> 8080\n```\n⚙️ Paso a paso:\n1. 8080:80 → puerto de tu equipo : puerto del Service.\n2. kubectl elige un pod de ese Service y conecta con él.\n3. Abres http://localhost:8080 (localhost es tu equipo).\n4. El comando se queda corriendo; Ctrl+C lo termina.\n5. Sirve para probar, no para publicar la aplicación.\n✅ En corto: si aquí responde, la aplicación está viva.",
+      "clave_examen": "port-forward prueba el pod; no prueba el Ingress.",
+      "fuente": "https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/"
+    },
+    {
+      "id": "kre-t7",
+      "titulo": "Ingress y su controlador",
+      "analogia": "🏠 Imagínalo: la recepción que lee el nombre pedido; el letrero no sirve si no hay recepcionista.",
+      "concepto": "```\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata: {name: tienda, namespace: tienda}\nspec:\n  ingressClassName: nginx-example\n  rules:\n  - http:\n      paths:\n      - path: /\n        pathType: Prefix\n        backend:\n          service: {name: tienda, port: {number: 80}}\n```\n⚙️ Paso a paso:\n1. HTTP es el idioma de las páginas web; Ingress reparte ese tráfico.\n2. La regla dice: lo que llegue a esta ruta → este Service.\n3. Hace falta un controlador de Ingress instalado.\n4. Sin controlador, crear el Ingress no tiene efecto.\n✅ En corto: Ingress es la regla; el controlador la cumple.",
+      "clave_examen": "Ingress sin controlador → no pasa nada.",
+      "fuente": "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+    },
+    {
+      "id": "kre-t8",
+      "titulo": "Qué más saber de Ingress",
+      "analogia": "🏠 Imagínalo: el recepcionista lo contratas aparte, y el puerto ya prepara una recepción más moderna.",
+      "concepto": "Para repartir por nombre, la regla lleva host.\n```\n  rules:\n  - host: tienda.example.com\n    http:     # debajo siguen las mismas rutas\n```\n⚙️ Paso a paso:\n1. kubectl get ingressclass → qué clases de controlador hay.\n2. ingressClassName debe ser una de ellas (nginx-example es de ejemplo).\n3. El Service de backend debe existir en el mismo namespace.\n4. El proyecto Kubernetes recomienda Gateway API para lo nuevo: Ingress sigue funcionando, pero ya no recibe funciones.\n✅ En corto: mira la clase disponible antes de escribirla.",
+      "fuente": "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+    },
+    {
+      "id": "kre-t9",
+      "titulo": "NetworkPolicy: quién puede hablar con quién",
+      "analogia": "🏠 Imagínalo: un reglamento en el pasillo: a la bodega de pedidos solo entra la tienda.",
+      "concepto": "⚠️ Aviso: una política mal escrita corta conexiones que hoy funcionan. Pruébala antes en un namespace de ensayo.\n```\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata: {name: solo-tienda, namespace: tienda}\nspec:\n  podSelector: {matchLabels: {app: pedidos}}\n  policyTypes: [Ingress]\n  ingress:\n  - from:\n    - podSelector: {matchLabels: {app: tienda}}\n    ports: [{protocol: TCP, port: 3000}]\n```\n⚙️ Paso a paso:\n1. Sin políticas, todos los pods pueden hablarse.\n2. Esta deja entrar a pedidos solo desde la tienda, al 3000.\n3. Aquí Ingress significa «tráfico que entra», no el objeto.\n4. La red del clúster debe saber aplicarlas; si no, se ignoran.\n✅ En corto: es el cortafuegos entre pods.",
+      "clave_examen": "Sin un complemento de red compatible, la política no tiene efecto.",
+      "fuente": "https://kubernetes.io/docs/concepts/services-networking/network-policies/"
+    },
+    {
+      "id": "kre-t10",
+      "titulo": "Seguir el camino del pedido",
+      "analogia": "🏠 Imagínalo: recepción, ventanilla, lista de cajas y caja: se revisa en orden.",
+      "concepto": "```\nnavegador → Ingress → Service → pod (programa)\n```\n⚙️ Paso a paso:\n1. ¿El pod está Running y listo? kubectl get pods.\n2. ¿Responde con port-forward al pod?\n3. ¿El Service tiene endpoints y el targetPort correcto?\n4. ¿Funciona el nombre desde otro pod?\n5. ¿El Ingress tiene clase, controlador y el backend bueno?\n✅ En corto: de adentro hacia afuera, un eslabón por vez.",
+      "clave_examen": "Diagnostica de adentro hacia afuera.",
+      "fuente": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+    }
+  ],
+  "practica": [
+    {
+      "id": "kre-p1",
+      "despues_de": "kre-t2",
+      "pregunta_libre": "El programa de pedidos escucha en el 3000 y quieres llamarlo como http://pedidos (puerto 80). ¿Qué pones en port y en targetPort?",
+      "respuesta": "✅ Respuesta corta: port: 80 y targetPort: 3000.\n⚙️ Paso a paso:\n1. port es la puerta del Service, la que usa quien llama.\n2. targetPort es donde escucha el programa dentro del pod.",
+      "nucleo": "port 80, targetPort 3000"
+    },
+    {
+      "id": "kre-p2",
+      "despues_de": "kre-t5",
+      "pregunta_libre": "Los pods están Running, pero el Service sale con ENDPOINTS vacío. ¿Qué dos cosas comparas?",
+      "respuesta": "✅ Respuesta corta: El selector del Service y las etiquetas de los pods.\n⚙️ Paso a paso:\n1. El Service busca pods por etiqueta.\n2. Si no coinciden letra por letra, la lista queda vacía.\n3. Si coinciden, mira si los pods están listos.",
+      "nucleo": "selector contra etiquetas de los pods"
+    },
+    {
+      "id": "kre-p3",
+      "despues_de": "kre-t4",
+      "pregunta_libre": "Un pod del namespace informes debe llamar al Service pedidos, del namespace tienda. ¿Qué nombre usa?",
+      "respuesta": "✅ Respuesta corta: pedidos.tienda (o pedidos.tienda.svc.cluster.local).\n⚙️ Paso a paso:\n1. El nombre corto se busca en el namespace propio.\n2. Al agregar el namespace se encuentra el correcto.",
+      "nucleo": "agregar el namespace: pedidos.tienda"
+    },
+    {
+      "id": "kre-p4",
+      "despues_de": "kre-t7",
+      "pregunta_libre": "Creaste un Ingress y pasan los minutos sin que nada responda ni tenga dirección. ¿Qué revisas primero?",
+      "respuesta": "✅ Respuesta corta: Que haya un controlador de Ingress y que ingressClassName sea la suya.\n⚙️ Paso a paso:\n1. El Ingress es solo la regla.\n2. kubectl get ingressclass muestra qué clases hay.",
+      "nucleo": "controlador instalado y clase correcta"
+    }
+  ],
+  "pares": [
+    {
+      "a": "ClusterIP",
+      "b": "LoadBalancer",
+      "a_es": "La ventanilla interna del puerto.",
+      "b_es": "La entrada propia desde la calle.",
+      "como_distinguir": "¿Llama algo de dentro (ClusterIP) o de fuera (LoadBalancer)?"
+    },
+    {
+      "a": "port",
+      "b": "targetPort",
+      "a_es": "El número de la ventanilla.",
+      "b_es": "La puerta de la caja.",
+      "como_distinguir": "port lo usa quien llama; targetPort es donde escucha el programa."
+    },
+    {
+      "a": "Service",
+      "b": "Ingress",
+      "a_es": "Ventanilla fija delante de unas cajas.",
+      "b_es": "Recepción que reparte por nombre y ruta hacia ventanillas.",
+      "como_distinguir": "Repartir entre pods → Service; repartir por nombre o ruta web → Ingress."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "kre-m1",
+      "dominio": "K8S-2",
+      "seleccion": 1,
+      "enunciado": "El programa de pedidos escucha en el puerto 3000. Desde otro pod, http://pedidos no conecta. Este es el Service:\n```\nspec:\n  selector:\n    app: pedidos\n  ports:\n  - port: 80\n    targetPort: 80\n```\n¿Qué cambias?",
+      "opciones": {
+        "A": "port: 3000, y dejar targetPort: 80",
+        "B": "type: LoadBalancer en el mismo spec",
+        "C": "targetPort: 3000, y dejar port: 80",
+        "D": "selector: app: tienda en el mismo spec"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "el programa escucha en 3000",
+      "explicacion": "🏠 Imagínalo: la ventanilla está bien, pero toca en una puerta de la caja donde no hay nadie.\n⚙️ Paso a paso:\n1. Si targetPort es 80 → el pedido llega a un puerto sin programa.\n2. Si pones targetPort: 3000 → llega donde escucha pedidos.\n3. Resultado → http://pedidos sigue igual para quien llama.\n✅ Por eso gana: la opción C corrige la puerta del pod sin cambiar cómo se llama al Service.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → cambia la puerta de quien llama → no cumple porque el pedido sigue llegando al 80 del pod.",
+        "B": "Si eliges esto → sumas una entrada desde la calle → no cumple porque el destino sigue siendo el puerto equivocado.",
+        "D": "Si eliges esto → el Service apunta a la tienda → no cumple porque los pedidos irían a otra aplicación."
+      },
+      "regla": "Programa en otro puerto → targetPort igual al puerto del programa.",
+      "fuente": "https://kubernetes.io/docs/concepts/services-networking/service/"
+    },
+    {
+      "id": "kre-m2",
+      "dominio": "K8S-2",
+      "seleccion": 1,
+      "enunciado": "```\n$ kubectl get pods -n tienda --show-labels  # recortado\nNAME                    STATUS    LABELS\ntienda-7d9c5b6f4-x2kqp  Running   app=tienda\n```\nEl Service tiene selector app: tiendas y su lista de endpoints está vacía. ¿Qué haces?",
+      "opciones": {
+        "A": "Corregir el selector a app: tienda y aplicar el archivo",
+        "B": "Borrar el pod para que el Deployment cree otro",
+        "C": "Cambiar el Service a type: NodePort",
+        "D": "Subir las réplicas de la tienda a tres"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "selector app: tiendas",
+      "explicacion": "🏠 Imagínalo: la ventanilla pide cajas «tiendas» y las cajas dicen «tienda».\n⚙️ Paso a paso:\n1. Si el selector no coincide → no elige ningún pod.\n2. Si lo corriges y aplicas → Kubernetes llena la lista.\n3. Resultado → el Service vuelve a tener destino.\n✅ Por eso gana: la opción A arregla la diferencia de una letra, que es la causa.",
+      "distractores": {
+        "B": "Si eliges esto → nace un pod con la misma etiqueta → no cumple porque el selector seguirá sin coincidir.",
+        "C": "⚠️ Trampa: Si eliges esto → abres un puerto en los nodos → no cumple porque la lista sigue vacía.",
+        "D": "Si eliges esto → hay más pods app=tienda → no cumple porque ninguno coincide con «tiendas»."
+      },
+      "regla": "Endpoints vacíos con pods Running → compara selector y etiquetas.",
+      "fuente": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/"
+    },
+    {
+      "id": "kre-m3",
+      "dominio": "K8S-2",
+      "seleccion": 1,
+      "enunciado": "Un trabajo del namespace informes llama a http://pedidos:3000 y falla porque no encuentra el nombre. El Service pedidos está en el namespace tienda y los pods de la tienda sí lo usan. ¿Qué cambias?",
+      "opciones": {
+        "A": "Usar la IP de un pod de pedidos",
+        "B": "Publicar pedidos con un LoadBalancer",
+        "C": "Crear otro Deployment de pedidos en informes",
+        "D": "Usar la dirección http://pedidos.tienda:3000"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "desde otro namespace",
+      "explicacion": "🏠 Imagínalo: hay que decir de qué zona del puerto es la ventanilla.\n⚙️ Paso a paso:\n1. Si usas pedidos a secas → se busca en informes.\n2. Si usas pedidos.tienda → se busca en tienda.\n3. Resultado → el nombre se resuelve sin tocar el clúster.\n✅ Por eso gana: la opción D usa el nombre con su namespace.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → funciona hasta que el pod se reemplace → no cumple porque la IP cambia.",
+        "B": "Si eliges esto → expones la API hacia fuera → no cumple porque la llamada es interna.",
+        "C": "Si eliges esto → tienes dos copias separadas → no cumple porque el problema era solo el nombre."
+      },
+      "regla": "Otro namespace → nombre.namespace.",
+      "fuente": "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/"
+    },
+    {
+      "id": "kre-m4",
+      "dominio": "K8S-2",
+      "seleccion": 1,
+      "enunciado": "Aplicaste un Ingress correcto en un clúster recién creado. kubectl get ingress lo muestra, pero sin dirección, y nada responde. El Service responde bien con port-forward. ¿Qué falta con más probabilidad?",
+      "opciones": {
+        "A": "Un targetPort distinto en el Service",
+        "B": "Un controlador de Ingress en el clúster",
+        "C": "Más réplicas del Deployment de la tienda",
+        "D": "Una NetworkPolicy que abra el puerto 80"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "clúster recién creado, Ingress sin dirección",
+      "explicacion": "🏠 Imagínalo: pusiste el letrero de la recepción, pero no hay recepcionista.\n⚙️ Paso a paso:\n1. Si no hay controlador → nadie lee la regla.\n2. Si lo instalas y coincide la clase → atiende el Ingress.\n3. Resultado → aparece la dirección y responde.\n✅ Por eso gana: la opción B es lo que convierte la regla en tráfico.",
+      "distractores": {
+        "A": "Si eliges esto → tocas algo que ya funciona → no cumple porque port-forward mostró que el Service responde.",
+        "C": "Si eliges esto → agregas cajas → no cumple porque nadie les está enviando tráfico desde fuera.",
+        "D": "⚠️ Trampa: Si eliges esto → agregas una política → no cumple porque sin políticas todo el tráfico ya está permitido."
+      },
+      "regla": "Ingress sin efecto en clúster nuevo → falta el controlador.",
+      "fuente": "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+    },
+    {
+      "id": "kre-m5",
+      "dominio": "K8S-2",
+      "seleccion": 2,
+      "enunciado": "La tienda responde con kubectl port-forward service/tienda, pero por http://tienda.example.com no. El nombre ya apunta al controlador. ¿Qué DOS cosas revisas? (Elige DOS.)",
+      "opciones": {
+        "A": "El Dockerfile de la imagen de la tienda",
+        "B": "Que el Ingress apunte al Service y puerto correctos",
+        "C": "Las réplicas del Deployment de pedidos",
+        "D": "Que ingressClassName coincida con el controlador",
+        "E": "El historial de versiones del Deployment"
+      },
+      "correctas": [
+        "B",
+        "D"
+      ],
+      "palabra_decisiva": "funciona por port-forward y no por Ingress",
+      "explicacion": "🏠 Imagínalo: la caja atiende; el fallo está en la recepción o en lo que ella tiene anotado.\n⚙️ Paso a paso:\n1. Si port-forward responde → programa y pods están vivos.\n2. Si el backend apunta mal → el pedido no llega al Service.\n3. Si la clase no coincide → ningún controlador toma la regla.\n4. Resultado → revisas solo el tramo del Ingress.\n✅ Por eso gana: B y D son las dos piezas que están entre el navegador y el Service.",
+      "distractores": {
+        "A": "Si eliges esto → revisas cómo se construyó → no cumple porque la imagen ya responde.",
+        "C": "Si eliges esto → miras otra aplicación → no cumple porque la ruta de la tienda no pasa por ahí.",
+        "E": "Si eliges esto → miras versiones → no cumple porque la versión actual sí responde."
+      },
+      "regla": "Port-forward sí, Ingress no → revisa clase y backend.",
+      "fuente": "https://kubernetes.io/docs/concepts/services-networking/ingress/"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "k8s-config",
+    "pregunta": "La dirección de la base de datos cambia entre pruebas y producción. ¿Dónde se escribe en el puerto para no sellar otra caja?"
+  },
+  "reglas": [
+    "La IP de un pod cambia → habla con el Service.",
+    "port es del Service; targetPort, del programa en el pod.",
+    "Sin endpoints → revisa selector, etiquetas y que el pod esté listo.",
+    "Otro namespace → nombre.namespace.",
+    "Ingress necesita un controlador instalado.",
+    "Diagnostica de adentro hacia afuera: pod, Service, Ingress."
+  ],
+  "elementos_nuevos": {
+    "port y targetPort": "El número de la ventanilla y la puerta de la caja",
+    "DNS interno": "El directorio que traduce cada letrero a su lugar",
+    "port-forward": "Un pasillo privado desde tu escritorio hasta la caja",
+    "Controlador de Ingress": "El recepcionista que cumple las reglas de la recepción",
+    "NetworkPolicy": "El reglamento de quién puede entrar a cada caja",
+    "Gateway API": "La recepción de nueva generación"
+  },
+  "fuentes": [
+    "https://kubernetes.io/docs/concepts/services-networking/service/",
+    "https://kubernetes.io/docs/concepts/services-networking/ingress/",
+    "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/",
+    "https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/",
+    "https://kubernetes.io/docs/concepts/services-networking/network-policies/",
+    "https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/"
+  ]
+}

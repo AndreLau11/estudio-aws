@@ -4,7 +4,7 @@ const H = require('./h.js'),
 (async () => {
   const A = await H.arranca('2026-12-30', 10, 'lnx'),
     EA = A.EA;
-  const RUTAS = { LNX: 18, GIT: 5, PY: 8, IA: 7 };
+  const RUTAS = { LNX: 18, GIT: 5, PY: 8, IA: 7, WIN: 10, K8S: 10, GHA: 5, OBS: 5, COS: 4 };
   const D = EA.EX.LNX.D;
   for (const id in RUTAS) {
     EA.setExamen(id);

@@ -1,0 +1,384 @@
+{
+  "modulo": "obs-promql",
+  "examen": "OBS",
+  "orden": 3,
+  "titulo": "PromQL: preguntarle a los datos · Nivel intermedio",
+  "imagen": "Estación: leer las tablas",
+  "dominios": [
+    "OBS-1"
+  ],
+  "objetivo": "Escribir consultas de ritmo, total, porcentaje de errores y p95, y saber por qué una consulta sale vacía.",
+  "tareas_guia": [
+    "Consultar métricas con PromQL: rate, increase, agregaciones e histogramas"
+  ],
+  "calentamiento": [
+    {
+      "id": "obq-c1",
+      "pregunta": "La estación tiene cien sensores y quieres ver solo los del norte. ¿Qué haces?",
+      "opciones": {
+        "A": "Leer los cien y borrar a mano los que no son",
+        "B": "Pedir los números ordenados de menor a mayor",
+        "C": "Pedir solo los que tengan la ficha «norte»"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: en las tablas pides «las filas cuya ficha diga norte».\n⚙️ Paso a paso:\n1. Si cada sensor tiene ficha → puedes filtrar por ella.\n2. Si filtras al preguntar → no tocas los datos guardados.\n✅ Por eso gana: se elige por la ficha, sin borrar nada."
+    },
+    {
+      "id": "obq-c2",
+      "pregunta": "El pluviómetro acumulado marca 10 mm a las 10:00 y 40 mm a las 10:10. ¿A qué ritmo llovió?",
+      "opciones": {
+        "A": "3 mm por minuto",
+        "B": "4 mm por minuto",
+        "C": "40 mm por minuto"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: restas las dos lecturas y repartes entre los minutos.\n⚙️ Paso a paso:\n1. Si restas 40 − 10 → cayeron 30 mm.\n2. Si repartes en 10 minutos → 3 mm por minuto.\n✅ Por eso gana: el ritmo es lo que creció dividido entre el tiempo."
+    },
+    {
+      "id": "obq-c3",
+      "pregunta": "Tienes las lluvias de 40 pueblos y quieres un total por región. ¿Qué operación es?",
+      "opciones": {
+        "A": "Tomar el pueblo con más lluvia de todos",
+        "B": "Sumar los pueblos, separados por región",
+        "C": "Sumar los 40 pueblos en un solo número"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: juntas las libretas, pero en un montón por región.\n⚙️ Paso a paso:\n1. Si sumas todo junto → pierdes la región.\n2. Si sumas separando por región → queda una cifra para cada una.\n✅ Por eso gana: sumar y separar por un dato de la ficha."
+    },
+    {
+      "id": "obq-c4",
+      "pregunta": "De 200 cartas que salieron hoy, 6 se devolvieron. ¿Qué porcentaje falló?",
+      "opciones": {
+        "A": "6 %",
+        "B": "3 %",
+        "C": "12 %"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: seis sobres de doscientos vuelven al mostrador.\n⚙️ Paso a paso:\n1. Si divides 6 entre 200 → da 0,03.\n2. Si multiplicas por 100 → es 3 %.\n✅ Por eso gana: el porcentaje es la parte entre el total, por cien."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "obq-t1",
+      "titulo": "Selectores: elegir series",
+      "analogia": "🏠 Imagínalo: de todas las libretas, pides solo las de ciertas fichas.",
+      "concepto": "PromQL es el lenguaje de consultas de Prometheus. Un selector elige series por su nombre y sus etiquetas.\n```\nhttp_requests_total\nhttp_requests_total{service=\"tienda\"}\nhttp_requests_total{service=\"tienda\",code!=\"200\"}\nhttp_requests_total{code=~\"5..\"}\n```\n⚙️ Paso a paso:\n1. = es igual; != es distinto.\n2. =~ compara con un patrón (expresión regular).\n3. El punto es «cualquier carácter»: \"5..\" es 500, 503, etc.\n4. Varias condiciones separadas por coma deben cumplirse todas.\n✅ En corto: las llaves filtran; no cambian los datos.",
+      "clave_examen": "Errores del servidor → code=~\"5..\".",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/basics/"
+    },
+    {
+      "id": "obq-t2",
+      "titulo": "Instantáneo y de rango",
+      "analogia": "🏠 Imagínalo: una foto del termómetro ahora, frente a la tira de lecturas de los últimos minutos.",
+      "concepto": "Vector instantáneo: un valor por serie, el más reciente. Vector de rango: varias lecturas por serie.\n```\nhttp_requests_total{service=\"pedidos\",code=\"200\"}\n  1300\nhttp_requests_total{service=\"pedidos\",code=\"200\"}[3m]\n  1180 @10:03\n  1240 @10:04\n  1300 @10:05\n```\n⚙️ Paso a paso:\n1. [3m] pide los últimos 3 minutos (m minutos, h horas).\n2. Consulta a las 10:05 con lecturas cada minuto: salen 3.\n3. La lectura del borde exacto (10:02) queda fuera.\n✅ En corto: sin corchetes, una foto; con corchetes, la tira.",
+      "clave_examen": "[5m] = vector de rango; las funciones como rate lo piden.",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/basics/"
+    },
+    {
+      "id": "obq-t3",
+      "titulo": "rate: cuánto sube por segundo",
+      "analogia": "🏠 Imagínalo: del pluviómetro acumulado sacas cuánto cae por segundo.",
+      "concepto": "rate() toma un rango de un contador y da su crecimiento promedio por segundo.\n```\n10:00 1000   10:01 1060   10:02 1120\n10:03 1180   10:04 1240   10:05 1300\nrate(http_requests_total[5m])  a las 10:05  ->  1\n(1300 - 1000) / 300 segundos = 1 por segundo\n```\n⚙️ Paso a paso:\n1. Creció 300 en 300 segundos.\n2. Si el contador se reinicia, rate lo compensa.\n3. Prometheus estima los bordes de la ventana: con datos irregulares salen decimales distintos de la resta simple.\n✅ En corto: contador en bruto no; rate sí.",
+      "clave_examen": "Contador → rate(...[5m]) para el ritmo.",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/functions/"
+    },
+    {
+      "id": "obq-t4",
+      "titulo": "Dos trampas de rate",
+      "analogia": "🏠 Imagínalo: con una sola lectura no hay ritmo, y un termómetro que baja no es un pluviómetro vaciado.",
+      "concepto": "rate necesita al menos dos lecturas dentro de la ventana y solo tiene sentido en contadores.\n```\nlecturas cada 60 s\nrate(http_requests_total[1m])  ->  sin resultado\nrate(http_requests_total[5m])  ->  1\n```\n⚙️ Paso a paso:\n1. En 1 minuto cabe una sola lectura: no hay con qué restar.\n2. Usa una ventana de varias lecturas, como 5m.\n3. No uses rate en un gauge (memoria libre): toma cada bajada como un reinicio y sale un número falso.\n✅ En corto: ventana amplia y solo contadores.",
+      "clave_examen": "Consulta vacía → ¿la ventana tiene dos lecturas?",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/functions/"
+    },
+    {
+      "id": "obq-t5",
+      "titulo": "increase: cuánto creció",
+      "analogia": "🏠 Imagínalo: el total de lluvia caída en la última hora.",
+      "concepto": "increase() da cuánto creció un contador en la ventana. Es rate multiplicado por los segundos de la ventana.\n```\nmismo contador de antes (1000 -> 1300)\nincrease(http_requests_total[5m])  ->  300\nrate(http_requests_total[5m])      ->    1\n1 por segundo × 300 segundos = 300\n```\n⚙️ Paso a paso:\n1. increase responde «¿cuántas en este periodo?».\n2. rate responde «¿a qué ritmo?».\n3. Por la estimación de bordes, increase puede dar decimales aunque cuentes peticiones enteras.\n✅ En corto: increase = total; rate = por segundo.",
+      "clave_examen": "«¿Cuántas en la última hora?» → increase(...[1h]).",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/functions/"
+    },
+    {
+      "id": "obq-t6",
+      "titulo": "sum y sum by",
+      "analogia": "🏠 Imagínalo: juntar varios sensores en un solo número, o un número por zona.",
+      "concepto": "sum suma series. by dice qué etiqueta se conserva para separar.\n```\nrate(http_requests_total[5m])\n  tienda,  code=200  ->  38\n  tienda,  code=500  ->   2\n  pedidos, code=200  ->   9\n  pedidos, code=500  ->   1\nsum(rate(...))             ->  50\nsum by (service)(rate(...)) -> tienda 40, pedidos 10\n```\n⚙️ Paso a paso:\n1. sum sin by deja un solo número y pierde las etiquetas.\n2. by (service) deja una fila por servicio.\n✅ En corto: by elige el nivel de detalle.",
+      "clave_examen": "Una fila por servicio → sum by (service).",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/operators/"
+    },
+    {
+      "id": "obq-t7",
+      "titulo": "Primero rate, después sum",
+      "analogia": "🏠 Imagínalo: restas cada pluviómetro por separado y luego sumas; si no, un vaciado confunde la cuenta.",
+      "concepto": "Cuando un programa se reinicia, su contador vuelve a cero. rate lo nota solo si mira cada serie por separado.\n```\ninstancia A:  1000 -> 1060   creció 60\ninstancia B:   500 ->   10   reinicio; creció 10\nrate y luego sum:  60 + 10 = 70\nsum y luego rate:  1500 -> 1070  = falso reinicio,\n                   cuenta 1070 como crecimiento\n```\n⚙️ Paso a paso:\n1. Correcto: sum(rate(http_requests_total[5m])).\n2. Sumar antes crea un pico que nunca ocurrió.\n✅ En corto: rate por dentro, sum por fuera.",
+      "clave_examen": "Orden: sum(rate(...)), nunca al revés.",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/functions/"
+    },
+    {
+      "id": "obq-t8",
+      "titulo": "Porcentaje de errores",
+      "analogia": "🏠 Imagínalo: cartas devueltas entre cartas enviadas, por cada oficina.",
+      "concepto": "Se divide el ritmo de errores entre el ritmo total, con las mismas etiquetas arriba y abajo.\n```\n100 *\nsum by (service)(rate(http_requests_total\n  {code=~\"5..\"}[5m]))\n/\nsum by (service)(rate(http_requests_total[5m]))\n```\n⚙️ Paso a paso:\n1. Arriba: errores por segundo (tienda 2, pedidos 1).\n2. Abajo: todas por segundo (tienda 40, pedidos 10).\n3. tienda: 100 × 2 / 40 = 5 %. pedidos: 100 × 1 / 10 = 10 %.\n✅ En corto: errores / total, por 100.",
+      "clave_examen": "Porcentaje de errores = errores / total × 100.",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/operators/"
+    },
+    {
+      "id": "obq-t9",
+      "titulo": "Cuando no hay datos",
+      "analogia": "🏠 Imagínalo: una oficina que nunca devolvió una carta no tiene libreta de devoluciones: no hay un cero anotado.",
+      "concepto": "En una operación entre vectores, solo salen las filas que existen en los dos lados.\n```\nsum(rate(http_requests_total{code=~\"5..\"}[5m]))\n  (sin resultado: nunca hubo un 5xx)\nsum(rate(http_requests_total{code=~\"5..\"}[5m]))\n  or vector(0)          ->  0\n```\n⚙️ Paso a paso:\n1. 5xx son los códigos 500 a 599.\n2. Vacío no es cero: es «no hay series».\n3. or vector(0) pone 0; úsalo en un sum sin by.\n4. Sin tráfico, 0 / 0 da NaN («no es un número»).\n✅ En corto: revisa si es vacío, cero o NaN.",
+      "clave_examen": "Resultado vacío no significa cero.",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/operators/"
+    },
+    {
+      "id": "obq-t10",
+      "titulo": "histogram_quantile: el p95",
+      "analogia": "🏠 Imagínalo: el tiempo que no supera el 95 % de las tormentas, estimado a partir de los vasos por tamaño.",
+      "concepto": "histogram_quantile(0.95, buckets) estima el p95 con los buckets acumulados.\n```\npor segundo:  le=0.1  60    le=0.5  90\n              le=1   100    le=+Inf 100\n95 % de 100 = la petición 95\ncae entre 0.5 y 1 s, que tiene 100 - 90 = 10\nnecesito 95 - 90 = 5 de esas 10: la mitad\np95 = 0.5 + (1 - 0.5) × 5/10 = 0.75 s\n```\n⚙️ Paso a paso:\n1. Busca el bucket donde cae la petición 95.\n2. Supone que dentro se reparten parejo (interpola).\n✅ En corto: es una estimación según los límites.",
+      "clave_examen": "p95 = histogram_quantile(0.95, ...) sobre _bucket.",
+      "fuente": "https://prometheus.io/docs/practices/histograms/"
+    },
+    {
+      "id": "obq-t11",
+      "titulo": "p95 por servicio",
+      "analogia": "🏠 Imagínalo: un p95 para cada zona de la ciudad, sin perder el tamaño de los vasos.",
+      "concepto": "Al sumar buckets hay que conservar la etiqueta le, porque sin ella no se sabe el límite de cada uno.\n```\nhistogram_quantile(0.95,\n  sum by (service, le)(\n    rate(http_request_duration_seconds_bucket[5m])))\n{service=\"tienda\"}    0.75\n{service=\"pedidos\"}   1.375\n```\n⚙️ Paso a paso:\n1. Primero rate de cada bucket.\n2. Luego sum by (service, le).\n3. Al final, histogram_quantile.\n4. Si cae en +Inf, devuelve el límite anterior.\n✅ En corto: le nunca falta en el by.",
+      "clave_examen": "sum by (le, ...) antes de histogram_quantile.",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/functions/"
+    },
+    {
+      "id": "obq-t12",
+      "titulo": "irate y reglas de grabación (opcional)",
+      "analogia": "🏠 Imagínalo: un vistazo a las dos últimas lecturas, y una tabla ya calculada que se cuelga en la pared.",
+      "concepto": "irate calcula el ritmo con las dos últimas lecturas y una regla de grabación guarda el resultado de una consulta como una serie nueva.",
+      "tecnico": {
+        "base": [
+          "rate → promedio de toda la ventana; para avisos y contadores lentos."
+        ],
+        "opcional": [
+          "irate → usa solo las dos últimas lecturas; para graficar contadores muy movidos.",
+          "Regla de grabación → Prometheus calcula la consulta cada cierto tiempo y guarda el resultado con otro nombre."
+        ],
+        "detalle": [
+          "Nombre sugerido de una regla: nivel:metrica:operacion, por ejemplo service:http_requests:rate5m.",
+          "Sirve cuando una consulta pesada se usa en muchos tableros o alertas.",
+          "irate también va antes de cualquier sum."
+        ]
+      },
+      "clave_examen": "Avisos → rate; picos rápidos en gráfica → irate.",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/"
+    }
+  ],
+  "practica": [
+    {
+      "id": "obq-p1",
+      "despues_de": "obq-t3",
+      "pregunta_libre": "Un contador pasa de 200 a 800 en 5 minutos, subiendo parejo. ¿Cuánto da rate(...[5m]), más o menos?",
+      "respuesta": "✅ Respuesta corta: 2 por segundo.\n⚙️ Paso a paso:\n1. Creció 800 − 200 = 600.\n2. 600 / 300 segundos = 2.",
+      "nucleo": "2 por segundo"
+    },
+    {
+      "id": "obq-p2",
+      "despues_de": "obq-t7",
+      "pregunta_libre": "Un colega calcula sum(http_requests_total) y sobre eso saca el ritmo. Aparecen picos enormes después de cada despliegue. ¿Qué cambias y por qué?",
+      "respuesta": "✅ Respuesta corta: Aplicar rate a cada serie y sumar después: sum(rate(http_requests_total[5m])).\n⚙️ Paso a paso:\n1. El despliegue reinicia contadores.\n2. Sobre la suma, el reinicio parece otra cosa y se cuenta de más.",
+      "nucleo": "rate primero, sum después"
+    },
+    {
+      "id": "obq-p3",
+      "despues_de": "obq-t8",
+      "pregunta_libre": "pedidos responde 150 peticiones por segundo y 3 son 5xx. ¿Cuál es el porcentaje de errores y con qué dos sum lo calculas?",
+      "respuesta": "✅ Respuesta corta: 2 %: sum de los 5xx entre sum de todas, por 100.\n⚙️ Paso a paso:\n1. Arriba: sum(rate(...{code=~\"5..\"}[5m])) = 3.\n2. Abajo: sum(rate(...[5m])) = 150; 100 × 3 / 150 = 2.",
+      "nucleo": "2 % = errores/total × 100"
+    },
+    {
+      "id": "obq-p4",
+      "despues_de": "obq-t10",
+      "pregunta_libre": "Buckets por segundo: le=0.2 → 80, le=0.4 → 100, +Inf → 100. ¿Cuál es el p95?",
+      "respuesta": "✅ Respuesta corta: 0.35 segundos.\n⚙️ Paso a paso:\n1. La petición 95 cae entre 0.2 y 0.4, donde hay 20.\n2. Faltan 95 − 80 = 15 de 20: 0.2 + 0.2 × 15/20 = 0.35.",
+      "nucleo": "0.35 s"
+    }
+  ],
+  "pares": [
+    {
+      "a": "rate",
+      "b": "increase",
+      "a_es": "Cuánto cae por segundo.",
+      "b_es": "Cuánta lluvia cayó en el periodo.",
+      "como_distinguir": "Ritmo por segundo → rate; total del periodo → increase."
+    },
+    {
+      "a": "Vector instantáneo",
+      "b": "Vector de rango",
+      "a_es": "La foto del termómetro.",
+      "b_es": "La tira de lecturas.",
+      "como_distinguir": "Los corchetes [5m] marcan el rango."
+    },
+    {
+      "a": "sum",
+      "b": "sum by",
+      "a_es": "Un solo total de la ciudad.",
+      "b_es": "Un total por zona.",
+      "como_distinguir": "¿Necesitas separar por una etiqueta? Usa by."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "obq-m1",
+      "dominio": "OBS-1",
+      "seleccion": 1,
+      "enunciado": "Ritmos de la tienda en los últimos 5 minutos:\n```\ncode=\"200\"  72 por segundo\ncode=\"404\"   4 por segundo\ncode=\"500\"   4 por segundo\n```\n¿Qué porcentaje de errores del servidor (5xx) hay?",
+      "opciones": {
+        "A": "10 %",
+        "B": "4 %",
+        "C": "5,6 %",
+        "D": "5 %"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "solo 5xx, sobre todas",
+      "explicacion": "🏠 Imagínalo: cuentas las cartas perdidas por la oficina entre todas las enviadas.\n⚙️ Paso a paso:\n1. Total: 72 + 4 + 4 → 80 por segundo.\n2. Solo 5xx: 4 por segundo.\n3. Resultado → 100 × 4 / 80 = 5 %.\n✅ Por eso gana: usa solo los 5xx arriba y todo abajo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → cuentas también el 404 → no cumple porque 404 no es un 5xx.",
+        "B": "Si eliges esto → lees el ritmo como porcentaje → no cumple porque 4 es peticiones por segundo.",
+        "C": "Si eliges esto → divides entre las correctas → no cumple porque el total incluye todas."
+      },
+      "regla": "errores 5xx / todas × 100.",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/operators/"
+    },
+    {
+      "id": "obq-m2",
+      "dominio": "OBS-1",
+      "seleccion": 1,
+      "enunciado": "Prometheus lee cada 60 segundos. Esta consulta no devuelve nada, aunque la tienda recibe visitas:\n```\nrate(http_requests_total{service=\"tienda\"}[1m])\n```\n¿Qué cambias?",
+      "opciones": {
+        "A": "Quitar rate y graficar el contador tal cual",
+        "B": "Poner irate con la misma ventana de 1m",
+        "C": "Ampliar la ventana, por ejemplo a [5m]",
+        "D": "Agregar or vector(0) para que salga algo"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "ventana igual al intervalo de lectura",
+      "explicacion": "🏠 Imagínalo: con una sola lectura en la tira no hay nada que restar.\n⚙️ Paso a paso:\n1. Si la ventana dura 60 s y lees cada 60 s → cabe una lectura.\n2. Si hay una sola → rate no puede restar.\n3. Resultado → con 5m entran varias y aparece el ritmo.\n✅ Por eso gana: ataca la causa: faltan lecturas en la ventana.",
+      "distractores": {
+        "A": "Si eliges esto → ves un total que solo sube → no cumple porque no responde a qué ritmo llegan.",
+        "B": "⚠️ Trampa: Si eliges esto → usas irate → no cumple porque también necesita dos lecturas en la ventana.",
+        "D": "Si eliges esto → pintas un cero → no cumple porque escondes el fallo con un dato falso."
+      },
+      "regla": "Vacío con rate → ventana con al menos dos lecturas.",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/functions/"
+    },
+    {
+      "id": "obq-m3",
+      "dominio": "OBS-1",
+      "seleccion": 1,
+      "enunciado": "Quieres el p95 del tiempo de respuesta de cada servicio. ¿Qué consulta lo hace?",
+      "opciones": {
+        "A": "histogram_quantile(0.95, sum by (service)(rate(http_request_duration_seconds_bucket[5m])))",
+        "B": "histogram_quantile(0.95, sum by (service, le)(rate(http_request_duration_seconds_bucket[5m])))",
+        "C": "histogram_quantile(0.95, rate(sum by (service, le)(http_request_duration_seconds_bucket)[5m]))",
+        "D": "sum by (service)(rate(http_request_duration_seconds_sum[5m])) / sum by (service)(rate(http_request_duration_seconds_count[5m]))"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "p95 y por servicio",
+      "explicacion": "🏠 Imagínalo: para cada zona, necesitas saber el tamaño de cada vaso.\n⚙️ Paso a paso:\n1. Si aplicas rate a cada bucket → tienes el ritmo por límite.\n2. Si sumas por service y le → conservas los límites.\n3. Resultado → histogram_quantile da un p95 por servicio.\n✅ Por eso gana: conserva le y aplica rate antes de sumar.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → pierdes le → no cumple porque sin límites no se puede estimar el percentil.",
+        "C": "Si eliges esto → sumas antes del ritmo → no cumple porque el orden es rate primero.",
+        "D": "Si eliges esto → divides suma entre cuenta → no cumple porque eso es un promedio, no un p95."
+      },
+      "regla": "p95 por grupo → sum by (grupo, le)(rate(_bucket)).",
+      "fuente": "https://prometheus.io/docs/practices/histograms/"
+    },
+    {
+      "id": "obq-m4",
+      "dominio": "OBS-1",
+      "seleccion": 1,
+      "enunciado": "Tu jefa pregunta: «¿cuántas peticiones recibió pedidos en la última hora?». ¿Qué usas?",
+      "opciones": {
+        "A": "sum(increase(http_requests_total{service=\"pedidos\"}[1h]))",
+        "B": "sum(rate(http_requests_total{service=\"pedidos\"}[1h]))",
+        "C": "sum(http_requests_total{service=\"pedidos\"})",
+        "D": "sum(irate(http_requests_total{service=\"pedidos\"}[1h]))"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "cuántas en la última hora",
+      "explicacion": "🏠 Imagínalo: quiere la lluvia caída en la hora, no la intensidad.\n⚙️ Paso a paso:\n1. Si pide un total del periodo → increase.\n2. Si hay varias series → sum las junta.\n3. Resultado → el número de peticiones de esa hora.\n✅ Por eso gana: increase da el total de la ventana.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → obtienes el ritmo → no cumple porque es por segundo, no el total.",
+        "C": "Si eliges esto → sumas los contadores → no cumple porque incluye todo desde cada arranque.",
+        "D": "Si eliges esto → miras las dos últimas lecturas → no cumple porque no cubre la hora."
+      },
+      "regla": "Total de un periodo → increase.",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/functions/"
+    },
+    {
+      "id": "obq-m5",
+      "dominio": "OBS-1",
+      "seleccion": 2,
+      "enunciado": "La tienda corre en dos instancias y quieres una línea por servicio con el total de peticiones por segundo. ¿Qué DOS cosas son correctas? (Elige DOS.)",
+      "opciones": {
+        "A": "Usar sum by (instance) para tener una fila por servicio",
+        "B": "Poner rate por dentro y sum por fuera",
+        "C": "Sumar los contadores primero y aplicar rate después",
+        "D": "Usar sum by (service) para juntar las instancias",
+        "E": "Usar increase para obtener el valor por segundo"
+      },
+      "correctas": [
+        "B",
+        "D"
+      ],
+      "palabra_decisiva": "una línea por servicio, por segundo",
+      "explicacion": "🏠 Imagínalo: restas cada pluviómetro y sumas por zona.\n⚙️ Paso a paso:\n1. Si aplicas rate a cada serie → cada reinicio se maneja bien.\n2. Si sumas by (service) → las dos instancias se unen.\n3. Resultado → una línea por servicio, en peticiones por segundo.\n✅ Por eso gana: B y D: el orden correcto y la etiqueta correcta.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → separas por instancia → no cumple porque quedan dos filas para la tienda.",
+        "C": "Si eliges esto → sumas antes → no cumple porque un reinicio crea un pico falso.",
+        "E": "Si eliges esto → obtienes un total del periodo → no cumple porque el valor por segundo lo da rate."
+      },
+      "regla": "sum by (service)(rate(...[5m])).",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/querying/operators/"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "obs-grafana",
+    "pregunta": "Las tablas ya contestan, pero nadie quiere leer números sueltos. ¿Cómo las pones en la pared para que se entiendan de un vistazo?"
+  },
+  "reglas": [
+    "Contador → rate para ritmo, increase para total.",
+    "La ventana debe tener al menos dos lecturas.",
+    "Primero rate, después sum.",
+    "Errores = 5xx / todas × 100.",
+    "En histogram_quantile, conserva le en el by.",
+    "Vacío no es lo mismo que cero.",
+    "No uses rate en un gauge."
+  ],
+  "elementos_nuevos": {
+    "increase": "Cuánta lluvia cayó en todo el periodo",
+    "irate": "Un vistazo a las dos últimas lecturas",
+    "Regla de grabación": "La tabla ya calculada que se cuelga en la pared",
+    "Vector instantáneo": "La foto del termómetro ahora",
+    "Porcentaje de errores": "Cartas devueltas entre cartas enviadas"
+  },
+  "fuentes": [
+    "https://prometheus.io/docs/prometheus/latest/querying/basics/",
+    "https://prometheus.io/docs/prometheus/latest/querying/functions/",
+    "https://prometheus.io/docs/practices/histograms/",
+    "https://prometheus.io/docs/prometheus/latest/querying/operators/",
+    "https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/"
+  ]
+}

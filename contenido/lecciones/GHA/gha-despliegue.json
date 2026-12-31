@@ -1,0 +1,371 @@
+{
+  "modulo": "gha-despliegue",
+  "examen": "GHA",
+  "orden": 5,
+  "titulo": "Desplegar Terraform y aplicaciones · Nivel alto",
+  "imagen": "Imprenta: el visto bueno antes de la calle",
+  "dominios": [
+    "GHA-2"
+  ],
+  "objetivo": "Publicar cambios con revisión previa, aplicar justo lo aprobado, no pisar despliegues y saber volver atrás.",
+  "tareas_guia": [
+    "Desplegar con ambientes, revisores y control de concurrencia",
+    "Automatizar Terraform con plan revisado y recuperarse de un despliegue fallido"
+  ],
+  "calentamiento": [
+    {
+      "id": "gad-c1",
+      "pregunta": "El cliente aprueba una prueba de imprenta. Antes de imprimir, alguien cambia el texto. ¿Qué sale a la calle?",
+      "opciones": {
+        "A": "Algo que nadie llegó a aprobar",
+        "B": "Lo aprobado, porque ya hay firma",
+        "C": "Nada, la imprenta se detiene sola"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: la firma era para la prueba, no para lo que vino después.\n⚙️ Paso a paso:\n1. Si el texto cambia después → lo firmado ya no es lo que se imprime.\n2. Si se imprime igual → sale algo sin revisar.\n✅ Por eso gana: aprobar solo sirve si se imprime exactamente lo aprobado."
+    },
+    {
+      "id": "gad-c2",
+      "pregunta": "Dos encargados quieren usar la única imprenta al mismo tiempo. ¿Qué conviene?",
+      "opciones": {
+        "A": "Que los dos impriman mezclando hojas",
+        "B": "Apagar a medias el trabajo del primero",
+        "C": "Que el segundo espere su turno"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: una sola máquina, un trabajo a la vez.\n⚙️ Paso a paso:\n1. Si imprimen juntos → las hojas se mezclan.\n2. Si cortas el primero a medias → queda un tiraje incompleto.\n✅ Por eso gana: esperar no rompe nada."
+    },
+    {
+      "id": "gad-c3",
+      "pregunta": "La edición de hoy salió con un error grave y la de ayer estaba bien. ¿Qué es lo más rápido y seguro?",
+      "opciones": {
+        "A": "Imprimir otra vez la de hoy, igual",
+        "B": "Volver a repartir la edición de ayer",
+        "C": "Esperar a que alguien no note el error"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: se conserva la edición anterior para poder volver.\n⚙️ Paso a paso:\n1. Si repites la de hoy → repites el error.\n2. Si vuelves a la de ayer → la calle tiene algo que funcionaba.\n✅ Por eso gana: volver atrás requiere tener la versión anterior."
+    },
+    {
+      "id": "gad-c4",
+      "pregunta": "La firma del visto bueno la puede poner cualquiera, incluso quien escribió el texto. ¿Qué se pierde?",
+      "opciones": {
+        "A": "La velocidad de la imprenta",
+        "B": "La tinta de la segunda copia",
+        "C": "La segunda mirada sobre el texto"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: quien escribió tiende a no ver sus propios errores.\n⚙️ Paso a paso:\n1. Si firma otra persona → hay dos miradas.\n2. Si firma el mismo autor → hay una sola.\n✅ Por eso gana: aprobar sirve cuando mira alguien distinto."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "gad-t1",
+      "titulo": "Entrega y despliegue continuo",
+      "analogia": "🏠 Imagínalo: tener la edición lista para salir, o mandarla a la calle sin preguntar.",
+      "concepto": "Desplegar es poner una versión donde la gente la usa.\n⚙️ Paso a paso:\n1. CI (integración continua) → cada cambio se prueba.\n2. Entrega continua → queda listo para publicar; una persona decide cuándo.\n3. Despliegue continuo → si las pruebas pasan, se publica solo.\n4. Terraform → herramienta que crea y cambia servidores y redes a partir de archivos; también se «despliega».\n✅ En corto: entrega = lista para salir; despliegue = ya salió.",
+      "fuente": "https://docs.github.com/en/actions/get-started/understand-github-actions"
+    },
+    {
+      "id": "gad-t2",
+      "titulo": "Environments con revisores",
+      "analogia": "🏠 Imagínalo: la puerta de salida con guardia: nada pasa sin la firma.",
+      "concepto": "Un environment (ambiente) puede exigir que alguien apruebe el job antes de correr.\n```\non:\n  push: {branches: [main]}\njobs:\n  publicar:\n    runs-on: ubuntu-latest\n    environment: produccion\n    steps:\n      - run: echo \"Publico la version aprobada\"\n```\n⚙️ Paso a paso:\n1. Las reglas se configuran en GitHub, no en este archivo.\n2. Required reviewers → hasta 6 personas o equipos; basta una.\n3. El job espera; si la rechazan, el flujo falla.\n4. Sus secretos se entregan solo después de aprobar.\n✅ En corto: el archivo nombra la puerta; GitHub pone el guardia.",
+      "clave_examen": "Planes Free, Pro y Team → revisores solo en repositorios públicos.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments"
+    },
+    {
+      "id": "gad-t3",
+      "titulo": "Plan en el pull request",
+      "analogia": "🏠 Imagínalo: la prueba de imprenta que se enseña antes de tirar la edición.",
+      "concepto": "terraform plan calcula qué cambiaría, sin cambiarlo. Se corre en el pull request para revisarlo.\n```\non: pull_request\npermissions: {id-token: write, contents: read}\njobs:\n  plan:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - uses: aws-actions/configure-aws-credentials@SHA\n        with:\n          role-to-assume: ${{ vars.ROL_AWS }}\n          aws-region: us-east-1\n```\nSigue en el mismo archivo, dentro de steps:\n```\n      - uses: hashicorp/setup-terraform@SHA\n      - run: terraform init -input=false\n      - run: terraform plan -input=false\n```\n(SHA = las 40 letras y números del commit de esa action)\n⚙️ Paso a paso:\n1. init → prepara la carpeta. -input=false → no preguntar nada.\n2. plan → lista lo que se crea, cambia o borra.\n3. apply → hace los cambios; va tras unir tu rama a main (merge).\n4. En el pull request usa un rol de solo lectura.",
+      "clave_examen": "Pull request → plan; main → apply.",
+      "fuente": "https://developer.hashicorp.com/terraform/tutorials/automation/automate-terraform"
+    },
+    {
+      "id": "gad-t4",
+      "titulo": "El plan puede contener secretos",
+      "analogia": "🏠 Imagínalo: la prueba de imprenta trae anotadas cosas privadas: no se deja en la vitrina.",
+      "concepto": "Un plan guardado (-out) lleva la configuración, el estado y las variables.\n```\n$ terraform plan -out=tfplan\n$ ls -l tfplan\n-rw-r--r-- 1 runner docker 8412 tfplan\n```\n⚙️ Paso a paso:\n1. Estado → el registro que Terraform guarda de lo que ya creó.\n2. Los valores sensibles van en claro dentro del archivo.\n3. Subido como artefacto → lo baja quien puede leer el repositorio.\n4. Trátalo como un secreto: repositorio privado, retención corta.\n✅ En corto: *** en pantalla no protege el archivo.",
+      "clave_examen": "Plan guardado = dato sensible.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/commands/plan"
+    },
+    {
+      "id": "gad-t5",
+      "titulo": "Aplicar exactamente lo aprobado",
+      "analogia": "🏠 Imagínalo: se imprime la misma prueba que firmaron, no una nueva.",
+      "concepto": "Esqueleto: los comentarios son pasos que ya viste.\n```\non:\n  push: {branches: [main]}\njobs:\n  plan:\n    runs-on: ubuntu-latest\n    steps:\n      # antes: checkout, AWS, Terraform e init\n      - run: terraform plan -input=false -out=tfplan\n      - uses: actions/upload-artifact@v7\n        with: {name: plan, path: tfplan}\n```\nSigue en el mismo archivo, dentro de jobs:\n```\n  apply:\n    needs: plan\n    environment: produccion\n    runs-on: ubuntu-latest\n    steps:\n      # checkout, AWS, Terraform e init\n      - uses: actions/download-artifact@v8\n        with: {name: plan}\n      - run: terraform apply -input=false tfplan\n```\n⚙️ Paso a paso:\n1. Se aprueba después de leer el plan.\n2. apply tfplan → ejecuta ese archivo, sin recalcular.\n3. apply usa el mismo commit y la misma versión de Terraform.\n4. «Saved plan is stale» → el estado cambió: plan nuevo.",
+      "clave_examen": "apply sin archivo calcula otra vez: puede no ser lo revisado.",
+      "fuente": "https://developer.hashicorp.com/terraform/tutorials/automation/automate-terraform"
+    },
+    {
+      "id": "gad-t6",
+      "titulo": "concurrency sin cortar un apply",
+      "analogia": "🏠 Imagínalo: una sola imprenta a la vez, y nadie la apaga a medio tiraje.",
+      "concepto": "En despliegues, la corrida nueva espera; no cancela la que está trabajando.\n```\non:\n  push: {branches: [main]}\nconcurrency:\n  group: produccion\n  cancel-in-progress: false\njobs:\n  publicar:\n    runs-on: ubuntu-latest\n    environment: produccion\n    steps:\n      - run: echo \"Aplico sin interrupciones\"\n```\n⚙️ Paso a paso:\n1. group: produccion → una sola corrida a la vez.\n2. false (lo normal) → la que corre termina.\n3. Solo queda una en espera: otra más nueva la reemplaza.\n4. Un apply cortado puede dejar cambios a medias.\n✅ En corto: en despliegue se hace fila.",
+      "clave_examen": "Despliegue → cancel-in-progress: false.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax"
+    },
+    {
+      "id": "gad-t7",
+      "titulo": "Construir una vez y promover",
+      "analogia": "🏠 Imagínalo: se imprime un solo tiraje; ese mismo va a la vitrina de prueba y luego a la calle.",
+      "concepto": "El paquete se construye una vez y el mismo archivo pasa por cada ambiente.\n```\non: push\njobs:\n  construir:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v-$GITHUB_SHA\" > tienda.txt\n      - uses: actions/upload-artifact@v7\n        with: {name: paq, path: tienda.txt}\n```\nSigue en el mismo archivo, dentro de jobs:\n```\n  a-test:\n    needs: construir\n    environment: test\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/download-artifact@v8\n        with: {name: paq}\n      - run: cat tienda.txt\n```\n⚙️ Paso a paso:\n1. $GITHUB_SHA → identifica el commit del que salió.\n2. produccion → otro job igual, con needs: a-test.\n3. Lo que cambia entre ambientes es la configuración.\n✅ En corto: promueve lo probado, no lo reconstruyas.",
+      "clave_examen": "Reconstruir por ambiente = probar una cosa y publicar otra.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax"
+    },
+    {
+      "id": "gad-t8",
+      "titulo": "Comprobar después de publicar",
+      "analogia": "🏠 Imagínalo: alguien sale a la calle a ver que el periódico llegó y se lee.",
+      "concepto": "Que el job termine no prueba que la aplicación funcione.\n```\non:\n  push: {branches: [main]}\njobs:\n  publicar:\n    runs-on: ubuntu-latest\n    environment: produccion\n    steps:\n      - run: echo \"publicada\"\n      - run: curl --fail https://tienda.example.com/salud\n      - if: failure()\n        run: echo \"Volver a la version anterior\"\n```\n⚙️ Paso a paso:\n1. curl → pide una página desde la terminal.\n2. --fail → si el sitio responde con error, el paso falla.\n3. if: failure() → aquí va el aviso o la vuelta atrás.\n✅ En corto: publicar, comprobar y tener qué hacer si falla.",
+      "clave_examen": "Verifica con una petición real, no solo con el verde del despliegue.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax"
+    },
+    {
+      "id": "gad-t9",
+      "titulo": "Rollback: volver a la versión anterior",
+      "analogia": "🏠 Imagínalo: repartir otra vez la edición de ayer mientras se corrige la de hoy.",
+      "concepto": "Rollback es volver a una versión buena. No es lo mismo que reintentar.\n```\non:\n  workflow_dispatch:\n    inputs:\n      version: {required: true}\njobs:\n  volver:\n    runs-on: ubuntu-latest\n    environment: produccion\n    steps:\n      - env: {V: \"${{ inputs.version }}\"}\n        run: echo \"Publico otra vez $V\"\n```\n⚙️ Paso a paso:\n1. Re-run → repite el mismo commit: sirve ante fallas pasajeras.\n2. Rollback → publica una versión anterior conocida.\n3. En Terraform → deshacer el commit (revert) y revisar un plan nuevo.\n⚠️ Borrar datos no se deshace con revert.",
+      "clave_examen": "El error está en el código → rollback, no re-run.",
+      "fuente": "https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs"
+    },
+    {
+      "id": "gad-t10",
+      "titulo": "Quién aprobó (y extras)",
+      "analogia": "🏠 Imagínalo: el cuaderno donde queda quién firmó cada tiraje.",
+      "concepto": "GitHub guarda el historial de despliegues y aprobaciones.",
+      "tecnico": {
+        "base": [
+          "Aprobar o rechazar → se hace en la corrida, con «Review deployments» y un comentario opcional.",
+          "Historial → el repositorio muestra los despliegues por environment."
+        ],
+        "opcional": [
+          "Prevent self-review → quien lanza el despliegue no puede aprobarlo.",
+          "Deployment branches → solo ciertas ramas, como main, pueden usar el environment.",
+          "Deriva → un schedule con terraform plan -detailed-exitcode: el código 2 avisa que hay diferencias.",
+          "Runners propios (self-hosted) → máquinas tuyas; no se limpian solas."
+        ],
+        "detalle": [
+          "Los administradores pueden saltarse las reglas por defecto; se puede prohibir.",
+          "Runner propio en repositorio público → evítalo: un pull request ajeno podría comprometer la máquina."
+        ]
+      },
+      "fuente": "https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/review-deployments"
+    }
+  ],
+  "practica": [
+    {
+      "id": "gad-p1",
+      "despues_de": "gad-t2",
+      "pregunta_libre": "El job con environment: produccion corrió sin pedir aprobación. El archivo está bien. ¿Qué revisas?",
+      "respuesta": "✅ Respuesta corta: las reglas del environment en GitHub: que tenga revisores obligatorios.\n⚙️ Paso a paso:\n1. El YAML solo nombra el ambiente.\n2. Sin regla configurada no hay guardia.\n3. En repos privados depende del plan de GitHub.",
+      "nucleo": "Configurar required reviewers en el environment"
+    },
+    {
+      "id": "gad-p2",
+      "despues_de": "gad-t5",
+      "pregunta_libre": "El job apply corre terraform apply sin el archivo del plan. ¿Qué riesgo hay?",
+      "respuesta": "✅ Respuesta corta: calcula un plan nuevo y puede hacer cambios que nadie revisó.\n⚙️ Paso a paso:\n1. Entre la revisión y el apply pudo cambiar algo.\n2. Se guarda con -out y se aplica ese archivo.",
+      "nucleo": "Aplicar un plan distinto del aprobado"
+    },
+    {
+      "id": "gad-p3",
+      "despues_de": "gad-t6",
+      "pregunta_libre": "Dos uniones a main seguidas lanzan dos apply a la vez. ¿Qué agregas al flujo?",
+      "respuesta": "✅ Respuesta corta: concurrency con un grupo por ambiente y cancel-in-progress: false.\n⚙️ Paso a paso:\n1. El grupo permite uno a la vez.\n2. Con false, el que corre no se corta.",
+      "nucleo": "concurrency sin cancelar"
+    },
+    {
+      "id": "gad-p4",
+      "despues_de": "gad-t9",
+      "pregunta_libre": "Publicaste una versión con un error en el código. Alguien propone darle Re-run. ¿Qué respondes?",
+      "respuesta": "✅ Respuesta corta: no sirve; re-run usa el mismo commit. Hay que publicar la versión anterior o corregir.\n⚙️ Paso a paso:\n1. Re-run repite lo mismo.\n2. Rollback vuelve a algo que funcionaba.",
+      "nucleo": "Re-run repite el mismo código; hacer rollback"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Entrega continua",
+      "b": "Despliegue continuo",
+      "a_es": "La edición queda lista y alguien da la orden.",
+      "b_es": "La edición sale sola si pasó la revisión.",
+      "como_distinguir": "¿Hay una persona que decide cuándo? Entrega."
+    },
+    {
+      "a": "plan",
+      "b": "apply",
+      "a_es": "La prueba de imprenta: muestra qué cambiaría.",
+      "b_es": "La tirada: hace los cambios.",
+      "como_distinguir": "Solo mirar → plan; cambiar la infraestructura → apply."
+    },
+    {
+      "a": "Reintentar",
+      "b": "Volver atrás",
+      "a_es": "Pasar otra vez la misma hoja por la máquina.",
+      "b_es": "Repartir la edición anterior.",
+      "como_distinguir": "Falla pasajera → re-run; versión mala → rollback."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "gad-m1",
+      "dominio": "GHA-2",
+      "seleccion": 1,
+      "enunciado": "Un flujo de despliegue tiene concurrency con group: produccion y cancel-in-progress: true. A veces la infraestructura queda a medias tras dos uniones seguidas. ¿Qué cambias?",
+      "opciones": {
+        "A": "Poner cancel-in-progress: false",
+        "B": "Quitar concurrency para que corran juntos",
+        "C": "Poner un group distinto en cada commit",
+        "D": "Agregar continue-on-error al apply"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "la corrida nueva cancela un apply en marcha",
+      "explicacion": "🏠 Imagínalo: están apagando la imprenta a medio tiraje.\n⚙️ Paso a paso:\n1. Si cancel-in-progress es true → la nueva corrida corta el apply.\n2. Si es false → la nueva espera su turno.\n3. Resultado → cada apply termina completo.\n✅ Por eso gana: evita el corte y mantiene un solo despliegue a la vez.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → ya no se cortan → no cumple porque dos apply podrían correr al mismo tiempo sobre lo mismo.",
+        "C": "Si eliges esto → separas los grupos → no cumple porque cada corrida queda sola y vuelven a chocar.",
+        "D": "Si eliges esto → toleras errores → no cumple porque solo oculta la falla."
+      },
+      "regla": "Dos despliegues → en fila, sin cancelar.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax"
+    },
+    {
+      "id": "gad-m2",
+      "dominio": "GHA-2",
+      "seleccion": 1,
+      "enunciado": "El plan se guardó y esperó aprobación dos días. Mientras tanto otro flujo aplicó un cambio. Al aprobar, sale «Saved plan is stale». ¿Qué corresponde?",
+      "opciones": {
+        "A": "Re-run del job apply hasta que pase",
+        "B": "apply sin archivo, con -auto-approve",
+        "C": "Borrar el estado y aplicar el plan",
+        "D": "Generar un plan nuevo y aprobarlo"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "el estado cambió después del plan",
+      "explicacion": "🏠 Imagínalo: la prueba firmada ya no corresponde a lo que hay en la imprenta.\n⚙️ Paso a paso:\n1. Si el estado cambió → Terraform rechaza el plan viejo.\n2. Si generas uno nuevo → refleja la situación actual.\n3. Resultado → se revisa y se aplica algo vigente.\n✅ Por eso gana: mantiene la regla de aplicar solo lo revisado.",
+      "distractores": {
+        "A": "Si eliges esto → repites con el mismo archivo → no cumple porque el plan seguirá viejo.",
+        "B": "⚠️ Trampa: Si eliges esto → funcionaría rápido → no cumple porque aplica cambios que nadie revisó.",
+        "C": "Si eliges esto → borras el registro de lo creado → no cumple porque es destructivo y Terraform perdería lo que administra."
+      },
+      "regla": "Plan viejo → plan nuevo y nueva aprobación.",
+      "fuente": "https://developer.hashicorp.com/terraform/tutorials/automation/automate-terraform"
+    },
+    {
+      "id": "gad-m3",
+      "dominio": "GHA-2",
+      "seleccion": 1,
+      "enunciado": "El despliegue termina en verde, pero la comprobación curl --fail posterior sale en rojo: el sitio responde error por el código nuevo. ¿Qué haces primero?",
+      "opciones": {
+        "A": "Re-run del flujo, con el mismo commit",
+        "B": "Volver a publicar la versión anterior",
+        "C": "Quitar el paso curl para quedar en verde",
+        "D": "Esperar a la siguiente unión a main"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "la versión nueva es la que falla",
+      "explicacion": "🏠 Imagínalo: la edición en la calle está mal: se reparte la de ayer y luego se corrige.\n⚙️ Paso a paso:\n1. Si el error está en el código → repetirlo no lo arregla.\n2. Si publicas la versión buena anterior → el sitio vuelve a responder.\n3. Resultado → corriges con calma en un pull request.\n✅ Por eso gana: recupera el servicio antes de investigar.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → repites el despliegue → no cumple porque el re-run usa el mismo código con el error.",
+        "C": "Si eliges esto → ocultas la señal → no cumple porque el sitio sigue caído.",
+        "D": "Si eliges esto → dejas el sitio así → no cumple porque los usuarios siguen viendo el error."
+      },
+      "regla": "Versión mala → rollback primero.",
+      "fuente": "https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs"
+    },
+    {
+      "id": "gad-m4",
+      "dominio": "GHA-2",
+      "seleccion": 1,
+      "enunciado": "Hoy el flujo compila la aplicación en test y vuelve a compilarla al publicar en producción. En producción falla algo que en test no pasaba. ¿Qué cambio previene esto?",
+      "opciones": {
+        "A": "Compilar tres veces y quedarse con una",
+        "B": "Probar solo en producción, con cuidado",
+        "C": "Guardar la compilación en la caché",
+        "D": "Compilar una vez y promover ese artefacto"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "se construye distinto para cada ambiente",
+      "explicacion": "🏠 Imagínalo: se probó un tiraje y se repartió otro.\n⚙️ Paso a paso:\n1. Si compilas dos veces → pueden cambiar piezas entre una y otra.\n2. Si subes un artefacto y lo reutilizas → es el mismo archivo.\n3. Resultado → producción recibe lo que se probó.\n✅ Por eso gana: garantiza que lo probado es lo publicado.",
+      "distractores": {
+        "A": "Si eliges esto → multiplicas las versiones → no cumple porque ninguna es la que se probó.",
+        "B": "Si eliges esto → te saltas test → no cumple porque los errores los ven los usuarios.",
+        "C": "⚠️ Trampa: Si eliges esto → guardas en la bodega → no cumple porque la caché acelera y puede perderse, no es la entrega."
+      },
+      "regla": "Construir una vez → promover el mismo artefacto.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax"
+    },
+    {
+      "id": "gad-m5",
+      "dominio": "GHA-2",
+      "seleccion": 2,
+      "enunciado": "Sobre un plan guardado de Terraform y su aprobación en GitHub, ¿qué DOS afirmaciones son correctas? (Elige DOS.)",
+      "opciones": {
+        "A": "El plan nunca incluye valores sensibles",
+        "B": "El archivo puede tener secretos en claro",
+        "C": "El job con revisores espera la aprobación",
+        "D": "Aprobar hace que se recalcule el plan",
+        "E": "Cancelar un apply lo deshace por completo"
+      },
+      "correctas": [
+        "B",
+        "C"
+      ],
+      "palabra_decisiva": "qué protege y qué no",
+      "explicacion": "🏠 Imagínalo: la prueba lleva datos privados y la puerta tiene guardia.\n⚙️ Paso a paso:\n1. Si guardas el plan con -out → puede llevar datos sensibles sin ocultar.\n2. Si el job usa un environment con revisores → no corre hasta aprobar.\n3. Resultado → se protege el archivo y se exige la firma.\n✅ Por eso gana: B y C: una describe el riesgo y la otra el control.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → confías en que la pantalla oculta → no cumple porque dentro del archivo los valores van en claro.",
+        "D": "Si eliges esto → mezclas aprobar con planear → no cumple porque apply con el archivo usa lo ya calculado.",
+        "E": "Si eliges esto → esperas que cancelar revierta → no cumple porque lo ya hecho se queda hecho."
+      },
+      "regla": "Plan = sensible; revisores = el job espera.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/commands/plan"
+    }
+  ],
+  "reglas": [
+    "Pull request → plan; main → apply del plan aprobado.",
+    "Producción → environment con revisores.",
+    "El plan guardado es sensible.",
+    "Despliegues → en fila, sin cancelar.",
+    "Construir una vez y promover lo mismo.",
+    "Versión mala → rollback; falla pasajera → re-run."
+  ],
+  "elementos_nuevos": {
+    "Entrega continua": "La edición lista, esperando la orden de salir",
+    "Despliegue continuo": "La edición que sale sola si pasó la revisión",
+    "Estado de Terraform": "El inventario de lo que la imprenta ya construyó",
+    "Comprobación posterior": "Salir a la calle a ver que el periódico se lee",
+    "Deriva": "Alguien cambió algo sin pasar por la imprenta",
+    "Runner propio": "Una persona de tu casa en la mesa: nadie le limpia el puesto"
+  },
+  "fuentes": [
+    "https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments",
+    "https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments",
+    "https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/review-deployments",
+    "https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments",
+    "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+    "https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs",
+    "https://docs.github.com/en/actions/reference/security/secure-use",
+    "https://developer.hashicorp.com/terraform/tutorials/automation/automate-terraform",
+    "https://developer.hashicorp.com/terraform/cli/commands/plan",
+    "https://developer.hashicorp.com/terraform/cli/commands/apply",
+    "https://docs.github.com/en/actions/get-started/understand-github-actions"
+  ]
+}

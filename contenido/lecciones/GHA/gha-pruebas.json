@@ -1,0 +1,372 @@
+{
+  "modulo": "gha-pruebas",
+  "examen": "GHA",
+  "orden": 2,
+  "titulo": "Pruebas, caché y artefactos · Nivel medio",
+  "imagen": "Imprenta: la mesa de corrección",
+  "dominios": [
+    "GHA-1"
+  ],
+  "objetivo": "Probar cada pull request en varias versiones, acelerar con caché, pasar archivos entre jobs y entender por qué una unión se queda bloqueada.",
+  "tareas_guia": [
+    "Automatizar pruebas con matriz, caché y artefactos",
+    "Controlar cuándo corre cada paso y qué comprobaciones son obligatorias"
+  ],
+  "calentamiento": [
+    {
+      "id": "gap-c1",
+      "pregunta": "La imprenta revisa el mismo folleto en tamaño chico y en tamaño grande. ¿Cómo se ahorra escribir las instrucciones?",
+      "opciones": {
+        "A": "Una sola hoja que se repite con cada tamaño",
+        "B": "Una hoja distinta, copiada a mano, por tamaño",
+        "C": "Revisar un tamaño y suponer el otro"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: las mismas instrucciones van a dos mesas y solo cambia el tamaño.\n⚙️ Paso a paso:\n1. Si la hoja tiene un hueco para el tamaño → sirve para todos.\n2. Si copias hojas → un día corriges una y olvidas la otra.\n✅ Por eso gana: se escribe una vez y se prueba en todos."
+    },
+    {
+      "id": "gap-c2",
+      "pregunta": "La bodega guarda papel ya comprado para no pedirlo de nuevo. Un día la bodega está vacía. ¿Qué debe pasar?",
+      "opciones": {
+        "A": "Se cancela el trabajo hasta que vuelva a haber",
+        "B": "Se entrega el folleto sin papel",
+        "C": "Se pide el papel otra vez y se sigue"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: la bodega ahorra viajes, pero no es la única fuente.\n⚙️ Paso a paso:\n1. Si hay material guardado → se gana tiempo.\n2. Si no lo hay → se vuelve a pedir y se trabaja igual.\n✅ Por eso gana: lo guardado acelera; el trabajo no puede depender de ello."
+    },
+    {
+      "id": "gap-c3",
+      "pregunta": "La mesa de corrección termina un ejemplar y la mesa de empaque lo necesita. ¿Qué hace falta?",
+      "opciones": {
+        "A": "Que empaque lo busque en su propia mesa, porque ya debe estar ahí",
+        "B": "Dejarlo en un casillero de entrega y que empaque lo recoja",
+        "C": "Que corrección lo recuerde"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: cada mesa tiene lo suyo; para pasar algo hay un casillero.\n⚙️ Paso a paso:\n1. Si corrección deja el ejemplar → queda disponible.\n2. Si empaque lo recoge → trabaja con ese mismo ejemplar.\n✅ Por eso gana: entregar es dejarlo donde la otra mesa lo recoge."
+    },
+    {
+      "id": "gap-c4",
+      "pregunta": "Hay una regla: «sin el sello de corrección no se imprime». Hoy nadie llamó al corrector. ¿Qué pasa con el folleto?",
+      "opciones": {
+        "A": "Se imprime, porque no hubo quejas",
+        "B": "Se queda esperando el sello",
+        "C": "Se imprime con sello automático"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: la puerta no distingue entre «salió mal» y «nadie revisó».\n⚙️ Paso a paso:\n1. Si el sello es obligatorio → sin sello no pasa.\n2. Si el corrector nunca fue llamado → el sello no llega.\n✅ Por eso gana: la regla exige un resultado, y no hay ninguno."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "gap-t1",
+      "titulo": "Pruebas en cada pull request",
+      "analogia": "🏠 Imagínalo: antes de unir una hoja al libro, la mesa de corrección la revisa completa.",
+      "concepto": "Un pull request (petición para unir tu rama a otra) es el mejor momento para probar. La tienda está en JavaScript y usa npm, que baja las piezas que el programa necesita.\n```\nname: pruebas\non: pull_request\njobs:\n  probar:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/setup-node@v7\n        with:\n          node-version: 24\n      - run: npm ci\n      - run: npm test\n```\n⚙️ Paso a paso:\n1. setup-node → instala Node.js, el programa que corre JavaScript.\n2. with → los datos que le pasas a la action.\n3. npm ci → instala lo anotado en package-lock.json.\n4. npm test → corre las pruebas.",
+      "fuente": "https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations"
+    },
+    {
+      "id": "gap-t2",
+      "titulo": "Matriz: un job, varias copias",
+      "analogia": "🏠 Imagínalo: la misma revisión en varias mesas, cada una con su versión.",
+      "concepto": "Una matriz repite un job con distintos valores.\n```\nname: matriz\non: pull_request\njobs:\n  probar:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        node: [22, 24]\n    steps:\n      - run: echo \"Pruebo con Node ${{ matrix.node }}\"\n```\n⚙️ Paso a paso:\n1. matrix → lista de valores; aquí salen dos jobs.\n2. ${{ }} → expresión: GitHub la cambia por su valor.\n3. Dos listas → todas las combinaciones (2 × 3 = 6 jobs).\n4. Si una copia falla, las demás se cancelan; fail-fast: false lo evita.\n✅ En corto: escribes un job y pruebas muchos casos.",
+      "clave_examen": "fail-fast viene activado: una falla cancela las otras copias.",
+      "fuente": "https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations"
+    },
+    {
+      "id": "gap-t3",
+      "titulo": "Caché y su clave",
+      "analogia": "🏠 Imagínalo: la bodega de la mesa: material guardado para no pedirlo otra vez, con una etiqueta.",
+      "concepto": "La caché guarda archivos entre corridas. La key es su etiqueta.\n```\nname: con-cache\non: pull_request\njobs:\n  probar:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v7\n      - uses: actions/cache@v6\n        with:\n          path: ~/.npm\n          key: npm-${{ hashFiles('package-lock.json') }}\n      - run: npm ci && npm test\n```\n⚙️ Paso a paso:\n1. hashFiles → una huella corta del archivo; si cambia, cambia la etiqueta.\n2. Etiqueta igual → «acierto»: recupera lo guardado.\n3. Etiqueta nueva → no hay; al terminar bien, guarda una.\n✅ En corto: es para ir más rápido, no un respaldo.",
+      "clave_examen": "Pon en la clave lo que, al cambiar, deba renovar la caché.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching"
+    },
+    {
+      "id": "gap-t4",
+      "titulo": "Artefactos: entregar un resultado",
+      "analogia": "🏠 Imagínalo: el ejemplar terminado que se deja en el casillero para la siguiente mesa.",
+      "concepto": "Un artefacto es un archivo que la corrida guarda. Primer job:\n```\nname: paquete\non: push\njobs:\n  crear:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v1\" > tienda.txt\n      - uses: actions/upload-artifact@v7\n        with: {name: paq, path: tienda.txt}\n```\nSigue en el mismo archivo, dentro de jobs:\n```\n  usar:\n    needs: crear\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/download-artifact@v8\n        with: {name: paq}\n      - run: cat tienda.txt\n```\n⚙️ Paso a paso:\n1. upload guarda; download lo trae.\n2. needs → usar espera a que el archivo exista.\n3. Se guarda 90 días; retention-days: 5 lo acorta.",
+      "clave_examen": "Entre jobs → artefacto y needs.",
+      "fuente": "https://github.com/actions/upload-artifact"
+    },
+    {
+      "id": "gap-t5",
+      "titulo": "Checks obligatorios (y el que nunca llega)",
+      "analogia": "🏠 Imagínalo: el sello sin el cual no se imprime.",
+      "concepto": "Un check es el resultado de un job que ves en el pull request. Las reglas de la rama main pueden exigirlo.\n```\nname: pruebas\non:\n  pull_request:\n    paths: [\"src/**\"]\njobs:\n  probar:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"Pruebo\"\n```\n⚙️ Paso a paso:\n1. probar es obligatorio para unir a main.\n2. El pull request solo cambia README.md.\n3. El filtro salta el flujo → el check queda pendiente.\n4. El botón de unir sigue bloqueado.\n✅ En corto: no hagas obligatorio un flujo que puede saltarse.",
+      "clave_examen": "«Waiting for status to be reported» → el flujo nunca corrió.",
+      "fuente": "https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks"
+    },
+    {
+      "id": "gap-t6",
+      "titulo": "if, failure() y always()",
+      "analogia": "🏠 Imagínalo: una condición para hacer la tarea: «solo si algo salió mal».",
+      "concepto": "if decide si un paso o un job corre.\n```\nname: avisos\non: push\njobs:\n  probar:\n    runs-on: ubuntu-latest\n    steps:\n      - run: exit 1\n      - run: echo \"solo si todo va bien\"\n      - if: failure()\n        run: echo \"aviso de falla\"\n      - if: always()\n        run: echo \"pase lo que pase\"\n```\n⚙️ Paso a paso:\n1. Sin if → el segundo paso se salta tras la falla.\n2. failure() → corre si algo anterior falló.\n3. always() → corre siempre, hasta al cancelar.\n4. ${{ !cancelled() }} → siempre, salvo si cancelas.",
+      "clave_examen": "needs ordena jobs; if pone una condición.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/expressions"
+    },
+    {
+      "id": "gap-t7",
+      "titulo": "continue-on-error: la falla escondida",
+      "analogia": "🏠 Imagínalo: sellar la hoja aunque la revisión haya encontrado errores.",
+      "concepto": "continue-on-error: true deja que el job pase aunque ese paso falle.\n```\nname: ojo\non: push\njobs:\n  probar:\n    runs-on: ubuntu-latest\n    steps:\n      - run: exit 1\n        continue-on-error: true\n      - run: echo \"Sigo como si nada\"\n```\n⚙️ Paso a paso:\n1. exit 1 → el paso falla.\n2. continue-on-error → el job sigue y termina en verde.\n3. El check obligatorio queda cumplido con pruebas rotas.\n✅ En corto: nunca lo pongas en las pruebas que deben frenar.",
+      "clave_examen": "Verde con pruebas rotas → busca continue-on-error.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax"
+    },
+    {
+      "id": "gap-t8",
+      "titulo": "outputs: pasar un dato corto",
+      "analogia": "🏠 Imagínalo: una nota que una mesa le manda a otra, sin mandar el ejemplar.",
+      "concepto": "Un output es un dato de texto que un job entrega a otro. Primer job:\n```\nname: version\non: push\njobs:\n  leer:\n    runs-on: ubuntu-latest\n    outputs: {v: \"${{ steps.a.outputs.v }}\"}\n    steps:\n      - id: a\n        run: echo \"v=1.4\" >> \"$GITHUB_OUTPUT\"\n```\nSigue en el mismo archivo, dentro de jobs:\n```\n  usar:\n    needs: leer\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"Version ${{ needs.leer.outputs.v }}\"\n```\n⚙️ Paso a paso:\n1. id → nombre del paso. $GITHUB_OUTPUT → donde anota el dato.\n2. needs.leer.outputs.v → así lo lee el otro job.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax"
+    },
+    {
+      "id": "gap-t9",
+      "titulo": "concurrency: cancelar corridas viejas",
+      "analogia": "🏠 Imagínalo: si llega una versión nueva de la hoja, se deja de revisar la anterior.",
+      "concepto": "concurrency agrupa corridas: solo una del grupo trabaja a la vez.\n```\nname: pruebas\non: pull_request\nconcurrency:\n  group: pruebas-${{ github.ref }}\n  cancel-in-progress: true\njobs:\n  probar:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"Pruebo lo ultimo\"\n```\n⚙️ Paso a paso:\n1. github.ref → la referencia de cada pull request: un grupo por cada uno.\n2. Subes otro commit (cambios guardados) → se cancela la vieja.\n3. Sin cancel-in-progress → la nueva espera su turno.\n✅ En corto: en pruebas, solo importa lo más nuevo.",
+      "clave_examen": "cancel-in-progress sirve en pruebas; en despliegues, cuidado.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax"
+    },
+    {
+      "id": "gap-t10",
+      "titulo": "Extra: flujos reutilizables y más caché",
+      "analogia": "🏠 Imagínalo: una hoja maestra que otras hojas de trabajo pueden pedir prestada.",
+      "concepto": "Un flujo reutilizable se escribe una vez y otros lo llaman.",
+      "tecnico": {
+        "base": [
+          "cache → si no hay acierto, el job baja todo y sigue; guarda al terminar bien.",
+          "caché guardada → no se modifica; para cambiarla se usa otra clave."
+        ],
+        "opcional": [
+          "on: workflow_call → convierte un flujo en reutilizable.",
+          "jobs.<id>.uses: ./.github/workflows/pruebas.yml → un job llama a ese flujo, sin steps propios.",
+          "restore-keys → prefijos de respaldo para recuperar una caché parecida."
+        ],
+        "detalle": [
+          "7 días sin usarse → GitHub borra la caché.",
+          "Límite por defecto → 10 GB de caché por repositorio; al pasarlo salen las usadas hace más tiempo.",
+          "Alcance → una corrida ve la caché de su rama y la de main, no la de ramas hermanas.",
+          "Nunca guardes secretos en caché ni en artefactos."
+        ]
+      },
+      "clave_examen": "La caché se puede perder: el job debe saber bajar todo de nuevo.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching"
+    }
+  ],
+  "practica": [
+    {
+      "id": "gap-p1",
+      "despues_de": "gap-t3",
+      "pregunta_libre": "Cambiaste package-lock.json y el log dice:\n```\nCache not found for input keys: npm-9b2e\n```\n¿Es un error?",
+      "respuesta": "✅ Respuesta corta: no; la huella cambió, así que la etiqueta es nueva y aún no hay nada guardado.\n⚙️ Paso a paso:\n1. El job instala todo de nuevo.\n2. Si termina bien, guarda la caché con la etiqueta nueva.",
+      "nucleo": "No es error: clave nueva, se crea caché"
+    },
+    {
+      "id": "gap-p2",
+      "despues_de": "gap-t4",
+      "pregunta_libre": "El job publicar dice que tienda.zip no existe, aunque compilar lo creó. ¿Qué tres cosas agregas?",
+      "respuesta": "✅ Respuesta corta: upload-artifact en compilar, needs: compilar y download-artifact en publicar.\n⚙️ Paso a paso:\n1. Cada job tiene su máquina.\n2. El artefacto lleva el archivo; needs asegura el orden.",
+      "nucleo": "Subir artefacto, needs y bajarlo"
+    },
+    {
+      "id": "gap-p3",
+      "despues_de": "gap-t5",
+      "pregunta_libre": "Un pull request lleva rato en «Waiting for status to be reported». En Actions no hay corrida. ¿Qué sospechas?",
+      "respuesta": "✅ Respuesta corta: el flujo del check obligatorio no se disparó, por un filtro de rutas o ramas.\n⚙️ Paso a paso:\n1. Reviso on y sus filtros.\n2. Quito el filtro o dejo de exigir ese check.",
+      "nucleo": "El flujo del check obligatorio no corrió (filtro)"
+    },
+    {
+      "id": "gap-p4",
+      "despues_de": "gap-t9",
+      "pregunta_libre": "Subes cinco commits seguidos a un pull request y se acumulan cinco corridas de pruebas. ¿Qué agregas?",
+      "respuesta": "✅ Respuesta corta: concurrency con un grupo por referencia y cancel-in-progress: true.\n⚙️ Paso a paso:\n1. group separa cada pull request.\n2. cancel-in-progress detiene las viejas.",
+      "nucleo": "concurrency con cancel-in-progress"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Caché",
+      "b": "Artefacto",
+      "a_es": "La bodega: material para no pedirlo otra vez.",
+      "b_es": "El ejemplar terminado que se entrega.",
+      "como_distinguir": "¿Ir más rápido? caché. ¿Entregar un resultado? artefacto."
+    },
+    {
+      "a": "needs",
+      "b": "if",
+      "a_es": "Esperar a otra mesa.",
+      "b_es": "Hacer la tarea solo si se cumple algo.",
+      "como_distinguir": "Orden entre jobs → needs; condición → if."
+    },
+    {
+      "a": "Matriz",
+      "b": "Job",
+      "a_es": "La misma revisión en varias mesas.",
+      "b_es": "Una mesa de trabajo.",
+      "como_distinguir": "La matriz es un job escrito una vez y repetido con distintos valores."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "gap-m1",
+      "dominio": "GHA-1",
+      "seleccion": 1,
+      "enunciado": "La regla de main exige el check probar. El flujo es:\n```\nname: pruebas\non:\n  pull_request:\n    paths: [\"src/**\"]\njobs:\n  probar:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"Pruebo\"\n```\nUn pull request solo corrige README.md y no se puede unir. ¿Qué conviene?",
+      "opciones": {
+        "A": "Quitar paths para que probar corra siempre",
+        "B": "Agregar continue-on-error: true al paso",
+        "C": "Poner if: always() en el paso que hace las pruebas",
+        "D": "Volver a correr el flujo desde Actions"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "check obligatorio y flujo filtrado por rutas",
+      "explicacion": "🏠 Imagínalo: el sello es obligatorio, pero al corrector no lo llamaron.\n⚙️ Paso a paso:\n1. Si el filtro salta el flujo → el check queda pendiente.\n2. Si quitas paths → probar corre en todo pull request.\n3. Resultado → el check se reporta y se puede unir.\n✅ Por eso gana: el check exigido tiene que ejecutarse siempre.",
+      "distractores": {
+        "B": "Si eliges esto → toleras fallas → no cumple porque el paso ni siquiera llega a correr.",
+        "C": "⚠️ Trampa: Si eliges esto → pones la condición en un paso → no cumple porque el flujo entero está saltado y sus pasos no se evalúan.",
+        "D": "Si eliges esto → buscas la corrida → no cumple porque no existe ninguna que repetir."
+      },
+      "regla": "Check obligatorio → en un flujo que no se salte.",
+      "fuente": "https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks"
+    },
+    {
+      "id": "gap-m2",
+      "dominio": "GHA-1",
+      "seleccion": 1,
+      "enunciado": "El job probar genera reporte.html. Quieres descargarlo mañana y también usarlo en el job avisar. ¿Qué usas?",
+      "opciones": {
+        "A": "Caché, usando el nombre del archivo como clave",
+        "B": "Un output del job con el archivo dentro",
+        "C": "Un artefacto que se sube y se baja",
+        "D": "needs: probar, que entrega la carpeta del job"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "descargarlo mañana y usarlo en otro job",
+      "explicacion": "🏠 Imagínalo: es un ejemplar terminado que se entrega, no material de bodega.\n⚙️ Paso a paso:\n1. Si probar sube el artefacto → queda guardado en la corrida.\n2. Si avisar lo baja con needs → usa ese mismo archivo.\n3. Resultado → también lo descargas desde la página de la corrida.\n✅ Por eso gana: un resultado que se conserva y se comparte es un artefacto.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → lo metes en la bodega → no cumple porque la caché es para acelerar y puede borrarse.",
+        "B": "Si eliges esto → usas outputs → no cumple porque un output es un texto corto, no un archivo para descargar.",
+        "D": "Si eliges esto → confías en needs → no cumple porque needs solo ordena los jobs."
+      },
+      "regla": "Resultado que se entrega → artefacto.",
+      "fuente": "https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts"
+    },
+    {
+      "id": "gap-m3",
+      "dominio": "GHA-1",
+      "seleccion": 1,
+      "enunciado": "La caché usa key: npm-${{ github.sha }} (el identificador del commit). Cada corrida dice «Cache not found», aunque las dependencias no cambian. ¿Por qué?",
+      "opciones": {
+        "A": "La caché solo funciona en la rama main",
+        "B": "La caché se borra al terminar cada job",
+        "C": "Falta needs entre los pasos del job",
+        "D": "La clave cambia con cada commit"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "clave basada en el commit",
+      "explicacion": "🏠 Imagínalo: cada vez le ponen una etiqueta nueva a la misma caja, y nadie la encuentra.\n⚙️ Paso a paso:\n1. Si cada commit tiene otro identificador → la clave nunca se repite.\n2. Si usas hashFiles del package-lock.json → cambia solo cuando cambian las dependencias.\n3. Resultado → las corridas siguientes aciertan.\n✅ Por eso gana: la etiqueta debe depender de lo guardado.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → culpas a la rama → no cumple porque cada rama también tiene su caché y ve la de main.",
+        "B": "Si eliges esto → crees que no perdura → no cumple porque la caché existe justamente para otras corridas.",
+        "C": "Si eliges esto → pones needs → no cumple porque needs va entre jobs, no entre pasos."
+      },
+      "regla": "Caché que nunca acierta → revisa la clave.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching"
+    },
+    {
+      "id": "gap-m4",
+      "dominio": "GHA-1",
+      "seleccion": 1,
+      "enunciado": "La matriz tiene node: [22, 24]. Falla la de 22 y la de 24 aparece cancelada. Quieres ver el resultado de las dos. ¿Qué cambias?",
+      "opciones": {
+        "A": "Agregar needs para que corran en fila",
+        "B": "Poner fail-fast: false dentro de strategy",
+        "C": "Agregar cancel-in-progress: false",
+        "D": "Poner continue-on-error en el paso de las pruebas"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "la otra copia aparece cancelada",
+      "explicacion": "🏠 Imagínalo: que una mesa encuentre un error no obliga a levantar a las demás.\n⚙️ Paso a paso:\n1. Si fail-fast está activado → una falla cancela las otras copias.\n2. Si pones fail-fast: false → cada copia termina.\n3. Resultado → sabes qué versiones fallan.\n✅ Por eso gana: cambia justo la regla que cancela.",
+      "distractores": {
+        "A": "Si eliges esto → intentas ordenar copias → no cumple porque needs une jobs distintos, no las copias de una matriz.",
+        "C": "⚠️ Trampa: Si eliges esto → tocas concurrency → no cumple porque eso trata de corridas nuevas y viejas, no de la matriz.",
+        "D": "Si eliges esto → toleras la falla → no cumple porque quedaría en verde algo que está roto."
+      },
+      "regla": "Matriz que se cancela → fail-fast: false.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax"
+    },
+    {
+      "id": "gap-m5",
+      "dominio": "GHA-1",
+      "seleccion": 2,
+      "enunciado": "```\nname: pruebas\non: pull_request\njobs:\n  probar:\n    runs-on: ubuntu-latest\n    steps:\n      - run: exit 1\n        continue-on-error: true\n      - if: failure()\n        run: echo \"Avisar\"\n```\n¿Qué DOS cosas pasan? (Elige DOS.)",
+      "opciones": {
+        "A": "El job termina en verde",
+        "B": "El job termina en rojo",
+        "C": "Se imprime «Avisar»",
+        "D": "El paso del aviso se salta",
+        "E": "El flujo no llega a arrancar"
+      },
+      "correctas": [
+        "A",
+        "D"
+      ],
+      "palabra_decisiva": "continue-on-error junto a failure()",
+      "explicacion": "🏠 Imagínalo: se selló la hoja como buena, así que nadie llama a quien avisa errores.\n⚙️ Paso a paso:\n1. Si el paso falla con continue-on-error → no cuenta como falla del job.\n2. Si no hay falla que contar → failure() es falso.\n3. Resultado → job en verde y sin aviso.\n✅ Por eso gana: A y D: la falla queda oculta para el job y para la condición.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → miras solo exit 1 → no cumple porque continue-on-error evita que el job falle.",
+        "C": "Si eliges esto → esperas el aviso → no cumple porque failure() no ve una falla tolerada.",
+        "E": "Si eliges esto → supones un error de sintaxis → no cumple porque el archivo es válido."
+      },
+      "regla": "continue-on-error → verde aunque falle, y failure() no se activa.",
+      "fuente": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "gha-seguridad",
+    "pregunta": "La mesa necesita una llave para entrar al almacén. ¿Quién puede verla si cualquiera puede mandar una hoja a revisar?"
+  },
+  "reglas": [
+    "Probar antes de unir → on: pull_request.",
+    "Varias versiones → matriz; todas hasta el final → fail-fast: false.",
+    "Acelerar → caché; entregar un archivo → artefacto; un dato corto → output.",
+    "Check obligatorio → en un flujo que nunca se salte.",
+    "Verde sospechoso → busca continue-on-error.",
+    "Pruebas viejas → concurrency con cancel-in-progress."
+  ],
+  "elementos_nuevos": {
+    "outputs": "La nota corta que una mesa le manda a otra",
+    "concurrency (pruebas)": "Dejar de revisar la hoja vieja cuando llega la nueva",
+    "continue-on-error": "Sellar la hoja aunque tenga errores",
+    "Flujo reutilizable": "La hoja maestra que otras piden prestada",
+    "npm": "El encargado que baja las piezas que el programa necesita"
+  },
+  "fuentes": [
+    "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+    "https://docs.github.com/en/actions/concepts/workflows-and-actions/dependency-caching",
+    "https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching",
+    "https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts",
+    "https://github.com/actions/upload-artifact",
+    "https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations",
+    "https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks",
+    "https://docs.github.com/en/actions/reference/workflows-and-actions/expressions"
+  ]
+}

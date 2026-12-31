@@ -20,7 +20,7 @@ const L = require('./lib.js'),
       ['Professional', ['SAP', 'DOP', 'AIP']],
       ['Specialty', ['SCS']],
       ['HashiCorp', ['TFA']],
-      ['Rutas prácticas', ['LNX', 'GIT', 'PY', 'IA']]
+      ['Rutas prácticas', ['LNX', 'GIT', 'PY', 'IA', 'WIN', 'K8S', 'GHA', 'OBS', 'COS']]
     ],
     'siete grupos con sus examenes'
   );

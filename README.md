@@ -25,6 +25,11 @@ HTML + CSS + JavaScript sin dependencias ni CDNs. Funciona abriendo el archivo d
 | Ruta práctica: Git | — | 5 | Activo (para el trabajo, sin examen oficial; versión en inglés pendiente) |
 | Ruta práctica: Python para automatizar | — | 8 | Activo (para el trabajo, sin examen oficial; versión en inglés pendiente) |
 | Ruta práctica: Trabajar con IA | — | 7 | Activo (para el trabajo, sin examen oficial; versión en inglés pendiente) |
+| Ruta práctica: Windows Server, IIS y PowerShell | — | 10 | Activo (para el trabajo, sin examen oficial; versión en inglés pendiente) |
+| Ruta práctica: Docker y Kubernetes | — | 10 | Activo (para el trabajo, sin examen oficial; versión en inglés pendiente) |
+| Ruta práctica: GitHub Actions | — | 5 | Activo (para el trabajo, sin examen oficial; versión en inglés pendiente) |
+| Ruta práctica: Prometheus y Grafana | — | 5 | Activo (para el trabajo, sin examen oficial; versión en inglés pendiente) |
+| Ruta práctica: Costos en la nube | — | 4 | Activo (para el trabajo, sin examen oficial; versión en inglés pendiente) |
 
 ## Cómo usarla
 

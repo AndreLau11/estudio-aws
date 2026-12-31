@@ -1,0 +1,391 @@
+{
+  "modulo": "obs-prometheus",
+  "examen": "OBS",
+  "orden": 2,
+  "titulo": "Prometheus: recoger métricas · Nivel medio",
+  "imagen": "Estación: la ronda por los sensores",
+  "dominios": [
+    "OBS-1"
+  ],
+  "objetivo": "Entender cómo Prometheus lee las métricas, escribir sus targets y reconocer un target caído o unas etiquetas peligrosas.",
+  "tareas_guia": [
+    "Recoger métricas con Prometheus y exporters, y elegir el tipo de métrica"
+  ],
+  "calentamiento": [
+    {
+      "id": "obp-c1",
+      "pregunta": "La estación tiene 200 sensores. Quien los lee pasa por cada uno cada 15 segundos. Un sensor no contesta. ¿Qué sabe el lector?",
+      "opciones": {
+        "A": "Que no pudo leerlo en esta ronda",
+        "B": "Que el lugar donde está ya no tiene clima",
+        "C": "Que la temperatura allí bajó a cero"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: el de la ronda toca la puerta y nadie abre.\n⚙️ Paso a paso:\n1. Si no hay respuesta → no hay lectura de ese sensor.\n2. Eso no prueba qué pasa afuera → solo que no se pudo leer.\n✅ Por eso gana: saber que falló la lectura es distinto de saber qué pasó."
+    },
+    {
+      "id": "obp-c2",
+      "pregunta": "Un aparato cuenta los autos que pasan desde que se encendió. Marca 5 000. ¿Qué te dice del tráfico de ahora?",
+      "opciones": {
+        "A": "Que ahora mismo están pasando 5 000 autos",
+        "B": "Que hoy hay más autos que en cualquier otro día",
+        "C": "Nada por sí solo: hay que comparar dos lecturas"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: un contador de lluvia acumulada no dice si llueve ahora.\n⚙️ Paso a paso:\n1. Si el número solo sube → es un total acumulado.\n2. Si restas dos lecturas → sabes cuánto pasó en ese rato.\n✅ Por eso gana: un total necesita una resta para hablar del presente."
+    },
+    {
+      "id": "obp-c3",
+      "pregunta": "Quieres anotar en cada ficha de sensor el lugar y el tipo. ¿Para qué sirve esa ficha?",
+      "opciones": {
+        "A": "Para que el sensor pueda medir con más precisión",
+        "B": "Para filtrar y agrupar las lecturas después",
+        "C": "Para que las lecturas ocupen menos espacio"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: las fichas permiten pedir «solo los termómetros del norte».\n⚙️ Paso a paso:\n1. Si cada lectura lleva su ficha → puedes elegir por lugar o tipo.\n2. Si agrupas por ficha → comparas zonas.\n✅ Por eso gana: la ficha sirve para encontrar y juntar."
+    },
+    {
+      "id": "obp-c4",
+      "pregunta": "Pones en la ficha de cada lectura el nombre de cada visitante de la estación. Llegan miles de visitantes. ¿Qué pasa?",
+      "opciones": {
+        "A": "Las lecturas quedan más ordenadas y se leen más rápido",
+        "B": "No pasa nada, porque es solo un dato de texto",
+        "C": "Se crean miles de fichas y el archivo se llena"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: una carpeta distinta por cada visitante.\n⚙️ Paso a paso:\n1. Si cada valor nuevo abre una carpeta → hay miles de carpetas.\n2. Si hay miles de carpetas → el archivo se vuelve pesado.\n✅ Por eso gana: cada valor distinto cuesta una serie más."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "obp-t1",
+      "titulo": "Prometheus recoge: el modelo pull",
+      "analogia": "🏠 Imagínalo: la ronda por los sensores: alguien va a leer cada uno, en vez de esperar a que llamen.",
+      "concepto": "Scrape es cada lectura que Prometheus hace a un programa. Target es el programa que se lee.\nPull (jalar) significa que Prometheus pide los datos. Push (empujar) sería que cada programa los envíe.\n⚙️ Paso a paso:\n1. Prometheus tiene la lista de targets.\n2. Cada cierto tiempo pide sus números a cada uno, por HTTP (el protocolo de la web).\n3. Guarda cada número con su hora.\n4. Si un target no contesta, lo sabe en ese mismo momento.\n✅ En corto: Prometheus va a buscar los datos.",
+      "clave_examen": "Prometheus jala (pull) las métricas de sus targets.",
+      "fuente": "https://prometheus.io/docs/introduction/overview/"
+    },
+    {
+      "id": "obp-t2",
+      "titulo": "La página /metrics",
+      "analogia": "🏠 Imagínalo: cada sensor tiene su tablilla a la vista, y el de la ronda la copia.",
+      "concepto": "Cada target publica sus números como texto en una dirección que termina en /metrics.\n```\n$ curl http://web-01:9100/metrics\n# HELP node_load1 1m load average.\n# TYPE node_load1 gauge\nnode_load1 0.42\n# TYPE node_cpu_seconds_total counter\nnode_cpu_seconds_total{cpu=\"0\",mode=\"idle\"} 35012.7\n```\n⚙️ Paso a paso:\n1. curl es un comando que pide una dirección web.\n2. HELP describe la métrica y TYPE dice su tipo.\n3. ⚠️ No publiques esta página ni Prometheus en internet: cuenta cómo es tu sistema.\n✅ En corto: texto simple, que también puedes leer tú.",
+      "clave_examen": "/metrics queda en la red privada, no en internet.",
+      "fuente": "https://prometheus.io/docs/operating/security/"
+    },
+    {
+      "id": "obp-t3",
+      "titulo": "prometheus.yml: job y targets",
+      "analogia": "🏠 Imagínalo: la hoja de ruta de la ronda: qué sensores visitar y cada cuánto.",
+      "concepto": "prometheus.yml es el archivo de configuración, escrito en YAML (texto con sangrías).\n```\nglobal:\n  scrape_interval: 15s\nscrape_configs:\n  - job_name: web\n    static_configs:\n      - targets: ['web-01:9100']\n  - job_name: windows\n    static_configs:\n      - targets: ['win-01:9182']\n```\n⚙️ Paso a paso:\n1. scrape_interval: cada cuánto leer; si no lo pones, 1 minuto.\n2. job_name: el nombre de un grupo de targets iguales.\n3. targets: máquina y puerto (la «puerta» numerada).\n✅ En corto: job = grupo; targets = a quién leer.",
+      "clave_examen": "Sin scrape_interval, Prometheus lee cada 1 minuto.",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/configuration/configuration/"
+    },
+    {
+      "id": "obp-t4",
+      "titulo": "job, instance y up",
+      "analogia": "🏠 Imagínalo: al final de la ronda, una lista dice qué sensor contestó y cuál no.",
+      "concepto": "Prometheus agrega dos etiquetas (datos que identifican): job, el grupo, e instance, la máquina y puerto leídos.\n```\nup{job=\"web\", instance=\"web-01:9100\"}        1\nup{job=\"windows\", instance=\"win-01:9182\"}    0\n```\n⚙️ Paso a paso:\n1. up = 1: la última lectura funcionó.\n2. up = 0: la lectura falló (se ve como DOWN, «caído»).\n3. Puede ser la máquina, el exporter, la red o un cortafuegos (filtro de conexiones).\n4. up = 0 no prueba que tu servicio esté caído.\n✅ En corto: up dice si se pudo leer.",
+      "clave_examen": "up = 0 → falló la lectura; la causa hay que buscarla.",
+      "fuente": "https://prometheus.io/docs/concepts/jobs_instances/"
+    },
+    {
+      "id": "obp-t5",
+      "titulo": "El contador (counter)",
+      "analogia": "🏠 Imagínalo: el pluviómetro que acumula: solo sube hasta que alguien lo vacía.",
+      "concepto": "Un contador solo sube, o vuelve a cero cuando el programa se reinicia. Sus nombres suelen acabar en _total.\n```\nhttp_requests_total   10:00  ->  500\nhttp_requests_total   10:01  ->  560\nhttp_requests_total   10:02  ->   20   (reinicio)\nhttp_requests_total   10:03  ->   80\n```\n⚙️ Paso a paso:\n1. 500 no es «ahora»: es el total desde el arranque.\n2. De 10:00 a 10:01 entraron 560 − 500 = 60.\n3. La bajada a 20 es un reinicio, no «peticiones negativas».\n✅ En corto: de un contador mira cuánto crece.",
+      "clave_examen": "Contador: no lo leas en bruto; mira su crecimiento.",
+      "fuente": "https://prometheus.io/docs/concepts/metric_types/"
+    },
+    {
+      "id": "obp-t6",
+      "titulo": "El gauge (medidor)",
+      "analogia": "🏠 Imagínalo: el termómetro: sube y baja, y lo que marca es el valor de ahora.",
+      "concepto": "Un gauge es un número que puede subir y bajar.\n```\nnode_memory_MemAvailable_bytes  10:00  ->  6.0e+09\nnode_memory_MemAvailable_bytes  10:01  ->  2.5e+09\nnode_memory_MemAvailable_bytes  10:02  ->  5.8e+09\n```\n⚙️ Paso a paso:\n1. 6.0e+09 es 6 seguido de nueve ceros: unos 6 000 millones de bytes (6 GB de memoria).\n2. La lectura sirve tal cual: a las 10:01 quedaba menos.\n3. Ejemplos: memoria libre, disco libre, peticiones en curso.\n✅ En corto: si puede bajar, es gauge.",
+      "clave_examen": "Puede bajar → gauge. Solo sube → counter.",
+      "fuente": "https://prometheus.io/docs/concepts/metric_types/"
+    },
+    {
+      "id": "obp-t7",
+      "titulo": "Histograma y summary",
+      "analogia": "🏠 Imagínalo: en vez de anotar cada gota, cuentas cuántas cayeron en cada vaso: pequeñas, medianas, grandes.",
+      "concepto": "Sirven para tiempos y tamaños. Un bucket (cubeta) cuenta las observaciones que no superan un límite.\n```\nhttp_request_duration_seconds_bucket{le=\"0.1\"}   60\nhttp_request_duration_seconds_bucket{le=\"0.5\"}   90\nhttp_request_duration_seconds_bucket{le=\"+Inf\"} 100\nhttp_request_duration_seconds_sum                22\nhttp_request_duration_seconds_count             100\n```\n⚙️ Paso a paso:\n1. le significa «menor o igual que»; +Inf es «todas».\n2. Los buckets son acumulados: los 90 incluyen los 60.\n3. summary: el programa calcula él mismo los percentiles.\n✅ En corto: histograma cuenta por tramos.",
+      "clave_examen": "Histograma: _bucket, _sum y _count.",
+      "fuente": "https://prometheus.io/docs/concepts/metric_types/"
+    },
+    {
+      "id": "obp-t8",
+      "titulo": "Etiquetas y series",
+      "analogia": "🏠 Imagínalo: la ficha del sensor: lugar y tipo. Cada ficha distinta tiene su propia libreta.",
+      "concepto": "Una etiqueta es un par nombre=\"valor\" pegado a la métrica. Cada combinación distinta es una serie de tiempo.\n```\nhttp_requests_total{service=\"tienda\",code=\"200\"}\nhttp_requests_total{service=\"tienda\",code=\"500\"}\nhttp_requests_total{service=\"pedidos\",code=\"200\"}\n```\n⚙️ Paso a paso:\n1. Son 3 series, aunque la métrica tenga un solo nombre.\n2. code es el código de respuesta: 200 bien, 500 error del servidor.\n3. Con etiquetas eliges y agrupas después.\n✅ En corto: nombre + etiquetas = una serie.",
+      "clave_examen": "Cada combinación de etiquetas es otra serie.",
+      "fuente": "https://prometheus.io/docs/practices/naming/"
+    },
+    {
+      "id": "obp-t9",
+      "titulo": "Cardinalidad: el peligro",
+      "analogia": "🏠 Imagínalo: una libreta nueva por cada visitante: el archivo no da abasto.",
+      "concepto": "Cardinalidad es cuántas combinaciones distintas generan las etiquetas. Cada una gasta memoria y disco.\n```\n3 servicios × 5 códigos             =      15 series\nlo mismo × 10 000 usuarios          = 150 000 series\n```\n⚙️ Paso a paso:\n1. No pongas como etiqueta el id de usuario, el correo o el número de pedido.\n2. Guía oficial: procura menos de 10 valores; con más de 100, busca otra forma.\n3. El detalle por usuario va en los logs.\n✅ En corto: etiquetas de pocos valores.",
+      "clave_examen": "Memoria que explota → revisa etiquetas con muchos valores.",
+      "fuente": "https://prometheus.io/docs/practices/instrumentation/"
+    },
+    {
+      "id": "obp-t10",
+      "titulo": "Exporters: node y windows",
+      "analogia": "🏠 Imagínalo: un traductor para lo que no habla el idioma de la estación.",
+      "concepto": "Un exporter lee datos de algo (un sistema operativo, una base de datos) y los publica en /metrics.\n⚙️ Paso a paso:\n1. node_exporter: máquinas Linux y similares; puerto 9100.\n2. windows_exporter: máquinas Windows; puerto 9182.\n3. Se instala en la máquina que quieres medir.\n4. Prometheus lo apunta como un target más.\n✅ En corto: Linux → node, 9100; Windows → windows, 9182.",
+      "clave_examen": "node_exporter 9100; windows_exporter 9182.",
+      "fuente": "https://prometheus.io/docs/guides/node-exporter/"
+    },
+    {
+      "id": "obp-t11",
+      "titulo": "Retención local",
+      "analogia": "🏠 Imagínalo: la estación guarda las libretas recientes y tira las más viejas.",
+      "concepto": "Prometheus guarda las series en el disco de su propia máquina.\n⚙️ Paso a paso:\n1. Por defecto conserva 15 días.\n2. Se cambia con --storage.tsdb.retention.time (una opción al arrancar).\n3. No replica los datos: si se pierde el disco, se pierde la historia.\n4. CloudWatch, en cambio, lo guarda AWS y no administras ese disco.\n✅ En corto: local, 15 días por defecto.",
+      "clave_examen": "Retención por defecto: 15 días.",
+      "fuente": "https://prometheus.io/docs/prometheus/latest/storage/"
+    },
+    {
+      "id": "obp-t12",
+      "titulo": "Pushgateway y descubrimiento (opcional)",
+      "analogia": "🏠 Imagínalo: un buzón para el aparato que se apaga antes de que pase la ronda, y una lista de sensores que se actualiza sola.",
+      "concepto": "Dos ayudas para casos concretos: el Pushgateway recibe métricas de tareas cortas y el descubrimiento de servicios arma la lista de targets.",
+      "tecnico": {
+        "base": [
+          "Pull → la forma normal: Prometheus lee cada target."
+        ],
+        "opcional": [
+          "Pushgateway → un intermediario al que una tarea empuja sus números; Prometheus lo lee a él.",
+          "Descubrimiento de servicios → Prometheus obtiene los targets de una fuente (por ejemplo las máquinas EC2 de AWS o un archivo)."
+        ],
+        "detalle": [
+          "Úsalo sobre todo para el resultado de una tarea por lotes que no pertenece a una máquina (un trabajo que arranca, termina y desaparece).",
+          "El Pushgateway no olvida las series: las sigue mostrando hasta que las borras.",
+          "Con Pushgateway pierdes el up automático de la tarea y queda un punto único de fallo."
+        ]
+      },
+      "clave_examen": "Pushgateway: solo para tareas cortas por lotes, no para todo.",
+      "fuente": "https://prometheus.io/docs/practices/pushing/"
+    }
+  ],
+  "practica": [
+    {
+      "id": "obp-p1",
+      "despues_de": "obp-t4",
+      "pregunta_libre": "En Prometheus ves up = 0 para win-01:9182, pero los usuarios usan sin problema la aplicación de esa máquina. ¿Qué concluyes y qué revisas?",
+      "respuesta": "✅ Respuesta corta: Falló la lectura, no necesariamente la aplicación: revisa el exporter, el puerto 9182, la red y el cortafuegos.\n⚙️ Paso a paso:\n1. up mide la lectura de /metrics.\n2. Entre Prometheus y el exporter hay red y cortafuegos.",
+      "nucleo": "Es la lectura, no el servicio; revisar exporter, puerto o red"
+    },
+    {
+      "id": "obp-p2",
+      "despues_de": "obp-t6",
+      "pregunta_libre": "Clasifica como contador o gauge: (a) total de pedidos recibidos desde el arranque; (b) pedidos esperando en la cola.",
+      "respuesta": "✅ Respuesta corta: (a) contador; (b) gauge.\n⚙️ Paso a paso:\n1. El total solo sube hasta un reinicio.\n2. La cola sube y baja.",
+      "nucleo": "a = contador, b = gauge"
+    },
+    {
+      "id": "obp-p3",
+      "despues_de": "obp-t9",
+      "pregunta_libre": "Alguien quiere agregar la etiqueta email a http_requests_total para ver qué cliente falla. ¿Qué le propones?",
+      "respuesta": "✅ Respuesta corta: No ponerla como etiqueta; buscar el cliente en los logs.\n⚙️ Paso a paso:\n1. Cada correo nuevo crea series nuevas.\n2. El log guarda el caso concreto sin multiplicar series.",
+      "nucleo": "No por cardinalidad; usar logs"
+    },
+    {
+      "id": "obp-p4",
+      "despues_de": "obp-t10",
+      "pregunta_libre": "Quieres medir disco y memoria de web-01 (Linux). Di qué pones en la máquina y qué escribes en prometheus.yml.",
+      "respuesta": "✅ Respuesta corta: node_exporter en web-01 y un target web-01:9100 dentro de un job.\n⚙️ Paso a paso:\n1. El exporter publica /metrics en el 9100.\n2. El job le dice a Prometheus que lo lea.",
+      "nucleo": "node_exporter y target web-01:9100"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Counter",
+      "b": "Gauge",
+      "a_es": "El pluviómetro que acumula.",
+      "b_es": "El termómetro que sube y baja.",
+      "como_distinguir": "¿Puede bajar solo, sin reinicio? Si no, es contador."
+    },
+    {
+      "a": "Pull",
+      "b": "Push",
+      "a_es": "El de la ronda va a leer el sensor.",
+      "b_es": "El sensor llama a la estación.",
+      "como_distinguir": "¿Quién inicia la conversación?"
+    },
+    {
+      "a": "job",
+      "b": "instance",
+      "a_es": "El grupo de sensores del mismo tipo.",
+      "b_es": "Un sensor concreto del grupo.",
+      "como_distinguir": "job agrupa; instance es máquina:puerto."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "obp-m1",
+      "dominio": "OBS-1",
+      "seleccion": 1,
+      "enunciado": "Un panel muestra http_requests_total = 4 812 330 y alguien dice «hay muchísimo tráfico ahora». ¿Qué respondes?",
+      "opciones": {
+        "A": "Que es correcto: ese número son las peticiones de este momento",
+        "B": "Que el número está mal porque ningún servicio llega a tanto",
+        "C": "Que hay que cambiar la métrica a gauge para que sea útil",
+        "D": "Que es el total desde el arranque: hay que ver cuánto crece"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "total que solo sube",
+      "explicacion": "🏠 Imagínalo: el pluviómetro lleno no dice si está lloviendo ahora.\n⚙️ Paso a paso:\n1. Si la métrica termina en _total → es un contador.\n2. Si es contador → acumula desde que arrancó.\n3. Resultado → el tráfico actual sale de comparar lecturas.\n✅ Por eso gana: el ritmo sale de la diferencia en el tiempo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → lees el contador en bruto → no cumple porque incluye todo lo anterior.",
+        "B": "Si eliges esto → desconfías del dato → no cumple porque un total acumulado grande es normal.",
+        "C": "Si eliges esto → cambias el tipo → no cumple porque las peticiones atendidas solo se acumulan."
+      },
+      "regla": "Contador → mira el crecimiento, no el valor.",
+      "fuente": "https://prometheus.io/docs/concepts/metric_types/"
+    },
+    {
+      "id": "obp-m2",
+      "dominio": "OBS-1",
+      "seleccion": 1,
+      "enunciado": "Tras publicar una versión, Prometheus usa cada vez más memoria. La versión agregó la etiqueta pedido_id a una métrica. ¿Qué haces?",
+      "opciones": {
+        "A": "Darle más disco a Prometheus y esperar a que se estabilice",
+        "B": "Quitar la etiqueta pedido_id de la métrica en la aplicación",
+        "C": "Bajar la retención a un solo día y dejar la etiqueta como está",
+        "D": "Leer los targets cada 5 segundos para repartir la carga"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "etiqueta con un valor nuevo por pedido",
+      "explicacion": "🏠 Imagínalo: una libreta nueva por cada pedido llena el archivo.\n⚙️ Paso a paso:\n1. Si cada pedido tiene su id → cada uno crea series nuevas.\n2. Si las series no dejan de crecer → la memoria tampoco.\n3. Resultado → sin la etiqueta, las series vuelven a ser pocas.\n✅ Por eso gana: ataca el origen: los valores sin límite.",
+      "distractores": {
+        "A": "Si eliges esto → compras tiempo → no cumple porque las series siguen creciendo y el problema es de memoria.",
+        "C": "⚠️ Trampa: Si eliges esto → guardas menos días → no cumple porque las series nuevas de ahora igual ocupan memoria.",
+        "D": "Si eliges esto → lees más seguido → no cumple porque generas más lecturas y no menos series."
+      },
+      "regla": "Memoria que crece + id como etiqueta → quitar la etiqueta.",
+      "fuente": "https://prometheus.io/docs/practices/instrumentation/"
+    },
+    {
+      "id": "obp-m3",
+      "dominio": "OBS-1",
+      "seleccion": 1,
+      "enunciado": "```\nup{job=\"web\", instance=\"web-01:9100\"}   0\n```\nEl servicio de web-01 atiende bien a los clientes. ¿Qué describe mejor la situación?",
+      "opciones": {
+        "A": "Prometheus no pudo leer el exporter de web-01",
+        "B": "La máquina web-01 está apagada desde hace rato",
+        "C": "El contador de web-01 volvió a empezar en cero",
+        "D": "La tienda respondió con error a todas las peticiones"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "up en cero con el servicio funcionando",
+      "explicacion": "🏠 Imagínalo: el sensor no contestó, pero afuera sigue haciendo el mismo clima.\n⚙️ Paso a paso:\n1. Si up = 0 → falló la lectura de /metrics.\n2. Si la tienda responde → la máquina no está apagada.\n3. Resultado → revisar node_exporter, puerto 9100 y cortafuegos.\n✅ Por eso gana: up habla de la lectura, no del servicio.",
+      "distractores": {
+        "B": "Si eliges esto → das por apagada la máquina → no cumple porque sigue atendiendo clientes.",
+        "C": "Si eliges esto → piensas en un reinicio → no cumple porque up no es un contador: es 1 o 0.",
+        "D": "⚠️ Trampa: Si eliges esto → confundes up con errores → no cumple porque up no mide las respuestas a los clientes."
+      },
+      "regla": "up = 0 → revisar lectura: exporter, puerto, red.",
+      "fuente": "https://prometheus.io/docs/concepts/jobs_instances/"
+    },
+    {
+      "id": "obp-m4",
+      "dominio": "OBS-1",
+      "seleccion": 1,
+      "enunciado": "Un proceso de cierre corre una vez cada noche, dura 20 segundos y termina. Quieres saber cuántos registros procesó. Prometheus lee cada minuto. ¿Qué conviene?",
+      "opciones": {
+        "A": "Poner el proceso como target fijo y leer su /metrics",
+        "B": "Subir la retención local para no perder la ejecución",
+        "C": "Que el proceso envíe su resultado a un Pushgateway",
+        "D": "Agregar la fecha de cada noche como una etiqueta"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "termina antes de la siguiente ronda",
+      "explicacion": "🏠 Imagínalo: un aparato que se apaga antes de que pases deja su nota en un buzón.\n⚙️ Paso a paso:\n1. Si dura 20 segundos → la ronda de cada minuto puede no verlo.\n2. Si al terminar empuja el dato → queda guardado en el Pushgateway.\n3. Resultado → Prometheus lo lee de ahí cuando pase.\n✅ Por eso gana: es el caso para el que existe: una tarea corta por lotes.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → Prometheus intenta leer algo apagado → no cumple porque casi siempre fallaría.",
+        "B": "Si eliges esto → conservas más días → no cumple porque no se puede guardar lo que nunca se leyó.",
+        "D": "Si eliges esto → creas una serie por noche → no cumple porque no hace que el dato llegue y suma series."
+      },
+      "regla": "Tarea corta por lotes → Pushgateway.",
+      "fuente": "https://prometheus.io/docs/practices/pushing/"
+    },
+    {
+      "id": "obp-m5",
+      "dominio": "OBS-1",
+      "seleccion": 2,
+      "enunciado": "Vas a sumar una máquina Windows, win-01, al monitoreo. ¿Qué DOS pasos hacen falta? (Elige DOS.)",
+      "opciones": {
+        "A": "Instalar node_exporter en la máquina Windows",
+        "B": "Instalar windows_exporter en win-01",
+        "C": "Abrir el puerto 9182 a todo internet",
+        "D": "Hacer que Windows empuje los datos al Pushgateway",
+        "E": "Agregar el target win-01:9182 en prometheus.yml"
+      },
+      "correctas": [
+        "B",
+        "E"
+      ],
+      "palabra_decisiva": "una máquina Windows nueva",
+      "explicacion": "🏠 Imagínalo: pones el traductor en el sitio y lo apuntas en la hoja de ruta.\n⚙️ Paso a paso:\n1. Si instalas windows_exporter → win-01 publica /metrics en el 9182.\n2. Si agregas el target → Prometheus empieza a leerlo.\n3. Resultado → aparece up para win-01.\n✅ Por eso gana: B y E: el traductor y la línea en la hoja de ruta.",
+      "distractores": {
+        "A": "Si eliges esto → usas el exporter de Linux → no cumple porque para Windows existe windows_exporter.",
+        "C": "⚠️ Trampa: Si eliges esto → expones la máquina → no cumple porque solo Prometheus necesita llegar a ese puerto.",
+        "D": "Si eliges esto → cambias a push → no cumple porque una máquina encendida se lee con pull."
+      },
+      "regla": "Máquina nueva = exporter + target.",
+      "fuente": "https://github.com/prometheus-community/windows_exporter"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "obs-promql",
+    "pregunta": "En la estación las tablas solo tienen lecturas acumuladas. ¿Cómo sacas de ellas cuánto está lloviendo en este momento?"
+  },
+  "reglas": [
+    "Prometheus jala (pull) las métricas de /metrics.",
+    "up = 0 → falló la lectura; no prueba que el servicio esté caído.",
+    "Solo sube → counter; sube y baja → gauge.",
+    "Nunca uses ids de usuario o de pedido como etiqueta.",
+    "Linux → node_exporter (9100); Windows → windows_exporter (9182).",
+    "Retención local por defecto: 15 días.",
+    "/metrics y Prometheus no van expuestos a internet."
+  ],
+  "elementos_nuevos": {
+    "Pull": "El de la ronda va a leer cada sensor",
+    "Pushgateway": "El buzón para el aparato que se apaga antes de la ronda",
+    "job": "El grupo de sensores iguales",
+    "instance": "Un sensor concreto del grupo",
+    "Cardinalidad": "Cuántas libretas distintas hay que abrir",
+    "Retención": "Cuántos días se guardan las libretas"
+  },
+  "fuentes": [
+    "https://prometheus.io/docs/introduction/overview/",
+    "https://prometheus.io/docs/concepts/metric_types/",
+    "https://prometheus.io/docs/practices/naming/",
+    "https://prometheus.io/docs/guides/node-exporter/",
+    "https://prometheus.io/docs/concepts/jobs_instances/",
+    "https://prometheus.io/docs/prometheus/latest/configuration/configuration/",
+    "https://prometheus.io/docs/prometheus/latest/storage/",
+    "https://prometheus.io/docs/practices/pushing/",
+    "https://prometheus.io/docs/operating/security/",
+    "https://prometheus.io/docs/practices/instrumentation/",
+    "https://github.com/prometheus-community/windows_exporter"
+  ]
+}
