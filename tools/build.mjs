@@ -29,7 +29,7 @@ const ESTRICTO = ARGS.has('--estricto');
 const SOLO_VALIDAR = ARGS.has('--solo-validar');
 
 // Examenes activos: CLF, SAA, SCS, DVA, AIF, SOA, SAP, DOP, DEA, AIP, MLA, AIB, TFA (Terraform) y LNX (ruta de Linux y redes).
-const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA', 'AIP', 'MLA', 'AIB', 'TFA', 'LNX'];
+const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA', 'AIP', 'MLA', 'AIB', 'TFA', 'LNX', 'GIT', 'PY', 'IA'];
 
 // Orden oficial de modulos por examen (docs/ESPEC-CONTENIDO.md). Los modulos de cada examen salen de analogias.json
 // (los que listan el examen en "examenes"); si llega uno que no este aqui, se agrega al final con una advertencia.
@@ -361,6 +361,32 @@ const ORDEN = {
     'lnx-rendimiento',
     'lnx-web',
     'lnx-punta-a-punta'
+  ],
+  GIT: [
+    'git-inicio',
+    'git-historial',
+    'git-ramas',
+    'git-remoto',
+    'git-equipo'
+  ],
+  PY: [
+    'py-inicio',
+    'py-decidir',
+    'py-repetir',
+    'py-funciones',
+    'py-datos',
+    'py-archivos',
+    'py-errores',
+    'py-automatizar'
+  ],
+  IA: [
+    'iat-inicio',
+    'iat-pedir',
+    'iat-verificar',
+    'iat-privacidad',
+    'iat-documentos',
+    'iat-codigo',
+    'iat-agentes'
   ]
 };
 
@@ -379,7 +405,10 @@ const CANT = {
   MLA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   AIB: { calentamiento: [4, 4], tarjetas: [6, 10], practica: [3, 4], pares: [1, 3], mini: [5, 5], reglas: [3, 6] },
   TFA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
-  LNX: { calentamiento: [4, 4], tarjetas: [8, 10], practica: [4, 4], pares: [2, 3], mini: [5, 5], reglas: [4, 6] }
+  LNX: { calentamiento: [4, 4], tarjetas: [8, 10], practica: [4, 4], pares: [2, 3], mini: [5, 5], reglas: [4, 6] },
+  GIT: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  PY: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  IA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] }
 };
 const rng = ([a, b]) => (a === b ? String(a) : a + '-' + b);
 const fuera = (n, [a, b]) => n < a || n > b;
