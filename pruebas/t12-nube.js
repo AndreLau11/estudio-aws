@@ -16,7 +16,7 @@ const crea = (A, n, xp) => {
   A.EA.guardar();
 };
 const espera = A => A.EA.Nube.espera();
-const EXS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA', 'AIP', 'MLA', 'AIB', 'TFA', 'LNX', 'GIT', 'PY', 'IA']; // examenes activos (uno por parte en la nube)
+const EXS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA', 'AIP', 'MLA', 'AIB', 'TFA', 'LNX', 'GIT', 'PY', 'IA', 'WIN', 'K8S', 'GHA', 'OBS', 'COS']; // examenes activos (uno por parte en la nube)
 const EXN = EXS.length;
 
 (async () => {

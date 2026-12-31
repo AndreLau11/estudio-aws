@@ -30,6 +30,7 @@
       d: 'Mantienes los servidores y la red funcionando, y decides cómo protegerlos.',
       base: [
         ['LNX', 'Entender qué pasa dentro de un servidor y por qué no llega la red'],
+        ['WIN', 'Mantener servidores Windows y arreglar un 500 o un 503'],
         ['CLF', 'Conocer los servicios de AWS'],
         ['GIT', 'Guardar y revisar cada cambio'],
         ['PY', 'Automatizar lo que se repite']
@@ -38,9 +39,13 @@
         ['SAA', 'Diseñar sistemas que aguanten fallas'],
         ['SCS', 'Proteger cuentas, datos y accesos'],
         ['TFA', 'Dejar la infraestructura escrita y revisable'],
+        ['GHA', 'Que Terraform se revise y se aplique solo'],
         ['ISO', 'Ordenar los controles y pasar auditorías']
       ],
       mas: [
+        ['K8S', 'Operar aplicaciones en contenedores'],
+        ['OBS', 'Enterarte de una falla antes que el cliente'],
+        ['COS', 'Saber qué se gasta y qué se puede reducir'],
         ['IA', 'Usar IA para avanzar más rápido sin filtrar datos'],
         ['SAP', 'Diseñar para empresas con muchas cuentas']
       ]
@@ -59,10 +64,12 @@
       esp: [
         ['DVA', 'Entender las aplicaciones que despliegas'],
         ['TFA', 'Crear la infraestructura con código'],
+        ['GHA', 'Probar y desplegar cada cambio en automático'],
         ['K8S', 'Operar aplicaciones en contenedores'],
         ['SOA', 'Vigilar, recuperar y mantener en marcha']
       ],
       mas: [
+        ['OBS', 'Enterarte de una falla antes que el cliente'],
         ['IA', 'Revisar lo que la IA escribe antes de desplegarlo'],
         ['DOP', 'Automatizar entregas grandes de punta a punta']
       ]
