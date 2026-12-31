@@ -56,7 +56,7 @@ const H = require('./h.js'),
 
   // ---- 4. inicio y guardado
   EA.ir('inicio');
-  H.ok(/Infraestructura y seguridad/.test($('#crIr').textContent) && /3 de 15 pasos/.test($('#crIr').textContent), '4a tarjeta con avance');
+  H.ok(/Infraestructura y seguridad/.test($('#crIr').textContent) && /3 de 16 pasos/.test($('#crIr').textContent), '4a tarjeta con avance');
   EA.guardar();
   EA.entrar('carr');
   H.eq(EA.P.carrera, 'infra', '4b sigue elegida al volver');
