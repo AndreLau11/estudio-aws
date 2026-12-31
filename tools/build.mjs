@@ -29,7 +29,7 @@ const ESTRICTO = ARGS.has('--estricto');
 const SOLO_VALIDAR = ARGS.has('--solo-validar');
 
 // Examenes activos: CLF, SAA, SCS, DVA, AIF, SOA, SAP, DOP, DEA, AIP, MLA, AIB, TFA (Terraform) y LNX (ruta de Linux y redes).
-const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA', 'AIP', 'MLA', 'AIB', 'TFA', 'LNX', 'GIT', 'PY', 'IA'];
+const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA', 'AIP', 'MLA', 'AIB', 'TFA', 'LNX', 'GIT', 'PY', 'IA', 'WIN', 'K8S', 'GHA', 'OBS', 'COS'];
 
 // Orden oficial de modulos por examen (docs/ESPEC-CONTENIDO.md). Los modulos de cada examen salen de analogias.json
 // (los que listan el examen en "examenes"); si llega uno que no este aqui, se agrega al final con una advertencia.
@@ -387,6 +387,50 @@ const ORDEN = {
     'iat-documentos',
     'iat-codigo',
     'iat-agentes'
+  ],
+  WIN: [
+    'win-inicio',
+    'win-objetos',
+    'win-scripts',
+    'win-remoto',
+    'win-servicios',
+    'win-eventos',
+    'win-rendimiento',
+    'iis-sitios',
+    'iis-fallas',
+    'win-punta-a-punta'
+  ],
+  K8S: [
+    'k8s-contenedor',
+    'k8s-imagen',
+    'k8s-compose',
+    'k8s-cluster',
+    'k8s-deploy',
+    'k8s-red',
+    'k8s-config',
+    'k8s-salud',
+    'k8s-fallas',
+    'k8s-produccion'
+  ],
+  GHA: [
+    'gha-inicio',
+    'gha-pruebas',
+    'gha-seguridad',
+    'gha-aws',
+    'gha-despliegue'
+  ],
+  OBS: [
+    'obs-inicio',
+    'obs-prometheus',
+    'obs-promql',
+    'obs-grafana',
+    'obs-alertas'
+  ],
+  COS: [
+    'cos-factura',
+    'cos-ver',
+    'cos-reducir',
+    'cos-compromisos'
   ]
 };
 
@@ -408,7 +452,12 @@ const CANT = {
   LNX: { calentamiento: [4, 4], tarjetas: [8, 10], practica: [4, 4], pares: [2, 3], mini: [5, 5], reglas: [4, 6] },
   GIT: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   PY: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
-  IA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] }
+  IA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  WIN: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  K8S: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  GHA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  OBS: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  COS: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] }
 };
 const rng = ([a, b]) => (a === b ? String(a) : a + '-' + b);
 const fuera = (n, [a, b]) => n < a || n > b;
