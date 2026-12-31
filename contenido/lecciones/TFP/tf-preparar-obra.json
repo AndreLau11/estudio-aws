@@ -1,0 +1,426 @@
+{
+  "modulo": "tf-preparar-obra",
+  "examen": "TFP",
+  "orden": 9,
+  "titulo": "Actualizar sin romper: versiones y dependencias",
+  "imagen": "Patio de alistamiento antes de la obra",
+  "dominios": [
+    "TFP-2",
+    "TFP-3"
+  ],
+  "objetivo": "Predecir qué versión instala init, ver quién la exige y subir versiones entre entornos sin sorpresas.",
+  "tareas_guia": [
+    "Objetivo 2c: Identify dependency chains before upgrades",
+    "Objetivo 2d: Upgrade Terraform versions across environments",
+    "Objetivo 3i: Manage provider and module versions"
+  ],
+  "calentamiento": [
+    {
+      "id": "tfp-obra-c1",
+      "pregunta": "El plano dice «cuadrilla versión ~> 1.4». ¿Cuál puede llegar?",
+      "opciones": {
+        "A": "La 1.9",
+        "B": "La 2.0",
+        "C": "La 1.3"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: la nota deja subir el último número escrito y nada más a la izquierda.\n⚙️ Paso a paso:\n1. Si la restricción es ~> 1.4 → acepta desde 1.4 hasta antes de 2.0.\n✅ Por eso gana: 1.9 sigue dentro de la familia 1."
+    },
+    {
+      "id": "tfp-obra-c2",
+      "pregunta": "El camión ya anotó qué cuadrilla trajo. Sin pedir nada especial, ¿qué trae mañana?",
+      "opciones": {
+        "A": "La más nueva que exista",
+        "B": "La misma que quedó anotada",
+        "C": "Ninguna, hasta borrar la nota"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: la nota (lock) recuerda la elección para repetirla.\n⚙️ Paso a paso:\n1. Si el lock tiene una versión → init la vuelve a elegir.\n✅ Por eso gana: así todo el equipo usa la misma."
+    },
+    {
+      "id": "tfp-obra-c3",
+      "pregunta": "¿La nota de versiones también recuerda las casas modelo (módulos)?",
+      "opciones": {
+        "A": "Sí, todas",
+        "B": "Solo las locales",
+        "C": "No, solo las cuadrillas"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: en esa libreta solo se anotan las cuadrillas subcontratadas.\n⚙️ Paso a paso:\n1. Si la dependencia es un módulo remoto → el lock no guarda su versión.\n✅ Por eso gana: el lock cubre providers y nada más."
+    },
+    {
+      "id": "tfp-obra-c4",
+      "pregunta": "Vas a subir de versión. ¿Dónde pruebas primero?",
+      "opciones": {
+        "A": "En el lote de ensayo",
+        "B": "En la obra del cliente",
+        "C": "En las dos a la vez"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: si algo sale mal en el lote de ensayo, nadie pierde su casa.\n⚙️ Paso a paso:\n1. Si subes primero en desarrollo → revisas el plan sin riesgo en producción.\n✅ Por eso gana: producción va al final, con lo ya probado."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "tfp-obra-t1",
+      "titulo": "Recuerdas del Associate",
+      "analogia": "🏠 Imagínalo: el camión trae piezas, anota lo que trajo y respeta los límites del plano.",
+      "concepto": "⚙️ Paso a paso:\n1. Si corres init → instala módulos y providers.\n2. Si hay .terraform.lock.hcl → repite las versiones anotadas.\n3. Si escribes ~> → permites subir solo el último número escrito.\n4. Si el lock es del equipo → se guarda en el repositorio.\n✅ En corto: restricción = lo permitido; lock = lo elegido.",
+      "clave_examen": "El lock vive en el directorio del módulo raíz.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/files/dependency-lock"
+    },
+    {
+      "id": "tfp-obra-t2",
+      "titulo": "Operadores: cuánto deja subir ~>",
+      "analogia": "🏠 Imagínalo: la nota fija el piso y dice hasta qué escalón se puede subir.",
+      "concepto": "```\nversion = \"~> 1.4\"      # >= 1.4.0 y < 2.0.0\nversion = \"~> 1.4.0\"    # >= 1.4.0 y < 1.5.0\nversion = \">= 1.4, < 1.9, != 1.6.2\"\nversion = \"1.4.3\"       # exactamente esa\n```\n\n⚙️ Paso a paso:\n1. Si usas ~> → solo crece el número de más a la derecha.\n2. Si juntas condiciones con comas → deben cumplirse todas.\n3. Si la versión es beta (1.5.0-beta) → hay que pedirla exacta.\n✅ En corto: contar cuántos números escribiste cambia el resultado.",
+      "clave_examen": ">, >=, <, <= y ~> no eligen versiones preliminares.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/version-constraints"
+    },
+    {
+      "id": "tfp-obra-t3",
+      "titulo": "required_version y required_providers",
+      "analogia": "🏠 Imagínalo: una línea dice qué capataz puede dirigir; la otra, qué cuadrillas se traen.",
+      "concepto": "```\nterraform {\n  required_version = \"~> 1.15.0\"\n  required_providers {\n    random = {\n      source  = \"hashicorp/random\"\n      version = \"~> 3.6\"\n    }\n  }\n}\n```\n\n⚙️ Paso a paso:\n1. Si tu Terraform no cumple required_version → error y no actúa.\n2. Si el provider no cumple → init busca una versión que sí.\n3. Si cada entorno declara su required_version → no se cuelan versiones.\n✅ En corto: required_version comprueba; no instala Terraform.",
+      "clave_examen": "Error típico: Unsupported Terraform Core version.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/block/terraform"
+    },
+    {
+      "id": "tfp-obra-t4",
+      "titulo": "Raíz e hijos se combinan",
+      "analogia": "🏠 Imagínalo: cada casa modelo trae sus exigencias y la cuadrilla debe cumplir todas.",
+      "concepto": "```\n# raíz\nversion = \"~> 6.0\"\n\n# modules/antiguo\nversion = \"< 6.0\"\n\n# terraform init\n# no available releases match the given\n# constraints ~> 6.0, < 6.0.0\n```\n\n⚙️ Paso a paso:\n1. Si raíz e hijo restringen el mismo provider → valen las dos.\n2. Si no existe versión común → init falla.\n3. Si escribes un módulo para otros → pide solo el mínimo (>=).\n✅ En corto: en la raíz ~>; en módulos reutilizables, mínimo.",
+      "clave_examen": "Ningún módulo «gana»: se cumplen todos o nada.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/version-constraints"
+    },
+    {
+      "id": "tfp-obra-t5",
+      "titulo": "terraform providers: quién pide qué",
+      "analogia": "🏠 Imagínalo: el árbol muestra qué plano exige cada cuadrilla.",
+      "concepto": "```\n$ terraform providers\n\nProviders required by configuration:\n.\n├── provider[.../hashicorp/aws] ~> 6.0\n└── module.antiguo\n    └── provider[.../hashicorp/aws] < 6.0.0\n```\n\n⚙️ Paso a paso:\n1. Si hay conflicto → el árbol señala el módulo que aprieta.\n2. Si vas a subir un provider mayor → revisa antes esta cadena.\n3. Si necesitas el orden entre recursos → eso es terraform graph.\n✅ En corto: primero saber quién depende; después cambiar.",
+      "clave_examen": "providers = requisitos; graph = dependencias entre objetos.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/providers"
+    },
+    {
+      "id": "tfp-obra-t6",
+      "titulo": "El lock cubre providers, no módulos",
+      "analogia": "🏠 Imagínalo: la libreta anota cuadrillas, no casas modelo.",
+      "concepto": "Para un módulo remoto, Terraform no recuerda la elección: toma la más nueva que cumpla la restricción cuando le toca instalarlo. Si quieres que no cambie, fija la versión exacta.",
+      "tecnico": {
+        "base": [
+          ".terraform.lock.hcl → versión elegida y sumas de verificación de cada provider.",
+          "version = \"2.3.1\" en el bloque module → siempre la misma versión del módulo.",
+          "version → solo sirve con módulos de un registry (catálogo)."
+        ],
+        "detalle": [
+          "Si un paquete no coincide con las sumas del lock → init lo rechaza.",
+          "En el Associate (1.12) esto era distinto: desde 1.13 init no falla si la restricción del provider admite al menos una versión válida."
+        ]
+      },
+      "clave_examen": "Módulo exacto → para subirlo hay que editar version y correr init.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/files/dependency-lock"
+    },
+    {
+      "id": "tfp-obra-t7",
+      "titulo": "init frente a init -upgrade",
+      "analogia": "🏠 Imagínalo: el camión repite la cuadrilla anotada salvo que le pidas renovar.",
+      "concepto": "```\n$ terraform init\nlocked provider .../hashicorp/random 3.5.1\ndoes not match configured version constraint\n~> 3.6; must use terraform init -upgrade ...\n\n$ terraform init -upgrade\n```\n\n⚙️ Paso a paso:\n1. Si corres init → respeta el lock aunque haya algo más nuevo.\n2. Si la restricción ya no admite lo anotado → error.\n3. Si usas -upgrade → elige lo más nuevo que la restricción permita.\n✅ En corto: -upgrade renueva dentro de los límites; no los salta.",
+      "clave_examen": "-upgrade también actualiza módulos. No se borra el lock para actualizar.",
+      "fuente": "https://github.com/hashicorp/terraform/blob/v1.15/internal/providercache/installer.go"
+    },
+    {
+      "id": "tfp-obra-t8",
+      "titulo": "providers lock -platform",
+      "analogia": "🏠 Imagínalo: se anotan de antemano las huellas de las herramientas para cada tipo de máquina.",
+      "concepto": "```\n$ terraform providers lock \\\n  -platform=linux_amd64 \\\n  -platform=darwin_arm64 \\\n  -platform=windows_amd64\n\n$ git add .terraform.lock.hcl\n```\n\n⚙️ Paso a paso:\n1. Si el equipo usa varios sistemas → guarda las sumas de todos.\n2. Si usas un espejo (copia local) → también conviene llenar el lock.\n3. Si cambia el lock → revísalo como código.\n✅ En corto: un lock, todas las plataformas del equipo.",
+      "clave_examen": "Formato de la plataforma: sistema_arquitectura.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/providers/lock"
+    },
+    {
+      "id": "tfp-obra-t9",
+      "titulo": "source y version con variables const",
+      "analogia": "🏠 Imagínalo: ahora el camión puede leer una variable, si es un dato fijo que ya conoce al llegar.",
+      "concepto": "```\nvariable \"version_red\" {\n  type  = string\n  const = true\n}\n\nmodule \"red\" {\n  source  = \"app.terraform.io/obra/red/aws\"\n  version = var.version_red\n}\n```\n\n⚙️ Paso a paso:\n1. Si la variable tiene const = true → sirve en source y version.\n2. Si no la tiene → init no puede usarla ahí.\n3. Si el valor depende del plan → no puede ser const.\n✅ En corto: En el Associate (1.12) esto era distinto: source y version iban fijos; desde 1.15 admiten variables const y locals.",
+      "clave_examen": "El dato se puede pasar a init con -var.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/block/module"
+    },
+    {
+      "id": "tfp-obra-t10",
+      "titulo": "Subir de versión por entornos",
+      "analogia": "🏠 Imagínalo: primero el lote de ensayo, con copia del libro guardada.",
+      "concepto": "⚙️ Paso a paso:\n1. Si vas a subir → revisa la guía de actualización y el changelog (lista de cambios).\n2. Si vas a tocar un entorno → respalda su estado (terraform state pull).\n3. Si actualizas en desarrollo → init -upgrade y revisa el plan.\n4. Si el plan es el esperado → repite en producción y guarda el lock.\n✅ En corto: ensayo, revisión, producción.",
+      "tecnico": {
+        "orden": [
+          "Árbol de dependencias → terraform providers.",
+          "Respaldo → terraform state pull > respaldo.tfstate.",
+          "Desarrollo → cambiar restricción, init -upgrade y plan.",
+          "Producción → mismo lock ya probado, plan revisado y apply."
+        ],
+        "opcional": [
+          "Espejos de providers → copia propia de los paquetes, para redes restringidas."
+        ],
+        "detalle": [
+          "El respaldo del estado puede contener secretos: guárdalo protegido."
+        ]
+      },
+      "clave_examen": "init que sale bien no prueba que el plan sea seguro.",
+      "fuente": "https://developer.hashicorp.com/terraform/tutorials/configuration-language/provider-versioning"
+    }
+  ],
+  "practica": [
+    {
+      "id": "tfp-obra-p1",
+      "despues_de": "tfp-obra-t2",
+      "pregunta_libre": "¿Qué versiones admite \"~> 2.3\" y cuáles \"~> 2.3.0\"?",
+      "respuesta": "\"~> 2.3\" admite 2.3 en adelante hasta antes de 3.0. \"~> 2.3.0\" admite 2.3.x, sin llegar a 2.4.",
+      "nucleo": "La primera sube el menor; la segunda solo el parche."
+    },
+    {
+      "id": "tfp-obra-p2",
+      "despues_de": "tfp-obra-t4",
+      "pregunta_libre": "init dice que no hay versión que cumpla las restricciones. ¿Cómo averiguas quién las pone?",
+      "respuesta": "Con terraform providers: muestra la raíz y cada módulo con su restricción. Se ajusta o actualiza el que aprieta.",
+      "nucleo": "terraform providers y arreglar el módulo que choca."
+    },
+    {
+      "id": "tfp-obra-p3",
+      "despues_de": "tfp-obra-t6",
+      "pregunta_libre": "El lock está en el repositorio y aun así un módulo remoto cambió entre dos ejecuciones. ¿Por qué?",
+      "respuesta": "El lock solo registra providers. El módulo tenía un rango y se instaló una versión más nueva. Se fija la versión exacta.",
+      "nucleo": "El lock no cubre módulos; fijar version."
+    },
+    {
+      "id": "tfp-obra-p4",
+      "despues_de": "tfp-obra-t8",
+      "pregunta_libre": "El lock se creó en Windows y la tubería corre en Linux. ¿Qué comando evita problemas de sumas?",
+      "respuesta": "terraform providers lock con -platform para windows_amd64 y linux_amd64, y guardar el lock actualizado.",
+      "nucleo": "providers lock -platform."
+    }
+  ],
+  "pares": [
+    {
+      "a": "init",
+      "b": "init -upgrade",
+      "a_es": "El camión repite la cuadrilla anotada",
+      "b_es": "El camión trae la más nueva que el plano permite",
+      "como_distinguir": "¿Quieres cambiar de versión dentro de la restricción? Solo -upgrade lo hace."
+    },
+    {
+      "a": "required_version",
+      "b": "required_providers",
+      "a_es": "Qué capataz (Terraform) puede dirigir",
+      "b_es": "Qué cuadrillas y en qué versiones",
+      "como_distinguir": "Versión de la CLI → required_version. Versión de un plugin → required_providers."
+    },
+    {
+      "a": "Lock de providers",
+      "b": "version del módulo",
+      "a_es": "La libreta que recuerda cuadrillas",
+      "b_es": "El límite escrito para una casa modelo",
+      "como_distinguir": "Para fijar un módulo no sirve el lock: se escribe version exacta."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "tfp-obra-m1",
+      "dominio": "TFP-3",
+      "seleccion": 1,
+      "enunciado": "There is no lock file yet. The registry offers versions 5.0.0, 5.3.2, 5.9.0 and 6.0.0 of a provider. Given these constraints, which version does terraform init select?\n\n```\n# módulo raíz\nversion = \"~> 5.1\"\n\n# módulo hijo\nversion = \">= 5.0, < 5.4\"\n```",
+      "opciones": {
+        "A": "6.0.0, because it is the newest release",
+        "B": "5.9.0, because the root module decides",
+        "C": "5.3.2, because it satisfies both",
+        "D": "None, because the two ranges conflict"
+      },
+      "correctas": [
+        "C"
+      ],
+      "enunciado_es": "Todavía no hay lock. El registry ofrece las versiones 5.0.0, 5.3.2, 5.9.0 y 6.0.0 de un provider. Con estas restricciones, ¿qué versión elige terraform init?\n\n```\n# módulo raíz\nversion = \"~> 5.1\"\n\n# módulo hijo\nversion = \">= 5.0, < 5.4\"\n```",
+      "opciones_es": {
+        "A": "6.0.0, porque es la más nueva",
+        "B": "5.9.0, porque decide el módulo raíz",
+        "C": "5.3.2, porque cumple las dos",
+        "D": "Ninguna, porque los dos rangos chocan"
+      },
+      "palabra_decisiva": "constraints",
+      "explicacion": "🏠 Imagínalo: la cuadrilla debe cumplir la nota del plano principal y la de la casa modelo.\n⚙️ Paso a paso:\n1. Si la raíz pide ~> 5.1 → valen desde 5.1 hasta antes de 6.0.\n2. Si el hijo pide >= 5.0, < 5.4 → descarta 5.9.0 y 6.0.0.\n3. Si se cruzan ambas → queda 5.3.2.\n4. Resultado → init instala 5.3.2.\n✅ Por eso gana: es la más nueva que cumple todas las restricciones.",
+      "distractores": {
+        "A": "Si eliges esto → ignorarías las restricciones → no cumple porque ~> 5.1 excluye la 6.0.0.",
+        "B": "⚠️ Trampa: Si eliges esto → mandaría solo la raíz → no cumple porque la restricción del hijo pesa igual.",
+        "D": "Si eliges esto → init fallaría → no cumple porque los rangos se solapan en 5.3.2."
+      },
+      "regla": "varias restricciones → la versión más nueva que las cumple todas.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/version-constraints"
+    },
+    {
+      "id": "tfp-obra-m2",
+      "dominio": "TFP-3",
+      "seleccion": 1,
+      "enunciado": "The lock file records random 3.5.1. A developer changes the constraint to \"~> 3.6\" and runs plain terraform init. What happens?",
+      "opciones": {
+        "A": "It fails and asks for terraform init -upgrade",
+        "B": "It installs the newest 3.x and rewrites the lock",
+        "C": "It keeps 3.5.1 and only prints a warning",
+        "D": "It skips the provider until the next plan"
+      },
+      "correctas": [
+        "A"
+      ],
+      "enunciado_es": "El lock registra random 3.5.1. Una persona cambia la restricción a \"~> 3.6\" y corre terraform init sin opciones. ¿Qué pasa?",
+      "opciones_es": {
+        "A": "Falla y pide terraform init -upgrade",
+        "B": "Instala la 3.x más nueva y reescribe el lock",
+        "C": "Conserva 3.5.1 y solo muestra un aviso",
+        "D": "Omite el provider hasta el siguiente plan"
+      },
+      "palabra_decisiva": "plain",
+      "explicacion": "🏠 Imagínalo: la libreta dice una cuadrilla y el plano nuevo ya no la admite; el camión no decide solo.\n⚙️ Paso a paso:\n1. Si init ve un lock → intenta repetir 3.5.1.\n2. Si 3.5.1 no cumple ~> 3.6 → hay contradicción.\n3. Resultado → error que indica usar terraform init -upgrade.\n✅ Por eso gana: sin -upgrade Terraform no cambia una versión anotada.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → init actualizaría solo → no cumple porque eso exige -upgrade.",
+        "C": "Si eliges esto → usarías una versión prohibida → no cumple porque la restricción es obligatoria.",
+        "D": "Si eliges esto → quedaría sin provider → no cumple porque init se detiene con error."
+      },
+      "regla": "lock fuera de la restricción → init -upgrade.",
+      "fuente": "https://github.com/hashicorp/terraform/blob/v1.15/internal/providercache/installer.go"
+    },
+    {
+      "id": "tfp-obra-m3",
+      "dominio": "TFP-2",
+      "seleccion": 1,
+      "enunciado": "The lock file is committed, yet two pipeline runs a week apart used different releases of the module below. How can the team stop this?\n\n```\nmodule \"red\" {\n  source  = \"app.terraform.io/obra/red/aws\"\n  version = \"~> 2.0\"\n}\n```",
+      "opciones": {
+        "A": "Regenerate the lock file with terraform providers lock",
+        "B": "Add -upgrade=false to the terraform init step",
+        "C": "Add a required_version to the root terraform block",
+        "D": "Set version to one exact release in the module block"
+      },
+      "correctas": [
+        "D"
+      ],
+      "enunciado_es": "El lock está en el repositorio, pero dos ejecuciones de la tubería, separadas una semana, usaron versiones distintas del módulo de abajo. ¿Cómo lo evita el equipo?\n\n```\nmodule \"red\" {\n  source  = \"app.terraform.io/obra/red/aws\"\n  version = \"~> 2.0\"\n}\n```",
+      "opciones_es": {
+        "A": "Regenerar el lock con terraform providers lock",
+        "B": "Agregar -upgrade=false al paso de terraform init",
+        "C": "Agregar required_version en el bloque terraform raíz",
+        "D": "Fijar una versión exacta en el bloque module"
+      },
+      "palabra_decisiva": "module",
+      "explicacion": "🏠 Imagínalo: la libreta no anota casas modelo, así que el límite debe estar escrito en el plano.\n⚙️ Paso a paso:\n1. Si el lock solo guarda providers → no fija la versión del módulo.\n2. Si la restricción es ~> 2.0 → una 2.x nueva puede entrar.\n3. Si escribes version = \"2.3.1\" → siempre se elige esa.\n4. Resultado → las dos ejecuciones usan lo mismo.\n✅ Por eso gana: es el único lugar que fija la versión de un módulo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → actualizas sumas de providers → no cumple porque los módulos no entran en el lock.",
+        "B": "Si eliges esto → en un equipo limpio no hay módulo instalado → no cumple porque igual baja la más nueva del rango.",
+        "C": "Si eliges esto → limitas la versión de Terraform → no cumple porque no afecta al módulo."
+      },
+      "regla": "módulo que no debe cambiar → versión exacta.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/files/dependency-lock"
+    },
+    {
+      "id": "tfp-obra-m4",
+      "dominio": "TFP-2",
+      "seleccion": 2,
+      "enunciado": "Each environment uses the setting below. Which TWO statements are correct? (Select TWO.)\n\n```\nterraform {\n  required_version = \"~> 1.15.0\"\n}\n```",
+      "opciones": {
+        "A": "Terraform 1.15.7 is allowed to run this code",
+        "B": "Terraform 1.16.0 is allowed to run this code",
+        "C": "init downloads a matching Terraform if needed",
+        "D": "The line also pins every provider to 1.15.x",
+        "E": "Terraform 1.14.3 stops with an error"
+      },
+      "correctas": [
+        "A",
+        "E"
+      ],
+      "enunciado_es": "Cada entorno usa el ajuste de abajo. ¿Qué DOS afirmaciones son correctas? (Elige DOS.)\n\n```\nterraform {\n  required_version = \"~> 1.15.0\"\n}\n```",
+      "opciones_es": {
+        "A": "Terraform 1.15.7 puede ejecutar este código",
+        "B": "Terraform 1.16.0 puede ejecutar este código",
+        "C": "init descarga un Terraform que cumpla, si hace falta",
+        "D": "La línea además fija cada provider en 1.15.x",
+        "E": "Terraform 1.14.3 se detiene con un error"
+      },
+      "palabra_decisiva": "environment",
+      "explicacion": "🏠 Imagínalo: la nota dice qué capataz puede dirigir; no contrata a otro ni toca a las cuadrillas.\n⚙️ Paso a paso:\n1. Si es ~> 1.15.0 → admite 1.15.x y nada de 1.16.\n2. Si usas 1.14.3 → no cumple y Terraform sale con error.\n3. Resultado → A y E son ciertas.\n✅ Por eso gana: A y E: con tres números solo sube el parche y fuera de eso no corre.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → leerías ~> 1.15.0 como ~> 1.15 → no cumple porque el tercer número limita a 1.15.x.",
+        "C": "Si eliges esto → init instalaría la CLI → no cumple porque required_version solo comprueba.",
+        "D": "Si eliges esto → mandaría sobre providers → no cumple porque eso va en required_providers."
+      },
+      "regla": "required_version → comprueba la CLI; ~> x.y.0 solo sube parches.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/block/terraform"
+    },
+    {
+      "id": "tfp-obra-m5",
+      "dominio": "TFP-2",
+      "seleccion": 1,
+      "enunciado": "After raising the AWS provider to \"~> 6.0\", init reports that no release matches \"~> 6.0, < 6.0.0\". The team runs terraform providers and sees this. What should they do?\n\n```\n.\n├── provider[.../hashicorp/aws] ~> 6.0\n└── module.legacy\n    └── provider[.../hashicorp/aws] < 6.0.0\n```",
+      "opciones": {
+        "A": "Delete .terraform.lock.hcl and run init again",
+        "B": "Move module.legacy to a release that allows 6.x",
+        "C": "Run terraform init -upgrade to override the limit",
+        "D": "Add a second required_version to the root module"
+      },
+      "correctas": [
+        "B"
+      ],
+      "enunciado_es": "Tras subir el provider de AWS a \"~> 6.0\", init dice que ninguna versión cumple \"~> 6.0, < 6.0.0\". El equipo corre terraform providers y ve esto. ¿Qué deben hacer?\n\n```\n.\n├── provider[.../hashicorp/aws] ~> 6.0\n└── module.legacy\n    └── provider[.../hashicorp/aws] < 6.0.0\n```",
+      "opciones_es": {
+        "A": "Borrar .terraform.lock.hcl y repetir init",
+        "B": "Pasar module.legacy a una versión que admita 6.x",
+        "C": "Correr terraform init -upgrade para saltar el límite",
+        "D": "Agregar otro required_version al módulo raíz"
+      },
+      "palabra_decisiva": "no release matches",
+      "explicacion": "🏠 Imagínalo: una casa modelo antigua prohíbe la cuadrilla nueva; hay que cambiar esa casa modelo.\n⚙️ Paso a paso:\n1. Si raíz y módulo restringen aws → deben cumplirse las dos.\n2. Si legacy exige < 6.0.0 → ninguna 6.x sirve.\n3. Si legacy publica una versión que admite 6.x → las restricciones se cruzan.\n4. Resultado → init puede elegir una 6.x.\n✅ Por eso gana: es la única que quita el choque de restricciones.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → borras lo anotado → no cumple porque el choque está en las restricciones, no en el lock.",
+        "C": "Si eliges esto → buscas lo más nuevo → no cumple porque -upgrade respeta todas las restricciones.",
+        "D": "Si eliges esto → limitas la CLI → no cumple porque no cambia qué provider se admite."
+      },
+      "regla": "restricciones sin versión común → cambia quien las pone.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/providers"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "tf-controles-secretos",
+    "pregunta": "El cliente pide una medida imposible y además dicta una clave en voz alta. ¿Quién frena la obra y dónde no debe quedar anotada la clave?"
+  },
+  "reglas": [
+    "~> 1.4 → menor que 2.0; ~> 1.4.0 → menor que 1.5.",
+    "raíz e hijos → se cumplen todas las restricciones o init falla.",
+    "terraform providers → quién pide cada versión.",
+    "lock → solo providers; un módulo se fija con version exacta.",
+    "lock fuera de la restricción → init -upgrade, sin borrar el lock.",
+    "varias plataformas → terraform providers lock -platform.",
+    "required_version → comprueba la CLI, no la instala.",
+    "desde 1.15 → source y version admiten variables const."
+  ],
+  "elementos_nuevos": {
+    "Restricción de versión (~>)": "La nota del plano que dice hasta qué escalón puede subir una pieza",
+    "Archivo .terraform.lock.hcl": "La libreta del patio que recuerda qué cuadrillas llegaron y sus huellas",
+    "Variable const": "El dato escrito en la orden del camión, conocido antes de presupuestar"
+  },
+  "fuentes": [
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/version-constraints",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/files/dependency-lock",
+    "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/providers",
+    "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/providers/lock",
+    "https://developer.hashicorp.com/terraform/tutorials/configuration-language/provider-versioning",
+    "https://developer.hashicorp.com/terraform/tutorials/configuration-language/versions",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/block/module",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/block/variable",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/block/terraform",
+    "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/init",
+    "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/state/pull",
+    "https://github.com/hashicorp/terraform/blob/v1.15/internal/providercache/installer.go",
+    "https://github.com/hashicorp/terraform/blob/v1.13/CHANGELOG.md",
+    "https://github.com/hashicorp/terraform/blob/v1.15/CHANGELOG.md"
+  ]
+}
