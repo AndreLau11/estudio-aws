@@ -2,7 +2,7 @@
 // snapshots con id/exists/data()/metadata.fromCache) y user (id). Un "servidor" (srv) se comparte entre varios equipos (varios JSDOM).
 const L = require('./lib.js');
 
-exports.servidor = () => ({ docs: new Map(), writes: [], deletes: [] });
+exports.servidor = () => ({ docs: new Map(), writes: [], deletes: [], turnos: new Map() });
 
 const clon = v => JSON.parse(JSON.stringify(v));
 const congela = v => {
@@ -77,7 +77,14 @@ exports.fake = (srv, opts) => {
       srv.docs.delete(p);
       srv.deletes.push(p);
     };
-    ref.acquire = async () => ({ acquired: true });
+    ref.acquire = async ({ holder, ttlMs }) => {
+      if (ctl.modo.escribir === 'error') throw { code: 'unavailable', message: 'sin red' };
+      const x = srv.turnos.get(p),
+        ahora = Date.now();
+      if (x && x.hasta > ahora && x.holder !== holder) return { acquired: false };
+      srv.turnos.set(p, { holder, hasta: ahora + (ttlMs || 30000) });
+      return { acquired: true, holder };
+    };
     ref.onSnapshot = (next, error) => {
       let vivo = true;
       const m = ctl.modo.leer;
@@ -163,7 +170,11 @@ exports.equipo = async (srv, opts) => {
   if (!opts.sinClaude) {
     for (let i = 0; i < 200 && !A.EA.Nube; i++) await dormir(5);
     if (opts.cfg !== false)
-      Object.assign(A.EA.Nube.cfg, { debounce: 40, maxWait: 400, leerMs: 300, backoff: 100, backoffMax: 400, resync: 50 }, opts.cfg || {});
+      Object.assign(
+        A.EA.Nube.cfg,
+        { debounce: 40, maxWait: 400, leerMs: 300, backoff: 100, backoffMax: 400, resync: 50, soltarMs: 1, turnoCada: 15 },
+        opts.cfg || {}
+      );
     ctl.abrir();
     if (opts.esperarInicio !== false) {
       for (let i = 0; i < 400 && !A.EA.Nube.listo; i++) await dormir(5);

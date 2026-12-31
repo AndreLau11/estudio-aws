@@ -7,6 +7,7 @@
      data/users/<uid>/p_<hex>               raiz: { version, actualizado (ms), nombre, hashes, partes:{<EXAMEN>:ms}, p:{perfil sin ex} }
      data/users/<uid>/p_<hex>/ex/<EXAMEN>   una parte por examen: { version, actualizado, nombre, examen, d:{avance del examen} }
                                             si pasa de ~200 KB (el limite es 256 KiB): { ..., n } + trozos <EXAMEN>.s1..sN con { s:'<json ASCII>' }
+     data/users/<uid>/c_<hex>               turno para escribir: solo un equipo sube a la vez (ver conTurno)
    Reglas: si solo cambio un lado, gana ese; si cambiaron los dos, se juntan (mezcla). Se compara con el estado de la ultima sincronizacion (meta local) para saber si
    cambio la nube, lo local o ambos; solo se da por "vacia" una nube cuando la lectura NO viene de cache. */
 (function () {
@@ -32,6 +33,9 @@
     parteMax: 200000,
     trozo: 90000,
     resync: 60000,
+    turnoMs: 30000, // cuanto dura el turno de escritura si el equipo se apaga a medias
+    soltarMs: 1000, // al terminar se acorta a esto (lo minimo que acepta la db)
+    turnoCada: 700,
     backoff: 15000,
     backoffMax: 300000
   };
@@ -124,6 +128,7 @@
   // ---------- rutas ----------
   const rutaUser = () => 'data/users/' + G.uid;
   const docRaiz = nombre => G.db.collection(rutaUser()).doc(idRaiz(nombre));
+  const rutaTurno = nombre => rutaUser() + '/c_' + idRaiz(nombre).slice(2);
   const colPartes = nombre => docRaiz(nombre).collection('ex');
 
   // ---------- meta local (estado de la ultima sincronizacion de cada perfil, por usuario) ----------
@@ -318,6 +323,7 @@
     });
   }
   async function escribir(ref, data) {
+    await renovarTurno();
     try {
       await esperar(ref.set(data), cfg.leerMs * 2);
     } catch (e) {
@@ -325,6 +331,46 @@
         fallo(e);
       }
       throw e;
+    }
+  }
+
+  // ---------- turno: un equipo escribe a la vez ----------
+  // Sin esto, dos equipos que leen y escriben a la vez se pisan y se pierde lo del primero.
+  const YO = Math.random().toString(36).slice(2) + Date.now().toString(36); // esta pestaña
+  let turno = null; // { ref, t }
+  const pedirTurno = (ref, ttlMs) => esperar(ref.acquire({ holder: YO, ttlMs }), cfg.leerMs);
+  async function renovarTurno() {
+    if (!turno || Date.now() - turno.t < cfg.turnoMs / 4) return;
+    const t = Date.now(),
+      r = await pedirTurno(turno.ref, cfg.turnoMs);
+    if (!r.acquired) throw noConf(); // lo tomo otro equipo: se deja de escribir y se reintenta con lo nuevo
+    turno.t = t;
+  }
+  async function conTurno(nombre, fn) {
+    const ref = G.db.doc(rutaTurno(nombre));
+    if (typeof ref.acquire !== 'function') return fn();
+    const fin = Date.now() + cfg.turnoMs + 5000;
+    for (;;) {
+      const t = Date.now();
+      let r;
+      try {
+        r = await pedirTurno(ref, cfg.turnoMs);
+      } catch (e) {
+        if (e && e.code === 'invalid_argument') return fn(); // esta db no da turnos: como antes
+        throw e;
+      }
+      if (r.acquired) {
+        turno = { ref, t };
+        break;
+      }
+      if (Date.now() > fin) throw noConf();
+      await new Promise(res => setTimeout(res, cfg.turnoCada * (0.6 + Math.random() * 0.8)));
+    }
+    try {
+      return await fn();
+    } finally {
+      turno = null;
+      pedirTurno(ref, cfg.soltarMs).catch(() => {}); // si falla, vence solo
     }
   }
 
@@ -425,7 +471,7 @@
   }
 
   // ---------- subir / bajar un perfil ----------
-  async function subir(nombre, L, h, M, todo, C) {
+  async function subirYa(nombre, L, h, M, todo, C) {
     const t = Math.max(Date.now(), (C ? C.actualizado : 0) + 1, (M && M.base ? M.base : 0) + 1);
     const col = colPartes(nombre),
       raiz = clon(L.raiz);
@@ -522,11 +568,12 @@
     guardaMeta(nombre, m);
     guardaBase(nombre, { r: C.p, e: ex });
     const L2 = datosLocal(nombre);
-    return subir(nombre, L2, hashes(L2), m, false, C); // solo los examenes que quedaron distintos
+    return subirYa(nombre, L2, hashes(L2), m, false, C); // solo los examenes que quedaron distintos
   }
 
   // Decide para un perfil: C = documento raiz de la nube (confirmado) o null si la nube CONFIRMADA no lo tiene
-  async function sincPerfil(nombre, C) {
+  // Lo que escribe en la nube pide turno, vuelve a leer y decide otra vez con lo mas reciente (conT = ya tiene el turno).
+  async function sincPerfil(nombre, C, conT) {
     if (G.borrando.has(nombre) || C === 'futura') return;
     const L = datosLocal(nombre);
     if (L === 'v1' || (!L && !C)) return;
@@ -534,6 +581,7 @@
     const M = meta(nombre),
       sinc = !!M.hs,
       h = hashes(L);
+    const subir = (...a) => (conT ? subirYa(...a) : tomarTurno(nombre));
     if (!C) return subir(nombre, L, h, sinc ? M : null, true, null); // primera migracion o nube vacia confirmada
     if (sinc && M.base === C.actualizado) {
       // la nube no cambio desde la ultima vez
@@ -546,7 +594,7 @@
       if (iguales(h, M.hs)) return bajar(nombre, C, L, false); // lo local no cambio: gana la nube
       // cambiaron las dos: se juntan; sin copia de la base, gana lo mas reciente
       const B = EA.Store.get(kBase(nombre));
-      if (B && B.r && B.e) return fusionar(nombre, C, B);
+      if (B && B.r && B.e) return conT ? fusionar(nombre, C, B) : tomarTurno(nombre);
       if ((M.mod || 0) >= C.actualizado) return subir(nombre, L, h, M, true, C);
       return bajar(nombre, C, L, true);
     }
@@ -563,6 +611,13 @@
     if (localGana) return subir(nombre, L, h, null, true, C);
     return bajar(nombre, C, L, true);
   }
+
+  const tomarTurno = nombre =>
+    conTurno(nombre, async () => {
+      const s = await leer(docRaiz(nombre));
+      if (!s) throw noConf();
+      return sincPerfil(nombre, s.exists ? valida(s.data(), nombre) : null, true);
+    });
 
   // ---------- sincronizar ----------
   async function sincronizarTodo() {
@@ -702,6 +757,7 @@
     if (!s) throw noConf();
     for (const d of s.docs) await esperar(col.doc(d.id).delete(), cfg.leerMs * 2);
     await esperar(docRaiz(nombre).delete(), cfg.leerMs * 2);
+    await esperar(G.db.doc(rutaTurno(nombre)).delete(), cfg.leerMs * 2);
     exito();
   }
 
