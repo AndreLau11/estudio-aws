@@ -1,0 +1,467 @@
+{
+  "modulo": "tf-estado",
+  "examen": "TFA",
+  "orden": 5,
+  "titulo": "Estado, backends y bloqueo",
+  "imagen": "Libro de obra en el archivo con candado",
+  "dominios": [
+    "TFA-2",
+    "TFA-6"
+  ],
+  "objetivo": "Saber para qué sirve el estado, dónde se guarda, cómo se protege con bloqueo y cómo moverlo a un backend remoto.",
+  "tareas_guia": [
+    "Objetivo 2d: Explain how Terraform uses and manages state",
+    "Objetivo 6a: Describe the local backend",
+    "Objetivo 6b: Describe state locking",
+    "Objetivo 6c: Configure remote state using the backend block"
+  ],
+  "calentamiento": [
+    {
+      "id": "tfest-c1",
+      "pregunta": "La constructora levantó 40 cuartos el año pasado. ¿Cómo sabe hoy cuál es cuál sin adivinar?",
+      "opciones": {
+        "A": "Los recuerda de memoria",
+        "B": "Los tiene anotados en un libro de obra",
+        "C": "Pregunta a los vecinos"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: cada cuarto del plano tiene un renglón con el número real de su puerta.\n⚙️ Paso a paso:\n1. Si se anota qué se construyó → la siguiente vez se sabe qué cambiar (estado).\n✅ Por eso gana: el libro une el plano con lo que existe de verdad."
+    },
+    {
+      "id": "tfest-c2",
+      "pregunta": "Cada arquitecto guarda su propia copia del libro en su cajón. ¿Qué puede salir mal?",
+      "opciones": {
+        "A": "Que cada uno construya sin ver lo del otro",
+        "B": "Que el libro se vuelva más pequeño",
+        "C": "Nada, las copias se unen solas"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: dos cajones, dos libros que no coinciden.\n⚙️ Paso a paso:\n1. Si cada quien tiene su libro → ninguno sabe lo que hizo el otro.\n✅ Por eso gana: un equipo necesita un solo libro compartido."
+    },
+    {
+      "id": "tfest-c3",
+      "pregunta": "Dos personas quieren escribir en el libro al mismo tiempo. ¿Qué lo evita?",
+      "opciones": {
+        "A": "Un candado en el archivo",
+        "B": "Escribir con letra más chica",
+        "C": "Usar dos colores de tinta"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: quien tiene el candado escribe; los demás esperan.\n⚙️ Paso a paso:\n1. Si uno está escribiendo → el libro queda cerrado para otros (bloqueo).\n✅ Por eso gana: el candado evita que dos cambios se pisen."
+    },
+    {
+      "id": "tfest-c4",
+      "pregunta": "El libro de obra anota las llaves de las casas. ¿Cómo hay que tratarlo?",
+      "opciones": {
+        "A": "Dejarlo en la entrada para todos",
+        "B": "Guardarlo como algo confidencial",
+        "C": "Publicarlo junto con los planos"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: en el libro puede haber claves escritas sin ocultar.\n⚙️ Paso a paso:\n1. Si el libro tiene secretos → se limita quién puede leerlo.\n✅ Por eso gana: protegerlo evita que las claves se filtren."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "tfest-t1",
+      "titulo": "Para qué sirve el estado",
+      "analogia": "🏠 Imagínalo: el libro de obra anota cada cuarto construido y su número real. Sin él, la constructora no sabe qué es suyo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si Terraform crea un objeto → anota en el estado a qué recurso del plano corresponde.\n2. Si cambias el plano → usa el estado para saber qué objeto actualizar o destruir.\n3. Antes de operar → refresca el estado con la infraestructura real.\n4. Sin estado → Terraform no puede funcionar.\n✅ En corto: el estado une la configuración con el mundo real.",
+      "tecnico": {
+        "base": [
+          "State → datos que Terraform guarda sobre la infraestructura que administra.",
+          "Uso principal → unir cada instancia de recurso con su objeto remoto.",
+          "Refresh → antes de operar, actualiza el estado con lo que hay de verdad."
+        ],
+        "detalle": [
+          "Uno a uno → cada objeto remoto debe estar unido a una sola instancia de recurso."
+        ]
+      },
+      "clave_examen": "El estado es obligatorio; no se puede usar Terraform sin él.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/state"
+    },
+    {
+      "id": "tfest-t2",
+      "titulo": "Qué más anota el libro",
+      "analogia": "🏠 Imagínalo: además del número de cada puerta, el libro anota qué cuarto sostiene a cuál, para demoler en buen orden.",
+      "concepto": "⚙️ Paso a paso:\n1. Si borras un recurso del plano → el plano ya no dice en qué orden quitarlo; el estado guarda las dependencias.\n2. Si usas varios providers con alias → guarda cuál usó cada recurso.\n3. También guarda una copia de los atributos, para ir más rápido.\n4. Para ver o cambiar el estado → usa terraform state, no lo edites a mano.\n✅ En corto: relación, dependencias y caché.",
+      "tecnico": {
+        "base": [
+          "Metadata → dependencias entre recursos y la configuración de provider usada.",
+          "Rendimiento → caché de los atributos de los recursos."
+        ],
+        "detalle": [
+          "Formato → JSON; editarlo a mano no se recomienda.",
+          "-refresh=false → en infraestructuras grandes, confía en la copia guardada y puede perder cambios externos."
+        ]
+      },
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/purpose"
+    },
+    {
+      "id": "tfest-t3",
+      "titulo": "El estado local y sus copias",
+      "analogia": "🏠 Imagínalo: de fábrica, el libro es un cuaderno en tu cajón, con fotocopias de la versión anterior.",
+      "concepto": "⚙️ Paso a paso:\n1. Sin configurar nada → el estado se guarda en terraform.tfstate, en tu carpeta.\n2. Al escribirlo → Terraform guarda copias de respaldo (terraform.tfstate.backup).\n3. Es texto en formato JSON; cualquiera con el archivo puede leerlo.\n4. No va al control de versiones.\n✅ En corto: sirve para empezar; es frágil para un equipo.",
+      "tecnico": {
+        "base": [
+          "terraform.tfstate → archivo local del estado, en formato JSON.",
+          "terraform.tfstate.backup → copia de respaldo de la versión anterior."
+        ],
+        "detalle": [
+          "Git → excluye terraform.tfstate y sus copias."
+        ]
+      },
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/state"
+    },
+    {
+      "id": "tfest-t4",
+      "titulo": "El backend local",
+      "analogia": "🏠 Imagínalo: el backend es el lugar donde se guarda el libro. El local es el cajón del arquitecto, con un candado del propio equipo.",
+      "concepto": "```\nterraform {\n  backend \"local\" {\n    path = \"data/terraform.tfstate\"\n  }\n}\n```\n\n⚙️ Paso a paso:\n1. Si no escribes backend → se usa local.\n2. path → cambia la ruta del archivo de estado.\n3. El backend local bloquea el estado con funciones del sistema.\n✅ En corto: local es el backend por defecto.",
+      "clave_examen": "Default backend = local.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend/local"
+    },
+    {
+      "id": "tfest-t5",
+      "titulo": "Estado remoto: un libro para todos",
+      "analogia": "🏠 Imagínalo: el libro vive en un archivo central que todo el equipo consulta, con candado.",
+      "concepto": "⚙️ Paso a paso:\n1. Si trabaja un equipo → todos necesitan el mismo estado.\n2. Un backend remoto lo guarda en un servicio compartido.\n3. Si el backend soporta bloqueo → evita que dos escriban a la vez.\n4. Con backend remoto → Terraform no deja el estado en disco, salvo que falle el guardado.\n✅ En corto: remoto = compartido, con la misma información para todos.",
+      "tecnico": {
+        "base": [
+          "Backend remoto → guarda el estado fuera de tu computadora para compartirlo.",
+          "HCP Terraform → opción recomendada: versiona, cifra y comparte el estado.",
+          "Memoria → con un backend no local, el estado no se escribe en disco."
+        ],
+        "detalle": [
+          "Error al guardar → Terraform escribe el estado en local para no perderlo; luego hay que subirlo."
+        ]
+      },
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/backends"
+    },
+    {
+      "id": "tfest-t6",
+      "titulo": "El bloque backend",
+      "analogia": "🏠 Imagínalo: una nota dentro del plano dice en qué archivo está el libro. Se escribe con datos fijos.",
+      "concepto": "```\nterraform {\n  backend \"s3\" {\n    bucket = \"my-state\"\n    key    = \"app/tf.tfstate\"\n    region = \"us-east-1\"\n    use_lockfile = true\n  }\n}\n```\n\n⚙️ Paso a paso:\n1. Va dentro del bloque terraform y solo puede haber uno.\n2. No acepta variables, locals ni data.\n3. s3 guarda el estado en un bucket; use_lockfile = true activa su bloqueo.\n4. El bloqueo con DynamoDB está obsoleto.\n✅ En corto: el backend dice dónde vive el estado.",
+      "clave_examen": "backend con var.algo → no se permite.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend/s3"
+    },
+    {
+      "id": "tfest-t7",
+      "titulo": "Configuración parcial y -backend-config",
+      "analogia": "🏠 Imagínalo: en el plano dejas en blanco parte de la dirección del archivo y la completas al llegar el camión.",
+      "concepto": "⚙️ Paso a paso:\n1. Dejas sin escribir algunos datos del bloque backend.\n2. Los entregas en init: -backend-config=ARCHIVO o -backend-config=\"clave=valor\".\n3. Para credenciales → mejor variables de entorno.\n4. Ojo → lo que entregues así queda en texto claro en la carpeta .terraform y en los planes.\n✅ En corto: completa datos sin escribirlos en el plano.",
+      "tecnico": {
+        "base": [
+          "Partial configuration → bloque backend incompleto que se termina en terraform init.",
+          "-backend-config → archivo o pares clave=valor."
+        ],
+        "detalle": [
+          "Credenciales → se recomiendan variables de entorno o archivos de credenciales del servicio.",
+          "Historial → una clave escrita en la terminal puede quedar en el historial."
+        ]
+      },
+      "clave_examen": "No escribir claves en el bloque backend.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend"
+    },
+    {
+      "id": "tfest-t8",
+      "titulo": "Cambiar de backend: migrar o reconfigurar",
+      "analogia": "🏠 Imagínalo: puedes mudar el libro llevándote lo anotado, o solo apuntar a otro archivo sin mudar nada.",
+      "concepto": "⚙️ Paso a paso:\n1. Si cambias el backend → ejecuta terraform init otra vez.\n2. init -migrate-state → intenta copiar el estado actual al nuevo backend.\n3. init -reconfigure → ignora la configuración anterior y no migra nada.\n4. Antes de migrar → haz una copia de tu estado.\n✅ En corto: migrate-state muda; reconfigure solo reapunta.",
+      "tecnico": {
+        "base": [
+          "-migrate-state → copia el estado existente al backend nuevo.",
+          "-reconfigure → descarta la configuración guardada, sin migrar estado."
+        ],
+        "detalle": [
+          "Quitar el bloque backend → al inicializar, Terraform ofrece devolver el estado al backend local."
+        ]
+      },
+      "clave_examen": "Si hay que conservar lo ya creado → -migrate-state.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/init"
+    },
+    {
+      "id": "tfest-t9",
+      "titulo": "Bloqueo del estado y force-unlock",
+      "analogia": "🏠 Imagínalo: mientras uno escribe en el libro, el archivo queda con candado. Romper un candado ajeno es peligroso.",
+      "concepto": "⚙️ Paso a paso:\n1. En operaciones que puedan escribir → Terraform bloquea automáticamente, si el backend lo soporta.\n2. Si no logra bloquear → no continúa.\n3. -lock=false lo desactiva; no se recomienda.\n4. Si tu candado quedó puesto por un fallo → terraform force-unlock LOCK_ID.\n✅ En corto: el candado es automático; forzarlo, solo con cuidado.",
+      "tecnico": {
+        "base": [
+          "State locking → automático en toda operación que pueda escribir el estado.",
+          "Soporte → no todos los backends lo ofrecen.",
+          "force-unlock LOCK_ID → quita un bloqueo que no se soltó; no cambia la infraestructura."
+        ],
+        "opcional": [
+          "-lock-timeout=DURACIÓN → reintenta tomar el bloqueo durante ese tiempo.",
+          "-lock=false → sin bloqueo; no recomendado."
+        ],
+        "detalle": [
+          "Estado local → otro proceso no puede desbloquearlo."
+        ]
+      },
+      "clave_examen": "force-unlock es para tu propio bloqueo atascado, nunca el de otro que sigue trabajando.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/locking"
+    },
+    {
+      "id": "tfest-t10",
+      "titulo": "Secretos en el estado",
+      "analogia": "🏠 Imagínalo: el libro puede llevar anotadas claves de las casas, sin tachar. Se guarda como algo confidencial.",
+      "concepto": "⚙️ Paso a paso:\n1. Si un recurso tiene una contraseña → puede quedar guardada en el estado.\n2. Con estado local → está en texto claro en tu disco.\n3. sensitive = true lo oculta en pantalla, pero sigue en el estado y en los planes.\n4. Protege el acceso al estado; usa un backend remoto con cifrado.\n✅ En corto: el estado es dato sensible.",
+      "tecnico": {
+        "base": [
+          "State y plan files → pueden contener contraseñas y tokens.",
+          "Estado local → archivo en texto plano.",
+          "Estado remoto → el cifrado en reposo depende del backend."
+        ],
+        "detalle": [
+          "HCP Terraform → cifra el estado en reposo y lo protege con TLS en el camino."
+        ]
+      },
+      "clave_examen": "sensitive = true no saca el valor del estado.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/manage-sensitive-data"
+    }
+  ],
+  "practica": [
+    {
+      "id": "tfest-p1",
+      "despues_de": "tfest-t2",
+      "pregunta_libre": "¿Por qué Terraform no puede simplemente mirar la nube en cada ejecución y olvidarse del estado?",
+      "respuesta": "✅ Respuesta corta: Necesita saber qué objeto real corresponde a cada recurso, además de dependencias y datos.\n⚙️ Paso a paso:\n1. No todo se puede identificar mirando la nube.\n2. Al borrar un recurso del plano, el estado recuerda qué era y en qué orden quitarlo.",
+      "nucleo": "Relación recurso-objeto real y dependencias"
+    },
+    {
+      "id": "tfest-p2",
+      "despues_de": "tfest-t5",
+      "pregunta_libre": "Tu equipo crece. ¿Qué problema tiene el estado local y qué cambia con uno remoto?",
+      "respuesta": "✅ Respuesta corta: Cada quien tendría su copia; con remoto todos usan el mismo y puede haber bloqueo.\n⚙️ Paso a paso:\n1. Se configura un backend remoto o HCP Terraform.\n2. El estado deja de vivir en cada computadora.",
+      "nucleo": "Estado compartido y bloqueado"
+    },
+    {
+      "id": "tfest-p3",
+      "despues_de": "tfest-t8",
+      "pregunta_libre": "Pasas de estado local a un backend remoto sin perder lo ya creado. ¿Qué haces?",
+      "respuesta": "✅ Respuesta corta: Escribo el bloque backend y ejecuto terraform init -migrate-state.\n⚙️ Paso a paso:\n1. Guardo una copia del estado.\n2. init copia el estado al nuevo lugar.",
+      "nucleo": "init -migrate-state"
+    },
+    {
+      "id": "tfest-p4",
+      "despues_de": "tfest-t10",
+      "pregunta_libre": "Un compañero dice: «Ya puse sensitive = true, así que el estado es seguro». ¿Qué le respondes?",
+      "respuesta": "✅ Respuesta corta: No; solo se oculta en pantalla, el valor sigue guardado.\n⚙️ Paso a paso:\n1. El estado y los planes guardan el valor.\n2. Hay que limitar quién accede y cifrar donde se guarda.",
+      "nucleo": "sensitive oculta, no cifra ni quita del estado"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Backend local",
+      "b": "Backend remoto",
+      "a_es": "El libro en el cajón del arquitecto.",
+      "b_es": "El libro en un archivo central para todos.",
+      "como_distinguir": "Un archivo en tu carpeta → local; un servicio compartido → remoto."
+    },
+    {
+      "a": "init -migrate-state",
+      "b": "init -reconfigure",
+      "a_es": "Mudar el libro con todo lo anotado.",
+      "b_es": "Apuntar a otro archivo sin mudar nada.",
+      "como_distinguir": "Si hay que llevar el estado → migrate-state; si no → reconfigure."
+    },
+    {
+      "a": "Bloqueo",
+      "b": "Cifrado",
+      "a_es": "El candado que evita dos escrituras a la vez.",
+      "b_es": "Escribir el libro en clave para que no se pueda leer.",
+      "como_distinguir": "Choque de escrituras → bloqueo; lectura indebida → cifrado."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "tfest-m1",
+      "dominio": "TFA-2",
+      "seleccion": 1,
+      "enunciado": "A colleague deleted the only copy of terraform.tfstate. The resources that Terraform created still exist, and the configuration is unchanged. What will the next terraform plan most likely show?",
+      "enunciado_es": "Un compañero borró la única copia de terraform.tfstate. Los recursos que Terraform creó siguen existiendo y la configuración no cambió. ¿Qué mostrará, con más probabilidad, el siguiente terraform plan?",
+      "opciones": {
+        "A": "That nothing needs to change, because the resources already exist",
+        "B": "That the resources must be created, as none of them is tracked",
+        "C": "That the resources must be destroyed, since nothing declares them",
+        "D": "That the state was rebuilt by matching names in the cloud account"
+      },
+      "opciones_es": {
+        "A": "Que no hay nada que cambiar, porque los recursos ya existen",
+        "B": "Que hay que crear los recursos, ya que ninguno está registrado",
+        "C": "Que hay que destruir los recursos, pues nada los declara",
+        "D": "Que el estado se reconstruyó comparando nombres en la cuenta"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "deleted the only copy of terraform.tfstate",
+      "explicacion": "🏠 Imagínalo: se perdió el libro. La constructora ve el plano, pero cree que no ha construido nada.\n⚙️ Paso a paso:\n1. Si no hay estado → Terraform no sabe qué objeto real corresponde a cada recurso.\n2. Si el recurso está en la configuración y no en el estado → propone crearlo.\n3. Resultado → un plan para crear todo, que podría duplicar o chocar con lo existente.\n✅ Por eso gana: la relación con los objetos reales vivía en el estado.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → Terraform miraría la nube por su cuenta → no cumple porque sin estado no sabe que son suyos.",
+        "C": "Si eliges esto → pensaría que sobran → no cumple porque sin estado no conoce nada que destruir.",
+        "D": "Si eliges esto → adivinaría por nombres → no cumple porque Terraform no reconstruye el estado por sí mismo; habría que importar."
+      },
+      "regla": "Estado perdido → Terraform cree que no hay nada creado.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/purpose"
+    },
+    {
+      "id": "tfest-m2",
+      "dominio": "TFA-6",
+      "seleccion": 1,
+      "enunciado": "Two engineers clone a repository whose configuration has no backend or cloud block. Each runs terraform apply from their own laptop. What is the result?",
+      "enunciado_es": "Dos ingenieros clonan un repositorio cuya configuración no tiene bloque backend ni cloud. Cada uno ejecuta terraform apply desde su computadora. ¿Cuál es el resultado?",
+      "opciones": {
+        "A": "Terraform stores one shared state file inside the Git repository",
+        "B": "The second apply waits until the first engineer releases a lock",
+        "C": "Each one gets a separate local state, so objects can be duplicated",
+        "D": "The second apply stops because a remote backend is required to apply"
+      },
+      "opciones_es": {
+        "A": "Terraform guarda un único estado compartido dentro del repositorio Git",
+        "B": "El segundo apply espera a que el primer ingeniero suelte un bloqueo",
+        "C": "Cada uno tiene su estado local aparte, así que se pueden duplicar objetos",
+        "D": "El segundo apply se detiene porque para aplicar hace falta un backend remoto"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "no backend or cloud block",
+      "explicacion": "🏠 Imagínalo: dos cajones con dos libros; ninguno ve lo que el otro construyó.\n⚙️ Paso a paso:\n1. Si no hay backend → se usa el local, en terraform.tfstate.\n2. Si cada laptop tiene su archivo → cada una ignora los objetos de la otra.\n3. Resultado → se puede crear lo mismo dos veces.\n✅ Por eso gana: describe el riesgo real del backend por defecto en un equipo.",
+      "distractores": {
+        "A": "Si eliges esto → git sería el backend → no cumple porque Terraform no guarda el estado en el repositorio por sí solo.",
+        "B": "⚠️ Trampa: Si eliges esto → habría un candado común → no cumple porque el bloqueo local solo protege el archivo de esa máquina.",
+        "D": "Si eliges esto → sería obligatorio un backend remoto → no cumple porque local es válido y es el de por defecto."
+      },
+      "regla": "Sin backend → estado local; en equipo, usa estado remoto.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend/local"
+    },
+    {
+      "id": "tfest-m3",
+      "dominio": "TFA-6",
+      "seleccion": 2,
+      "enunciado": "Which TWO statements about Terraform state locking are correct? (Select TWO.)",
+      "enunciado_es": "¿Qué DOS afirmaciones sobre el bloqueo del estado en Terraform son correctas? (Elige DOS.)",
+      "opciones": {
+        "A": "It is automatic for state-writing operations, if the backend allows it",
+        "B": "Every backend type supports it, so no documentation check is needed",
+        "C": "Running with -lock=false is the recommended practice for teams",
+        "D": "If Terraform cannot acquire the lock, it does not continue",
+        "E": "force-unlock is meant to break a teammate's lock while they are working"
+      },
+      "opciones_es": {
+        "A": "Es automático al escribir el estado, si el backend lo admite",
+        "B": "Todos los tipos de backend lo admiten, así que no hace falta revisarlo",
+        "C": "Ejecutar con -lock=false es la práctica recomendada en equipos",
+        "D": "Si Terraform no logra obtener el bloqueo, no continúa",
+        "E": "force-unlock sirve para romper el bloqueo de un compañero mientras trabaja"
+      },
+      "correctas": [
+        "A",
+        "D"
+      ],
+      "palabra_decisiva": "state locking",
+      "explicacion": "🏠 Imagínalo: el candado se pone automáticamente cuando alguien va a escribir; si está ocupado, no entras.\n⚙️ Paso a paso:\n1. Si la operación puede escribir y el backend lo soporta → se bloquea sin que hagas nada.\n2. Si no se consigue el bloqueo → Terraform se detiene.\n3. Resultado → no hay dos escrituras a la vez.\n✅ Por eso gana: las opciones A y D describen el funcionamiento normal del candado.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → das por hecho que todo backend bloquea → no cumple porque algunos no lo soportan.",
+        "C": "Si eliges esto → apagarías la protección → no cumple porque -lock=false no se recomienda.",
+        "E": "Si eliges esto → dos escribirían a la vez → no cumple porque force-unlock es para tu propio bloqueo atascado."
+      },
+      "regla": "Bloqueo → automático si el backend lo soporta; sin bloqueo no sigue.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/state/locking"
+    },
+    {
+      "id": "tfest-m4",
+      "dominio": "TFA-6",
+      "seleccion": 1,
+      "enunciado": "True or False: With this configuration, terraform init accepts the backend because var.state_bucket has a default value.\n\n```\nvariable \"state_bucket\" {\n  default = \"my-state\"\n}\nterraform {\n  backend \"s3\" {\n    bucket = var.state_bucket\n  }\n}\n```",
+      "enunciado_es": "Verdadero o falso: con esta configuración (una variable state_bucket con valor por defecto, usada como bucket en el bloque backend \"s3\"), terraform init acepta el backend porque la variable tiene un valor por defecto.",
+      "opciones": {
+        "A": "True",
+        "B": "False"
+      },
+      "opciones_es": {
+        "A": "Verdadero",
+        "B": "Falso"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "bucket = var.state_bucket",
+      "explicacion": "🏠 Imagínalo: la nota que dice dónde está el libro debe tener la dirección escrita, no una referencia a otra hoja.\n⚙️ Paso a paso:\n1. Si el bloque backend usa una variable → no es válido, tenga o no valor por defecto.\n2. Si el dato debe cambiar → se entrega en init con -backend-config.\n3. Resultado → init da error.\n✅ Por eso gana: el backend no puede referirse a valores con nombre.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → crees que un valor por defecto basta → no cumple porque el bloque backend no admite variables."
+      },
+      "regla": "Bloque backend → sin variables ni locals; usa -backend-config.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.12.x/backend"
+    },
+    {
+      "id": "tfest-m5",
+      "dominio": "TFA-6",
+      "seleccion": 1,
+      "enunciado": "A project uses local state and has already created resources. You add an s3 backend block and want the existing state moved to it. Which command should you run?",
+      "enunciado_es": "Un proyecto usa estado local y ya creó recursos. Agregas un bloque backend s3 y quieres que el estado existente se mueva allí. ¿Qué comando debes ejecutar?",
+      "opciones": {
+        "A": "terraform init -reconfigure",
+        "B": "terraform apply -refresh-only",
+        "C": "terraform init -upgrade",
+        "D": "terraform init -migrate-state"
+      },
+      "opciones_es": {
+        "A": "terraform init -reconfigure",
+        "B": "terraform apply -refresh-only",
+        "C": "terraform init -upgrade",
+        "D": "terraform init -migrate-state"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "existing state moved",
+      "explicacion": "🏠 Imagínalo: quieres mudar el libro al archivo central sin dejar atrás lo anotado.\n⚙️ Paso a paso:\n1. Si cambias el backend → hay que inicializar de nuevo.\n2. Si agregas -migrate-state → Terraform intenta copiar el estado al backend nuevo.\n3. Resultado → los recursos siguen registrados, ahora en el bucket.\n✅ Por eso gana: es la opción que pide copiar el estado existente.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → apuntas al bucket sin mudar nada → no cumple porque -reconfigure no migra el estado.",
+        "B": "Si eliges esto → solo actualizas el estado con la realidad → no cumple porque no cambia de lugar el estado.",
+        "C": "Si eliges esto → actualizas providers y módulos → no cumple porque no trata sobre el estado."
+      },
+      "regla": "Mover el estado a otro backend → terraform init -migrate-state.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/init"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "tf-recursos",
+    "pregunta": "El libro anota cuartos. ¿Cómo se dibuja un cuarto en el plano y cómo sabe la constructora cuál levantar primero?"
+  },
+  "reglas": [
+    "El estado une la configuración con los objetos reales; es obligatorio.",
+    "Sin backend configurado → local, en terraform.tfstate.",
+    "Equipo → estado remoto con bloqueo.",
+    "Bloque backend → uno solo y sin variables.",
+    "Cambiar de backend conservando el estado → init -migrate-state; sin migrar → -reconfigure.",
+    "Bloqueo atascado y propio → force-unlock con su ID.",
+    "El estado puede tener secretos → protégelo; sensitive solo oculta en pantalla.",
+    "Backend s3 → bloqueo con use_lockfile = true; DynamoDB está obsoleto."
+  ],
+  "fuentes": [
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/state",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/state/purpose",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/state/backends",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/state/locking",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/backend",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/backend/local",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/backend/s3",
+    "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/init",
+    "https://developer.hashicorp.com/terraform/cli/v1.12.x/commands/force-unlock",
+    "https://developer.hashicorp.com/terraform/language/v1.12.x/manage-sensitive-data",
+    "https://raw.githubusercontent.com/hashicorp/terraform/v1.12.0/internal/backend/local/backend.go"
+  ]
+}

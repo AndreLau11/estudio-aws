@@ -229,7 +229,8 @@
   B.datos = () => {
     if (indice[EA.exId]) return indice[EA.exId];
     const r = [],
-      add = (tipo, id, tit, txt, extra) => r.push({ tipo, id, tit, txt, s: plano(tit + ' ' + txt + ' ' + (extra || '')), st: plano(tit) });
+      add = (tipo, id, tit, cuerpo, extra, txt = EA.sinCod(cuerpo)) =>
+        r.push({ tipo, id, tit, txt, s: plano(tit + ' ' + txt + ' ' + (extra || '')), st: plano(tit) });
     EA.D.modulos.forEach(m => {
       const L = EA.D.lecciones[m.id];
       if (!L) return;

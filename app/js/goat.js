@@ -140,6 +140,7 @@
       '</div></li>'
     );
   }
+  const sinNota = r => EA.EX[r.ex].D.examen.aprobacion == null;
   function htmlListo(r) {
     const rec = r.recomendacion;
     const gen =
@@ -149,7 +150,7 @@
           ' %).</div></div>'
         : '<div class="goat-gen"><span class="goat-num">' +
           r.pct +
-          ' %</span><div><b>Estimación de la app</b><div class="hint">No es una predicción de AWS.' +
+          ' %</span><div><b>Estimación de la app</b><div class="hint">No es una predicción oficial.' +
           (r.conDatos < r.total ? ' Cuenta ' + r.conDatos + ' de ' + r.total + ' dominios (' + r.pesoConDatos + ' % del examen).' : '') +
           '</div></div></div>';
     return (
@@ -180,7 +181,9 @@
       G.MIN_PREG +
       ' preguntas respondidas no lleva número: no se inventa.</li>' +
       '<li>Puede salir más baja que la nota de Estadísticas, que solo mira aciertos. Para decidir si agendas, manda la medición en frío.</li>' +
-      '<li>AWS califica de 100 a 1000 con otro método: esto solo te orienta.</li></ul></details></div>'
+      '<li>El examen real se califica con otro método: esto solo te orienta.</li>' +
+      (sinNota(r) ? '<li>Quien da este examen no publica la nota para aprobar.</li>' : '') +
+      '</ul></details></div>'
     );
   }
   G.inicio = el => {
@@ -396,7 +399,7 @@
           l.forEach(punto);
         }
       });
-    else di(tj.concepto);
+    else di(String(tj.concepto || '').replace(/```[^]*?```\n*/g, 'Mira el código en la pantalla. '));
     if (tj.clave_examen) {
       di('Señal de examen.');
       di(tj.clave_examen);

@@ -74,7 +74,20 @@
     'ventaja-competitiva': '🍎',
     'preparacion-ia': '🛫',
     'cambio-personas': '🤝',
-    'escalar-ia': '🚇'
+    'escalar-ia': '🚇',
+    'tf-iac': '📐',
+    'tf-proveedores': '👷',
+    'tf-preparar-obra': '🧰',
+    'tf-plan-apply': '🏗️',
+    'tf-estado': '📒',
+    'tf-recursos': '🧱',
+    'tf-variables': '📋',
+    'tf-expresiones': '🧮',
+    'tf-controles-secretos': '🔐',
+    'tf-modulos': '🏘️',
+    'tf-deriva-importar': '🔎',
+    'tf-hcp-flujo': '🏢',
+    'tf-hcp-equipos': '🤝'
   };
   const emo = id => EMO[id] || '🏙️';
   const EMOJIS = ['🙂', '😎', '🤓', '🦊', '🐼', '🦉', '🚀', '🌟', '🐙', '🦄'];
@@ -194,7 +207,7 @@
     const ps = EA.perfiles().sort((a, b) => (b.nombre === ult) - (a.nombre === ult));
     let emoji = EMOJIS[0];
     main().innerHTML =
-      '<div class="card"><h2>🏙️ EstudioAWS</h2><p class="hint">Prepara los exámenes AWS (' +
+      '<div class="card"><h2>🏙️ EstudioAWS</h2><p class="hint">Prepara tus exámenes de certificación (' +
       EA.ids.map(id => esc(EA.EX[id].D.examen.codigo)).join(', ') +
       ') con una ciudad como mapa. Cada persona tiene su perfil y su avance.</p>' +
       EA.Ingles.pastillas() +

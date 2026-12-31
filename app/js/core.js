@@ -7,7 +7,19 @@
   const esc = s =>
     String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   EA.esc = esc;
-  EA.t = s => esc(s).replace(/\r?\n/g, '<br>');
+  // Texto a HTML. Lo que va entre ``` (codigo o salida de terminal) sale en un recuadro con sus columnas; fuera de el,
+  // los saltos de linea son <br> y la sangria se conserva
+  const parrafos = s => s.replace(/(\n)( +)/g, (_, n, e) => n + '\u00a0'.repeat(e.length)).replace(/\n/g, '<br>');
+  EA.t = s =>
+    esc(s)
+      .replace(/\r\n/g, '\n')
+      .split(/\n*```\n?/)
+      .map((x, i) => (i % 2 ? '<pre class="cod" tabindex="0">' + x.replace(/\n$/, '') + '</pre>' : parrafos(i ? x.replace(/^\n+/, '') : x)))
+      .join('');
+  // Para listas, buscador y voz: el mismo texto sin las marcas de codigo
+  EA.sinCod = s => String(s || '').replace(/```\n?/g, '');
+  // Nombre del examen sin la marca de quien lo da
+  EA.sinMarca = n => n.replace(/^(AWS Certified |HashiCorp Certified: )/, '');
   EA.$ = (sel, root) => (root || document).querySelector(sel);
   EA.$$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   EA.main = () => document.getElementById('app');

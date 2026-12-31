@@ -12,9 +12,7 @@
   const IA = (X.IA = { URL: 'https://chatgpt.com/?q=', MAX: 6000 });
   const ERR = { lectura: 'no vi una condición del enunciado', concepto: 'no conocía el tema', par: 'confundí dos servicios' };
   const corta = (s, n) => {
-    s = String(s || '')
-      .replace(/\s+/g, ' ')
-      .trim();
+    s = EA.sinCod(s).replace(/\s+/g, ' ').trim();
     return s.length > n ? s.slice(0, n - 1) + '…' : s;
   };
   // Pregunta sin opciones (practica libre o regla): { tipo: 'p', preg, resp, nucleo }
