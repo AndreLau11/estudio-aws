@@ -284,7 +284,10 @@
       '>' +
       tecnico(tj) +
       (tj.clave_examen
-        ? '<div class="key senal">' + (tj.tecnico ? '🎯 Señal de examen: ' : 'Señal de examen: ') + esc(tj.clave_examen) + '</div>'
+        ? '<div class="key senal">' +
+          (EA.esRuta() ? '🎯 Recuerda: ' : tj.tecnico ? '🎯 Señal de examen: ' : 'Señal de examen: ') +
+          esc(tj.clave_examen) +
+          '</div>'
         : '') +
       (tj.fuente && /^https?:/.test(tj.fuente)
         ? '<div class="hint small">Fuente: <a href="' + esc(tj.fuente) + '" target="_blank" rel="noopener">' + esc(tj.fuente) + '</a></div>'

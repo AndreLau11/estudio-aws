@@ -1,0 +1,329 @@
+{
+  "modulo": "lnx-puertos",
+  "examen": "LNX",
+  "orden": 14,
+  "titulo": "TCP, UDP, puertos y firewalls · Nivel medio",
+  "imagen": "Hotel: las ventanillas y el guardia de la entrada",
+  "dominios": ["LNX-5"],
+  "objetivo": "Decidir si un puerto está cerrado, filtrado o escuchando solo hacia adentro, y qué mirar en el firewall.",
+  "tareas_guia": [
+    "Práctica: ver puertos abiertos con ss y probarlos con nc",
+    "Práctica: revisar el firewall del sistema, el security group y la NACL"
+  ],
+  "calentamiento": [
+    {
+      "id": "lpt-c1",
+      "pregunta": "Llegas al hotel y la ventanilla que buscas tiene un letrero «cerrado». ¿Qué aprendiste?",
+      "opciones": {
+        "A": "Que la calle está cortada mucho antes de llegar al hotel",
+        "B": "Que el hotel no existe y el número es falso",
+        "C": "Que llegaste, pero nadie atiende esa ventanilla"
+      },
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: si ves el letrero, ya estás dentro del hotel.\n⚙️ Paso a paso:\n1. Si te contestan «cerrado» → llegaste.\n2. Si nadie atiende → falta quien escuche ahí.\n✅ Por eso gana: es lo que demuestra una respuesta clara."
+    },
+    {
+      "id": "lpt-c2",
+      "pregunta": "Llamas por teléfono y esperas a que digan «te oigo» antes de hablar. ¿Cuál es la ventaja?",
+      "opciones": {
+        "A": "Se habla mucho más rápido que sin saludo",
+        "B": "Sabes que el otro te está escuchando",
+        "C": "Nadie más puede oír la conversación"
+      },
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: el saludo confirma que hay alguien al otro lado.\n⚙️ Paso a paso:\n1. Si saludas y contestan → la conversación está abierta.\n2. Si solo lanzas un aviso → no sabes si llegó.\n✅ Por eso gana: saludar es comprobar."
+    },
+    {
+      "id": "lpt-c3",
+      "pregunta": "Una lista de ventanillas muestra esto:\n```\nLISTEN 127.0.0.1:5432\n```\nSi 127.0.0.1 es la propia habitación, ¿quién puede usar esa ventanilla?",
+      "opciones": {
+        "A": "Solo programas de esa misma máquina",
+        "B": "Cualquier máquina de Internet",
+        "C": "Solo las otras máquinas que estén en el mismo piso"
+      },
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: es una ventanilla que mira hacia adentro del cuarto.\n⚙️ Paso a paso:\n1. LISTEN → hay alguien esperando ahí.\n2. 127.0.0.1 → solo la propia máquina lo alcanza.\n✅ Por eso gana: desde fuera esa ventanilla no existe."
+    },
+    {
+      "id": "lpt-c4",
+      "pregunta": "Un guardia recuerda que saliste y te deja volver sin revisar otra vez. ¿Qué hace?",
+      "opciones": {
+        "A": "Revisa cada paso por separado",
+        "B": "Recuerda la conversación",
+        "C": "Bloquea a todo el que vuelve"
+      },
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: guarda memoria de quién salió.\n⚙️ Paso a paso:\n1. Si recuerda tu salida → la respuesta entra sola.\n2. Si no recordara nada → habría que permitir ida y vuelta.\n✅ Por eso gana: es la diferencia entre guardias con y sin memoria."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "lpt-t1",
+      "titulo": "Puertos que se repiten",
+      "analogia": "🏠 Imagínalo: en casi todos los hoteles, el mismo número de ventanilla atiende el mismo trámite.",
+      "concepto": "```\n22    SSH (entrar a un servidor)\n53    DNS\n80    HTTP\n443   HTTPS\n3306  MySQL (base de datos)\n5432  PostgreSQL (base de datos)\n3389  RDP (escritorio de Windows)\n```\n⚙️ Paso a paso:\n1. Son los números acostumbrados, no obligatorios.\n2. Un programa puede escuchar en otro si se le configura.\n✅ En corto: reconocerlos ahorra tiempo al leer una lista.",
+      "fuente": "https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml"
+    },
+    {
+      "id": "lpt-t2",
+      "titulo": "TCP y UDP",
+      "analogia": "🏠 Imagínalo: una llamada con saludo, que confirma que te oyen, frente a un aviso lanzado sin esperar.",
+      "concepto": "Son dos formas de transportar datos entre programas.\n⚙️ Paso a paso:\n1. TCP → establece conexión, confirma y ordena lo que llega.\n2. UDP → manda avisos sueltos; no asegura que lleguen ni que no se repitan.\n3. TCP → páginas web, SSH, bases de datos.\n4. UDP → consultas DNS cortas, audio y video en vivo.\n✅ En corto: TCP confirma; UDP lanza y sigue.",
+      "fuente": "https://www.rfc-editor.org/rfc/rfc768"
+    },
+    {
+      "id": "lpt-t3",
+      "titulo": "El saludo de tres pasos",
+      "analogia": "🏠 Imagínalo: «¿me oyes?» «te oigo, ¿y tú?» «sí».",
+      "concepto": "Antes de enviar datos, TCP se saluda:\n⚙️ Paso a paso:\n1. El cliente pide abrir la conexión.\n2. El servidor acepta y pide confirmación.\n3. El cliente confirma.\n4. Si el paso 2 nunca llega → la conexión no se abre.\n✅ En corto: tres mensajes y queda abierta.",
+      "fuente": "https://www.rfc-editor.org/rfc/rfc9293"
+    },
+    {
+      "id": "lpt-t4",
+      "titulo": "ss: ventanillas abiertas",
+      "analogia": "🏠 Imagínalo: recorres el pasillo y anotas qué ventanillas están abiertas y quién las atiende.",
+      "concepto": "Escuchar = esperar pedidos en un puerto.\n```\n$ sudo ss -tlnp\nState  Local Address:Port  Process\nLISTEN 0.0.0.0:22          users:((\"sshd\",pid=900))\nLISTEN 127.0.0.1:5432      users:((\"postgres\",pid=1200))\n```\n⚙️ Paso a paso:\n1. -t TCP, -l solo los que escuchan, -n números, -p qué programa.\n2. sudo → para ver los programas de otros usuarios.\n3. LISTEN → hay un programa atendiendo.\n✅ En corto: si no aparece, nadie atiende ahí.",
+      "fuente": "https://man7.org/linux/man-pages/man8/ss.8.html"
+    },
+    {
+      "id": "lpt-t5",
+      "titulo": "0.0.0.0 frente a 127.0.0.1",
+      "analogia": "🏠 Imagínalo: ventanilla hacia todo el hotel, o solo hacia adentro del cuarto.",
+      "concepto": "La dirección en ss dice quién puede entrar.\n⚙️ Paso a paso:\n1. 0.0.0.0:80 → escucha en todas las direcciones de la máquina.\n2. 10.0.1.25:80 → solo en esa dirección.\n3. 127.0.0.1:80 → solo desde la propia máquina.\n4. Abrir un firewall no sirve si el programa solo escucha en 127.0.0.1.\n✅ En corto: primero mira dónde escucha; luego el firewall.",
+      "fuente": "https://man7.org/linux/man-pages/man8/ss.8.html"
+    },
+    {
+      "id": "lpt-t6",
+      "titulo": "Refused frente a timed out",
+      "analogia": "🏠 Imagínalo: te dicen «cerrado», o nadie contesta.",
+      "concepto": "```\n$ nc -zv -w 3 10.0.1.25 5432\nnc: ... port 5432 (tcp) failed: Connection refused\n$ nc -zv -w 3 10.0.1.99 5432\nnc: ... port 5432 (tcp) failed: Connection timed out\n```\n⚙️ Paso a paso:\n1. refused → la máquina contestó: nadie escucha ahí (o algo rechaza).\n2. timed out → no llegó respuesta: máquina apagada, ruta mala o un filtro que descarta.\n✅ En corto: refused mira el servicio; timeout mira el camino.",
+      "fuente": "https://www.rfc-editor.org/rfc/rfc9293"
+    },
+    {
+      "id": "lpt-t7",
+      "titulo": "nc: ir a tocar la ventanilla",
+      "analogia": "🏠 Imagínalo: te acercas a una ventanilla y solo compruebas si abre.",
+      "concepto": "```\n$ nc -zv -w 3 10.0.1.25 22\nConnection to 10.0.1.25 22 port [tcp/ssh] succeeded!\n```\n⚙️ Paso a paso:\n1. -z → solo comprueba, sin enviar datos.\n2. -v → cuenta lo que pasa.\n3. -w 3 → espera 3 segundos como mucho.\n4. Con -u (UDP), «succeeded» no prueba nada: puede decirlo sin que nadie escuche.\n5. En algunos servidores nc no viene y hay que instalarlo.\n✅ En corto: útil para TCP; no confíes en él para UDP.",
+      "fuente": "https://man.openbsd.org/nc.1"
+    },
+    {
+      "id": "lpt-t8",
+      "titulo": "El firewall del sistema",
+      "analogia": "🏠 Imagínalo: el guardia del cuarto con su lista de quién puede pasar.",
+      "concepto": "Firewall = filtro que permite o bloquea conexiones.\n```\n$ sudo ufw status\nStatus: active\nTo       Action  From\n22/tcp   ALLOW   Anywhere\n```\n⚙️ Paso a paso:\n1. Ubuntu usa ufw; empieza desactivado y, al activarlo, bloquea lo entrante por defecto.\n2. ⚠️ Antes de ufw enable, permite 22/tcp o puedes quedarte fuera.\n3. sudo nft list ruleset muestra las reglas de nftables.\n4. La AMI estándar de Amazon Linux 2023 no trae firewalld, nftables ni iptables.\n✅ En corto: mira qué guardia hay antes de culpar a la red.",
+      "fuente": "https://ubuntu.com/server/docs/how-to/security/firewalls/"
+    },
+    {
+      "id": "lpt-t9",
+      "titulo": "Puente AWS: con y sin memoria",
+      "analogia": "🏠 Imagínalo: el portero de cada casa recuerda quién salió; la garita de la calle revisa ida y vuelta.",
+      "concepto": "Puente AWS:\n⚙️ Paso a paso:\n1. Security group (portero de cada casa) → con estado: la respuesta vuelve sola; solo tiene reglas de permitir.\n2. NACL (garita de la calle) → sin estado: hay que permitir ida y vuelta; puede negar.\n3. Puerto efímero → número temporal que usa el cliente para recibir la respuesta.\n4. En Linux suele empezar en 32768.\n✅ En corto: en una NACL, no olvides la salida a los efímeros.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/nacl-basics.html"
+    },
+    {
+      "id": "lpt-t10",
+      "titulo": "Opcional: estados y más guardias",
+      "analogia": "🏠 Imagínalo: conversando, esperando rezagados, o el otro colgó y tú no.",
+      "concepto": "```\n$ ss -tan\nState       Local Address:Port  Peer Address:Port\nESTAB       10.0.1.25:22        10.0.2.40:51012\nTIME-WAIT   10.0.1.25:443       10.0.2.40:51988\nCLOSE-WAIT  10.0.1.25:8080      10.0.2.40:52200\n```\n⚙️ Paso a paso:\n1. ESTAB → conversando.\n2. TIME-WAIT → ya cerró; espera por si llega algo rezagado.\n3. CLOSE-WAIT → el otro cerró y tu programa todavía no.\n4. REJECT contesta que no; DROP descarta en silencio.\n✅ En corto: muchos CLOSE-WAIT apuntan a tu aplicación.",
+      "fuente": "https://www.rfc-editor.org/rfc/rfc9293"
+    }
+  ],
+  "practica": [
+    {
+      "id": "lpt-p1",
+      "despues_de": "lpt-t5",
+      "pregunta_libre": "¿Desde dónde se puede llegar a PostgreSQL?\n```\n$ sudo ss -tlnp\nLISTEN 127.0.0.1:5432  users:((\"postgres\",pid=1200))\n```",
+      "respuesta": "✅ Respuesta corta: Solo desde la propia máquina.\n⚙️ Paso a paso:\n1. 127.0.0.1 no es alcanzable desde fuera.\n2. Para dar acceso por red hay que configurar PostgreSQL para escuchar en otra dirección (y filtrar quién entra).",
+      "nucleo": "Solo local; hay que cambiar dónde escucha"
+    },
+    {
+      "id": "lpt-p2",
+      "despues_de": "lpt-t6",
+      "pregunta_libre": "Al probar un puerto ves Connection refused. ¿Qué revisas primero?",
+      "respuesta": "✅ Respuesta corta: Si el servicio está corriendo y escuchando en ese puerto y dirección.\n⚙️ Paso a paso:\n1. Refused = la máquina contestó.\n2. El problema no es el camino.\n3. Mira con ss -tlnp en el servidor.",
+      "nucleo": "El servicio no escucha ahí; revisar con ss"
+    },
+    {
+      "id": "lpt-p3",
+      "despues_de": "lpt-t8",
+      "pregunta_libre": "Vas a activar el firewall en un servidor al que entras por SSH:\n```\n$ sudo ufw status\nStatus: inactive\n```\n¿Qué haces antes de activarlo?",
+      "respuesta": "✅ Respuesta corta: Permitir el puerto de SSH antes: sudo ufw allow 22/tcp.\n⚙️ Paso a paso:\n1. Al activarse, ufw bloquea lo entrante por defecto.\n2. Sin regla para SSH puedes perder el acceso.\n3. Confirma también el puerto real de tu SSH.",
+      "nucleo": "Permitir SSH antes de ufw enable"
+    },
+    {
+      "id": "lpt-p4",
+      "despues_de": "lpt-t9",
+      "pregunta_libre": "En una NACL permites el puerto 443 de entrada. ¿Qué salida necesitas para que las respuestas lleguen al cliente?",
+      "respuesta": "✅ Respuesta corta: Salida hacia los puertos efímeros del cliente (por ejemplo 1024-65535).\n⚙️ Paso a paso:\n1. La NACL no recuerda la entrada.\n2. La respuesta va al puerto temporal del cliente.\n3. Hay que permitirlo expresamente.",
+      "nucleo": "Salida a puertos efímeros"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Connection refused",
+      "b": "Connection timed out",
+      "a_es": "Llegaste y la ventanilla está cerrada.",
+      "b_es": "Nadie contesta: el aviso se perdió o el guardia lo tiró.",
+      "como_distinguir": "Si hay respuesta rápida de rechazo → refused; si hay silencio → timeout."
+    },
+    {
+      "a": "0.0.0.0",
+      "b": "127.0.0.1",
+      "a_es": "Ventanilla hacia todo el hotel.",
+      "b_es": "Ventanilla solo hacia adentro del cuarto.",
+      "como_distinguir": "Si otras máquinas deben entrar → no puede ser 127.0.0.1."
+    },
+    {
+      "a": "Security group",
+      "b": "NACL",
+      "a_es": "Portero de cada casa: recuerda quién salió.",
+      "b_es": "Garita de la calle: revisa ida y vuelta.",
+      "como_distinguir": "Si la respuesta entra sola → security group; si hay que permitirla → NACL."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "lpt-m1",
+      "dominio": "LNX-5",
+      "seleccion": 1,
+      "enunciado": "Desde app-01 obtienes «Connection refused» al puerto 5432. En web-01:\n```\n$ sudo ss -tlnp\nLISTEN 127.0.0.1:5432  users:((\"postgres\",pid=1200))\n```\n¿Qué pasa?",
+      "opciones": {
+        "A": "El security group descarta en silencio los pedidos a 5432",
+        "B": "PostgreSQL solo escucha para la propia máquina",
+        "C": "El DNS entrega una dirección distinta a la de web-01",
+        "D": "El cliente debe usar UDP porque la base lo exige"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "127.0.0.1:5432",
+      "explicacion": "🏠 Imagínalo: la ventanilla mira hacia adentro del cuarto.\n⚙️ Paso a paso:\n1. LISTEN en 127.0.0.1 → solo local.\n2. Desde fuera no hay quien atienda → refused.\n3. Hay que hacer que escuche en la dirección de red y restringir quién entra.\n✅ Por eso gana: coincide con lo que muestra ss.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → abres la red sin resolver nada → no cumple porque un descarte da timeout, no refused.",
+        "C": "Si eliges esto → cambias de tema → no cumple porque refused muestra que alguien contestó esa IP.",
+        "D": "Si eliges esto → cambias de transporte → no cumple porque la lista muestra un servicio TCP."
+      },
+      "regla": "refused + LISTEN en 127.0.0.1 → cambiar dónde escucha.",
+      "fuente": "https://man7.org/linux/man-pages/man8/ss.8.html"
+    },
+    {
+      "id": "lpt-m2",
+      "dominio": "LNX-5",
+      "seleccion": 1,
+      "enunciado": "En web-01 el servicio escucha en 0.0.0.0:5432. Desde app-01:\n```\n$ nc -zv -w 3 10.0.1.25 5432\nnc: ... port 5432 (tcp) failed: Connection timed out\n```\n¿Dónde buscas?",
+      "opciones": {
+        "A": "En el programa de web-01, que en realidad no está escuchando",
+        "B": "En el archivo /etc/hosts de web-01, que quizá esté mal escrito",
+        "C": "En los filtros del camino: firewall, security group o NACL",
+        "D": "En el puerto, que debe ser siempre el 443"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "timed out + escucha en 0.0.0.0",
+      "explicacion": "🏠 Imagínalo: la ventanilla está abierta, pero el guardia no deja llegar el aviso.\n⚙️ Paso a paso:\n1. El servicio escucha en todas → no es el programa.\n2. Timeout → no hay respuesta.\n3. Revisa security group, NACL, firewall del sistema y la ruta.\n✅ Por eso gana: es lo que queda cuando el servicio sí escucha.",
+      "distractores": {
+        "A": "Si eliges esto → ignoras ss → no cumple porque ya escucha en 0.0.0.0:5432.",
+        "B": "Si eliges esto → metes nombres → no cumple porque usaste una IP, sin DNS.",
+        "D": "⚠️ Trampa: Si eliges esto → confundes la web con todo → no cumple porque 5432 es un puerto válido."
+      },
+      "regla": "timeout con servicio escuchando → filtros del camino (o ruta).",
+      "fuente": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/TroubleshootingInstancesConnecting.html"
+    },
+    {
+      "id": "lpt-m3",
+      "dominio": "LNX-5",
+      "seleccion": 2,
+      "enunciado": "Vas a activar ufw en app-01, al que entras por SSH:\n```\n$ sudo ufw status\nStatus: inactive\n$ sudo ss -tln\nLISTEN 0.0.0.0:22\n```\n¿Qué DOS pasos das antes de activarlo? (Elige DOS.)",
+      "opciones": {
+        "A": "Permitir el puerto 22/tcp con ufw allow",
+        "B": "Activarlo primero y abrir el 22 después",
+        "C": "Parar el servicio SSH mientras se activa",
+        "D": "Confirmar en qué puerto escucha SSH",
+        "E": "Quitar el security group de la instancia"
+      },
+      "correctas": ["A", "D"],
+      "palabra_decisiva": "antes de activarlo + SSH",
+      "explicacion": "🏠 Imagínalo: antes de poner guardia, le das tu nombre para que te deje pasar.\n⚙️ Paso a paso:\n1. Miras el puerto real de SSH (aquí 22).\n2. Agregas la regla: sudo ufw allow 22/tcp.\n3. Luego activas y pruebas en otra sesión.\n✅ Por eso gana: las opciones A y D evitan quedarte fuera.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → el orden te deja fuera → no cumple porque al activar bloquea lo entrante.",
+        "C": "Si eliges esto → pierdes tu acceso → no cumple porque paras el mismo servicio que usas.",
+        "E": "Si eliges esto → quitas la protección de AWS → no cumple porque no tiene relación con ufw."
+      },
+      "regla": "Antes de ufw enable → permitir el puerto de SSH.",
+      "fuente": "https://manpages.debian.org/bookworm/ufw/ufw.8.en.html"
+    },
+    {
+      "id": "lpt-m4",
+      "dominio": "LNX-5",
+      "seleccion": 1,
+      "enunciado": "La subred de web-01 tiene esta NACL, y desde Internet no abre:\n```\nentrada: permitir TCP 443\nsalida:  permitir TCP 443\n$ curl -m 5 https://app.example.com\ncurl: (28) Connection timed out after 5002 milliseconds\n```\n¿Cuál es la causa?",
+      "opciones": {
+        "A": "La entrada no permite el puerto 80 del cliente",
+        "B": "El servidor no escucha en el puerto 443",
+        "C": "El nombre no resuelve a la IP correcta",
+        "D": "La salida no permite los puertos efímeros"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "NACL + salida solo 443",
+      "explicacion": "🏠 Imagínalo: la garita deja entrar el pedido, pero no deja salir la respuesta al puesto del cliente.\n⚙️ Paso a paso:\n1. La NACL no recuerda la entrada.\n2. La respuesta va al puerto temporal del cliente, no al 443.\n3. La salida lo bloquea → el cliente espera y expira.\n✅ Por eso gana: es el único hueco que muestran las reglas.",
+      "distractores": {
+        "A": "Si eliges esto → miras otro puerto → no cumple porque el pedido es HTTPS, al 443.",
+        "B": "Si eliges esto → culpas al programa → no cumple porque sin escucha verías refused.",
+        "C": "⚠️ Trampa: Si eliges esto → culpas al DNS → no cumple porque el error fue de tiempo, no de nombre."
+      },
+      "regla": "NACL → permite la salida hacia puertos efímeros.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html"
+    },
+    {
+      "id": "lpt-m5",
+      "dominio": "LNX-5",
+      "seleccion": 1,
+      "enunciado": "La aplicación en web-01 va cada vez peor y ves cientos de líneas así:\n```\n$ ss -tan\nState       Local Address:Port  Peer Address:Port\nCLOSE-WAIT  10.0.1.25:8080      10.0.2.40:51522\nCLOSE-WAIT  10.0.1.25:8080      10.0.2.40:51530\n```\n¿Qué concluyes?",
+      "opciones": {
+        "A": "Tu aplicación no cierra conexiones que ya cerró el otro",
+        "B": "El cliente app-01 nunca contesta el saludo inicial",
+        "C": "El firewall está tirando en silencio los pedidos nuevos que entran",
+        "D": "La NACL bloquea la salida a puertos efímeros"
+      },
+      "correctas": ["A"],
+      "palabra_decisiva": "CLOSE-WAIT",
+      "explicacion": "🏠 Imagínalo: el otro ya colgó y tú sigues con el teléfono en la mano.\n⚙️ Paso a paso:\n1. CLOSE-WAIT → el otro cerró.\n2. Falta que tu programa cierre.\n3. Se acumulan → revisa la aplicación que atiende 8080.\n✅ Por eso gana: describe exactamente ese estado.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → culpas al saludo → no cumple porque CLOSE-WAIT es el final, no el inicio.",
+        "C": "Si eliges esto → culpas al firewall → no cumple porque las conexiones ya se habían abierto.",
+        "D": "Si eliges esto → miras la red → no cumple porque el estado señala al programa local."
+      },
+      "regla": "Muchos CLOSE-WAIT → tu aplicación no está cerrando.",
+      "fuente": "https://www.rfc-editor.org/rfc/rfc9293"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "lnx-scripts",
+    "pregunta": "Repites las mismas pruebas en diez servidores. ¿Qué hoja de instrucciones dejas escrita para no olvidar ninguna?"
+  },
+  "reglas": [
+    "refused → llegaste, nadie atiende; timeout → se perdió o lo descartaron.",
+    "127.0.0.1 → solo local; 0.0.0.0 → todas las direcciones.",
+    "ss -tlnp → qué escucha y quién; nc -zv → probar desde fuera.",
+    "nc con UDP → «succeeded» no prueba nada.",
+    "Antes de ufw enable → permitir SSH.",
+    "Security group recuerda; NACL no (abre los efímeros)."
+  ],
+  "elementos_nuevos": {
+    "ufw / nftables status": "La lista que el guardia tiene pegada en la puerta",
+    "REJECT / DROP": "El guardia te dice «no» / el guardia finge no oírte"
+  },
+  "fuentes": [
+    "https://www.rfc-editor.org/rfc/rfc9293",
+    "https://www.rfc-editor.org/rfc/rfc768",
+    "https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml",
+    "https://man7.org/linux/man-pages/man8/ss.8.html",
+    "https://man.openbsd.org/nc.1",
+    "https://ubuntu.com/server/docs/how-to/security/firewalls/",
+    "https://manpages.debian.org/bookworm/ufw/ufw.8.en.html",
+    "https://www.netfilter.org/projects/nftables/manpage.html",
+    "https://docs.aws.amazon.com/linux/al2023/ug/amzn2-al2023-ami.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/nacl-basics.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html",
+    "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/TroubleshootingInstancesConnecting.html"
+  ]
+}

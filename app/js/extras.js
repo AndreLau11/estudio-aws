@@ -15,15 +15,19 @@
     s = EA.sinCod(s).replace(/\s+/g, ' ').trim();
     return s.length > n ? s.slice(0, n - 1) + '…' : s;
   };
+  // Una ruta práctica no es una certificación: no se le dice así a la IA
+  const estudio = () => {
+    const e = EA.D.examen;
+    return EA.esRuta()
+      ? 'Estoy aprendiendo ' + EA.sinMarca(e.nombre) + ' para usarlo en mi trabajo. '
+      : 'Estoy estudiando para la certificación ' + e.nombre + ' (' + e.codigo + '). ';
+  };
   // Pregunta sin opciones (practica libre o regla): { tipo: 'p', preg, resp, nucleo }
   const textoLibre = (p, info) => {
     const razon = corta(info.razon, 600);
     return (
-      'Estoy estudiando para la certificación ' +
-      EA.D.examen.nombre +
-      ' (' +
-      EA.D.examen.codigo +
-      '). Eres mi tutor: respóndeme en español, muy fácil, como si empezara de cero.\n\n' +
+      estudio() +
+      'Eres mi tutor: respóndeme en español, muy fácil, como si empezara de cero.\n\n' +
       'PREGUNTA:\n' +
       p.preg +
       '\n\n' +
@@ -50,11 +54,8 @@
       razon = corta(info.razon, 600);
     const falle = sel.length && !info.ok;
     let s =
-      'Estoy estudiando para la certificación ' +
-      EA.D.examen.nombre +
-      ' (' +
-      EA.D.examen.codigo +
-      '). Eres mi tutor: respóndeme en español, muy fácil, como si empezara de cero.\n\n' +
+      estudio() +
+      'Eres mi tutor: respóndeme en español, muy fácil, como si empezara de cero.\n\n' +
       'PREGUNTA:\n' +
       q.enun +
       '\n\nOPCIONES:\n' +
@@ -212,11 +213,8 @@
   Duda.texto = (d, info) => {
     const duda = corta(info.duda, 800),
       arma = c =>
-        'Estoy estudiando para la certificación ' +
-        EA.D.examen.nombre +
-        ' (' +
-        EA.D.examen.codigo +
-        '). Eres mi tutor: respóndeme en español, muy fácil, como si empezara de cero.\n\n' +
+        estudio() +
+        'Eres mi tutor: respóndeme en español, muy fácil, como si empezara de cero.\n\n' +
         (c ? 'ESTO ES LO QUE ESTOY VIENDO:\n' + c + '\n\n' : '') +
         'MI DUDA: ' +
         (duda || (d.pend ? 'Dame una pista para pensar esta pregunta.' : 'Explícame esto paso a paso.')) +
@@ -242,7 +240,12 @@
     const rap = d.pend
       ? ['Dame una pista', 'Explícame los términos']
       : d.tx
-        ? ['Explícamelo más fácil', 'Dame un ejemplo real', '¿Cuándo se usa y cuándo no?', '¿Cómo lo preguntan en el examen?']
+        ? [
+            'Explícamelo más fácil',
+            'Dame un ejemplo real',
+            '¿Cuándo se usa y cuándo no?',
+            EA.esRuta() ? '¿Cómo lo uso en el trabajo?' : '¿Cómo lo preguntan en el examen?'
+          ]
         : [];
     const bg = document.createElement('div');
     bg.className = 'modal-bg';

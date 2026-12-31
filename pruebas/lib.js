@@ -111,7 +111,7 @@ exports.preguntaActual = A => {
   const q = A.doc.querySelector('#qc .q');
   if (!q) return null;
   const tx = norm(q.textContent);
-  return A.EA.todasQ.concat(A.EA.medQ || []).find(x => norm(x.enun) === tx) || null;
+  return A.EA.todasQ.concat(A.EA.medQ || []).find(x => norm(A.EA.sinCod(x.enun)) === tx) || null;
 };
 // responde la pregunta en pantalla. ok = acierta o no; conf = 'seguro' | 'dudo' | 'no se'. Deja la pantalla en la explicacion (sin pulsar Siguiente).
 exports.responder = (A, ok, conf) => {

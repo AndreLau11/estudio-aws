@@ -230,7 +230,9 @@
     const desc = k => c[k].n + ' preguntas · ' + c[k].min + ' min · meta ' + c[k].meta + ' %';
     const doms = Sim.dominiosActivos();
     let html =
-      '<h2>Parte 2 — Simulacros</h2><p class="hint">Cuatro escalones: dominio → medio → completo → medición en frío. Cada uno se abre al aprobar el anterior. Con cronómetro y sin explicaciones hasta el final; si sales a mitad, ese intento no se guarda.</p>';
+      '<h2>Parte 2 — Simulacros</h2><p class="hint">' +
+      (EA.esRuta() ? 'Tres escalones: dominio → medio → completo.' : 'Cuatro escalones: dominio → medio → completo → medición en frío.') +
+      ' Cada uno se abre al aprobar el anterior. Con cronómetro y sin explicaciones hasta el final; si sales a mitad, ese intento no se guarda.</p>';
     html += est(
       'dom',
       '1. Por dominio',
@@ -270,34 +272,36 @@
     );
     const nuevas = Sim.nuevas().length;
     const falta = Math.max(0, c.frio.n - nuevas);
-    html += est(
-      'frio',
-      '4. Medición en frío',
-      c.frio.n +
-        ' preguntas nunca vistas (hazla al final: mide lo que de verdad sabes) · ' +
-        c.frio.min +
-        ' min · meta ' +
-        c.frio.meta +
-        ' % = «Listo para agendar»' +
-        (falta
-          ? '<br><b>Faltan ' +
-            falta +
-            ' preguntas nuevas</b> (hay ' +
-            nuevas +
-            ' sin ver de ' +
-            Sim.reservadas().length +
-            ' reservadas). Se agregan al sumar bancos medicion-*.json en contenido/preguntas/' +
-            EA.exId +
-            '/.'
-          : '<br>Banco reservado: ' + nuevas + ' preguntas sin ver (solo se usan aquí).'),
-      E.frio.abierto
-        ? '<button class="btn" data-sim="frio"' +
-            (falta ? ' disabled' : '') +
-            '>' +
-            (Sim.reg('frio').intentos ? 'Otro intento' : 'Empezar') +
-            '</button>'
-        : ''
-    );
+    // en una ruta práctica no hay examen que agendar: termina en el completo
+    if (!EA.esRuta())
+      html += est(
+        'frio',
+        '4. Medición en frío',
+        c.frio.n +
+          ' preguntas nunca vistas (hazla al final: mide lo que de verdad sabes) · ' +
+          c.frio.min +
+          ' min · meta ' +
+          c.frio.meta +
+          ' % = «Listo para agendar»' +
+          (falta
+            ? '<br><b>Faltan ' +
+              falta +
+              ' preguntas nuevas</b> (hay ' +
+              nuevas +
+              ' sin ver de ' +
+              Sim.reservadas().length +
+              ' reservadas). Se agregan al sumar bancos medicion-*.json en contenido/preguntas/' +
+              EA.exId +
+              '/.'
+            : '<br>Banco reservado: ' + nuevas + ' preguntas sin ver (solo se usan aquí).'),
+        E.frio.abierto
+          ? '<button class="btn" data-sim="frio"' +
+              (falta ? ' disabled' : '') +
+              '>' +
+              (Sim.reg('frio').intentos ? 'Otro intento' : 'Empezar') +
+              '</button>'
+          : ''
+      );
     if (Sim.listo())
       html =
         '<div class="card" style="border-color:var(--ok)"><div class="verdict ok">🎓 Listo para agendar el examen real</div><div class="hint">Medición en frío con ' +

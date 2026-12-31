@@ -19,9 +19,10 @@ const L = require('./lib.js'),
       ['Associate', ['SAA', 'DVA', 'SOA', 'DEA', 'MLA']],
       ['Professional', ['SAP', 'DOP', 'AIP']],
       ['Specialty', ['SCS']],
-      ['HashiCorp', ['TFA']]
+      ['HashiCorp', ['TFA']],
+      ['Rutas prácticas', ['LNX']]
     ],
-    'seis grupos con sus examenes'
+    'siete grupos con sus examenes'
   );
   H.eq(A.doc.querySelectorAll('.exb').length, EA.ids.length, 'un boton por examen activo');
   const est = id =>

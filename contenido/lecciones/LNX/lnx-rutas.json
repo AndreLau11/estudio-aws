@@ -1,0 +1,326 @@
+{
+  "modulo": "lnx-rutas",
+  "examen": "LNX",
+  "orden": 12,
+  "titulo": "Tablas de rutas y NAT · Nivel medio",
+  "imagen": "Hotel: los pasillos, los letreros y la central telefónica",
+  "dominios": ["LNX-4"],
+  "objetivo": "Leer la tabla de rutas, saber qué ruta gana y distinguir «no sé por dónde salir» de «salgo pero no vuelvo».",
+  "tareas_guia": [
+    "Práctica: leer ip route, ip route get y traceroute",
+    "Práctica: relacionar el NAT y las rutas con la red de AWS"
+  ],
+  "calentamiento": [
+    {
+      "id": "lrt-c1",
+      "pregunta": "Un letrero dice «todo lo demás, por la salida». ¿Cuándo lo sigues?",
+      "opciones": {
+        "A": "Siempre, aunque haya un letrero exacto para tu propio piso",
+        "B": "Cuando ningún otro letrero sirve para tu destino",
+        "C": "Solo cuando el hotel está vacío"
+      },
+      "correctas": ["B"],
+      "explicacion": "🏠 Imagínalo: primero buscas un letrero de tu destino; si no hay, sigues el general.\n⚙️ Paso a paso:\n1. Si hay letrero específico → lo obedeces.\n2. Si no lo hay → usas «todo lo demás».\n✅ Por eso gana: el letrero general es el último recurso."
+    },
+    {
+      "id": "lrt-c2",
+      "pregunta": "Un letrero dice «ala norte» y otro «habitación 305 del ala norte». Vas a la 305. ¿Cuál obedeces?",
+      "opciones": {
+        "A": "El de la habitación 305, que es más detallado",
+        "B": "El del ala norte, porque es el primero que viste al pasar",
+        "C": "Ninguno, porque se contradicen"
+      },
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: entre dos letreros que sirven, gana el que dice más.\n⚙️ Paso a paso:\n1. Si ambos cubren tu destino → comparas cuál es más detallado.\n2. El de la habitación es más preciso → ese.\n✅ Por eso gana: el detalle manda."
+    },
+    {
+      "id": "lrt-c3",
+      "pregunta": "El servidor muestra esto:\n```\n$ ip route\ndefault via 10.0.1.1 dev ens5\n```\n(default = todo lo demás; via = a través de)\n¿Por dónde sale lo que no tiene letrero propio?",
+      "opciones": {
+        "A": "Por 127.0.0.1, la propia máquina",
+        "B": "Por 10.0.2.40, otro servidor",
+        "C": "Por 10.0.1.1, la puerta del piso"
+      },
+      "correctas": ["C"],
+      "explicacion": "🏠 Imagínalo: el letrero general apunta a una puerta concreta.\n⚙️ Paso a paso:\n1. default → todo lo que no tenga otra ruta.\n2. via 10.0.1.1 → se entrega a esa dirección.\n✅ Por eso gana: es lo que dice la línea."
+    },
+    {
+      "id": "lrt-c4",
+      "pregunta": "Todas las habitaciones llaman a la calle y afuera se ve un solo número. ¿Quién hace eso posible?",
+      "opciones": {
+        "A": "La central telefónica, que cambia el número",
+        "B": "Que en realidad todas las habitaciones son la misma cosa",
+        "C": "La calle, que ignora las extensiones"
+      },
+      "correctas": ["A"],
+      "explicacion": "🏠 Imagínalo: la central pone su número al salir y recuerda de quién era la llamada.\n⚙️ Paso a paso:\n1. Si sale una llamada → la central cambia quién llama.\n2. Si vuelve la respuesta → la pasa a la habitación correcta.\n✅ Por eso gana: es el trabajo de la central."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "lrt-t1",
+      "titulo": "ip route: los letreros",
+      "analogia": "🏠 Imagínalo: en el pasillo hay letreros que dicen por dónde se va a cada piso.",
+      "concepto": "Ruta = una regla: «para tal destino, sal por aquí».\n```\n$ ip route\ndefault via 10.0.1.1 dev ens5\n10.0.1.0/24 dev ens5 scope link src 10.0.1.25\n```\n⚙️ Paso a paso:\n1. default → todo lo que no tenga otra ruta.\n2. via → dirección a la que se le entrega.\n3. dev → la interfaz por donde sale.\n4. scope link → ese destino está en el mismo piso, sin intermediarios.\n5. src → tu dirección al enviar.\n✅ En corto: cada línea es un letrero.",
+      "fuente": "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+    },
+    {
+      "id": "lrt-t2",
+      "titulo": "Puerta de enlace y ruta por defecto",
+      "analogia": "🏠 Imagínalo: la puerta del piso y el letrero «todo lo demás, por la salida».",
+      "concepto": "⚙️ Paso a paso:\n1. Puerta de enlace (gateway) → el equipo que recibe lo que va a otra red.\n2. Ruta por defecto → se escribe default o 0.0.0.0/0.\n3. Sin ruta por defecto → lo de fuera falla con «Network is unreachable» (no hay camino).\n4. Lo del mismo piso sigue funcionando.\n✅ En corto: sin default no sales del piso.",
+      "fuente": "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+    },
+    {
+      "id": "lrt-t3",
+      "titulo": "Gana la ruta más específica",
+      "analogia": "🏠 Imagínalo: entre dos letreros que sirven, obedeces el más detallado.",
+      "concepto": "```\n$ ip route\ndefault via 10.0.1.1 dev ens5\n10.0.1.0/24 dev ens5 scope link\n172.17.0.0/16 dev docker0 scope link\n```\n⚙️ Paso a paso:\n1. Se miran todas las rutas que cubren el destino.\n2. Gana la de prefijo más largo (/24 antes que /16, /16 antes que default).\n3. docker0 → interfaz de los contenedores (programas aislados con red propia).\n4. Si otra red usa 172.17.x.x, esta ruta la tapa.\n✅ En corto: más bits fijos, más prioridad.",
+      "fuente": "https://www.rfc-editor.org/rfc/rfc1812"
+    },
+    {
+      "id": "lrt-t4",
+      "titulo": "ip route get: ¿por dónde saldrá?",
+      "analogia": "🏠 Imagínalo: preguntas en recepción «para ir a esa habitación, ¿por dónde paso?».",
+      "concepto": "```\n$ ip route get 10.0.2.40\n10.0.2.40 via 10.0.1.1 dev ens5 src 10.0.1.25\n$ ip route get 10.0.1.80\n10.0.1.80 dev ens5 src 10.0.1.25\n```\n⚙️ Paso a paso:\n1. Te dice la ruta que se usaría, sin enviar nada.\n2. Con via → pasa por la puerta de enlace (otro piso).\n3. Sin via → se entrega directo (mismo piso).\n✅ En corto: úsalo antes de suponer.",
+      "fuente": "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+    },
+    {
+      "id": "lrt-t5",
+      "titulo": "La ruta de regreso",
+      "analogia": "🏠 Imagínalo: tu llamada llega, pero el otro piso no tiene letrero para volver.",
+      "concepto": "⚙️ Paso a paso:\n1. Un mensaje necesita ir y también volver.\n2. El otro lado usa sus propias rutas para responder.\n3. Si no sabe volver a tu red → tu pedido llega y la respuesta nunca aparece.\n4. Desde tu lado parece un «sin respuesta».\n✅ En corto: revisa los letreros de los dos lados.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html"
+    },
+    {
+      "id": "lrt-t6",
+      "titulo": "NAT: cambiar la dirección",
+      "analogia": "🏠 Imagínalo: la central telefónica cambia el número de quien llama, o desvía la llamada a otra extensión.",
+      "concepto": "NAT = traducir direcciones mientras el mensaje pasa.\n⚙️ Paso a paso:\n1. NAT de origen (SNAT) → cambia quién envía. Muchas máquinas privadas salen con una dirección pública.\n2. NAT de destino (DNAT) → cambia a quién va. Lo que llega a una pública se desvía a una privada.\n3. El equipo que traduce recuerda la conversación para devolver la respuesta.\n✅ En corto: origen = quién sale; destino = a quién entra.",
+      "fuente": "https://www.netfilter.org/projects/nftables/manpage.html"
+    },
+    {
+      "id": "lrt-t7",
+      "titulo": "traceroute: salto por salto",
+      "analogia": "🏠 Imagínalo: sigues la llamada puerta por puerta, anotando cada una.",
+      "concepto": "```\n$ traceroute -n 198.51.100.10\ntraceroute to 198.51.100.10, 30 hops max\n 1  10.0.1.1       0.3 ms  0.2 ms  0.2 ms\n 2  * * *\n 3  198.51.100.10  8.1 ms  8.0 ms  8.2 ms\n```\n⚙️ Paso a paso:\n1. Cada línea es un salto (un equipo en el camino) y 3 tiempos.\n2. -n → muestra números, sin buscar nombres.\n3. * * * → ese salto no contestó a tiempo.\n4. Si el destino aparece después → el camino no está cortado.\n✅ En corto: mira hasta dónde llega, no un solo asterisco.",
+      "fuente": "https://man7.org/linux/man-pages/man8/traceroute.8.html"
+    },
+    {
+      "id": "lrt-t8",
+      "titulo": "Puente AWS: la tabla de la subred",
+      "analogia": "🏠 Imagínalo: en el condominio hay señales en las calles, aparte de los letreros de tu casa.",
+      "concepto": "Puente AWS: cada subred usa una tabla de rutas de la VPC (tu red privada en la nube).\n⚙️ Paso a paso:\n1. Ruta local → conecta las subredes de la VPC entre sí.\n2. Destino 0.0.0.0/0 al Internet Gateway (portón) → subred pública.\n3. El ip route del servidor no muestra esta tabla: vive en AWS.\n4. Si ip route se ve bien y no sales, mira la tabla de la subred.\n✅ En corto: hay dos juegos de letreros, el tuyo y el de AWS.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html"
+    },
+    {
+      "id": "lrt-t9",
+      "titulo": "Puente AWS: NAT Gateway",
+      "analogia": "🏠 Imagínalo: la salida de solo ida del condominio: los de adentro salen, nadie entra por ahí.",
+      "concepto": "Puente AWS: el NAT Gateway es el NAT de AWS para subredes privadas (sin puerta a la calle).\n⚙️ Paso a paso:\n1. El público se crea en una subred pública, con una IP fija.\n2. La subred privada apunta 0.0.0.0/0 a él.\n3. Desde fuera no pueden iniciar conexiones hacia tus servidores.\n4. Corta las conexiones que pasan 350 segundos sin datos.\n✅ En corto: salir sí, entrar no; ojo con las conexiones quietas.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-troubleshooting.html"
+    },
+    {
+      "id": "lrt-t10",
+      "titulo": "Opcional: mtr, reenvío y peering",
+      "analogia": "🏠 Imagínalo: un guardia que sigue la llamada sin parar, un cuarto de paso y dos hoteles con puerta directa.",
+      "concepto": "⚙️ Paso a paso:\n1. mtr → une ping y traceroute y los repite.\n2. ip_forward → ajuste del kernel (el núcleo de Linux) que permite que un servidor reenvíe paquetes ajenos.\n3. nftables (la herramienta de filtrado de Linux) puede hacer NAT.\n4. Peering de VPC → no hay tránsito: si A se une con B y B con C, A no llega a C por B.\n✅ En corto: reenviar paquetes hay que activarlo.",
+      "fuente": "https://docs.kernel.org/networking/ip-sysctl.html"
+    }
+  ],
+  "practica": [
+    {
+      "id": "lrt-p1",
+      "despues_de": "lrt-t1",
+      "pregunta_libre": "¿Cuál es la puerta de enlace y por qué interfaz sale?\n```\n$ ip route\ndefault via 10.0.2.1 dev ens5\n10.0.2.0/24 dev ens5 scope link src 10.0.2.40\n```",
+      "respuesta": "✅ Respuesta corta: 10.0.2.1, por ens5.\n⚙️ Paso a paso:\n1. La línea default es la ruta para todo lo demás.\n2. via 10.0.2.1 = la puerta; dev ens5 = el aparato.",
+      "nucleo": "Puerta 10.0.2.1 por ens5"
+    },
+    {
+      "id": "lrt-p2",
+      "despues_de": "lrt-t3",
+      "pregunta_libre": "¿Por cuál ruta sale un paquete hacia 10.0.5.9?\n```\ndefault via 10.0.1.1 dev ens5\n10.0.1.0/24 dev ens5 scope link\n10.0.0.0/16 via 10.0.1.9 dev ens5\n```",
+      "respuesta": "✅ Respuesta corta: Por 10.0.0.0/16, hacia 10.0.1.9.\n⚙️ Paso a paso:\n1. 10.0.5.9 no está en 10.0.1.0/24.\n2. Sí está en 10.0.0.0/16.\n3. /16 es más específica que default.",
+      "nucleo": "La /16 vía 10.0.1.9, más específica que default"
+    },
+    {
+      "id": "lrt-p3",
+      "despues_de": "lrt-t5",
+      "pregunta_libre": "Tu pedido llega a otra red, pero la respuesta nunca vuelve. ¿Qué sospechas?",
+      "respuesta": "✅ Respuesta corta: Falta la ruta de regreso en el otro lado.\n⚙️ Paso a paso:\n1. El otro lado responde usando sus propias rutas.\n2. Si no tiene ruta hacia tu red, la respuesta se pierde o sale por otro lado.\n3. Revisa sus letreros, no solo los tuyos.",
+      "nucleo": "La ruta de regreso del otro lado"
+    },
+    {
+      "id": "lrt-p4",
+      "despues_de": "lrt-t9",
+      "pregunta_libre": "Un servidor en una subred privada de AWS necesita descargar algo de Internet, pero nadie de fuera debe poder entrar. ¿Qué usas?",
+      "respuesta": "✅ Respuesta corta: Un NAT Gateway.\n⚙️ Paso a paso:\n1. Se crea en una subred pública.\n2. La tabla de la subred privada envía 0.0.0.0/0 a él.\n3. Permite salir y no deja iniciar conexiones desde fuera.",
+      "nucleo": "NAT Gateway en subred pública, con la ruta 0.0.0.0/0"
+    }
+  ],
+  "pares": [
+    {
+      "a": "Internet Gateway",
+      "b": "NAT Gateway",
+      "a_es": "El portón: se entra y se sale (con IP pública).",
+      "b_es": "La salida de solo ida: salen, nadie inicia desde fuera.",
+      "como_distinguir": "Si deben poder entrar desde la calle → Internet Gateway; si solo deben salir → NAT Gateway."
+    },
+    {
+      "a": "NAT de origen",
+      "b": "NAT de destino",
+      "a_es": "La central cambia quién llama.",
+      "b_es": "La central desvía la llamada a otra extensión.",
+      "como_distinguir": "Si cambias al remitente → origen; si cambias al receptor → destino."
+    },
+    {
+      "a": "Ruta del servidor",
+      "b": "Tabla de rutas de AWS",
+      "a_es": "Letreros que ves con ip route.",
+      "b_es": "Señales de las calles del condominio, en la nube.",
+      "como_distinguir": "Si se ve con ip route → servidor; si se ve en la consola de la VPC → AWS."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "lrt-m1",
+      "dominio": "LNX-4",
+      "seleccion": 1,
+      "enunciado": "En web-01 ves:\n```\n$ ip route\n10.0.1.0/24 dev ens5 scope link src 10.0.1.25\n$ ping -c 1 198.51.100.10\nping: connect: Network is unreachable\n```\n¿Cuál es la causa?",
+      "opciones": {
+        "A": "El servidor 198.51.100.10 está apagado en este momento",
+        "B": "El DNS no puede traducir esa dirección a nombre",
+        "C": "La interfaz ens5 está apagada en este servidor",
+        "D": "Falta la ruta por defecto hacia la puerta de enlace"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "Network is unreachable",
+      "explicacion": "🏠 Imagínalo: en el pasillo solo hay letrero del propio piso; no hay salida.\n⚙️ Paso a paso:\n1. 198.51.100.10 no está en 10.0.1.0/24.\n2. No hay línea default → no hay camino.\n3. El sistema ni envía el paquete → «unreachable».\n✅ Por eso gana: es lo único que falta en la tabla.",
+      "distractores": {
+        "A": "Si eliges esto → culpas al destino → no cumple porque el mensaje ni sale de tu máquina.",
+        "B": "Si eliges esto → metes nombres → no cumple porque usaste un número y no hay DNS de por medio.",
+        "C": "⚠️ Trampa: Si eliges esto → das el aparato por apagado → no cumple porque la ruta del piso en ens5 sigue activa."
+      },
+      "regla": "«Network is unreachable» → revisa la ruta por defecto.",
+      "fuente": "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+    },
+    {
+      "id": "lrt-m2",
+      "dominio": "LNX-4",
+      "seleccion": 1,
+      "enunciado": "web-01 no llega a 172.17.5.10, que está en otra red de la empresa:\n```\n$ ip route\ndefault via 10.0.1.1 dev ens5\n10.0.1.0/24 dev ens5 scope link\n172.17.0.0/16 dev docker0 scope link\n```\n¿Qué pasa?",
+      "opciones": {
+        "A": "Falta una ruta por defecto que apunte hacia esa otra red",
+        "B": "La ruta de docker0 es más específica y se lo lleva",
+        "C": "La puerta 10.0.1.1 está en otra subred",
+        "D": "El prefijo /24 tiene prioridad sobre el /16"
+      },
+      "correctas": ["B"],
+      "palabra_decisiva": "172.17.0.0/16 dev docker0",
+      "explicacion": "🏠 Imagínalo: un letrero de un cuarto interno tiene el mismo número que un piso de afuera.\n⚙️ Paso a paso:\n1. 172.17.5.10 cae en 172.17.0.0/16.\n2. Esa ruta es más específica que default → sale por docker0.\n3. El paquete se queda en el puente de contenedores.\n✅ Por eso gana: es la ruta que se lleva el destino.",
+      "distractores": {
+        "A": "Si eliges esto → crees que no hay default → no cumple porque la primera línea es la default.",
+        "C": "Si eliges esto → culpas a la puerta → no cumple porque 10.0.1.1 sí está en 10.0.1.0/24.",
+        "D": "⚠️ Trampa: Si eliges esto → comparas prefijos sin mirar destino → no cumple porque la /24 no cubre 172.17.5.10."
+      },
+      "regla": "Red remota que no responde → busca una ruta local más específica que la tape.",
+      "fuente": "https://docs.docker.com/engine/network/drivers/bridge/"
+    },
+    {
+      "id": "lrt-m3",
+      "dominio": "LNX-4",
+      "seleccion": 1,
+      "enunciado": "Ejecutas:\n```\n$ traceroute -n 198.51.100.10\n 1  10.0.1.1       0.3 ms  0.2 ms  0.2 ms\n 2  * * *\n 3  198.51.100.10  8.1 ms  8.0 ms  8.2 ms\n```\n¿Qué concluyes del salto 2?",
+      "opciones": {
+        "A": "Ahí se corta el camino hacia el destino",
+        "B": "Ese equipo está apagado y hay que cambiarlo",
+        "C": "No contestó la sonda, pero el paquete pasa",
+        "D": "Tu servidor no tiene ruta por defecto"
+      },
+      "correctas": ["C"],
+      "palabra_decisiva": "* * * + llega al salto 3",
+      "explicacion": "🏠 Imagínalo: en una puerta nadie contesta, pero más allá sí se oye.\n⚙️ Paso a paso:\n1. * = no hubo respuesta a la sonda.\n2. El salto 3 (el destino) respondió → el camino sigue.\n✅ Por eso gana: es compatible con las tres líneas.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → lees asteriscos como corte → no cumple porque el destino contestó después.",
+        "B": "Si eliges esto → das por apagado → no cumple porque por ahí pasó el paquete.",
+        "D": "Si eliges esto → culpas a tu ruta → no cumple porque el salto 1 ya salió por la puerta."
+      },
+      "regla": "* * * y luego llega → ese salto solo no responde.",
+      "fuente": "https://man7.org/linux/man-pages/man8/traceroute.8.html"
+    },
+    {
+      "id": "lrt-m4",
+      "dominio": "LNX-4",
+      "seleccion": 2,
+      "enunciado": "web-01 responde:\n```\n$ ip route get 10.0.2.40\n10.0.2.40 via 10.0.1.1 dev ens5 src 10.0.1.25\n```\n¿Qué DOS afirmaciones son correctas? (Elige DOS.)",
+      "opciones": {
+        "A": "El paquete saldrá por la interfaz ens5",
+        "B": "10.0.2.40 está en el mismo piso que web-01",
+        "C": "La dirección 10.0.1.25 se cambiará por NAT",
+        "D": "El destino 10.0.2.40 no está encendido ahora",
+        "E": "Antes pasa por la puerta de enlace 10.0.1.1"
+      },
+      "correctas": ["A", "E"],
+      "palabra_decisiva": "via 10.0.1.1 dev ens5",
+      "explicacion": "🏠 Imagínalo: para otro piso, primero se va a la puerta del tuyo.\n⚙️ Paso a paso:\n1. dev ens5 → sale por ese aparato.\n2. via 10.0.1.1 → se entrega a la puerta.\n3. ip route get no envía nada, así que no sabe si el otro responde.\n✅ Por eso gana: las opciones A y E repiten lo que dice la línea.",
+      "distractores": {
+        "B": "Si eliges esto → ignoras el via → no cumple porque 10.0.2 es otro bloque /24.",
+        "C": "Si eliges esto → ves src y piensas en NAT → no cumple porque src es tu dirección al enviar.",
+        "D": "⚠️ Trampa: Si eliges esto → crees que probó el destino → no cumple porque ip route get no envía paquetes."
+      },
+      "regla": "via → pasa por la puerta; ip route get no prueba si hay respuesta.",
+      "fuente": "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+    },
+    {
+      "id": "lrt-m5",
+      "dominio": "LNX-4",
+      "seleccion": 1,
+      "enunciado": "Un programa en una subred privada de AWS sale por un NAT Gateway. Su registro muestra:\n```\n10:00:05 informe: respuesta recibida\n10:07:05 informe: enviando otro pedido\n10:07:05 ERROR: Connection reset by peer\n```\nNo envió nada entre medio. (reset by peer = el otro lado cortó.) ¿Cuál es la causa?",
+      "opciones": {
+        "A": "El servicio está apagado desde las diez",
+        "B": "La subred privada no tiene ruta de salida",
+        "C": "El DNS cambió el nombre del servicio",
+        "D": "El NAT Gateway cortó una conexión quieta"
+      },
+      "correctas": ["D"],
+      "palabra_decisiva": "NAT Gateway + 7 minutos sin datos",
+      "explicacion": "🏠 Imagínalo: la salida de solo ida olvida una llamada que se quedó muda demasiado.\n⚙️ Paso a paso:\n1. Pasaron 420 segundos sin datos.\n2. El NAT Gateway corta a los 350 segundos.\n3. Al reutilizar la conexión → recibes el corte.\n✅ Por eso gana: explica el momento exacto y que antes funcionaba.",
+      "distractores": {
+        "A": "Si eliges esto → das el servicio por caído → no cumple porque la primera respuesta llegó y nada muestra una caída.",
+        "B": "⚠️ Trampa: Si eliges esto → culpas a la ruta → no cumple porque la primera respuesta ya había llegado.",
+        "C": "Si eliges esto → culpas al nombre → no cumple porque la conexión ya estaba hecha."
+      },
+      "regla": "NAT Gateway + conexión quieta más de 350 s → se corta; usa keepalive (avisos periódicos) menor.",
+      "fuente": "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-troubleshooting.html"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "lnx-dns",
+    "pregunta": "Ya hay camino hasta la IP. ¿Quién de recepción te dio ese número?"
+  },
+  "reglas": [
+    "default via X → todo lo demás sale por X.",
+    "Gana la ruta más específica (prefijo más largo).",
+    "Sin default → «Network is unreachable» hacia fuera.",
+    "* * * en traceroute no prueba corte si el destino contesta.",
+    "Se sale pero no vuelve → mira la ruta de regreso o el NAT.",
+    "NAT Gateway: solo sale; corta lo quieto a los 350 s."
+  ],
+  "elementos_nuevos": {
+    "Contenedores (docker0)": "Cuartos aislados dentro de una habitación, con sus propios letreros",
+    "Keepalive": "Avisar de vez en cuando «sigo aquí» para que no cuelguen"
+  },
+  "fuentes": [
+    "https://man7.org/linux/man-pages/man8/ip-route.8.html",
+    "https://man7.org/linux/man-pages/man8/traceroute.8.html",
+    "https://www.rfc-editor.org/rfc/rfc1812",
+    "https://www.netfilter.org/projects/nftables/manpage.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-troubleshooting.html",
+    "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+    "https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html",
+    "https://docs.kernel.org/networking/ip-sysctl.html",
+    "https://docs.docker.com/engine/network/drivers/bridge/",
+    "https://github.com/traviscross/mtr"
+  ]
+}

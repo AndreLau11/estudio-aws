@@ -401,7 +401,7 @@
       });
     else di(String(tj.concepto || '').replace(/```[^]*?```\n*/g, 'Mira el código en la pantalla. '));
     if (tj.clave_examen) {
-      di('Señal de examen.');
+      di(EA.esRuta() ? 'Recuerda.' : 'Señal de examen.');
       di(tj.clave_examen);
     }
     return r;

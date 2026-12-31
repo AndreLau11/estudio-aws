@@ -28,8 +28,8 @@ const OUT = opcion('salida') || path.join(ROOT, 'app', 'data');
 const ESTRICTO = ARGS.has('--estricto');
 const SOLO_VALIDAR = ARGS.has('--solo-validar');
 
-// Examenes activos: CLF, SAA, SCS, DVA, AIF, SOA, SAP, DOP, DEA, AIP, MLA, AIB y TFA (Terraform).
-const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA', 'AIP', 'MLA', 'AIB', 'TFA'];
+// Examenes activos: CLF, SAA, SCS, DVA, AIF, SOA, SAP, DOP, DEA, AIP, MLA, AIB, TFA (Terraform) y LNX (ruta de Linux y redes).
+const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA', 'AIP', 'MLA', 'AIB', 'TFA', 'LNX'];
 
 // Orden oficial de modulos por examen (docs/ESPEC-CONTENIDO.md). Los modulos de cada examen salen de analogias.json
 // (los que listan el examen en "examenes"); si llega uno que no este aqui, se agrega al final con una advertencia.
@@ -341,6 +341,26 @@ const ORDEN = {
     'tf-deriva-importar',
     'tf-hcp-flujo',
     'tf-hcp-equipos'
+  ],
+  LNX: [
+    'lnx-inicio',
+    'lnx-archivos',
+    'lnx-permisos',
+    'lnx-texto',
+    'lnx-red-base',
+    'lnx-paquetes',
+    'lnx-servicios',
+    'lnx-logs',
+    'lnx-acceso',
+    'lnx-disco',
+    'lnx-ip',
+    'lnx-rutas',
+    'lnx-dns',
+    'lnx-puertos',
+    'lnx-scripts',
+    'lnx-rendimiento',
+    'lnx-web',
+    'lnx-punta-a-punta'
   ]
 };
 
@@ -358,7 +378,8 @@ const CANT = {
   AIP: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   MLA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   AIB: { calentamiento: [4, 4], tarjetas: [6, 10], practica: [3, 4], pares: [1, 3], mini: [5, 5], reglas: [3, 6] },
-  TFA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] }
+  TFA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  LNX: { calentamiento: [4, 4], tarjetas: [8, 10], practica: [4, 4], pares: [2, 3], mini: [5, 5], reglas: [4, 6] }
 };
 const rng = ([a, b]) => (a === b ? String(a) : a + '-' + b);
 const fuera = (n, [a, b]) => n < a || n > b;
