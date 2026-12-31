@@ -28,8 +28,32 @@ const OUT = opcion('salida') || path.join(ROOT, 'app', 'data');
 const ESTRICTO = ARGS.has('--estricto');
 const SOLO_VALIDAR = ARGS.has('--solo-validar');
 
-// Examenes activos: CLF, SAA, SCS, DVA, AIF, SOA, SAP, DOP, DEA, AIP, MLA, AIB, TFA (Terraform) y LNX (ruta de Linux y redes).
-const ACTIVOS = ['CLF', 'SAA', 'SCS', 'DVA', 'AIF', 'SOA', 'SAP', 'DOP', 'DEA', 'AIP', 'MLA', 'AIB', 'TFA', 'LNX', 'GIT', 'PY', 'IA', 'WIN', 'K8S', 'GHA', 'OBS', 'COS'];
+// Examenes activos: CLF, SAA, SCS, DVA, AIF, SOA, SAP, DOP, DEA, AIP, MLA, AIB, TFA y TFP (Terraform) y LNX (ruta de Linux y redes).
+const ACTIVOS = [
+  'CLF',
+  'SAA',
+  'SCS',
+  'DVA',
+  'AIF',
+  'SOA',
+  'SAP',
+  'DOP',
+  'DEA',
+  'AIP',
+  'MLA',
+  'AIB',
+  'TFA',
+  'TFP',
+  'LNX',
+  'GIT',
+  'PY',
+  'IA',
+  'WIN',
+  'K8S',
+  'GHA',
+  'OBS',
+  'COS'
+];
 
 // Orden oficial de modulos por examen (docs/ESPEC-CONTENIDO.md). Los modulos de cada examen salen de analogias.json
 // (los que listan el examen en "examenes"); si llega uno que no este aqui, se agrega al final con una advertencia.
@@ -342,6 +366,27 @@ const ORDEN = {
     'tf-hcp-flujo',
     'tf-hcp-equipos'
   ],
+  TFP: [
+    'tf-iac',
+    'tf-variables',
+    'tf-expresiones',
+    'tf-recursos',
+    'tf-proveedores',
+    'tf-estado',
+    'tf-plan-apply',
+    'tf-deriva-importar',
+    'tf-preparar-obra',
+    'tf-controles-secretos',
+    'tf-modulos',
+    'tf-pruebas',
+    'tf-entornos',
+    'tf-automatizar',
+    'tf-identidades',
+    'tf-hcp-flujo',
+    'tf-hcp-equipos',
+    'tf-asistente-ia',
+    'tf-averias'
+  ],
   LNX: [
     'lnx-inicio',
     'lnx-archivos',
@@ -362,32 +407,9 @@ const ORDEN = {
     'lnx-web',
     'lnx-punta-a-punta'
   ],
-  GIT: [
-    'git-inicio',
-    'git-historial',
-    'git-ramas',
-    'git-remoto',
-    'git-equipo'
-  ],
-  PY: [
-    'py-inicio',
-    'py-decidir',
-    'py-repetir',
-    'py-funciones',
-    'py-datos',
-    'py-archivos',
-    'py-errores',
-    'py-automatizar'
-  ],
-  IA: [
-    'iat-inicio',
-    'iat-pedir',
-    'iat-verificar',
-    'iat-privacidad',
-    'iat-documentos',
-    'iat-codigo',
-    'iat-agentes'
-  ],
+  GIT: ['git-inicio', 'git-historial', 'git-ramas', 'git-remoto', 'git-equipo'],
+  PY: ['py-inicio', 'py-decidir', 'py-repetir', 'py-funciones', 'py-datos', 'py-archivos', 'py-errores', 'py-automatizar'],
+  IA: ['iat-inicio', 'iat-pedir', 'iat-verificar', 'iat-privacidad', 'iat-documentos', 'iat-codigo', 'iat-agentes'],
   WIN: [
     'win-inicio',
     'win-objetos',
@@ -412,26 +434,9 @@ const ORDEN = {
     'k8s-fallas',
     'k8s-produccion'
   ],
-  GHA: [
-    'gha-inicio',
-    'gha-pruebas',
-    'gha-seguridad',
-    'gha-aws',
-    'gha-despliegue'
-  ],
-  OBS: [
-    'obs-inicio',
-    'obs-prometheus',
-    'obs-promql',
-    'obs-grafana',
-    'obs-alertas'
-  ],
-  COS: [
-    'cos-factura',
-    'cos-ver',
-    'cos-reducir',
-    'cos-compromisos'
-  ]
+  GHA: ['gha-inicio', 'gha-pruebas', 'gha-seguridad', 'gha-aws', 'gha-despliegue'],
+  OBS: ['obs-inicio', 'obs-prometheus', 'obs-promql', 'obs-grafana', 'obs-alertas'],
+  COS: ['cos-factura', 'cos-ver', 'cos-reducir', 'cos-compromisos']
 };
 
 // Cantidades por leccion segun la especificacion de cada examen: [minimo, maximo]
@@ -449,6 +454,7 @@ const CANT = {
   MLA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   AIB: { calentamiento: [4, 4], tarjetas: [6, 10], practica: [3, 4], pares: [1, 3], mini: [5, 5], reglas: [3, 6] },
   TFA: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
+  TFP: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   LNX: { calentamiento: [4, 4], tarjetas: [8, 10], practica: [4, 4], pares: [2, 3], mini: [5, 5], reglas: [4, 6] },
   GIT: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
   PY: { calentamiento: [4, 4], tarjetas: [8, 12], practica: [4, 4], pares: [2, 4], mini: [5, 5], reglas: [4, 8] },
