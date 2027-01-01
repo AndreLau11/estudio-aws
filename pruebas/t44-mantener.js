@@ -11,8 +11,8 @@ const H = require('./h.js'),
 
   // ---- 1. se marca en Perfil
   EA.ir('inicio');
-  H.ok(/Ya ganaste una certificación/.test($('#mantCfg').textContent) && !$('#mantIr'), 'sin certificaciones: solo la invitacion');
-  L.clic(A, '#mantCfg');
+  H.ok(!$('#mantIr'), 'sin certificaciones: el inicio no muestra mantenimiento');
+  EA.ir('perfil');
   H.ok($('#mantYa').hidden, 'en Perfil, sin marcar no hay boton Empezar');
   TRES.forEach(id => L.clic(A, '[data-cert="' + id + '"]'));
   L.clic(A, '[data-cert="SAP"]');

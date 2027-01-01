@@ -682,7 +682,9 @@
       paso('semanal', e.semanalOk, 'Repaso semanal', e.semanalOk ? '' : e.scs ? tanda(e.cs.p, e.cs.r + e.cs.d) : 'Hoy, porque es domingo');
     return out;
   };
-  Dia.html = e => {
+  // boton = k del boton grande: ese paso ya esta arriba y no se repite a la vista
+  Dia.html = (e, boton) => {
+    const arriba = boton === 'medias' ? 'leccion' : boton;
     const ps = Dia.pasos(e),
       n = ps.filter(x => x.ok).length,
       act = ps.findIndex(x => !x.ok);
@@ -697,6 +699,7 @@
           (x, i) =>
             '<li class="' +
             (x.ok ? 'ok' : i === act ? 'ahora' : '') +
+            (!x.ok && x.k === arriba ? ' arriba' : '') +
             '" data-k="' +
             x.k +
             '"><span class="dia-n" aria-hidden="true">' +
