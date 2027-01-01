@@ -1,0 +1,2321 @@
+{
+  "fuente": "Preguntas originales de EstudioAWS: Terraform Infrastructure Engineer Professional",
+  "examen": "TFP",
+  "version_examen": "TI-002",
+  "revisado_contra": "Objetivos Terraform Infrastructure Engineer Professional (002) y developer.hashicorp.com (Terraform 1.15) al 2026-12-31",
+  "preguntas": [
+    {
+      "id": "TFP-S1-01",
+      "dominio": "TFP-1",
+      "modulos": [
+        "tf-iac"
+      ],
+      "seleccion": 1,
+      "enunciado": "A release policy says that planning must stop when env is \"prod\" and replicas is lower than 2, no matter what value the caller passes. Which change meets it?\n```\nvariable \"env\"      { type = string }\nvariable \"replicas\" { type = number }\n\nresource \"terraform_data\" \"cluster\" {\n  input = var.replicas\n}\n```",
+      "enunciado_es": "Una política de publicación dice que el plan debe detenerse cuando env es \"prod\" y replicas es menor que 2, sin importar el valor que pase quien llama. ¿Qué cambio lo cumple?",
+      "opciones": {
+        "A": "Add a precondition to the resource that checks env and replicas",
+        "B": "Set default = 2 on the replicas variable so prod starts with two",
+        "C": "Add a check block with an assert that compares env and replicas",
+        "D": "Use input = max(var.replicas, 2) so that a lower value is raised"
+      },
+      "opciones_es": {
+        "A": "Agregar al recurso una precondition que revise env y replicas",
+        "B": "Poner default = 2 en la variable replicas para que prod arranque con dos",
+        "C": "Agregar un bloque check con un assert que compare env y replicas",
+        "D": "Usar input = max(var.replicas, 2) para subir cualquier valor menor"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "planning must stop",
+      "explicacion": "🏠 Imagínalo: en la otra constructora, el inspector de obra puede parar la obra antes de firmar el presupuesto si el plano incumple el reglamento.\n⚙️ Paso a paso:\n1. Si la regla va en una precondition → Terraform la evalúa al planear (lifecycle del recurso).\n2. Si env es \"prod\" y replicas es menor que 2 → la condición da falso y el plan falla.\n3. Resultado → ningún valor de quien llama se salta la regla.\n✅ Por eso gana: es la única opción que rechaza el valor y detiene el plan.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → un valor pasado con -var reemplaza el respaldo → no cumple porque un default no rechaza nada.",
+        "C": "Si eliges esto → el plan muestra una advertencia y sigue → no cumple porque check nunca detiene la operación.",
+        "D": "Si eliges esto → el plan corrige el número en silencio, también fuera de prod → no cumple porque se pedía detener el plan."
+      },
+      "regla": "Regla que debe detener → precondition o validation; solo avisar → check.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/validate"
+      ]
+    },
+    {
+      "id": "TFP-S1-02",
+      "dominio": "TFP-1",
+      "modulos": [
+        "tf-recursos",
+        "tf-modulos"
+      ],
+      "seleccion": 1,
+      "enunciado": "You must rebuild only the second node of the \"eu\" instance. Which address do you pass to terraform apply -replace?\n```\n# main.tf\nmodule \"app\" {\n  source   = \"./app\"\n  for_each = toset([\"eu\", \"us\"])\n}\n\n# app/main.tf\nresource \"random_pet\" \"node\" {\n  count = 2\n}\n```",
+      "enunciado_es": "Debes reconstruir solo el segundo nodo de la instancia \"eu\". ¿Qué dirección pasas a terraform apply -replace?",
+      "opciones": {
+        "A": "module.app.eu.random_pet.node[1]",
+        "B": "module.app[\"eu\"].random_pet.node[1]",
+        "C": "module.app[\"eu\"].random_pet.node[2]",
+        "D": "random_pet.node[\"eu\"].module.app[1]"
+      },
+      "opciones_es": {
+        "A": "module.app.eu.random_pet.node[1]",
+        "B": "module.app[\"eu\"].random_pet.node[1]",
+        "C": "module.app[\"eu\"].random_pet.node[2]",
+        "D": "random_pet.node[\"eu\"].module.app[1]"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "second node of \"eu\"",
+      "explicacion": "🏠 Imagínalo: en el libro de obra, cada cuarto se anota con la casa modelo donde está y su número dentro de ella.\n⚙️ Paso a paso:\n1. Si el módulo usa for_each → su instancia se nombra con la clave: module.app[\"eu\"].\n2. Si el recurso usa count → sus copias se numeran desde 0.\n3. Resultado → el segundo nodo de eu es module.app[\"eu\"].random_pet.node[1].\n✅ Por eso gana: junta la clave del módulo y el índice del recurso en el orden correcto.",
+      "distractores": {
+        "A": "Si eliges esto → Terraform no reconoce el punto como clave de instancia → no cumple porque las claves de for_each van entre corchetes y comillas.",
+        "C": "⚠️ Trampa: Si eliges esto → apunta a un tercer nodo que no existe → no cumple porque count numera desde 0.",
+        "D": "Si eliges esto → la dirección queda al revés → no cumple porque primero va el módulo y después el recurso que vive dentro."
+      },
+      "regla": "for_each → [\"clave\"]; count → [índice desde 0].",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/state/resource-addressing"
+      ]
+    },
+    {
+      "id": "TFP-S1-03",
+      "dominio": "TFP-1",
+      "modulos": [
+        "tf-expresiones"
+      ],
+      "seleccion": 1,
+      "enunciado": "What is the value of the open output?\n```\nlocals {\n  ports = { web = 80, api = 8080, admin = 9000 }\n  open = [for name, p in local.ports :\n    format(\"%s:%d\", name, p) if p > 80]\n}\n\noutput \"open\" {\n  value = join(\",\", local.open)\n}\n```",
+      "enunciado_es": "¿Cuál es el valor de la salida open?",
+      "opciones": {
+        "A": "api:8080,admin:9000",
+        "B": "web:80,admin:9000,api:8080",
+        "C": "admin:9000,api:8080",
+        "D": "9000:admin,8080:api"
+      },
+      "opciones_es": {
+        "A": "api:8080,admin:9000",
+        "B": "web:80,admin:9000,api:8080",
+        "C": "admin:9000,api:8080",
+        "D": "9000:admin,8080:api"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "if p > 80, map order",
+      "explicacion": "🏠 Imagínalo: en la mesa de cálculo, el dibujante siempre revisa el fichero en orden alfabético, no en el orden en que llegaron las fichas.\n⚙️ Paso a paso:\n1. Si for recorre un map → visita las claves ordenadas: admin, api, web.\n2. Si el filtro es p > 80 → web queda fuera porque vale 80.\n3. Si format usa \"%s:%d\" → escribe nombre, dos puntos y número.\n4. Resultado → admin:9000,api:8080.\n✅ Por eso gana: aplica el orden de claves, el filtro y el formato a la vez.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → respetarías el orden en que se escribieron las claves → no cumple porque un map se recorre por orden de clave.",
+        "B": "Si eliges esto → incluirías el puerto 80 → no cumple porque el filtro pide mayor que 80, no mayor o igual.",
+        "D": "Si eliges esto → invertirías el formato → no cumple porque el molde pone primero el nombre y después el número."
+      },
+      "regla": "for sobre un map → orden alfabético de clave.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/for",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/functions/format"
+      ]
+    },
+    {
+      "id": "TFP-S1-04",
+      "dominio": "TFP-1",
+      "modulos": [
+        "tf-expresiones",
+        "tf-iac"
+      ],
+      "seleccion": 1,
+      "enunciado": "A resource must get one logging block when var.log_bucket is set, and no block at all when it is null. Which expression replaces ???\n```\ndynamic \"logging\" {\n  for_each = ???\n  content {\n    target = logging.value\n  }\n}\n```",
+      "enunciado_es": "Un recurso debe llevar un bloque logging cuando var.log_bucket tiene valor, y ningún bloque cuando es null. ¿Qué expresión reemplaza a ???",
+      "opciones": {
+        "A": "[var.log_bucket]",
+        "B": "var.log_bucket[*]",
+        "C": "length(var.log_bucket)",
+        "D": "toset([var.log_bucket, \"\"])"
+      },
+      "opciones_es": {
+        "A": "[var.log_bucket]",
+        "B": "var.log_bucket[*]",
+        "C": "length(var.log_bucket)",
+        "D": "toset([var.log_bucket, \"\"])"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "no block at all when null",
+      "explicacion": "🏠 Imagínalo: el dibujante agrega un anexo al plano solo si el cliente escribió algo en esa casilla de la hoja de pedido.\n⚙️ Paso a paso:\n1. Si se aplica [*] a un valor suelto que es null → resulta una lista vacía (splat).\n2. Si tiene valor → resulta una lista con ese único valor.\n3. Si for_each recibe la lista → genera cero o un bloque (dynamic).\n4. Resultado → el bloque aparece solo cuando hay destino.\n✅ Por eso gana: convierte null en lista vacía y un texto en lista de un elemento.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → la lista siempre tiene un elemento, aunque sea null → no cumple porque se genera el bloque también sin destino.",
+        "C": "Si eliges esto → for_each recibe un número y con null falla length → no cumple porque dynamic necesita una colección.",
+        "D": "Si eliges esto → el set trae siempre al menos un elemento → no cumple porque genera bloques aunque no haya destino."
+      },
+      "regla": "Bloque opcional según un valor que puede ser null → for_each = valor[*].",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/splat",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/dynamic-blocks"
+      ]
+    },
+    {
+      "id": "TFP-S1-05",
+      "dominio": "TFP-1",
+      "modulos": [
+        "tf-proveedores",
+        "tf-iac"
+      ],
+      "seleccion": 1,
+      "enunciado": "A plan fails while configuring the google provider, because project receives a value that is unknown during planning. Which change is the sound fix?\n```\nresource \"google_project\" \"app\" {\n  name       = \"app\"\n  project_id = \"app-${random_id.s.hex}\"\n}\n\nprovider \"google\" {\n  project = google_project.app.number\n}\n```",
+      "enunciado_es": "Un plan falla al configurar el provider google porque project recibe un valor desconocido durante el plan. ¿Qué cambio lo arregla de forma sólida?",
+      "opciones": {
+        "A": "Add depends_on = [google_project.app] inside the provider block",
+        "B": "Run terraform init -upgrade so the provider can read it earlier",
+        "C": "Mark the number attribute as sensitive to delay its evaluation",
+        "D": "Create the project in its own configuration and apply it first"
+      },
+      "opciones_es": {
+        "A": "Agregar depends_on = [google_project.app] dentro del bloque provider",
+        "B": "Ejecutar terraform init -upgrade para que el provider lo lea antes",
+        "C": "Marcar el atributo number como sensitive para retrasar su lectura",
+        "D": "Crear el proyecto en su propia configuración y aplicarla primero"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "unknown during planning",
+      "explicacion": "🏠 Imagínalo: no se puede contratar a una cuadrilla dándole la dirección de un terreno que todavía no existe.\n⚙️ Paso a paso:\n1. Si un bloque provider usa un atributo calculado → Terraform no lo conoce al planear.\n2. Si el proyecto se crea en una configuración aparte → su dato ya existe en la siguiente.\n3. Resultado → el provider recibe un valor conocido y el plan puede correr.\n✅ Por eso gana: separa en dos etapas, así el valor ya se conoce cuando se configura el provider.",
+      "distractores": {
+        "A": "Si eliges esto → Terraform rechaza el argumento → no cumple porque un bloque provider no admite depends_on.",
+        "B": "Si eliges esto → instalas otra versión y el valor sigue sin existir → no cumple porque el proyecto aún no está creado.",
+        "C": "Si eliges esto → solo ocultas el dato en la salida → no cumple porque sensitive no cambia cuándo se conoce un valor."
+      },
+      "regla": "Provider → solo valores conocidos antes del apply.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/block/provider"
+      ]
+    },
+    {
+      "id": "TFP-S1-06",
+      "dominio": "TFP-1",
+      "modulos": [
+        "tf-asistente-ia"
+      ],
+      "seleccion": 2,
+      "enunciado": "A platform team runs the Terraform MCP server with the streamable HTTP transport for a web client served from another origin. The client's requests are rejected, and traffic to the server must be encrypted. Which TWO settings meet both needs? (Choose TWO.)",
+      "enunciado_es": "Un equipo de plataforma corre el servidor MCP de Terraform con transporte HTTP para un cliente web servido desde otro origen. Sus peticiones se rechazan y el tráfico al servidor debe ir cifrado. ¿Qué DOS ajustes cubren ambas necesidades?",
+      "opciones": {
+        "A": "Set MCP_ALLOWED_ORIGINS to the origin of the web client",
+        "B": "Set ENABLE_TF_OPERATIONS to true in the server environment",
+        "C": "Set MCP_TLS_CERT_FILE and MCP_TLS_KEY_FILE on the server",
+        "D": "Set TFE_TOKEN to an owner token shared by every developer",
+        "E": "Set MCP_SESSION_MODE to stateless for all client requests"
+      },
+      "opciones_es": {
+        "A": "Poner en MCP_ALLOWED_ORIGINS el origen del cliente web",
+        "B": "Poner ENABLE_TF_OPERATIONS en true en el entorno del servidor",
+        "C": "Definir MCP_TLS_CERT_FILE y MCP_TLS_KEY_FILE en el servidor",
+        "D": "Definir TFE_TOKEN con un token de dueño compartido por todos",
+        "E": "Poner MCP_SESSION_MODE en stateless para todas las peticiones"
+      },
+      "correctas": [
+        "A",
+        "C"
+      ],
+      "palabra_decisiva": "rejected origin, encrypted",
+      "explicacion": "🏠 Imagínalo: el ayudante digital atiende por una ventanilla: solo abre a quien está en su lista y habla por una línea privada.\n⚙️ Paso a paso:\n1. Si el origen no está en la lista → el servidor bloquea la petición (CORS, control de origen, en modo estricto).\n2. Si agregas el origen del cliente → sus peticiones pasan.\n3. Si defines certificado y llave → el servidor atiende por HTTPS (TLS, cifrado en tránsito).\n4. Resultado → el cliente conecta y el tráfico va cifrado.\n✅ Por eso gana: A y C: una abre el origen permitido y la otra cifra el canal.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → habilitas herramientas que cambian cosas en HCP Terraform → no cumple porque no toca ni el origen ni el cifrado.",
+        "D": "Si eliges esto → das permisos de más a todos → no cumple porque el token no resuelve el origen ni cifra la conexión.",
+        "E": "Si eliges esto → cambias cómo se guardan las sesiones → no cumple porque el origen sigue bloqueado y no hay cifrado."
+      },
+      "regla": "MCP por HTTP → lista de orígenes permitidos y certificado TLS.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/mcp-server/reference",
+        "https://developer.hashicorp.com/terraform/mcp-server/deploy"
+      ]
+    },
+    {
+      "id": "TFP-S1-07",
+      "dominio": "TFP-2",
+      "modulos": [
+        "tf-estado"
+      ],
+      "seleccion": 1,
+      "enunciado": "terraform init rejects this configuration with \"Variables may not be used here\". The same code must use a different state key in each environment. What should you do?\n```\nterraform {\n  backend \"s3\" {\n    bucket = \"example-state\"\n    key    = \"${var.env}/app.tfstate\"\n    region = \"us-east-1\"\n  }\n}\n```",
+      "enunciado_es": "terraform init rechaza esta configuración con \"Variables may not be used here\". El mismo código debe usar una clave de estado distinta en cada ambiente. ¿Qué haces?",
+      "opciones": {
+        "A": "Declare var.env with const = true so the backend can read it",
+        "B": "Move the key to a local value and reference local.key instead",
+        "C": "Remove key from the block and pass it with -backend-config at init",
+        "D": "Keep the block and pass -var=\"env=prod\" to terraform init"
+      },
+      "opciones_es": {
+        "A": "Declarar var.env con const = true para que el backend pueda leerla",
+        "B": "Pasar la clave a un valor local y referenciar local.key",
+        "C": "Quitar key del bloque y pasarla con -backend-config en el init",
+        "D": "Dejar el bloque y pasar -var=\"env=prod\" a terraform init"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "different key per environment",
+      "explicacion": "🏠 Imagínalo: la dirección del archivo donde se guarda el libro de obra se anota en el sobre al entregarlo, no dentro del plano.\n⚙️ Paso a paso:\n1. Si el bloque backend refiere una variable → Terraform da error.\n2. Si omites key → queda una configuración parcial del backend.\n3. Si cada ambiente corre init con -backend-config=\"key=...\" → recibe su propia clave.\n4. Resultado → un solo código y un estado por ambiente.\n✅ Por eso gana: es la configuración parcial, hecha para completar datos al inicializar.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → const sirve para source y version de módulos → no cumple porque el bloque backend no admite valores con nombre.",
+        "B": "Si eliges esto → el backend sigue sin poder leerlo → no cumple porque un local también es un valor con nombre.",
+        "D": "Si eliges esto → el valor llega pero el bloque no puede usarlo → no cumple porque el error está en la referencia misma."
+      },
+      "regla": "Backend distinto por ambiente → configuración parcial con -backend-config.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/backend"
+      ]
+    },
+    {
+      "id": "TFP-S1-08",
+      "dominio": "TFP-2",
+      "modulos": [
+        "tf-estado"
+      ],
+      "seleccion": 1,
+      "enunciado": "A project stored its state with a backend \"s3\" block. The team removes the block to keep state locally, and must keep every resource tracked. Which command do they run next?",
+      "enunciado_es": "Un proyecto guardaba su estado con un bloque backend \"s3\". El equipo quita el bloque para guardarlo en local y debe seguir controlando todos los recursos. ¿Qué comando ejecutan ahora?",
+      "opciones": {
+        "A": "terraform init -migrate-state",
+        "B": "terraform init -reconfigure",
+        "C": "terraform init -backend=false",
+        "D": "terraform apply -refresh-only"
+      },
+      "opciones_es": {
+        "A": "terraform init -migrate-state",
+        "B": "terraform init -reconfigure",
+        "C": "terraform init -backend=false",
+        "D": "terraform apply -refresh-only"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "keep every resource tracked",
+      "explicacion": "🏠 Imagínalo: al mudar el libro de obra del archivo central a la oficina, hay que copiar sus páginas, no abrir un libro en blanco.\n⚙️ Paso a paso:\n1. Si quitas el bloque backend → Terraform detecta el cambio y pide inicializar.\n2. Si usas -migrate-state → intenta copiar el estado existente al backend local.\n3. Resultado → los recursos siguen anotados y el plan no propone recrearlos.\n✅ Por eso gana: es la única opción que copia el estado al nuevo lugar.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → se ignora la configuración anterior y no se copia nada → no cumple porque el estado local quedaría vacío.",
+        "C": "Si eliges esto → saltas la configuración del backend → no cumple porque el estado no se copia a ningún sitio.",
+        "D": "Si eliges esto → intentas refrescar antes de reinicializar → no cumple porque Terraform exige init tras cambiar el backend."
+      },
+      "regla": "Cambiar de backend y conservar estado → init -migrate-state.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/init",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/backend"
+      ]
+    },
+    {
+      "id": "TFP-S1-09",
+      "dominio": "TFP-2",
+      "modulos": [
+        "tf-estado"
+      ],
+      "seleccion": 1,
+      "enunciado": "Two pipelines use this backend and both run terraform apply at the same moment. There is no other locking setting. What should you expect?\n```\nterraform {\n  backend \"s3\" {\n    bucket = \"example-state\"\n    key    = \"app.tfstate\"\n    region = \"us-east-1\"\n  }\n}\n```",
+      "enunciado_es": "Dos tuberías usan este backend y ambas ejecutan terraform apply en el mismo momento. No hay otro ajuste de bloqueo. ¿Qué debes esperar?",
+      "opciones": {
+        "A": "The second apply fails at once with a state lock error",
+        "B": "The second apply waits until the first one releases the state",
+        "C": "S3 merges both state snapshots when the two applies finish",
+        "D": "Both runs proceed unlocked and can overwrite each other's state"
+      },
+      "opciones_es": {
+        "A": "El segundo apply falla de inmediato con un error de bloqueo",
+        "B": "El segundo apply espera hasta que el primero suelte el estado",
+        "C": "S3 combina las dos copias del estado cuando terminan ambos",
+        "D": "Ambas corren sin candado y pueden pisarse el estado"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "no locking setting",
+      "explicacion": "🏠 Imagínalo: el libro de obra está en el archivo, pero nadie puso candado al cajón.\n⚙️ Paso a paso:\n1. Si el backend s3 no tiene use_lockfile = true → no hay bloqueo (es opcional).\n2. Si dos apply corren a la vez → ambos leen y escriben sin turnos.\n3. Resultado → una escritura puede borrar lo que anotó la otra.\n✅ Por eso gana: describe lo que pasa cuando el candado nunca se activó.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → sería así con el candado activado → no cumple porque el bloqueo de s3 es opcional y aquí no está.",
+        "B": "Si eliges esto → esperas una cola que nadie creó → no cumple porque sin candado no hay nada que soltar ni que esperar.",
+        "C": "Si eliges esto → crees que el almacén entiende el estado → no cumple porque S3 guarda objetos, no los combina."
+      },
+      "regla": "Backend s3 sin use_lockfile → sin bloqueo.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/backend/s3"
+      ]
+    },
+    {
+      "id": "TFP-S1-10",
+      "dominio": "TFP-2",
+      "modulos": [
+        "tf-deriva-importar"
+      ],
+      "seleccion": 1,
+      "enunciado": "A teammate deleted a queue in the cloud console, and the team agrees it should stay deleted. You remove its resource block and run terraform plan with default options. What should you expect?",
+      "enunciado_es": "Un compañero borró una cola en la consola de la nube y el equipo acepta que siga borrada. Quitas su bloque resource y ejecutas terraform plan con las opciones por defecto. ¿Qué debes esperar?",
+      "opciones": {
+        "A": "The plan proposes no action, as the queue is found to be gone",
+        "B": "The plan stops with an error because the queue cannot be read",
+        "C": "The plan proposes to destroy it, and the apply will then fail",
+        "D": "The plan proposes to create it again from the saved attributes"
+      },
+      "opciones_es": {
+        "A": "El plan no propone acciones porque comprueba que la cola ya no está",
+        "B": "El plan se detiene con un error porque no puede leer la cola",
+        "C": "El plan propone destruirla y después el apply fallará",
+        "D": "El plan propone crearla otra vez desde los atributos guardados"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "deleted outside, block removed",
+      "explicacion": "🏠 Imagínalo: el auditor visita el terreno, ve que el cuarto ya no está y el plano tampoco lo pide: no hay obra que hacer.\n⚙️ Paso a paso:\n1. Si Terraform planea → primero consulta los objetos reales (refresh).\n2. Si la cola no existe → la quita de la foto del estado que usa el plan.\n3. Si tampoco hay bloque → nada pide crearla ni destruirla.\n4. Resultado → ninguna acción sobre la cola.\n✅ Por eso gana: coinciden la realidad y la configuración: la cola no debe existir.",
+      "distractores": {
+        "B": "Si eliges esto → crees que un objeto ausente es un fallo → no cumple porque Terraform lo interpreta como ya eliminado.",
+        "C": "⚠️ Trampa: Si eliges esto → olvidas la actualización previa del estado → no cumple porque el plan primero consulta los objetos reales.",
+        "D": "Si eliges esto → confundes el estado con el plano → no cumple porque sin bloque resource nada pide que exista."
+      },
+      "regla": "Borrado fuera y quitado del código → no hay acción.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/plan",
+        "https://developer.hashicorp.com/terraform/tutorials/state/resource-drift"
+      ]
+    },
+    {
+      "id": "TFP-S1-11",
+      "dominio": "TFP-2",
+      "modulos": [
+        "tf-deriva-importar"
+      ],
+      "seleccion": 2,
+      "enunciado": "Operations restored a database from a snapshot in the console. The application now uses the new one, and the old one must survive, untouched, for an audit. State for aws_db_instance.main still points to the old one. Which TWO steps make Terraform manage the new one without destroying anything? (Choose TWO.)",
+      "enunciado_es": "Operaciones restauró una base de datos desde una copia en la consola. La aplicación ya usa la nueva y la vieja debe seguir intacta para una auditoría. El estado de aws_db_instance.main aún apunta a la vieja. ¿Qué DOS pasos hacen que Terraform controle la nueva sin destruir nada?",
+      "opciones": {
+        "A": "Run terraform apply -refresh-only to pick up the new instance",
+        "B": "Run terraform state rm aws_db_instance.main for the old entry",
+        "C": "Run terraform apply -replace=aws_db_instance.main right away",
+        "D": "Add an import block for aws_db_instance.main with the new ID",
+        "E": "Run terraform state mv to rename the old entry to db.audit"
+      },
+      "opciones_es": {
+        "A": "Ejecutar terraform apply -refresh-only para que tome la base nueva",
+        "B": "Ejecutar terraform state rm aws_db_instance.main sobre la entrada vieja",
+        "C": "Ejecutar de inmediato terraform apply -replace=aws_db_instance.main",
+        "D": "Agregar un bloque import a aws_db_instance.main con el ID nuevo",
+        "E": "Ejecutar terraform state mv para renombrar la vieja a db.audit"
+      },
+      "correctas": [
+        "B",
+        "D"
+      ],
+      "palabra_decisiva": "old one survives, manage the new one",
+      "explicacion": "🏠 Imagínalo: se borra la anotación del cuarto viejo en el libro sin demolerlo, y se anota el cuarto nuevo en su lugar.\n⚙️ Paso a paso:\n1. Si haces state rm → Terraform olvida la base vieja sin tocarla.\n2. Si declaras import con el ID nuevo → la dirección main queda ligada a la base nueva.\n3. Si revisas el plan → ajustas el código para que coincida con la base restaurada.\n4. Resultado → la nueva queda bajo control y la vieja sigue viva.\n✅ Por eso gana: B y D: primero libera la dirección y luego la liga al objeto correcto.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → actualizas los datos del mismo objeto viejo → no cumple porque el refresh no busca otros identificadores.",
+        "C": "Si eliges esto → destruyes la base vieja y creas una tercera → no cumple porque la auditoría la necesita intacta.",
+        "E": "Si eliges esto → dejas la vieja en una dirección sin bloque → no cumple porque el siguiente apply la destruiría."
+      },
+      "regla": "Cambiar el objeto detrás de una dirección → state rm + import.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/state/rm",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/block/import"
+      ]
+    },
+    {
+      "id": "TFP-S1-12",
+      "dominio": "TFP-2",
+      "modulos": [
+        "tf-preparar-obra",
+        "tf-estado"
+      ],
+      "seleccion": 1,
+      "enunciado": "An app configuration reads output subnet_ids from a network configuration through terraform_remote_state. The network team wants to rename that output to private_subnet_ids. Which sequence avoids a broken run at every step?",
+      "enunciado_es": "La configuración de una app lee la salida subnet_ids de la red mediante terraform_remote_state. El equipo de red quiere renombrarla a private_subnet_ids. ¿Qué secuencia evita que alguna ejecución falle en cualquier paso?",
+      "opciones": {
+        "A": "Rename it, apply the network, and then update the app code",
+        "B": "Update the app code first, then rename it and apply the network",
+        "C": "Add the new output, update the app, then remove the old output",
+        "D": "Add a moved block from the old output to the new output name"
+      },
+      "opciones_es": {
+        "A": "Renombrarla, aplicar la red y después actualizar el código de la app",
+        "B": "Actualizar primero la app, luego renombrar y aplicar la red",
+        "C": "Agregar la salida nueva, actualizar la app y luego quitar la vieja",
+        "D": "Agregar un bloque moved de la salida vieja al nombre nuevo"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "avoids a broken run at every step",
+      "explicacion": "🏠 Imagínalo: antes de quitar la puerta vieja se abre la nueva y se avisa a los vecinos para que la usen.\n⚙️ Paso a paso:\n1. Si publicas ambas salidas y aplicas la red → el estado ofrece los dos nombres.\n2. Si la app cambia al nombre nuevo → ya lo encuentra.\n3. Si al final quitas la vieja → nadie la está leyendo.\n4. Resultado → ninguna ejecución falla durante la transición.\n✅ Por eso gana: es la única secuencia donde quien lee siempre encuentra el nombre que pide.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → entre los dos pasos la app pide una salida que ya no existe → no cumple porque fallaría su plan.",
+        "B": "Si eliges esto → la app pide un nombre que aún no se publica → no cumple porque falla antes de aplicar la red.",
+        "D": "Si eliges esto → Terraform lo rechaza → no cumple porque moved cambia direcciones de recursos y módulos, no salidas."
+      },
+      "regla": "Renombrar una salida compartida → agregar, migrar lectores, quitar.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/state/remote-state-data"
+      ]
+    },
+    {
+      "id": "TFP-S1-13",
+      "dominio": "TFP-2",
+      "modulos": [
+        "tf-preparar-obra"
+      ],
+      "seleccion": 1,
+      "enunciado": "Each environment has its own root directory. The runner moved to Terraform 1.15, and dev now fails as shown. Production must change only after dev is verified. What should you do?\n```\nError: Unsupported Terraform Core version\n\n  on terraform.tf line 2, in terraform:\n   2:   required_version = \"~> 1.12.0\"\n```",
+      "enunciado_es": "Cada ambiente tiene su propio directorio raíz. El ejecutor pasó a Terraform 1.15 y dev falla así. Producción solo debe cambiar después de verificar dev. ¿Qué haces?",
+      "opciones": {
+        "A": "Delete required_version in every environment to unblock runs",
+        "B": "Run terraform init -upgrade in dev to accept the new version",
+        "C": "Set \">= 1.12.0\" in all environments in one single change",
+        "D": "Set \"~> 1.15.0\" in dev only, check its plan, then promote"
+      },
+      "opciones_es": {
+        "A": "Borrar required_version en todos los ambientes para destrabar",
+        "B": "Ejecutar terraform init -upgrade en dev para aceptar la versión",
+        "C": "Poner \">= 1.12.0\" en todos los ambientes en un solo cambio",
+        "D": "Poner \"~> 1.15.0\" solo en dev, revisar su plan y luego promover"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "only after dev is verified",
+      "explicacion": "🏠 Imagínalo: primero se ensaya en el lote de prueba con la herramienta nueva y solo después se lleva a la obra real.\n⚙️ Paso a paso:\n1. Si la versión no cumple required_version → Terraform se detiene sin actuar.\n2. Si cambias la restricción solo en dev → dev acepta 1.15 y prod sigue igual.\n3. Si el plan de dev se ve bien → llevas el mismo cambio a producción.\n4. Resultado → actualización por etapas y bajo control.\n✅ Por eso gana: cambia una sola puerta a la vez, empezando por dev.",
+      "distractores": {
+        "A": "Si eliges esto → pierdes la protección en todas partes → no cumple porque producción quedaría abierta antes de probar.",
+        "B": "⚠️ Trampa: Si eliges esto → actualizas providers y módulos → no cumple porque no cambia la restricción de la versión de Terraform.",
+        "C": "Si eliges esto → producción aceptaría 1.15 sin haber sido probada → no cumple porque el cambio debe llegar después."
+      },
+      "regla": "Subir Terraform → un ambiente a la vez, revisando el plan.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/block/terraform",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/version-constraints"
+      ]
+    },
+    {
+      "id": "TFP-S1-14",
+      "dominio": "TFP-2",
+      "modulos": [
+        "tf-preparar-obra",
+        "tf-estado"
+      ],
+      "seleccion": 2,
+      "enunciado": "Before a Terraform upgrade reaches production, the team wants a restore copy of the state and an early view of proposed changes, without modifying infrastructure or state. Which TWO commands meet this? (Choose TWO.)",
+      "enunciado_es": "Antes de que una actualización de Terraform llegue a producción, el equipo quiere una copia del estado para restaurar y ver de antemano los cambios propuestos, sin modificar infraestructura ni estado. ¿Qué DOS comandos lo cumplen?",
+      "opciones": {
+        "A": "terraform state pull > backup.tfstate",
+        "B": "terraform apply -refresh-only -auto-approve",
+        "C": "terraform plan with the new version",
+        "D": "terraform init -upgrade -reconfigure",
+        "E": "terraform validate with the new version"
+      },
+      "opciones_es": {
+        "A": "terraform state pull > backup.tfstate",
+        "B": "terraform apply -refresh-only -auto-approve",
+        "C": "terraform plan con la versión nueva",
+        "D": "terraform init -upgrade -reconfigure",
+        "E": "terraform validate con la versión nueva"
+      },
+      "correctas": [
+        "A",
+        "C"
+      ],
+      "palabra_decisiva": "restore copy, preview, no modification",
+      "explicacion": "🏠 Imagínalo: antes de entrar con maquinaria nueva se fotocopia el libro de obra y se pide un presupuesto, sin ordenar nada.\n⚙️ Paso a paso:\n1. Si usas state pull → descargas el estado actual a un archivo.\n2. Si usas plan → ves las acciones propuestas sin ejecutarlas.\n3. Resultado → tienes respaldo y vista previa sin tocar nada.\n✅ Por eso gana: A y C: una guarda la copia y la otra muestra los cambios sin aplicarlos.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → escribes en el estado sin revisión → no cumple porque se pedía no modificarlo.",
+        "D": "Si eliges esto → cambias versiones instaladas y la configuración del backend → no cumple porque no guarda copia ni muestra cambios.",
+        "E": "Si eliges esto → solo revisa la escritura del plano → no cumple porque no muestra qué cambiaría en la realidad."
+      },
+      "regla": "Antes de actualizar → state pull (respaldo) y plan (vista previa).",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/state/pull",
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/plan"
+      ]
+    },
+    {
+      "id": "TFP-S1-15",
+      "dominio": "TFP-2",
+      "modulos": [
+        "tf-deriva-importar"
+      ],
+      "seleccion": 1,
+      "enunciado": "An alert names the security group sg-0a1b2c3d. The configuration has dozens of nested modules, and you need the Terraform address that manages that object. Which command finds it directly?",
+      "enunciado_es": "Una alerta nombra el grupo de seguridad sg-0a1b2c3d. La configuración tiene decenas de módulos anidados y necesitas la dirección de Terraform que controla ese objeto. ¿Qué comando la encuentra directamente?",
+      "opciones": {
+        "A": "terraform state show sg-0a1b2c3d",
+        "B": "terraform state list -id=sg-0a1b2c3d",
+        "C": "terraform output -raw sg-0a1b2c3d",
+        "D": "terraform graph -id=sg-0a1b2c3d"
+      },
+      "opciones_es": {
+        "A": "terraform state show sg-0a1b2c3d",
+        "B": "terraform state list -id=sg-0a1b2c3d",
+        "C": "terraform output -raw sg-0a1b2c3d",
+        "D": "terraform graph -id=sg-0a1b2c3d"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "Terraform address for a cloud ID",
+      "explicacion": "🏠 Imagínalo: con el número de serie de una puerta, se busca en el índice del libro de obra en qué cuarto está anotada.\n⚙️ Paso a paso:\n1. Si usas state list con -id → filtra las instancias del estado por su identificador.\n2. Si el objeto está en un módulo anidado → la dirección sale completa.\n3. Resultado → obtienes module.…aws_security_group.… sin revisar módulo por módulo.\n✅ Por eso gana: busca por el identificador y devuelve la dirección.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → show espera una dirección, no un identificador de la nube → no cumple porque no encontraría la instancia.",
+        "C": "Si eliges esto → buscas una salida con ese nombre → no cumple porque output lee salidas declaradas, no recursos.",
+        "D": "Si eliges esto → graph dibuja dependencias y no filtra por identificador → no cumple porque esa opción no existe."
+      },
+      "regla": "Tengo el ID, quiero la dirección → state list -id=.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/state/list"
+      ]
+    },
+    {
+      "id": "TFP-S1-16",
+      "dominio": "TFP-2",
+      "modulos": [
+        "tf-deriva-importar"
+      ],
+      "seleccion": 1,
+      "enunciado": "In a Unix shell, the first command below fails although the second shows the instance. What is the cause?\n```\n$ terraform state show random_pet.app[\"api\"]\nNo instance found for the given address!\n\n$ terraform state list\nrandom_pet.app[\"api\"]\nrandom_pet.app[\"web\"]\n```",
+      "enunciado_es": "En una terminal Unix, el primer comando falla aunque el segundo muestra la instancia. ¿Cuál es la causa?",
+      "opciones": {
+        "A": "state show works only with resources that use count",
+        "B": "state show needs the cloud ID instead of the address",
+        "C": "The state is stale and needs terraform refresh first",
+        "D": "The shell removes the quotes; wrap the address in '...'"
+      },
+      "opciones_es": {
+        "A": "state show solo funciona con recursos que usan count",
+        "B": "state show pide el identificador de la nube y no la dirección",
+        "C": "El estado está viejo y antes hace falta terraform refresh",
+        "D": "La terminal quita las comillas; envuelve la dirección en '...'"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "first fails, second shows it",
+      "explicacion": "🏠 Imagínalo: si al dictar la dirección se pierden las comillas, el archivista busca una ficha con otro nombre.\n⚙️ Paso a paso:\n1. Si escribes la dirección sin proteger → la terminal quita las comillas dobles.\n2. Si Terraform recibe app[api] → no coincide con app[\"api\"].\n3. Resultado → con comillas simples alrededor la dirección llega intacta.\n✅ Por eso gana: explica el fallo y deja la dirección tal como la anota el estado.",
+      "distractores": {
+        "A": "Si eliges esto → crees que for_each no se puede inspeccionar → no cumple porque cualquier instancia tiene dirección y se puede mostrar.",
+        "B": "⚠️ Trampa: Si eliges esto → cambiarías la dirección por un ID → no cumple porque el comando recibe direcciones de Terraform.",
+        "C": "Si eliges esto → actualizar no cambia las claves → no cumple porque state list ya demuestra que la instancia está anotada."
+      },
+      "regla": "Dirección con [\"clave\"] en la terminal → comillas simples alrededor.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/state/show"
+      ]
+    },
+    {
+      "id": "TFP-S1-17",
+      "dominio": "TFP-3",
+      "modulos": [
+        "tf-entornos"
+      ],
+      "seleccion": 1,
+      "enunciado": "To tidy a repository, a developer moves vpc.tf into a new network/ folder and changes nothing else. Nothing outside vpc.tf refers to its resources, which already exist. What does the next plan propose?\n```\n.\n├── main.tf\n└── network/\n    └── vpc.tf      # was ./vpc.tf\n```",
+      "enunciado_es": "Para ordenar un repositorio, alguien mueve vpc.tf a una carpeta nueva network/ sin cambiar nada más. Nada fuera de vpc.tf usa sus recursos, que ya existen. ¿Qué propone el siguiente plan?",
+      "opciones": {
+        "A": "No changes, because Terraform reads all subfolders automatically",
+        "B": "Moving the resources under module.network without replacing them",
+        "C": "Destroying the resources that were defined in vpc.tf",
+        "D": "An initialization error that asks you to run init -upgrade"
+      },
+      "opciones_es": {
+        "A": "Ningún cambio, porque Terraform lee solas todas las subcarpetas",
+        "B": "Mover los recursos a module.network sin reemplazarlos",
+        "C": "Destruir los recursos que estaban definidos en vpc.tf",
+        "D": "Un error de inicialización que pide ejecutar init -upgrade"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "moved into a subfolder",
+      "explicacion": "🏠 Imagínalo: si una hoja del plano se guarda en otro cajón, la constructora entiende que esos cuartos ya no están pedidos.\n⚙️ Paso a paso:\n1. Si un archivo está en una subcarpeta → Terraform no lo incluye en el módulo raíz.\n2. Si sus recursos siguen en el estado → para Terraform ya no están en el plano.\n3. Resultado → el plan propone destruirlos.\n✅ Por eso gana: reconoce que la subcarpeta deja esos recursos fuera de la configuración.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → esperas que la carpeta se lea sola → no cumple porque cada subcarpeta es un módulo aparte que hay que llamar.",
+        "B": "Si eliges esto → crees que la carpeta crea un módulo y lo renombra → no cumple porque no hay bloque module ni bloque moved.",
+        "D": "Si eliges esto → esperas que Terraform note la mudanza → no cumple porque sin bloque module no hay nada nuevo que instalar."
+      },
+      "regla": "Módulo → solo los archivos de su carpeta, sin subcarpetas.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/files"
+      ]
+    },
+    {
+      "id": "TFP-S1-18",
+      "dominio": "TFP-3",
+      "modulos": [
+        "tf-plan-apply"
+      ],
+      "seleccion": 1,
+      "enunciado": "The state is empty. Which resources does this command create?\n```\nresource \"random_pet\" \"net\" {}\n\nresource \"random_pet\" \"app\" {\n  prefix = random_pet.net.id\n}\n\nresource \"random_pet\" \"logs\" {}\n\n# terraform apply -target=random_pet.app\n```",
+      "enunciado_es": "El estado está vacío. ¿Qué recursos crea este comando?",
+      "opciones": {
+        "A": "app and net, while logs is left for a later run",
+        "B": "Only app, with a prefix that stays unknown forever",
+        "C": "All three, since -target only changes their order",
+        "D": "None, because -target rejects resources not in state"
+      },
+      "opciones_es": {
+        "A": "app y net, mientras logs queda para otra ejecución",
+        "B": "Solo app, con un prefijo que queda desconocido",
+        "C": "Los tres, porque -target solo cambia el orden",
+        "D": "Ninguno, porque -target rechaza lo que no está en el estado"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "-target with a dependency",
+      "explicacion": "🏠 Imagínalo: si se pide levantar solo la sala, igual hay que hacer antes la base que la sostiene, pero no la bodega del fondo.\n⚙️ Paso a paso:\n1. Si usas -target en app → Terraform incluye app y aquello de lo que depende.\n2. Si app usa random_pet.net.id → net entra en el plan.\n3. Si nadie pide logs → queda fuera.\n4. Resultado → se crean net y app.\n✅ Por eso gana: incluye el objetivo y su dependencia, nada más.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → olvidas las dependencias del objetivo → no cumple porque app no puede crearse sin el valor de net.",
+        "C": "Si eliges esto → crees que la opción solo ordena → no cumple porque -target recorta el plan a lo apuntado y sus dependencias.",
+        "D": "Si eliges esto → piensas que solo sirve con recursos existentes → no cumple porque también planea recursos nuevos."
+      },
+      "regla": "-target → el recurso apuntado más sus dependencias; solo para excepciones.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/plan"
+      ]
+    },
+    {
+      "id": "TFP-S1-19",
+      "dominio": "TFP-3",
+      "modulos": [
+        "tf-plan-apply"
+      ],
+      "seleccion": 1,
+      "enunciado": "Changing one tag inside module.network makes the plan replace the server. The image lookup needs nothing from that module, and new images must still be picked up. What should you change?\n```\ndata \"example_image\" \"base\" {\n  name       = \"base\"\n  depends_on = [module.network]\n}\nresource \"example_server\" \"web\" {\n  image = data.example_image.base.id\n}\n```",
+      "enunciado_es": "Cambiar una etiqueta dentro de module.network hace que el plan reemplace el servidor. La búsqueda de imagen no necesita nada del módulo y las imágenes nuevas deben seguir tomándose. ¿Qué cambias?",
+      "opciones": {
+        "A": "Run plan with -refresh=false to skip reading the data source",
+        "B": "Add ignore_changes = [image] to the lifecycle of the server",
+        "C": "Add create_before_destroy = true to the server resource",
+        "D": "Remove the depends_on argument from the data block"
+      },
+      "opciones_es": {
+        "A": "Ejecutar plan con -refresh=false para no leer el data source",
+        "B": "Agregar ignore_changes = [image] al lifecycle del servidor",
+        "C": "Agregar create_before_destroy = true al recurso del servidor",
+        "D": "Quitar el argumento depends_on del bloque data"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "needs nothing from that module",
+      "explicacion": "🏠 Imagínalo: si se dice que no se consulte el catálogo hasta terminar toda la obra vecina, cualquier retoque allí deja el dato en blanco.\n⚙️ Paso a paso:\n1. Si el data tiene depends_on y el módulo cambia → su lectura se aplaza al apply.\n2. Si la lectura se aplaza → el id queda como (known after apply) y fuerza reemplazo.\n3. Si quitas la dependencia innecesaria → el data se lee al planear.\n4. Resultado → solo una imagen realmente nueva reemplaza el servidor.\n✅ Por eso gana: quita la causa y conserva la detección de imágenes nuevas.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → dejas de mirar la realidad, pero la dependencia sigue → no cumple porque la lectura se sigue aplazando.",
+        "B": "Si eliges esto → el reemplazo desaparece y las imágenes nuevas también → no cumple porque se pedía seguir tomándolas.",
+        "C": "Si eliges esto → solo cambia el orden del reemplazo → no cumple porque el servidor se sigue reemplazando sin motivo."
+      },
+      "regla": "depends_on en data → lectura aplazada si hay cambios pendientes; úsalo solo si hace falta.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/data-sources"
+      ]
+    },
+    {
+      "id": "TFP-S1-20",
+      "dominio": "TFP-3",
+      "modulos": [
+        "tf-plan-apply",
+        "tf-averias"
+      ],
+      "seleccion": 1,
+      "enunciado": "On the first apply, the cloud API rejects the creation of example_db.main. Which statement describes the outcome?\n```\nresource \"example_db\" \"main\" {\n  name = \"main\"\n}\nresource \"example_app\" \"web\" {\n  db_url = example_db.main.url\n}\nresource \"random_pet\" \"tag\" {}\n```",
+      "enunciado_es": "En el primer apply, la API de la nube rechaza la creación de example_db.main. ¿Qué frase describe el resultado?",
+      "opciones": {
+        "A": "Everything is rolled back and the state file stays empty",
+        "B": "web is created with an empty db_url that is fixed later",
+        "C": "web and tag are both skipped, as one error stops the run",
+        "D": "web is skipped, and tag may be created and kept in state"
+      },
+      "opciones_es": {
+        "A": "Todo se deshace y el archivo de estado queda vacío",
+        "B": "web se crea con db_url vacío y se corrige después",
+        "C": "web y tag se omiten, porque un error detiene todo",
+        "D": "web se omite, y tag puede crearse y quedar en el estado"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "first apply, one creation fails",
+      "explicacion": "🏠 Imagínalo: si no se puede fundir la base, la casa encima no se levanta, pero la caseta de al lado sí puede quedar hecha.\n⚙️ Paso a paso:\n1. Si falla la base de datos → lo que depende de ella no se intenta.\n2. Si un recurso es independiente → Terraform puede terminarlo.\n3. Si algo se creó → queda anotado en el estado.\n4. Resultado → web no se crea y tag puede quedar creado.\n✅ Por eso gana: distingue entre lo dependiente y lo independiente sin suponer rollback.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → esperas que Terraform deshaga lo hecho → no cumple porque no hay rollback automático.",
+        "B": "Si eliges esto → crees que sigue con datos faltantes → no cumple porque un recurso espera a que su dependencia exista.",
+        "C": "Si eliges esto → piensas que el fallo frena también lo independiente → no cumple porque tag no depende de la base."
+      },
+      "regla": "Apply fallido → dependientes omitidos, resto puede completarse, sin rollback.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/apply"
+      ]
+    },
+    {
+      "id": "TFP-S1-21",
+      "dominio": "TFP-3",
+      "modulos": [
+        "tf-plan-apply",
+        "tf-automatizar"
+      ],
+      "seleccion": 1,
+      "enunciado": "A plan is saved with one value and applied with another, and size is not ephemeral. What happens at the second command?\n```\n$ terraform plan -var=\"size=small\" -out=tfplan\n$ terraform apply -var=\"size=large\" tfplan\n```",
+      "enunciado_es": "Se guarda un plan con un valor y se aplica con otro. ¿Qué pasa en el segundo comando? (size es una variable normal, no efímera).",
+      "opciones": {
+        "A": "Terraform returns an error and changes no infrastructure",
+        "B": "Terraform applies the saved plan and ignores the new value",
+        "C": "Terraform replans with large and asks you to approve it",
+        "D": "Terraform applies large, as command-line values win"
+      },
+      "opciones_es": {
+        "A": "Terraform devuelve un error y no cambia infraestructura",
+        "B": "Terraform aplica el plan guardado e ignora el valor nuevo",
+        "C": "Terraform vuelve a planear con large y pide aprobarlo",
+        "D": "Terraform aplica large, porque la línea de comandos gana"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "saved plan, different value",
+      "explicacion": "🏠 Imagínalo: un presupuesto firmado no se puede cambiar con una nota al margen en el momento de ordenar la obra.\n⚙️ Paso a paso:\n1. Si guardas el plan → las acciones quedan fijadas con size = small.\n2. Si al aplicar pasas otro valor → Terraform no puede cumplir ambas cosas.\n3. Resultado → error y la infraestructura queda como estaba.\n✅ Por eso gana: un plan guardado no admite cambiar las decisiones ya tomadas.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → supones que el valor extra se descarta → no cumple porque un valor distinto al del plan se rechaza.",
+        "C": "Si eliges esto → crees que un plan guardado se recalcula → no cumple porque el archivo ya contiene las acciones finales.",
+        "D": "Si eliges esto → aplicas la precedencia de variables → no cumple porque las decisiones ya se tomaron al crear el plan."
+      },
+      "regla": "Plan guardado y otro valor con -var → error; si el otro valor viene de TF_VAR_ → solo un aviso y se ignora.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/apply",
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/plan"
+      ]
+    },
+    {
+      "id": "TFP-S1-22",
+      "dominio": "TFP-3",
+      "modulos": [
+        "tf-deriva-importar"
+      ],
+      "seleccion": 1,
+      "enunciado": "A team wants to adopt an existing bucket without altering it. The plan shows this. What should they do before applying?\n```\n# aws_s3_bucket.logs will be updated in-place\n# (imported from \"example-logs\")\n  ~ tags = {\n      ~ \"owner\" = \"ops\" -> \"dev\"\n    }\n\nPlan: 1 to import, 0 to add, 1 to change, 0 to destroy.\n```",
+      "enunciado_es": "Un equipo quiere adoptar un bucket existente sin modificarlo. El plan muestra esto. ¿Qué deben hacer antes de aplicar?",
+      "opciones": {
+        "A": "Apply it now and correct the tag in the code afterwards",
+        "B": "Set owner to \"ops\" in the code and plan again",
+        "C": "Add -generate-config-out=logs.tf and run the plan again",
+        "D": "Use terraform import instead of the import block here"
+      },
+      "opciones_es": {
+        "A": "Aplicar ya y corregir después la etiqueta en el código",
+        "B": "Poner owner en \"ops\" en el código y volver a planear",
+        "C": "Agregar -generate-config-out=logs.tf y repetir el plan",
+        "D": "Usar terraform import en lugar del bloque import aquí"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "without altering it",
+      "explicacion": "🏠 Imagínalo: al registrar un cuarto ya construido, se corrige el plano para que lo dibuje como está, no se repinta el cuarto.\n⚙️ Paso a paso:\n1. Si el plano dice \"dev\" y el bucket dice \"ops\" → el plan propone cambiarlo.\n2. Si igualas el código a la realidad → desaparece el cambio.\n3. Resultado → 1 to import, 0 to change: se adopta sin tocar.\n✅ Por eso gana: ajusta la configuración y comprueba con un plan antes de aplicar.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el apply cambia la etiqueta real → no cumple porque el objetivo era no alterar el bucket.",
+        "C": "Si eliges esto → la generación es para recursos sin bloque → no cumple porque este ya tiene su configuración escrita.",
+        "D": "Si eliges esto → importas sin vista previa y el código sigue igual → no cumple porque el siguiente apply cambiaría la etiqueta."
+      },
+      "regla": "Importar sin alterar → editar el código hasta ver 0 to change.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/block/import",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/import"
+      ]
+    },
+    {
+      "id": "TFP-S1-23",
+      "dominio": "TFP-3",
+      "modulos": [
+        "tf-recursos"
+      ],
+      "seleccion": 2,
+      "enunciado": "This script must run when the agent is retired. Which TWO approaches keep it running before the object is destroyed? (Choose TWO.)\n```\nresource \"terraform_data\" \"agent\" {\n  provisioner \"local-exec\" {\n    when    = destroy\n    command = \"./deregister.sh\"\n  }\n}\n```",
+      "enunciado_es": "Este script debe ejecutarse al retirar el agente. ¿Qué DOS formas hacen que se ejecute antes de destruir el objeto?",
+      "opciones": {
+        "A": "Add count = 0 to the block, apply, then delete the block",
+        "B": "Delete the resource block and run a normal apply once",
+        "C": "Use a removed block with destroy = true and this provisioner",
+        "D": "Set create_before_destroy = true and then delete the block",
+        "E": "Run terraform state rm on the address and delete the block"
+      },
+      "opciones_es": {
+        "A": "Agregar count = 0 al bloque, aplicar y luego borrar el bloque",
+        "B": "Borrar el bloque resource y ejecutar un apply normal",
+        "C": "Usar un bloque removed con destroy = true y este provisioner",
+        "D": "Poner create_before_destroy = true y luego borrar el bloque",
+        "E": "Ejecutar terraform state rm sobre la dirección y borrar el bloque"
+      },
+      "correctas": [
+        "A",
+        "C"
+      ],
+      "palabra_decisiva": "script must run on retirement",
+      "explicacion": "🏠 Imagínalo: para que la cuadrilla limpie antes de demoler, la instrucción de limpieza tiene que seguir en alguna hoja.\n⚙️ Paso a paso:\n1. Si el bloque se borra sin más → sus provisioners de destrucción se pierden.\n2. Si pones count = 0 y aplicas → destruye con el script aún escrito.\n3. Si usas removed con destroy = true → ahí mismo declaras el provisioner.\n4. Resultado → el script corre antes de la destrucción.\n✅ Por eso gana: A y C: las dos mantienen el provisioner en la configuración mientras se destruye.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → el provisioner desaparece junto con el bloque → no cumple porque el objeto se destruye sin ejecutar el script.",
+        "D": "Si eliges esto → activas algo que además impide los provisioners de destrucción → no cumple porque el script no corre.",
+        "E": "Si eliges esto → Terraform olvida el objeto sin destruirlo → no cumple porque nunca llega a ejecutar el script."
+      },
+      "regla": "Provisioner de destrucción → debe seguir escrito al destruir (count = 0 o removed).",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/provisioners",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/block/removed"
+      ]
+    },
+    {
+      "id": "TFP-S1-24",
+      "dominio": "TFP-3",
+      "modulos": [
+        "tf-recursos",
+        "tf-averias"
+      ],
+      "seleccion": 1,
+      "enunciado": "A change forces replacement, and apply now fails as shown. The resource sets name = \"web\" and create_before_destroy = true. There must be no downtime. Which fix fits?\n```\nError: creating Target Group: DuplicateName:\na target group named \"web\" already exists\n```",
+      "enunciado_es": "Un cambio obliga a reemplazar y el apply falla así. El recurso usa name = \"web\" y create_before_destroy = true. No puede haber corte de servicio. ¿Qué arreglo encaja?",
+      "opciones": {
+        "A": "Remove create_before_destroy so the old one is deleted first",
+        "B": "Add prevent_destroy = true so the old group is protected",
+        "C": "Give each replacement a new name, for example a random suffix",
+        "D": "Run apply with -parallelism=1 so the steps go one by one"
+      },
+      "opciones_es": {
+        "A": "Quitar create_before_destroy para borrar primero el viejo",
+        "B": "Agregar prevent_destroy = true para proteger el grupo viejo",
+        "C": "Dar a cada reemplazo un nombre nuevo, por ejemplo un sufijo aleatorio",
+        "D": "Aplicar con -parallelism=1 para que los pasos vayan de uno en uno"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "unique name, no downtime",
+      "explicacion": "🏠 Imagínalo: no se puede poner el mismo número a la puerta nueva mientras la vieja aún está colgada.\n⚙️ Paso a paso:\n1. Si se crea antes de destruir → viejo y nuevo conviven un momento.\n2. Si el nombre debe ser único → el nuevo necesita uno distinto.\n3. Si el sufijo cambia junto con lo que fuerza el reemplazo → no hay choque.\n4. Resultado → se reemplaza sin corte.\n✅ Por eso gana: resuelve el choque de nombres sin renunciar a crear antes de destruir.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → evitas el choque de nombres a cambio de un corte → no cumple porque se pedía no interrumpir el servicio.",
+        "B": "Si eliges esto → el plan rechaza el reemplazo → no cumple porque el cambio nunca llegaría a aplicarse.",
+        "D": "Si eliges esto → el orden sigue siendo crear antes de borrar → no cumple porque el nombre continúa ocupado."
+      },
+      "regla": "create_before_destroy + nombre único → sufijo o name_prefix.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/meta-arguments/lifecycle"
+      ]
+    },
+    {
+      "id": "TFP-S1-25",
+      "dominio": "TFP-3",
+      "modulos": [
+        "tf-entornos"
+      ],
+      "seleccion": 1,
+      "enunciado": "The CLI workspace qa still tracks resources that are no longer wanted anywhere. You are on the default workspace. Which sequence removes both the resources and the workspace?",
+      "enunciado_es": "El workspace qa de la CLI todavía controla recursos que ya no se quieren. Estás en el workspace default. ¿Qué secuencia elimina los recursos y el workspace?",
+      "opciones": {
+        "A": "Run workspace delete -force qa from the default workspace",
+        "B": "Run destroy on default, then run workspace delete qa",
+        "C": "Select qa, run workspace delete qa, then run destroy",
+        "D": "Select qa, run destroy, select default, then delete qa"
+      },
+      "opciones_es": {
+        "A": "Ejecutar workspace delete -force qa desde default",
+        "B": "Ejecutar destroy en default y luego workspace delete qa",
+        "C": "Seleccionar qa, ejecutar workspace delete qa y luego destroy",
+        "D": "Seleccionar qa, destruir, volver a default y borrar qa"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "remove resources and workspace",
+      "explicacion": "🏠 Imagínalo: antes de archivar el libro de un lote, se demuele lo de ese lote estando parado en él.\n⚙️ Paso a paso:\n1. Si seleccionas qa → destroy actúa sobre su estado.\n2. Si vuelves a default → qa ya no es el workspace activo.\n3. Si qa no controla recursos → se puede borrar sin -force.\n4. Resultado → no quedan recursos huérfanos ni workspace.\n✅ Por eso gana: destruye en el lugar correcto y borra el workspace cuando ya está vacío.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → borras el estado y dejas los recursos sueltos → no cumple porque seguirían existiendo sin control.",
+        "B": "Si eliges esto → destruyes el entorno equivocado → no cumple porque destroy actúa sobre el workspace seleccionado.",
+        "C": "Si eliges esto → intentas borrar el workspace activo y con recursos → no cumple porque Terraform se niega."
+      },
+      "regla": "Borrar workspace → destroy dentro, salir y delete.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/workspace/delete"
+      ]
+    },
+    {
+      "id": "TFP-S1-26",
+      "dominio": "TFP-3",
+      "modulos": [
+        "tf-averias",
+        "tf-expresiones"
+      ],
+      "seleccion": 1,
+      "enunciado": "With public = false, plan stops with \"Invalid index\" at the output. The output must be null when no address exists. Which value fixes it?\n```\nresource \"aws_eip\" \"web\" {\n  count = var.public ? 1 : 0\n}\noutput \"ip\" {\n  value = aws_eip.web[0].public_ip\n}\n```",
+      "enunciado_es": "Con public = false, el plan se detiene con \"Invalid index\" en la salida. La salida debe ser null si no hay dirección. ¿Qué valor lo arregla?",
+      "opciones": {
+        "A": "one(aws_eip.web[*].public_ip)",
+        "B": "element(aws_eip.web[*].public_ip, 0)",
+        "C": "aws_eip.web[*].public_ip[var.public]",
+        "D": "aws_eip.web.public_ip"
+      },
+      "opciones_es": {
+        "A": "one(aws_eip.web[*].public_ip)",
+        "B": "element(aws_eip.web[*].public_ip, 0)",
+        "C": "aws_eip.web[*].public_ip[var.public]",
+        "D": "aws_eip.web.public_ip"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "null when nothing exists",
+      "explicacion": "🏠 Imagínalo: si el cuarto opcional no se construyó, la respuesta es \"ninguno\", no un número de puerta inventado.\n⚙️ Paso a paso:\n1. Si count es 0 → [*] da una lista vacía (splat).\n2. Si one recibe una lista vacía → devuelve null.\n3. Si recibe un solo elemento → devuelve ese elemento.\n4. Resultado → la salida funciona con o sin dirección.\n✅ Por eso gana: convierte cero o uno en null o en el valor.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → pides un elemento de una lista vacía → no cumple porque element da error en ese caso.",
+        "C": "Si eliges esto → usas un booleano como posición → no cumple porque un índice de lista debe ser un número existente.",
+        "D": "Si eliges esto → omites el índice en un recurso con count → no cumple porque Terraform exige decir qué instancia."
+      },
+      "regla": "Recurso opcional con count → one(recurso[*].atributo).",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/functions/one",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/splat"
+      ]
+    },
+    {
+      "id": "TFP-S1-27",
+      "dominio": "TFP-3",
+      "modulos": [
+        "tf-averias"
+      ],
+      "seleccion": 1,
+      "enunciado": "A provider seems to send wrong API requests. You need the most detailed provider logs saved to a file, without Terraform core messages. Which environment variables do you set?",
+      "enunciado_es": "Un provider parece enviar peticiones erróneas a la API. Necesitas sus registros más detallados en un archivo, sin mensajes del núcleo de Terraform. ¿Qué variables de entorno defines?",
+      "opciones": {
+        "A": "TF_LOG=TRACE and TF_LOG_PATH=./provider.log",
+        "B": "TF_LOG_PROVIDER=TRACE and TF_LOG_PATH=./provider.log",
+        "C": "TF_LOG_CORE=TRACE and TF_LOG_PATH=./provider.log",
+        "D": "TF_LOG_PATH=./provider.log and TF_INPUT=0"
+      },
+      "opciones_es": {
+        "A": "TF_LOG=TRACE y TF_LOG_PATH=./provider.log",
+        "B": "TF_LOG_PROVIDER=TRACE y TF_LOG_PATH=./provider.log",
+        "C": "TF_LOG_CORE=TRACE y TF_LOG_PATH=./provider.log",
+        "D": "TF_LOG_PATH=./provider.log y TF_INPUT=0"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "provider only, to a file",
+      "explicacion": "🏠 Imagínalo: se le pone micrófono solo a la cuadrilla subcontratada y se graba en una cinta aparte.\n⚙️ Paso a paso:\n1. Si defines TF_LOG_PROVIDER → solo registran los plugins de provider.\n2. Si el nivel es TRACE → es el más detallado.\n3. Si defines TF_LOG_PATH → el registro se guarda en ese archivo.\n4. Resultado → peticiones del provider, sin ruido del núcleo.\n✅ Por eso gana: separa la parte del provider y la guarda en archivo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → activas el registro de todo → no cumple porque el núcleo también llenaría el archivo.",
+        "C": "Si eliges esto → registras justo la parte contraria → no cumple porque CORE es Terraform, no el provider.",
+        "D": "Si eliges esto → indicas un destino sin ningún nivel de registro → no cumple porque no se escribe nada."
+      },
+      "regla": "Solo el provider → TF_LOG_PROVIDER; solo Terraform → TF_LOG_CORE.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/internals/v1.15.x/debugging"
+      ]
+    },
+    {
+      "id": "TFP-S1-28",
+      "dominio": "TFP-3",
+      "modulos": [
+        "tf-variables",
+        "tf-automatizar"
+      ],
+      "seleccion": 1,
+      "enunciado": "A shell script calls curl with a string output and the request fails. Which change fixes it?\n```\n$ terraform output url\n\"https://example.test\"\n\ncurl -f \"$(terraform output url)\"\n```",
+      "enunciado_es": "Un script llama a curl con una salida de texto y la petición falla. ¿Qué cambio lo arregla?",
+      "opciones": {
+        "A": "Use terraform output -json url inside the substitution",
+        "B": "Mark the output sensitive so that quotes are removed",
+        "C": "Use terraform output -raw url inside the substitution",
+        "D": "Use terraform output -no-color url in the substitution"
+      },
+      "opciones_es": {
+        "A": "Usar terraform output -json url dentro de la sustitución",
+        "B": "Marcar la salida como sensitive para quitar las comillas",
+        "C": "Usar terraform output -raw url dentro de la sustitución",
+        "D": "Usar terraform output -no-color url en la sustitución"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "quoted value breaks curl",
+      "explicacion": "🏠 Imagínalo: el mensajero necesita la dirección escrita a secas, no entre comillas como en el acta.\n⚙️ Paso a paso:\n1. Si pides una salida por nombre → se muestra con formato, con comillas.\n2. Si usas -raw → imprime solo el texto (sirve para texto, número o booleano).\n3. Resultado → curl recibe una URL válida.\n✅ Por eso gana: entrega el valor sin adornos para el script.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → sigues recibiendo el texto entre comillas → no cumple porque JSON también las incluye.",
+        "B": "Si eliges esto → solo cambias lo que se muestra al listar → no cumple porque sensitive no da formato al texto.",
+        "D": "Si eliges esto → quitas los colores de la terminal → no cumple porque las comillas permanecen."
+      },
+      "regla": "Valor simple para un script → output -raw.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/output"
+      ]
+    },
+    {
+      "id": "TFP-S1-29",
+      "dominio": "TFP-3",
+      "modulos": [
+        "tf-preparar-obra"
+      ],
+      "seleccion": 1,
+      "enunciado": "Developers on darwin_arm64 committed the lock file. CI on linux_amd64 installs from a filesystem mirror and fails with \"doesn't match any of the checksums previously recorded\". The mirror is trustworthy. What should the team do?",
+      "enunciado_es": "Los desarrolladores en darwin_arm64 subieron el archivo de bloqueo. CI en linux_amd64 instala desde un espejo local y falla porque el paquete no coincide con las sumas anotadas. El espejo es confiable. ¿Qué hacen?",
+      "opciones": {
+        "A": "Delete the lock file in CI so that every job writes a new one",
+        "B": "Run providers lock for both platforms and commit the file",
+        "C": "Run terraform init -upgrade in CI before every plan",
+        "D": "Add the lock file to .gitignore and keep it per machine"
+      },
+      "opciones_es": {
+        "A": "Borrar el archivo de bloqueo en CI para que cada trabajo cree otro",
+        "B": "Ejecutar providers lock para ambas plataformas y subir el archivo",
+        "C": "Ejecutar terraform init -upgrade en CI antes de cada plan",
+        "D": "Poner el archivo de bloqueo en .gitignore y tenerlo por máquina"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "two platforms, checksum mismatch",
+      "explicacion": "🏠 Imagínalo: la lista de sellos aceptados debe incluir el de cada tipo de camión que trae el mismo material.\n⚙️ Paso a paso:\n1. Si el bloqueo solo tiene sumas de una plataforma → la otra puede fallar.\n2. Si usas providers lock -platform por cada una → anota las sumas de ambas.\n3. Si subes el archivo → todos verifican contra la misma lista.\n4. Resultado → CI instala la versión acordada.\n✅ Por eso gana: completa las sumas sin cambiar la forma de trabajar.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → pierdes la garantía de versiones y sumas → no cumple porque cada ejecución podría instalar algo distinto.",
+        "C": "Si eliges esto → cambias versiones en cada trabajo → no cumple porque no deja anotadas las sumas de ambas plataformas.",
+        "D": "Si eliges esto → dejas de compartir las versiones elegidas → no cumple porque el equipo podría divergir."
+      },
+      "regla": "Varias plataformas → providers lock -platform=... y commit.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/providers/lock",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/files/dependency-lock"
+      ]
+    },
+    {
+      "id": "TFP-S1-30",
+      "dominio": "TFP-4",
+      "modulos": [
+        "tf-automatizar",
+        "tf-entornos"
+      ],
+      "seleccion": 1,
+      "enunciado": "With Terraform 1.15, a pipeline runs these two steps in order, with the same saved plan file. What happens at the second step?\n```\n# plan job\nTF_WORKSPACE=staging terraform plan -out=tfplan\n\n# apply job\nTF_WORKSPACE=prod terraform apply tfplan\n```",
+      "enunciado_es": "Con Terraform 1.15, una tubería ejecuta estos dos pasos en orden con el mismo archivo de plan. ¿Qué pasa en el segundo?",
+      "opciones": {
+        "A": "The changes planned for staging are applied to prod",
+        "B": "The changes are applied to staging, ignoring TF_WORKSPACE",
+        "C": "Terraform stops because the plan is for another workspace",
+        "D": "Terraform makes a new prod plan and asks for approval"
+      },
+      "opciones_es": {
+        "A": "Los cambios planeados para staging se aplican a prod",
+        "B": "Los cambios se aplican a staging ignorando TF_WORKSPACE",
+        "C": "Terraform se detiene porque el plan es de otro workspace",
+        "D": "Terraform crea un plan nuevo de prod y pide aprobación"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "plan from another workspace",
+      "explicacion": "🏠 Imagínalo: un presupuesto hecho para el lote de ensayo no sirve para ordenar obra en el lote real.\n⚙️ Paso a paso:\n1. Si el plan se creó en staging → queda ligado a ese workspace.\n2. Si se aplica con prod seleccionado → Terraform 1.15 lo detecta.\n3. Resultado → error explícito y nada cambia.\n✅ Por eso gana: describe la comprobación que agrega la versión 1.15.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → crees que manda el workspace actual → no cumple porque 1.15 detecta que el plan es de otro.",
+        "B": "Si eliges esto → piensas que el archivo decide en silencio → no cumple porque Terraform avisa con un error explícito.",
+        "D": "Si eliges esto → esperas un recálculo → no cumple porque un archivo de plan nunca se vuelve a planear solo."
+      },
+      "regla": "Plan de un workspace → no se aplica en otro (1.15).",
+      "estado": "vigente",
+      "referencias": [
+        "https://github.com/hashicorp/terraform/blob/v1.15/CHANGELOG.md",
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/apply"
+      ]
+    },
+    {
+      "id": "TFP-S1-31",
+      "dominio": "TFP-4",
+      "modulos": [
+        "tf-automatizar",
+        "tf-preparar-obra"
+      ],
+      "seleccion": 1,
+      "enunciado": "Every job on a long-lived CI runner downloads the same large provider packages again. The team wants to reuse downloads and keep the versions selected by the lock file. What should they configure?",
+      "enunciado_es": "Cada trabajo en un ejecutor permanente vuelve a descargar los mismos providers pesados. El equipo quiere reutilizar descargas y conservar las versiones del archivo de bloqueo. ¿Qué configuran?",
+      "opciones": {
+        "A": "Commit the .terraform directory to the Git repository",
+        "B": "Point TF_DATA_DIR to a new empty folder in each job",
+        "C": "Delete the lock file and let init pick a cached version",
+        "D": "Set TF_PLUGIN_CACHE_DIR to a folder kept on the runner"
+      },
+      "opciones_es": {
+        "A": "Subir la carpeta .terraform al repositorio Git",
+        "B": "Apuntar TF_DATA_DIR a una carpeta vacía nueva en cada trabajo",
+        "C": "Borrar el archivo de bloqueo y dejar que init use una versión guardada",
+        "D": "Definir TF_PLUGIN_CACHE_DIR con una carpeta que se conserve"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "reuse downloads",
+      "explicacion": "🏠 Imagínalo: en vez de pedir las mismas herramientas cada turno, se guardan en un estante de la obra.\n⚙️ Paso a paso:\n1. Si defines una caché de plugins → init guarda ahí cada provider.\n2. Si otro trabajo necesita la misma versión → la toma de la caché.\n3. Si el bloqueo sigue en Git → las versiones no cambian.\n4. Resultado → menos descargas y mismas versiones.\n✅ Por eso gana: reutiliza paquetes sin tocar qué versión se elige.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → metes binarios y datos locales al repositorio → no cumple porque no es la forma de reutilizar descargas.",
+        "B": "Si eliges esto → cambias dónde se guardan los datos de trabajo → no cumple porque cada vez empiezas sin nada.",
+        "C": "Si eliges esto → sueltas la selección de versiones → no cumple porque se pedía conservarla."
+      },
+      "regla": "Descargas repetidas en CI → caché de plugins.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/config/config-file",
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/config/environment-variables"
+      ]
+    },
+    {
+      "id": "TFP-S1-32",
+      "dominio": "TFP-4",
+      "modulos": [
+        "tf-automatizar",
+        "tf-entornos"
+      ],
+      "seleccion": 1,
+      "enunciado": "Dev and prod use separate states and different variable values. A merged change must reach dev first and prod only after review of what it will do in prod. Which pipeline design fits?",
+      "enunciado_es": "Dev y prod usan estados separados y valores distintos. Un cambio integrado debe llegar primero a dev y a prod solo tras revisar lo que hará en prod. ¿Qué diseño de tubería encaja?",
+      "opciones": {
+        "A": "Apply the merged commit to dev, then plan prod for approval",
+        "B": "Save the dev plan file and apply that same file to prod",
+        "C": "Apply prod first with -target, then run the full dev apply",
+        "D": "Keep a copy of the code per environment and edit both by hand"
+      },
+      "opciones_es": {
+        "A": "Aplicar el commit a dev y después planear prod para aprobarlo",
+        "B": "Guardar el plan de dev y aplicar ese mismo archivo a prod",
+        "C": "Aplicar primero prod con -target y luego dev completo",
+        "D": "Tener una copia del código por ambiente y editar ambas a mano"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "dev first, then reviewed prod plan",
+      "explicacion": "🏠 Imagínalo: el mismo plano se ensaya en el lote de prueba y luego se presupuesta de nuevo para el lote real.\n⚙️ Paso a paso:\n1. Si integras un commit → dev lo aplica primero.\n2. Si dev queda bien → se planea prod con su estado y sus valores.\n3. Si alguien aprueba ese plan → se aplica.\n4. Resultado → mismo código y revisión específica de prod.\n✅ Por eso gana: promueve el mismo cambio y revisa el plan propio de cada ambiente.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → un plan queda ligado a su estado y valores → no cumple porque no describe lo que pasará en prod.",
+        "C": "Si eliges esto → pruebas en producción antes que en desarrollo → no cumple porque invierte el orden pedido.",
+        "D": "Si eliges esto → el código se separa con el tiempo → no cumple porque ya no promueves el mismo cambio."
+      },
+      "regla": "Promover → mismo commit, plan nuevo por ambiente.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/tutorials/automation/automate-terraform"
+      ]
+    },
+    {
+      "id": "TFP-S1-33",
+      "dominio": "TFP-4",
+      "modulos": [
+        "tf-automatizar"
+      ],
+      "seleccion": 2,
+      "enunciado": "A pull request plan showed one change, but prod was modified before the merge. The team requires that production changes are exactly those a person approved. Which TWO practices meet this? (Choose TWO.)",
+      "enunciado_es": "El plan de una propuesta mostraba un cambio, pero prod se modificó antes de integrar. El equipo exige que los cambios en producción sean exactamente los que una persona aprobó. ¿Qué DOS prácticas lo cumplen?",
+      "opciones": {
+        "A": "Reuse the pull request speculative plan as the apply input",
+        "B": "Create a saved plan from the merged commit and approve it",
+        "C": "Run apply -auto-approve so that it replans at apply time",
+        "D": "Have the apply job run that exact saved plan file",
+        "E": "Add -lock=false so the apply does not wait for others"
+      },
+      "opciones_es": {
+        "A": "Reutilizar el plan especulativo de la propuesta como entrada del apply",
+        "B": "Crear un plan guardado desde el commit integrado y aprobarlo",
+        "C": "Ejecutar apply -auto-approve para que replanee al aplicar",
+        "D": "Hacer que el trabajo de apply ejecute ese mismo archivo de plan",
+        "E": "Agregar -lock=false para que el apply no espere a otros"
+      },
+      "correctas": [
+        "B",
+        "D"
+      ],
+      "palabra_decisiva": "exactly what a person approved",
+      "explicacion": "🏠 Imagínalo: se firma el presupuesto hecho con el libro de hoy y se ejecuta ese papel, no una versión nueva.\n⚙️ Paso a paso:\n1. Si planeas tras integrar → el plan refleja el estado actual.\n2. Si una persona lo aprueba → sabe qué se hará.\n3. Si el apply usa ese archivo → no recalcula nada.\n4. Resultado → se aplica solo lo aprobado, o falla si quedó viejo.\n✅ Por eso gana: B y D: una produce el plan actual y la otra lo ejecuta sin variar.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → ese plan está viejo y no es para aplicar → no cumple porque el estado cambió desde entonces.",
+        "C": "Si eliges esto → aplicas algo que nadie ha visto → no cumple porque el plan nuevo no pasa por aprobación.",
+        "E": "Si eliges esto → permites escrituras simultáneas → no cumple porque los cambios podrían mezclarse sin aprobación."
+      },
+      "regla": "Aplicar lo aprobado → plan -out tras integrar y apply de ese archivo.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/tutorials/automation/automate-terraform",
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/apply"
+      ]
+    },
+    {
+      "id": "TFP-S1-34",
+      "dominio": "TFP-4",
+      "modulos": [
+        "tf-identidades"
+      ],
+      "seleccion": 1,
+      "enunciado": "An HCP Terraform workspace sets TFC_AWS_PROVIDER_AUTH_AUDIT and TFC_AWS_RUN_ROLE_ARN_AUDIT, and declares tfc_aws_dynamic_credentials. Which expression replaces ???\n```\nprovider \"aws\" {\n  alias               = \"audit\"\n  region              = \"us-east-1\"\n  shared_config_files = ???\n}\n```",
+      "enunciado_es": "Un workspace de HCP Terraform define TFC_AWS_PROVIDER_AUTH_AUDIT y TFC_AWS_RUN_ROLE_ARN_AUDIT, y declara tfc_aws_dynamic_credentials. ¿Qué expresión reemplaza a ???",
+      "opciones": {
+        "A": "[var.tfc_aws_dynamic_credentials.default.shared_config_file]",
+        "B": "[var.tfc_aws_dynamic_credentials.aliases[\"AUDIT\"].shared_config_file]",
+        "C": "[var.tfc_aws_dynamic_credentials[\"AUDIT\"].aliases.shared_config_file]",
+        "D": "[env.TFC_AWS_RUN_ROLE_ARN_AUDIT.shared_config_file]"
+      },
+      "opciones_es": {
+        "A": "[var.tfc_aws_dynamic_credentials.default.shared_config_file]",
+        "B": "[var.tfc_aws_dynamic_credentials.aliases[\"AUDIT\"].shared_config_file]",
+        "C": "[var.tfc_aws_dynamic_credentials[\"AUDIT\"].aliases.shared_config_file]",
+        "D": "[env.TFC_AWS_RUN_ROLE_ARN_AUDIT.shared_config_file]"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "the AUDIT set of credentials",
+      "explicacion": "🏠 Imagínalo: la garita entrega un pase por cada etiqueta; para la segunda cuadrilla hay que tomar el pase marcado con su nombre.\n⚙️ Paso a paso:\n1. Si agregas el sufijo _AUDIT → la sede genera un juego de credenciales extra.\n2. Si declaras la variable → recibe default y un mapa aliases.\n3. Si eliges aliases[\"AUDIT\"] → tomas el archivo de ese rol.\n4. Resultado → el provider audit usa su propio pase.\n✅ Por eso gana: busca la etiqueta dentro del mapa de alias.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → tomas las credenciales por defecto → no cumple porque el alias audit usaría el rol equivocado.",
+        "C": "Si eliges esto → inviertes la forma del objeto → no cumple porque aliases es un mapa y la etiqueta es su clave.",
+        "D": "Si eliges esto → lees variables de entorno desde el código → no cumple porque Terraform no tiene una referencia env."
+      },
+      "regla": "Varios juegos dinámicos → sufijo _etiqueta y variable.aliases[\"etiqueta\"].",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/dynamic-provider-credentials/specifying-multiple-configurations",
+        "https://developer.hashicorp.com/terraform/cloud-docs/dynamic-provider-credentials/aws-configuration"
+      ]
+    },
+    {
+      "id": "TFP-S1-35",
+      "dominio": "TFP-4",
+      "modulos": [
+        "tf-variables",
+        "tf-modulos"
+      ],
+      "seleccion": 1,
+      "enunciado": "The root passes var.tags to a module, which outputs merge({ owner = \"ops\" }, var.tags). No command-line values are given. What does the output contain?\n```\n# terraform.tfvars\ntags = { team = \"core\", env = \"dev\" }\n\n# b.auto.tfvars\ntags = { env = \"prod\" }\n```",
+      "enunciado_es": "La raíz pasa var.tags a un módulo, que entrega merge({ owner = \"ops\" }, var.tags). No se dan valores por línea de comandos. ¿Qué contiene la salida?",
+      "opciones": {
+        "A": "{ env = \"prod\", owner = \"ops\", team = \"core\" }",
+        "B": "{ env = \"dev\", owner = \"ops\", team = \"core\" }",
+        "C": "{ env = \"prod\", owner = \"ops\" }",
+        "D": "{ env = \"prod\" }"
+      },
+      "opciones_es": {
+        "A": "{ env = \"prod\", owner = \"ops\", team = \"core\" }",
+        "B": "{ env = \"dev\", owner = \"ops\", team = \"core\" }",
+        "C": "{ env = \"prod\", owner = \"ops\" }",
+        "D": "{ env = \"prod\" }"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "two files define the same map",
+      "explicacion": "🏠 Imagínalo: si llega una hoja de pedido nueva para la misma casilla, reemplaza la anterior entera; luego la casa modelo añade lo suyo.\n⚙️ Paso a paso:\n1. Si dos archivos definen tags → gana *.auto.tfvars sobre terraform.tfvars.\n2. Si es un mapa → se reemplaza completo y team desaparece.\n3. Si el módulo hace merge → agrega owner = \"ops\".\n4. Resultado → env = \"prod\" y owner = \"ops\".\n✅ Por eso gana: sigue el valor desde el archivo que gana hasta la salida del módulo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → sumas los mapas de ambos archivos → no cumple porque el valor posterior reemplaza el mapa entero.",
+        "B": "Si eliges esto → das más fuerza a terraform.tfvars → no cumple porque los archivos auto.tfvars se leen después.",
+        "D": "Si eliges esto → olvidas el merge del módulo → no cumple porque el módulo agrega owner a lo que recibe."
+      },
+      "regla": "Mapa en dos fuentes → gana una entera; merge solo si el código lo pide.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/values/variables",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/functions/merge"
+      ]
+    },
+    {
+      "id": "TFP-S1-36",
+      "dominio": "TFP-4",
+      "modulos": [
+        "tf-variables"
+      ],
+      "seleccion": 1,
+      "enunciado": "Which value does var.size get?\n```\n# terraform.tfvars:  size = 2\n# qa.tfvars:         size = 3\n\n$ export TF_VAR_size=1\n$ terraform plan -var=\"size=4\" -var-file=qa.tfvars\n```",
+      "enunciado_es": "¿Qué valor recibe var.size?",
+      "opciones": {
+        "A": "3, because the later command-line option wins",
+        "B": "4, because -var always beats a variable file",
+        "C": "2, because terraform.tfvars loads at the end",
+        "D": "1, because TF_VAR_ beats every other source"
+      },
+      "opciones_es": {
+        "A": "3, porque gana la opción escrita más tarde",
+        "B": "4, porque -var siempre le gana a un archivo",
+        "C": "2, porque terraform.tfvars se carga al final",
+        "D": "1, porque TF_VAR_ le gana a todo lo demás"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "-var before -var-file",
+      "explicacion": "🏠 Imagínalo: entre dos notas dichas de viva voz al maestro de obra, vale la última.\n⚙️ Paso a paso:\n1. Si hay TF_VAR_size → es superado por los archivos.\n2. Si terraform.tfvars dice 2 → la línea de comandos lo supera.\n3. Si -var y -var-file definen lo mismo → gana el que aparece después.\n4. Resultado → size = 3.\n✅ Por eso gana: aplica el orden escrito entre -var y -var-file.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → crees que -var tiene un nivel superior → no cumple porque -var y -var-file se evalúan en el orden escrito.",
+        "C": "Si eliges esto → pones el archivo automático por encima → no cumple porque la línea de comandos se aplica después.",
+        "D": "Si eliges esto → das prioridad a la variable de entorno → no cumple porque es de las fuentes más débiles."
+      },
+      "regla": "-var y -var-file → mismo nivel; gana el último escrito.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/values/variables"
+      ]
+    },
+    {
+      "id": "TFP-S1-37",
+      "dominio": "TFP-5",
+      "modulos": [
+        "tf-controles-secretos"
+      ],
+      "seleccion": 1,
+      "enunciado": "Planning this configuration fails. What is the right fix?\n```\nephemeral \"random_password\" \"db\" { length = 20 }\n\nresource \"aws_db_instance\" \"main\" {\n  # other arguments omitted\n  password = ephemeral.random_password.db.result\n}\n```",
+      "enunciado_es": "El plan de esta configuración falla. ¿Cuál es el arreglo correcto?",
+      "opciones": {
+        "A": "Wrap the value in nonsensitive() before assigning it",
+        "B": "Add sensitive = true to the password argument of the database",
+        "C": "Use password_wo with password_wo_version instead of password",
+        "D": "Move the random_password block into a data block and keep it"
+      },
+      "opciones_es": {
+        "A": "Envolver el valor en nonsensitive() antes de asignarlo",
+        "B": "Agregar sensitive = true al argumento password de la base",
+        "C": "Usar password_wo con password_wo_version en lugar de password",
+        "D": "Cambiar el bloque random_password por un bloque data y dejarlo"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "ephemeral value in a normal argument",
+      "explicacion": "🏠 Imagínalo: una clave escrita en tinta que se borra solo puede entregarse por una ventanilla que no saque copia.\n⚙️ Paso a paso:\n1. Si un valor es efímero → Terraform no puede guardarlo en plan ni estado.\n2. Si password es un argumento normal → se guardaría, así que da error.\n3. Si usas password_wo (solo escritura) → se envía sin guardarse.\n4. Resultado → la base recibe la clave y no queda copia.\n✅ Por eso gana: entrega el valor por un argumento hecho para no persistirlo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → quitas una marca que no es el problema → no cumple porque sigue siendo un valor efímero en un argumento normal.",
+        "B": "Si eliges esto → intentas un argumento que los recursos no tienen → no cumple porque sensitive no convierte nada en persistible.",
+        "D": "⚠️ Trampa: Si eliges esto → un data guarda su resultado en el estado y este tipo no existe así → no cumple porque pierdes la protección buscada."
+      },
+      "regla": "Valor efímero a un recurso → argumento write-only (_wo + _wo_version).",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/manage-sensitive-data/write-only",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/block/ephemeral"
+      ]
+    },
+    {
+      "id": "TFP-S1-38",
+      "dominio": "TFP-5",
+      "modulos": [
+        "tf-controles-secretos"
+      ],
+      "seleccion": 2,
+      "enunciado": "In which TWO places can you reference an ephemeral resource without an error? (Choose TWO.)",
+      "enunciado_es": "¿En qué DOS lugares puedes referenciar un recurso efímero sin error?",
+      "opciones": {
+        "A": "In an argument of a provider configuration block",
+        "B": "In a local value declared in a locals block",
+        "C": "In an output value declared by the root module",
+        "D": "In the for_each argument of a managed resource",
+        "E": "In an ordinary argument of a data source block"
+      },
+      "opciones_es": {
+        "A": "En un argumento de un bloque de configuración de provider",
+        "B": "En un valor local declarado en un bloque locals",
+        "C": "En un valor de salida declarado por el módulo raíz",
+        "D": "En el argumento for_each de un recurso administrado",
+        "E": "En un argumento común de un bloque data"
+      },
+      "correctas": [
+        "A",
+        "B"
+      ],
+      "palabra_decisiva": "ephemeral contexts",
+      "explicacion": "🏠 Imagínalo: un pase que se destruye al final del turno solo circula por sitios donde nadie lo archiva.\n⚙️ Paso a paso:\n1. Si el lugar no guarda nada en plan ni estado → admite valores efímeros.\n2. Si es la configuración de un provider → se usa solo durante la operación.\n3. Si es un local → pasa a ser efímero y sigue sin guardarse.\n4. Resultado → provider y locals.\n✅ Por eso gana: A y B: son contextos efímeros que Terraform permite.",
+      "distractores": {
+        "C": "⚠️ Trampa: Si eliges esto → una salida de raíz se guarda en el estado → no cumple porque solo las salidas de módulos hijos pueden ser efímeras.",
+        "D": "Si eliges esto → las claves quedan en el estado y en la salida → no cumple porque for_each no es un contexto efímero.",
+        "E": "Si eliges esto → el resultado de un data se guarda → no cumple porque no es un lugar permitido para valores efímeros."
+      },
+      "regla": "Efímero → provider, locals, write-only, variables y salidas efímeras de hijos.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/block/ephemeral"
+      ]
+    },
+    {
+      "id": "TFP-S1-39",
+      "dominio": "TFP-5",
+      "modulos": [
+        "tf-controles-secretos"
+      ],
+      "seleccion": 1,
+      "enunciado": "The first apply succeeded. You run apply again with no edits. What happens to the database password?\n```\nephemeral \"random_password\" \"db\" { length = 20 }\n\nresource \"aws_db_instance\" \"main\" {\n  # other arguments omitted\n  password_wo = ephemeral.random_password.db.result\n  password_wo_version = 1\n}\n```",
+      "enunciado_es": "El primer apply salió bien. Ejecutas apply otra vez sin editar nada. ¿Qué pasa con la contraseña de la base?",
+      "opciones": {
+        "A": "It changes, because a new random value is generated",
+        "B": "It stays the same, because the version did not change",
+        "C": "It is cleared, because the value is not kept in state",
+        "D": "The apply fails, since Terraform cannot compare values"
+      },
+      "opciones_es": {
+        "A": "Cambia, porque se genera un valor aleatorio nuevo",
+        "B": "Sigue igual, porque la versión no cambió",
+        "C": "Se borra, porque el valor no queda en el estado",
+        "D": "El apply falla, porque Terraform no puede comparar"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "apply again, version unchanged",
+      "explicacion": "🏠 Imagínalo: la llave nueva se fabrica cada turno, pero la cerradura solo se cambia cuando se sube el número de serie.\n⚙️ Paso a paso:\n1. Si el recurso efímero se abre de nuevo → genera otro valor.\n2. Si password_wo_version sigue en 1 → Terraform no ve cambio.\n3. Si subes la versión → entonces envía el valor nuevo.\n4. Resultado → sin cambio de versión, la contraseña no cambia.\n✅ Por eso gana: el cambio de un argumento write-only lo decide la versión.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → hay un valor nuevo, pero no se envía → no cumple porque la versión sigue igual.",
+        "C": "Si eliges esto → crees que lo no guardado se elimina → no cumple porque Terraform no toca el argumento sin cambio de versión.",
+        "D": "Si eliges esto → esperas un error por no poder comparar → no cumple porque para eso existe el argumento de versión."
+      },
+      "regla": "Rotar write-only → subir _wo_version.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/manage-sensitive-data/write-only"
+      ]
+    },
+    {
+      "id": "TFP-S1-40",
+      "dominio": "TFP-5",
+      "modulos": [
+        "tf-controles-secretos",
+        "tf-proveedores"
+      ],
+      "seleccion": 1,
+      "enunciado": "A secrets manager rotates a database admin password every hour. A provider needs it on each run, and it must never be written to state or plan files. Which design fits?",
+      "enunciado_es": "Un gestor de secretos rota cada hora la contraseña de administrador de una base. Un provider la necesita en cada ejecución y nunca debe escribirse en el estado ni en planes. ¿Qué diseño encaja?",
+      "opciones": {
+        "A": "Read it with a data block and use it in the provider block",
+        "B": "Pass it in a sensitive variable through -var on each run",
+        "C": "Read it with an ephemeral block and use it in the provider",
+        "D": "Copy it to a tfvars file that is listed in .gitignore"
+      },
+      "opciones_es": {
+        "A": "Leerla con un bloque data y usarla en el bloque provider",
+        "B": "Pasarla en una variable sensitive con -var en cada ejecución",
+        "C": "Leerla con un bloque ephemeral y usarla en el provider",
+        "D": "Copiarla a un archivo tfvars incluido en .gitignore"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "never written to state or plan",
+      "explicacion": "🏠 Imagínalo: el guardia lee la clave del día en la caja fuerte, abre la puerta y no la anota en ningún libro.\n⚙️ Paso a paso:\n1. Si usas un bloque ephemeral → lee el secreto en cada ejecución.\n2. Si lo pasas al provider → es un contexto efímero permitido.\n3. Si rota cada hora → la siguiente ejecución lee el valor vigente.\n4. Resultado → nada queda en plan ni estado.\n✅ Por eso gana: lee siempre el valor actual sin persistirlo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el resultado de un data queda en el estado → no cumple porque se pedía no escribirlo nunca.",
+        "B": "Si eliges esto → la marca solo oculta la pantalla → no cumple porque el plan guardado conserva el valor de la variable.",
+        "D": "Si eliges esto → evitas Git, pero no el plan y envejece en una hora → no cumple porque quedaría escrita y desactualizada."
+      },
+      "regla": "Credencial que rota para un provider → ephemeral.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/block/ephemeral"
+      ]
+    },
+    {
+      "id": "TFP-S1-41",
+      "dominio": "TFP-5",
+      "modulos": [
+        "tf-identidades"
+      ],
+      "seleccion": 1,
+      "enunciado": "Jobs triggered by pull requests may only plan with a read role. Only jobs that use the protected environment production may assume the write role. Which sub value should the write role trust in AWS?",
+      "enunciado_es": "Los trabajos de propuestas solo pueden planear con un rol de lectura. Solo los trabajos del ambiente protegido production pueden asumir el rol de escritura. ¿Qué valor sub debe aceptar en AWS el rol de escritura?",
+      "opciones": {
+        "A": "repo:example-org/infra:environment:production",
+        "B": "repo:example-org/infra:pull_request",
+        "C": "repo:example-org/infra:*",
+        "D": "repo:example-org/*:environment:production"
+      },
+      "opciones_es": {
+        "A": "repo:example-org/infra:environment:production",
+        "B": "repo:example-org/infra:pull_request",
+        "C": "repo:example-org/infra:*",
+        "D": "repo:example-org/*:environment:production"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "only the protected environment",
+      "explicacion": "🏠 Imagínalo: el pase de obra definitiva se entrega solo a quien presenta la credencial de ese lote y de ese turno.\n⚙️ Paso a paso:\n1. Si el trabajo usa un environment → el dato sub (identidad del token) lo incluye.\n2. Si la confianza pide ese sub exacto → otros trabajos quedan fuera.\n3. Resultado → solo producción protegida asume el rol de escritura.\n✅ Por eso gana: limita a la vez el repositorio y el ambiente.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → confías en los trabajos de propuestas → no cumple porque justo esos deben quedarse en lectura.",
+        "C": "Si eliges esto → aceptas cualquier rama, evento o ambiente → no cumple porque las propuestas también podrían escribir.",
+        "D": "Si eliges esto → abres el rol a todos los repositorios → no cumple porque otro repositorio con ese ambiente entraría."
+      },
+      "regla": "Rol de escritura → sub exacto: repositorio + environment.",
+      "estado": "vigente",
+      "referencias": [
+        "https://docs.github.com/en/actions/reference/security/oidc"
+      ]
+    },
+    {
+      "id": "TFP-S1-42",
+      "dominio": "TFP-5",
+      "modulos": [
+        "tf-identidades",
+        "tf-estado"
+      ],
+      "seleccion": 1,
+      "enunciado": "A production workspace state holds secrets. Today every workspace in the HCP Terraform organization can read it with terraform_remote_state, but only app-prod should. What should you change?",
+      "enunciado_es": "El estado de un workspace de producción contiene secretos. Hoy cualquier workspace de la organización puede leerlo con terraform_remote_state y solo app-prod debería. ¿Qué cambias?",
+      "opciones": {
+        "A": "Mark every root output in production as sensitive",
+        "B": "Share state with all workspaces in the same project",
+        "C": "Ask other teams to delete their remote state data blocks",
+        "D": "Set remote state sharing to specific workspaces: app-prod"
+      },
+      "opciones_es": {
+        "A": "Marcar como sensitive todas las salidas raíz de producción",
+        "B": "Compartir el estado con todos los workspaces del proyecto",
+        "C": "Pedir a los otros equipos que borren sus bloques de estado remoto",
+        "D": "Fijar el estado compartido a workspaces específicos: app-prod"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "only app-prod should read",
+      "explicacion": "🏠 Imagínalo: el libro de obra de producción se presta con una lista de nombres, y en la lista hay uno solo.\n⚙️ Paso a paso:\n1. Si el workspace comparte con toda la organización → todos pueden leer.\n2. Si eliges workspaces específicos y pones app-prod → solo él accede.\n3. Resultado → el resto pierde el acceso al estado.\n✅ Por eso gana: es un control de acceso y nombra solo al autorizado.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → ocultas en pantalla, no el acceso → no cumple porque los demás siguen pudiendo leer el estado.",
+        "B": "Si eliges esto → reduces el grupo, pero no a uno → no cumple porque otros del proyecto seguirían leyendo.",
+        "C": "Si eliges esto → dependes de la buena voluntad → no cumple porque cualquiera puede volver a agregarlo."
+      },
+      "regla": "Estado sensible → remote state sharing limitado a workspaces concretos.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/state"
+      ]
+    },
+    {
+      "id": "TFP-S1-43",
+      "dominio": "TFP-5",
+      "modulos": [
+        "tf-hcp-equipos"
+      ],
+      "seleccion": 1,
+      "enunciado": "A security scanner is attached to a workspace as a mandatory post-plan run task. During one run, the service never answers and the task times out. What happens?",
+      "enunciado_es": "Un escáner de seguridad está conectado a un workspace como run task obligatoria después del plan. En una ejecución el servicio nunca responde y se agota el tiempo. ¿Qué pasa?",
+      "opciones": {
+        "A": "The run continues and shows a warning about the scanner",
+        "B": "The run stops with an error before anything is applied",
+        "C": "The run skips the task and applies if policies pass",
+        "D": "The run waits without limit until the service returns"
+      },
+      "opciones_es": {
+        "A": "La ejecución sigue y muestra un aviso sobre el escáner",
+        "B": "La ejecución se detiene con error antes de aplicar nada",
+        "C": "La ejecución omite la tarea y aplica si las políticas pasan",
+        "D": "La ejecución espera sin límite hasta que vuelva el servicio"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "mandatory, times out",
+      "explicacion": "🏠 Imagínalo: si el inspector externo obligatorio no llega a tiempo, la obra no sigue como si hubiera aprobado.\n⚙️ Paso a paso:\n1. Si la tarea no responde en el plazo → HCP Terraform la marca como fallida.\n2. Si su nivel es mandatory → un fallo bloquea.\n3. Resultado → la ejecución termina en error y no hay apply.\n✅ Por eso gana: aplica el nivel obligatorio también a los tiempos agotados.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → ese es el comportamiento del nivel de aviso → no cumple porque la tarea es obligatoria.",
+        "C": "Si eliges esto → crees que sin respuesta no cuenta → no cumple porque un tiempo agotado se considera fallo.",
+        "D": "Si eliges esto → esperas una pausa indefinida → no cumple porque hay un plazo y al vencer la tarea falla."
+      },
+      "regla": "Run task mandatory → fallo o timeout detiene; advisory → solo avisa.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/settings/run-tasks",
+        "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/run/states"
+      ]
+    },
+    {
+      "id": "TFP-S1-44",
+      "dominio": "TFP-5",
+      "modulos": [
+        "tf-hcp-equipos",
+        "tf-controles-secretos"
+      ],
+      "seleccion": 2,
+      "enunciado": "Security needs one rule that applies to every workspace and that teams cannot remove by editing their code. A module team needs callers to get a clear error for unsupported regions. Which TWO controls fit? (Choose TWO.)",
+      "enunciado_es": "Seguridad necesita una regla para todos los workspaces que los equipos no puedan quitar editando su código. El equipo de un módulo quiere que quien lo llama reciba un error claro ante regiones no admitidas. ¿Qué DOS controles encajan?",
+      "opciones": {
+        "A": "A check block in the module that asserts the allowed regions",
+        "B": "A global policy set enforced by HCP Terraform on all runs",
+        "C": "A validation block on the region variable of the module",
+        "D": "A README section in the module that lists the allowed rules",
+        "E": "A shared variable set that defines a list of allowed regions"
+      },
+      "opciones_es": {
+        "A": "Un bloque check en el módulo que afirme las regiones permitidas",
+        "B": "Un conjunto global de políticas aplicado por HCP Terraform",
+        "C": "Un bloque validation en la variable region del módulo",
+        "D": "Una sección en el README del módulo con las reglas permitidas",
+        "E": "Un variable set compartido con la lista de regiones permitidas"
+      },
+      "correctas": [
+        "B",
+        "C"
+      ],
+      "palabra_decisiva": "cannot remove; clear error for callers",
+      "explicacion": "🏠 Imagínalo: el reglamento de la junta de obras vale para todos; la casa modelo además revisa su propia hoja de pedido.\n⚙️ Paso a paso:\n1. Si la regla vive en un policy set global → no depende del código de cada equipo.\n2. Si el módulo valida su variable → quien llama ve un mensaje claro al planear.\n3. Resultado → gobierno general y contrato del módulo.\n✅ Por eso gana: B y C: una gobierna desde fuera del código y la otra protege la entrada del módulo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → check solo advierte → no cumple porque no entrega un error que detenga a quien llama.",
+        "D": "Si eliges esto → documentas sin obligar → no cumple porque ni detiene ejecuciones ni muestra un error.",
+        "E": "Si eliges esto → repartes datos, no reglas → no cumple porque nada compara ni bloquea con solo definir la lista."
+      },
+      "regla": "Regla para todos → policy set; regla del módulo → validation.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/validate"
+      ]
+    },
+    {
+      "id": "TFP-S1-45",
+      "dominio": "TFP-5",
+      "modulos": [
+        "tf-plan-apply",
+        "tf-automatizar"
+      ],
+      "seleccion": 2,
+      "enunciado": "A CI gate must block plans that destroy or replace any resource in the saved file tfplan. It currently passes a replacement listed as [\"delete\",\"create\"]. Which TWO steps build a correct gate? (Choose TWO.)",
+      "enunciado_es": "Una compuerta de CI debe bloquear planes que destruyan o reemplacen cualquier recurso del archivo tfplan. Hoy deja pasar un reemplazo que aparece como [\"delete\",\"create\"]. ¿Qué DOS pasos arman una compuerta correcta?",
+      "opciones": {
+        "A": "Read the machine output with terraform show -json tfplan",
+        "B": "Search the text of terraform validate -json for \"delete\"",
+        "C": "Fail when any change has \"delete\" among its actions",
+        "D": "Fail only when the actions list is exactly [\"delete\"]",
+        "E": "Fail when plan -detailed-exitcode returns the code 2"
+      },
+      "opciones_es": {
+        "A": "Leer la salida para máquinas con terraform show -json tfplan",
+        "B": "Buscar \"delete\" en el texto de terraform validate -json",
+        "C": "Fallar si algún cambio tiene \"delete\" entre sus acciones",
+        "D": "Fallar solo si la lista de acciones es exactamente [\"delete\"]",
+        "E": "Fallar cuando plan -detailed-exitcode devuelve el código 2"
+      },
+      "correctas": [
+        "A",
+        "C"
+      ],
+      "palabra_decisiva": "destroy or replace",
+      "explicacion": "🏠 Imagínalo: el revisor no lee el resumen de palabra: mira la ficha de cada cuarto y busca si hay demolición.\n⚙️ Paso a paso:\n1. Si conviertes el plan con show -json → obtienes resource_changes.\n2. Si un reemplazo lista delete y create → contiene delete.\n3. Si bloqueas cuando contiene delete → cubres destruir y reemplazar.\n4. Resultado → compuerta correcta sobre el plan guardado.\n✅ Por eso gana: A y C: una da los datos estructurados y la otra la condición que cubre ambos casos.",
+      "distractores": {
+        "B": "Si eliges esto → validate revisa la configuración → no cumple porque no conoce las acciones del plan.",
+        "D": "⚠️ Trampa: Si eliges esto → es lo que deja pasar los reemplazos → no cumple porque vienen como dos acciones.",
+        "E": "Si eliges esto → bloqueas cualquier cambio → no cumple porque el código 2 no distingue destruir de crear."
+      },
+      "regla": "Reemplazo en JSON → actions con \"delete\" y \"create\".",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/internals/v1.15.x/json-format",
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/show"
+      ]
+    },
+    {
+      "id": "TFP-S1-46",
+      "dominio": "TFP-5",
+      "modulos": [
+        "tf-controles-secretos",
+        "tf-plan-apply"
+      ],
+      "seleccion": 1,
+      "enunciado": "On the first apply, the server is created but has no public IP. What is the result?\n```\nresource \"example_server\" \"web\" {\n  lifecycle {\n    postcondition {\n      condition     = self.public_ip != \"\"\n      error_message = \"no public IP\"\n    }\n  }\n}\nresource \"example_dns\" \"web\" {\n  ip = example_server.web.public_ip\n}\n```",
+      "enunciado_es": "En el primer apply el servidor se crea pero no tiene IP pública. ¿Cuál es el resultado?",
+      "opciones": {
+        "A": "Terraform destroys the server again and reports the error",
+        "B": "A warning is shown, and the DNS record is still created",
+        "C": "Nothing is created, as the condition is checked at plan",
+        "D": "Apply errors, the server remains, and DNS is not created"
+      },
+      "opciones_es": {
+        "A": "Terraform destruye de nuevo el servidor y reporta el error",
+        "B": "Se muestra un aviso y el registro DNS se crea igual",
+        "C": "No se crea nada, porque la condición se revisa al planear",
+        "D": "El apply da error, el servidor queda y el DNS no se crea"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "server created, condition false",
+      "explicacion": "🏠 Imagínalo: el inspector rechaza el cuarto ya levantado: no lo demuele, pero no deja construir nada encima.\n⚙️ Paso a paso:\n1. Si la condición se evalúa tras crear → falla porque no hay IP.\n2. Si la postcondition falla → Terraform detiene lo que depende del servidor.\n3. Si el servidor ya existe → no se deshace.\n4. Resultado → error, servidor presente y sin DNS.\n✅ Por eso gana: frena lo posterior sin revertir lo ya hecho.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → esperas que deshaga lo creado → no cumple porque una postcondition no revierte acciones.",
+        "B": "Si eliges esto → ese sería un bloque check → no cumple porque una postcondition detiene a lo que depende.",
+        "C": "Si eliges esto → el dato no se conoce al planear → no cumple porque self.public_ip solo existe tras crear."
+      },
+      "regla": "postcondition falla → bloquea dependientes, sin rollback.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/validate"
+      ]
+    },
+    {
+      "id": "TFP-S1-47",
+      "dominio": "TFP-6",
+      "modulos": [
+        "tf-modulos"
+      ],
+      "seleccion": 1,
+      "enunciado": "Three root configurations contain copies of the same five related resources. Every fix is edited three times, and each team wants to adopt fixes when it is ready. What should you do?",
+      "enunciado_es": "Tres configuraciones raíz tienen copias de los mismos cinco recursos relacionados. Cada arreglo se edita tres veces y cada equipo quiere adoptarlo cuando esté listo. ¿Qué haces?",
+      "opciones": {
+        "A": "Publish a versioned module and let each root pin a version",
+        "B": "Merge the three roots and use count to create each copy",
+        "C": "Link one shared .tf file into all three root directories",
+        "D": "Read the resources from one root with terraform_remote_state"
+      },
+      "opciones_es": {
+        "A": "Publicar un módulo versionado y que cada raíz fije una versión",
+        "B": "Unir las tres raíces y usar count para crear cada copia",
+        "C": "Enlazar un mismo archivo .tf en las tres carpetas raíz",
+        "D": "Leer los recursos de una raíz con terraform_remote_state"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "adopt fixes when ready",
+      "explicacion": "🏠 Imagínalo: en vez de copiar el plano de la cocina tres veces, se ofrece una casa modelo con número de edición.\n⚙️ Paso a paso:\n1. Si los cinco recursos forman una idea → conviene un módulo.\n2. Si se publica con versiones → el arreglo se hace una vez.\n3. Si cada raíz fija su versión → sube cuando quiera.\n4. Resultado → una sola fuente y adopción gradual.\n✅ Por eso gana: resuelve a la vez la repetición y el control de cuándo actualizar.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → juntas estados y equipos → no cumple porque todos adoptarían el cambio a la vez.",
+        "C": "Si eliges esto → editas una vez, pero llega a todos de golpe → no cumple porque nadie elige cuándo adoptarlo.",
+        "D": "Si eliges esto → solo lees salidas de otro estado → no cumple porque no reutiliza código ni crea recursos."
+      },
+      "regla": "Copias + adopción gradual → módulo versionado.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/modules/develop",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/block/module"
+      ]
+    },
+    {
+      "id": "TFP-S1-48",
+      "dominio": "TFP-6",
+      "modulos": [
+        "tf-modulos",
+        "tf-recursos"
+      ],
+      "seleccion": 1,
+      "enunciado": "Callers start an application with this output before the policy attachment inside the module is complete. What should the module author add?\n```\nresource \"aws_iam_role_policy_attachment\" \"app\" {\n  role       = aws_iam_role.app.name\n  policy_arn = var.policy_arn\n}\noutput \"role_name\" {\n  value = aws_iam_role.app.name\n}\n```",
+      "enunciado_es": "Quienes llaman arrancan una aplicación con esta salida antes de que termine la asignación de la política dentro del módulo. ¿Qué debe agregar el autor del módulo?",
+      "opciones": {
+        "A": "A depends_on in the output that names the attachment",
+        "B": "A sensitive = true argument on the role_name output",
+        "C": "A create_before_destroy rule on the attachment resource",
+        "D": "A precondition on the output that checks the role name"
+      },
+      "opciones_es": {
+        "A": "Un depends_on en la salida que nombre la asignación",
+        "B": "Un argumento sensitive = true en la salida role_name",
+        "C": "Una regla create_before_destroy en la asignación",
+        "D": "Una precondition en la salida que revise el nombre del rol"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "output available too early",
+      "explicacion": "🏠 Imagínalo: la casa modelo no entrega la llave hasta que la cuadrilla termina de instalar la cerradura.\n⚙️ Paso a paso:\n1. Si la salida solo usa el nombre del rol → depende del rol, no de la asignación.\n2. Si agregas depends_on → la salida espera a la asignación.\n3. Resultado → quien llama recibe el valor cuando los permisos ya están.\n✅ Por eso gana: declara la dependencia oculta en el contrato del módulo.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → ocultas el valor, sin cambiar el orden → no cumple porque la salida sigue disponible antes de tiempo.",
+        "C": "Si eliges esto → regula reemplazos → no cumple porque en la creación la salida no espera a la asignación.",
+        "D": "Si eliges esto → revisas un dato que ya existe → no cumple porque no hace esperar a la asignación."
+      },
+      "regla": "Salida que debe esperar a algo no referenciado → output depends_on.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/block/output"
+      ]
+    },
+    {
+      "id": "TFP-S1-49",
+      "dominio": "TFP-6",
+      "modulos": [
+        "tf-modulos"
+      ],
+      "seleccion": 2,
+      "enunciado": "A published module must get a minor release that existing callers can adopt without editing anything. Which TWO changes are safe for that release? (Choose TWO.)",
+      "enunciado_es": "Un módulo publicado necesita una versión menor que quienes ya lo usan puedan adoptar sin editar nada. ¿Qué DOS cambios son seguros para esa versión?",
+      "opciones": {
+        "A": "Remove the default from an existing optional variable",
+        "B": "Add a new input variable that has a default value",
+        "C": "Change a variable type from string to list(string)",
+        "D": "Add a new output value next to the existing ones",
+        "E": "Rename an existing output to follow a new naming style"
+      },
+      "opciones_es": {
+        "A": "Quitar el default de una variable opcional existente",
+        "B": "Agregar una variable de entrada nueva con default",
+        "C": "Cambiar el tipo de una variable de string a list(string)",
+        "D": "Agregar una salida nueva junto a las existentes",
+        "E": "Renombrar una salida existente por un estilo nuevo"
+      },
+      "correctas": [
+        "B",
+        "D"
+      ],
+      "palabra_decisiva": "without editing anything",
+      "explicacion": "🏠 Imagínalo: a la casa modelo se le puede sumar un anexo opcional, pero no mover la puerta que ya usan.\n⚙️ Paso a paso:\n1. Si una variable nueva tiene default → nadie está obligado a pasarla.\n2. Si sumas una salida → las referencias viejas siguen igual.\n3. Resultado → versión compatible hacia atrás.\n✅ Por eso gana: B y D: ambas solo agregan sin exigir nada a quien ya llama.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → la vuelves obligatoria → no cumple porque quien no la pasaba empezaría a fallar.",
+        "C": "Si eliges esto → cambias el contrato de entrada → no cumple porque los textos que pasan hoy dejan de ser válidos.",
+        "E": "Si eliges esto → rompes las referencias → no cumple porque quien usa module.x.nombre ya no lo encuentra."
+      },
+      "regla": "Compatible → agregar con default; rompe → quitar, renombrar, exigir o cambiar tipo.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/modules/develop",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/block/variable"
+      ]
+    },
+    {
+      "id": "TFP-S1-50",
+      "dominio": "TFP-6",
+      "modulos": [
+        "tf-preparar-obra",
+        "tf-modulos"
+      ],
+      "seleccion": 2,
+      "enunciado": "A module uses version = \"~> 3.1\". A laptop installed 3.1.0 months ago, and 3.4.0 and 4.0.0 now exist. Which TWO statements about plain terraform init are correct? (Choose TWO.)",
+      "enunciado_es": "Un módulo usa version = \"~> 3.1\". Una laptop instaló 3.1.0 hace meses y ahora existen 3.4.0 y 4.0.0. ¿Qué DOS frases sobre un terraform init sin opciones son correctas?",
+      "opciones": {
+        "A": "The laptop keeps the 3.1.0 copy that is already installed",
+        "B": "A fresh clone on a CI runner installs version 3.4.0",
+        "C": "The dependency lock file pins the module at 3.1.0",
+        "D": "A fresh clone on a CI runner installs version 4.0.0",
+        "E": "The laptop upgrades to 3.4.0 because it is newer"
+      },
+      "opciones_es": {
+        "A": "La laptop conserva la copia 3.1.0 que ya está instalada",
+        "B": "Una copia nueva en un ejecutor de CI instala la 3.4.0",
+        "C": "El archivo de bloqueo fija el módulo en 3.1.0",
+        "D": "Una copia nueva en un ejecutor de CI instala la 4.0.0",
+        "E": "La laptop sube a la 3.4.0 porque es más nueva"
+      },
+      "correctas": [
+        "A",
+        "B"
+      ],
+      "palabra_decisiva": "plain init, old copy vs fresh clone",
+      "explicacion": "🏠 Imagínalo: quien ya tiene un catálogo en la mesa sigue con él; quien llega nuevo recibe la última edición permitida.\n⚙️ Paso a paso:\n1. Si el módulo ya está instalado → init no lo cambia sin -upgrade.\n2. Si no hay copia → instala la más nueva que cumpla ~> 3.1.\n3. Si el bloqueo no registra módulos → dos máquinas pueden diferir.\n4. Resultado → laptop 3.1.0 y CI 3.4.0.\n✅ Por eso gana: A y B: describen el comportamiento de la copia vieja y de la instalación limpia.",
+      "distractores": {
+        "C": "⚠️ Trampa: Si eliges esto → el bloqueo solo cubre providers → no cumple porque las versiones de módulos no se anotan ahí.",
+        "D": "Si eliges esto → ignoras la restricción → no cumple porque ~> 3.1 no admite la versión 4.",
+        "E": "Si eliges esto → crees que init actualiza solo → no cumple porque no cambia módulos instalados sin -upgrade."
+      },
+      "regla": "Módulos → sin bloqueo; fija versión exacta para igualar máquinas.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/init",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/files/dependency-lock",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/version-constraints"
+      ]
+    },
+    {
+      "id": "TFP-S1-51",
+      "dominio": "TFP-6",
+      "modulos": [
+        "tf-pruebas"
+      ],
+      "seleccion": 1,
+      "enunciado": "The module creates random_pet.n with count = var.size. What happens in the grow run?\n```\nrun \"create\" {\n  variables { size = 1 }\n}\nrun \"grow\" {\n  variables { size = 3 }\n  assert {\n    condition     = length(random_pet.n) == 3\n    error_message = \"wrong size\"\n  }\n}\n```",
+      "enunciado_es": "El módulo crea random_pet.n con count = var.size. ¿Qué pasa en la ejecución grow?",
+      "opciones": {
+        "A": "It starts from an empty state and creates all three pets",
+        "B": "It updates the state left by create, adding two pets",
+        "C": "It only plans, so the assert cannot count the resources",
+        "D": "It fails, because create destroyed its pet when it ended"
+      },
+      "opciones_es": {
+        "A": "Empieza con estado vacío y crea las tres mascotas",
+        "B": "Actualiza el estado que dejó create y agrega dos",
+        "C": "Solo planea, así que el assert no puede contar",
+        "D": "Falla, porque create destruyó su mascota al terminar"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "second run block, same module",
+      "explicacion": "🏠 Imagínalo: en el banco de pruebas, el segundo ensayo sigue sobre la maqueta que dejó el primero.\n⚙️ Paso a paso:\n1. Si no hay command → cada run hace apply.\n2. Si ambos run usan el mismo módulo → comparten un estado en memoria.\n3. Si size pasa de 1 a 3 → se agregan dos mascotas.\n4. Resultado → length es 3 y el assert pasa.\n✅ Por eso gana: refleja que el estado se conserva entre los run del archivo.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → crees que cada run está aislado → no cumple porque los run del mismo módulo comparten estado.",
+        "C": "Si eliges esto → supones que el modo por defecto es plan → no cumple porque sin command se hace apply.",
+        "D": "Si eliges esto → adelantas la limpieza → no cumple porque se destruye al final del archivo, no tras cada run."
+      },
+      "regla": "run del mismo módulo → estado compartido; se limpia al final.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/tests"
+      ]
+    },
+    {
+      "id": "TFP-S1-52",
+      "dominio": "TFP-7",
+      "modulos": [
+        "tf-hcp-flujo"
+      ],
+      "seleccion": 2,
+      "enunciado": "A workspace is connected to a VCS repository, and a developer has apply permission. From a laptop with a cloud block, which TWO statements are true? (Choose TWO.)",
+      "enunciado_es": "Un workspace está conectado a un repositorio y una persona tiene permiso de apply. Desde su laptop con un bloque cloud, ¿qué DOS frases son ciertas?",
+      "opciones": {
+        "A": "terraform apply from the laptop is not allowed there",
+        "B": "terraform plan runs a speculative plan of the local code",
+        "C": "terraform apply uploads the local code and replaces VCS",
+        "D": "terraform plan runs on the laptop with local variables only",
+        "E": "terraform plan is rejected because of the VCS connection"
+      },
+      "opciones_es": {
+        "A": "No se permite terraform apply desde la laptop",
+        "B": "terraform plan hace un plan especulativo del código local",
+        "C": "terraform apply sube el código local y sustituye al repositorio",
+        "D": "terraform plan corre en la laptop solo con variables locales",
+        "E": "terraform plan se rechaza por la conexión con el repositorio"
+      },
+      "correctas": [
+        "A",
+        "B"
+      ],
+      "palabra_decisiva": "VCS-connected workspace from CLI",
+      "explicacion": "🏠 Imagínalo: la sede deja pedir presupuestos desde cualquier mesa, pero solo construye lo que está en el archivo oficial.\n⚙️ Paso a paso:\n1. Si el workspace tiene repositorio → ese es la fuente de verdad.\n2. Si ejecutas plan → obtienes un plan especulativo (solo vista).\n3. Si ejecutas apply → se rechaza; hay que integrar el cambio.\n4. Resultado → ver sí, aplicar no.\n✅ Por eso gana: A y B: describen lo que se permite y lo que se bloquea desde la línea de comandos.",
+      "distractores": {
+        "C": "⚠️ Trampa: Si eliges esto → eso vale para workspaces sin repositorio → no cumple porque aquí el repositorio es la fuente de verdad.",
+        "D": "Si eliges esto → confundes con el modo local → no cumple porque la ejecución es remota y usa variables del workspace.",
+        "E": "Si eliges esto → extiendes la prohibición del apply → no cumple porque los planes especulativos sí funcionan."
+      },
+      "regla": "Workspace con VCS → CLI planea; aplicar solo integrando.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/run/cli"
+      ]
+    },
+    {
+      "id": "TFP-S1-53",
+      "dominio": "TFP-7",
+      "modulos": [
+        "tf-hcp-flujo"
+      ],
+      "seleccion": 1,
+      "enunciado": "Workspace app has a run trigger on network. app has auto-apply enabled for its normal runs, but \"Auto-apply run triggers\" is disabled. network applies successfully. What happens?",
+      "enunciado_es": "El workspace app tiene un run trigger sobre network. app tiene auto-apply activado para sus ejecuciones normales, pero \"Auto-apply run triggers\" está desactivado. network aplica con éxito. ¿Qué pasa?",
+      "opciones": {
+        "A": "A run is queued in app and waits for someone to confirm",
+        "B": "A run is queued in app and applies without any approval",
+        "C": "A plan is queued in app and is discarded automatically",
+        "D": "No run starts in app until its own repository changes"
+      },
+      "opciones_es": {
+        "A": "Se encola una ejecución en app y espera confirmación",
+        "B": "Se encola una ejecución en app y se aplica sin aprobación",
+        "C": "Se encola un plan en app y se descarta automáticamente",
+        "D": "No empieza nada en app hasta que cambie su repositorio"
+      },
+      "correctas": [
+        "A"
+      ],
+      "palabra_decisiva": "run trigger, its own auto-apply off",
+      "explicacion": "🏠 Imagínalo: cuando termina la obra de la red, suena el timbre en la obra de la app, pero falta la firma para empezar.\n⚙️ Paso a paso:\n1. Si el origen aplica con éxito → se encola una ejecución en app.\n2. Si viene de un run trigger → usa su propio ajuste de auto-apply.\n3. Si está desactivado → la ejecución pide confirmación.\n4. Resultado → queda esperando.\n✅ Por eso gana: separa los dos ajustes de aplicación automática.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → das por hecho el auto-apply general → no cumple porque el de run triggers es un ajuste aparte.",
+        "C": "Si eliges esto → inventas un descarte → no cumple porque la ejecución queda a la espera de decisión.",
+        "D": "Si eliges esto → olvidas para qué sirve el trigger → no cumple porque el apply de origen ya encola la ejecución."
+      },
+      "regla": "Run trigger → no auto-aplica salvo que actives su ajuste propio.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/settings/run-triggers"
+      ]
+    },
+    {
+      "id": "TFP-S1-54",
+      "dominio": "TFP-7",
+      "modulos": [
+        "tf-hcp-flujo"
+      ],
+      "seleccion": 1,
+      "enunciado": "A team creates AWS resources in a new HCP Terraform organization. Runs go from plan straight to the next stage, and no cost estimate ever appears. What is the most likely reason?",
+      "enunciado_es": "Un equipo crea recursos de AWS en una organización nueva de HCP Terraform. Las ejecuciones pasan del plan a la etapa siguiente y nunca aparece estimación de costo. ¿Cuál es la razón más probable?",
+      "opciones": {
+        "A": "The workspace must use the local execution mode first",
+        "B": "AWS is not one of the clouds that estimation supports",
+        "C": "A Sentinel policy set must exist before any estimate",
+        "D": "Cost estimation is disabled by default and was not enabled"
+      },
+      "opciones_es": {
+        "A": "El workspace debe usar antes el modo de ejecución local",
+        "B": "AWS no está entre las nubes que admite la estimación",
+        "C": "Debe existir un conjunto Sentinel antes de estimar",
+        "D": "La estimación viene desactivada y nadie la activó"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "no estimate phase at all",
+      "explicacion": "🏠 Imagínalo: el área de presupuestos existe en la sede, pero hay que pedir que la enciendan.\n⚙️ Paso a paso:\n1. Si la organización es nueva → la estimación de costo está apagada.\n2. Si un administrador la activa → cada ejecución añade la fase de estimación.\n3. Resultado → aparece entre el plan y el apply.\n✅ Por eso gana: explica la ausencia total con el valor por defecto.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → en local las ejecuciones no corren en la sede → no cumple porque no habría fases de ejecución que estimar.",
+        "B": "Si eliges esto → AWS sí está admitida → no cumple porque la causa no es la nube elegida.",
+        "C": "Si eliges esto → inviertes la relación → no cumple porque las políticas pueden leer la estimación, no la habilitan."
+      },
+      "regla": "Sin fase de costo → activar Cost estimation en la organización.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/cost-estimation"
+      ]
+    },
+    {
+      "id": "TFP-S1-55",
+      "dominio": "TFP-7",
+      "modulos": [
+        "tf-hcp-flujo",
+        "tf-modulos"
+      ],
+      "seleccion": 1,
+      "enunciado": "A platform team must find which workspaces across the organization still use an old version of a module, without opening each workspace. Which HCP Terraform feature should they use?",
+      "enunciado_es": "Un equipo de plataforma debe encontrar qué workspaces de la organización aún usan una versión vieja de un módulo, sin abrirlos uno por uno. ¿Qué función de HCP Terraform usan?",
+      "opciones": {
+        "A": "Run triggers configured from a central workspace",
+        "B": "The explorer for workspace visibility and its module view",
+        "C": "Health assessments with drift detection turned on",
+        "D": "A speculative plan queued in every workspace one by one"
+      },
+      "opciones_es": {
+        "A": "Run triggers configurados desde un workspace central",
+        "B": "El explorador de visibilidad de workspaces y su vista de módulos",
+        "C": "Evaluaciones de salud con detección de deriva activada",
+        "D": "Un plan especulativo en cada workspace, uno por uno"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "across the organization, module version",
+      "explicacion": "🏠 Imagínalo: la sede tiene un tablero general que muestra qué casas modelo usa cada obra.\n⚙️ Paso a paso:\n1. Si abres el explorador → ves datos de todos los workspaces.\n2. Si consultas la vista de módulos → aparecen versiones y dónde se usan.\n3. Resultado → localizas los atrasados sin recorrerlos.\n✅ Por eso gana: es la vista transversal de la organización.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → encadenan ejecuciones → no cumple porque no informan qué versiones usa cada workspace.",
+        "C": "Si eliges esto → comparan la realidad con el estado → no cumple porque no listan versiones de módulos.",
+        "D": "Si eliges esto → revisas a mano cada uno → no cumple porque se pedía no abrirlos individualmente."
+      },
+      "regla": "Inventario de versiones en toda la organización → explorer.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/explorer"
+      ]
+    },
+    {
+      "id": "TFP-S1-56",
+      "dominio": "TFP-7",
+      "modulos": [
+        "tf-hcp-equipos",
+        "tf-entornos"
+      ],
+      "seleccion": 1,
+      "enunciado": "Two organization-owned variable sets are scoped to one workspace. aws-defaults sets region to us-east-1, and team-overrides sets it to eu-west-1. Neither has priority, and no other source sets region. What is used?",
+      "enunciado_es": "Dos variable sets de la organización se asignan a un workspace. aws-defaults define region como us-east-1 y team-overrides como eu-west-1. Ninguno es prioritario y nada más define region. ¿Qué se usa?",
+      "opciones": {
+        "A": "eu-west-1, because overrides win over defaults by meaning",
+        "B": "eu-west-1, if team-overrides was edited more recently",
+        "C": "us-east-1, because aws-defaults sorts first by name",
+        "D": "Neither one, and the run fails with a conflict error"
+      },
+      "opciones_es": {
+        "A": "eu-west-1, porque un ajuste gana a un valor base",
+        "B": "eu-west-1, si team-overrides se editó más tarde",
+        "C": "us-east-1, porque aws-defaults va primero por nombre",
+        "D": "Ninguno y la ejecución falla con un error de conflicto"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "same scope, same key",
+      "explicacion": "🏠 Imagínalo: si dos hojas de la sede dicen cosas distintas para la misma casilla, el archivero toma la primera en orden alfabético.\n⚙️ Paso a paso:\n1. Si dos sets del mismo alcance chocan → se comparan sus nombres.\n2. Si aws-defaults va antes que team-overrides → gana su valor.\n3. Resultado → region = us-east-1.\n✅ Por eso gana: aplica el orden léxico de nombres.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → interpretas el nombre como intención → no cumple porque HCP Terraform solo compara el orden de los nombres.",
+        "B": "Si eliges esto → crees que manda la fecha → no cumple porque la última edición no influye.",
+        "D": "Si eliges esto → esperas un error → no cumple porque el conflicto se resuelve con una regla de orden."
+      },
+      "regla": "Sets del mismo alcance en conflicto → gana el nombre que ordena primero.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/variables"
+      ]
+    },
+    {
+      "id": "TFP-S1-57",
+      "dominio": "TFP-7",
+      "modulos": [
+        "tf-entornos",
+        "tf-automatizar"
+      ],
+      "seleccion": 1,
+      "enunciado": "A cloud block selects workspaces by the tag app, and three workspaces match. A non-interactive CI job must run against app-prod. What should the job do?\n```\nterraform {\n  cloud {\n    organization = \"example-org\"\n    workspaces { tags = [\"app\"] }\n  }\n}\n```",
+      "enunciado_es": "Un bloque cloud selecciona workspaces con la etiqueta app y coinciden tres. Un trabajo de CI sin teclado debe usar app-prod. ¿Qué debe hacer?",
+      "opciones": {
+        "A": "Pass -var=\"workspace=app-prod\" to terraform plan",
+        "B": "Set TF_WORKSPACE=app-prod in the job environment",
+        "C": "Add name = \"app-prod\" next to tags in the block",
+        "D": "Run terraform init -backend-config=app-prod"
+      },
+      "opciones_es": {
+        "A": "Pasar -var=\"workspace=app-prod\" a terraform plan",
+        "B": "Definir TF_WORKSPACE=app-prod en el entorno del trabajo",
+        "C": "Agregar name = \"app-prod\" junto a tags en el bloque",
+        "D": "Ejecutar terraform init -backend-config=app-prod"
+      },
+      "correctas": [
+        "B"
+      ],
+      "palabra_decisiva": "non-interactive, several matching workspaces",
+      "explicacion": "🏠 Imagínalo: el turno automático no puede preguntar a qué lote ir, así que lo lleva escrito en su hoja.\n⚙️ Paso a paso:\n1. Si hay varios workspaces con la etiqueta → hace falta elegir uno.\n2. Si defines TF_WORKSPACE → Terraform usa ese sin preguntar.\n3. Resultado → el trabajo corre contra app-prod.\n✅ Por eso gana: elige el workspace sin interacción y sin cambiar el código.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → creas una variable de entrada → no cumple porque el workspace no se elige con -var.",
+        "C": "Si eliges esto → mezclas dos formas de selección excluyentes → no cumple porque el bloque usa name o tags.",
+        "D": "Si eliges esto → aplicas un mecanismo de backend → no cumple porque el bloque cloud no se completa así."
+      },
+      "regla": "CI + cloud con tags → TF_WORKSPACE.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/run/cli",
+        "https://developer.hashicorp.com/terraform/cli/v1.15.x/config/environment-variables"
+      ]
+    },
+    {
+      "id": "TFP-S1-58",
+      "dominio": "TFP-7",
+      "modulos": [
+        "tf-hcp-flujo",
+        "tf-preparar-obra"
+      ],
+      "seleccion": 1,
+      "enunciado": "A workspace must pick up new Terraform 1.15 patch releases automatically but never move to 1.16. Which value do you set as the workspace Terraform version?",
+      "enunciado_es": "Un workspace debe tomar solo las nuevas versiones de parche de Terraform 1.15 y nunca pasar a 1.16. ¿Qué valor pones como versión de Terraform del workspace?",
+      "opciones": {
+        "A": "~> 1.15",
+        "B": "1.15.0",
+        "C": "~> 1.15.0",
+        "D": ">= 1.15.0"
+      },
+      "opciones_es": {
+        "A": "~> 1.15",
+        "B": "1.15.0",
+        "C": "~> 1.15.0",
+        "D": ">= 1.15.0"
+      },
+      "correctas": [
+        "C"
+      ],
+      "palabra_decisiva": "patch releases only",
+      "explicacion": "🏠 Imagínalo: se permite cambiar de herramienta por una revisión del mismo modelo, no por el modelo siguiente.\n⚙️ Paso a paso:\n1. Si el ajuste admite una restricción → puedes dar un rango.\n2. Si usas ~> 1.15.0 → solo varía el último número.\n3. Resultado → 1.15.x sí y 1.16 no.\n✅ Por eso gana: deja libre el parche y fija la versión menor.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → permite subir la parte menor → no cumple porque 1.16 quedaría admitida.",
+        "B": "Si eliges esto → fijas un número exacto → no cumple porque los parches nuevos no entran.",
+        "D": "Si eliges esto → dejas sin techo la versión → no cumple porque aceptaría cualquier versión posterior."
+      },
+      "regla": "~> 1.15.0 → solo parches; ~> 1.15 → también menores.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/settings",
+        "https://developer.hashicorp.com/terraform/language/v1.15.x/expressions/version-constraints"
+      ]
+    },
+    {
+      "id": "TFP-S1-59",
+      "dominio": "TFP-7",
+      "modulos": [
+        "tf-hcp-equipos"
+      ],
+      "seleccion": 1,
+      "enunciado": "In one run, a Sentinel advisory policy and a soft-mandatory policy both fail, and every hard-mandatory policy passes. The user has permission to override policies. What can happen?",
+      "enunciado_es": "En una ejecución fallan una política Sentinel advisory y una soft-mandatory, y pasan todas las hard-mandatory. La persona tiene permiso para anular políticas. ¿Qué puede pasar?",
+      "opciones": {
+        "A": "The run is dead, since two policies failed at once",
+        "B": "The user must override both policies before any apply",
+        "C": "The run applies only after the advisory policy is fixed",
+        "D": "The user can override the soft failure and continue to apply"
+      },
+      "opciones_es": {
+        "A": "La ejecución muere, porque fallaron dos políticas a la vez",
+        "B": "La persona debe anular las dos políticas antes del apply",
+        "C": "Solo se aplica después de corregir la política advisory",
+        "D": "La persona puede anular el fallo soft y seguir al apply"
+      },
+      "correctas": [
+        "D"
+      ],
+      "palabra_decisiva": "advisory and soft-mandatory fail",
+      "explicacion": "🏠 Imagínalo: un reglamento tiene avisos, faltas que el jefe puede perdonar y faltas que nadie perdona.\n⚙️ Paso a paso:\n1. Si falla advisory → solo queda una advertencia.\n2. Si falla soft-mandatory → detiene hasta que alguien con permiso la anule.\n3. Si no falla ninguna hard-mandatory → la anulación basta.\n4. Resultado → se puede continuar al apply.\n✅ Por eso gana: trata cada nivel según su fuerza.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → sumas fallos como si subieran de nivel → no cumple porque cada política conserva su nivel.",
+        "B": "Si eliges esto → tratas el aviso como bloqueo → no cumple porque advisory no requiere anulación.",
+        "C": "Si eliges esto → das fuerza de bloqueo al nivel más bajo → no cumple porque advisory solo avisa."
+      },
+      "regla": "advisory → avisa; soft → se anula con permiso; hard → no.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/sentinel/docs/concepts/enforcement-levels",
+        "https://developer.hashicorp.com/terraform/cloud-docs/policy-enforcement"
+      ]
+    },
+    {
+      "id": "TFP-S1-60",
+      "dominio": "TFP-7",
+      "modulos": [
+        "tf-hcp-equipos",
+        "tf-automatizar"
+      ],
+      "seleccion": 2,
+      "enunciado": "With Sentinel in HCP Terraform, a team wants policy results on every pull request and no override of one critical rule. Which TWO choices meet this? (Choose TWO.)",
+      "enunciado_es": "Con Sentinel en HCP Terraform, un equipo quiere ver resultados de políticas en cada propuesta y que una regla crítica no se pueda anular. ¿Qué DOS decisiones lo cumplen?",
+      "opciones": {
+        "A": "Set the critical rule to the soft-mandatory level",
+        "B": "Make the critical rule hard-mandatory with no overrides",
+        "C": "Let speculative plans on pull requests run the policy checks",
+        "D": "Evaluate the policies only after each apply has completed",
+        "E": "Add a run trigger from the policy repository to each workspace"
+      },
+      "opciones_es": {
+        "A": "Poner la regla crítica en el nivel soft-mandatory",
+        "B": "Hacer la regla crítica hard-mandatory y sin anulaciones",
+        "C": "Dejar que los planes especulativos de las propuestas evalúen las políticas",
+        "D": "Evaluar las políticas solo después de cada apply",
+        "E": "Agregar un run trigger del repositorio de políticas a cada workspace"
+      },
+      "correctas": [
+        "B",
+        "C"
+      ],
+      "palabra_decisiva": "feedback on pull requests, no override",
+      "explicacion": "🏠 Imagínalo: el inspector revisa también los presupuestos de ensayo, y hay una falta que no admite perdón.\n⚙️ Paso a paso:\n1. Si la propuesta lanza un plan especulativo → las políticas se evalúan sobre él.\n2. Si la regla es hard-mandatory sin anulación permitida → nadie la salta.\n3. Resultado → aviso temprano y bloqueo firme.\n✅ Por eso gana: B y C: una da la respuesta en la propuesta y la otra impide la excepción.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → ese nivel admite anulación → no cumple porque la regla crítica no debe saltarse.",
+        "D": "Si eliges esto → las políticas revisan el plan antes del apply → no cumple porque llegarías tarde.",
+        "E": "Si eliges esto → los run triggers enlazan workspaces → no cumple porque no dan resultados por propuesta ni bloquean."
+      },
+      "regla": "Feedback temprano → plan especulativo; sin excepción → hard-mandatory.",
+      "estado": "vigente",
+      "referencias": [
+        "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/run/cli",
+        "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/policy-enforcement",
+        "https://developer.hashicorp.com/sentinel/docs/concepts/enforcement-levels"
+      ]
+    }
+  ]
+}

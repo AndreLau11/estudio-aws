@@ -45,6 +45,7 @@
       mas: [
         ['K8S', 'Operar aplicaciones en contenedores'],
         ['OBS', 'Enterarte de una falla antes que el cliente'],
+        ['TFP', 'Llevar Terraform a varios equipos y a producción'],
         ['COS', 'Saber qué se gasta y qué se puede reducir'],
         ['IA', 'Usar IA para avanzar más rápido sin filtrar datos'],
         ['SAP', 'Diseñar para empresas con muchas cuentas']

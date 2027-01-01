@@ -19,7 +19,7 @@ const L = require('./lib.js'),
       ['Associate', ['SAA', 'DVA', 'SOA', 'DEA', 'MLA']],
       ['Professional', ['SAP', 'DOP', 'AIP']],
       ['Specialty', ['SCS']],
-      ['HashiCorp', ['TFA']],
+      ['HashiCorp', ['TFA', 'TFP']],
       ['Rutas prácticas', ['LNX', 'GIT', 'PY', 'IA', 'WIN', 'K8S', 'GHA', 'OBS', 'COS']]
     ],
     'siete grupos con sus examenes'

@@ -1,0 +1,414 @@
+{
+  "modulo": "tf-estado",
+  "examen": "TFP",
+  "orden": 6,
+  "titulo": "Backend remoto y estado compartido",
+  "imagen": "Libro de obra en el archivo con candado",
+  "dominios": [
+    "TFP-2",
+    "TFP-3"
+  ],
+  "objetivo": "Configurar un backend s3 con candado, migrar el estado sin perderlo y compartir datos entre obras sin regalar el libro completo.",
+  "tareas_guia": [
+    "Objetivo 2a: Create and manage Remote Backend and Remote State Configuration",
+    "Objetivo 3h: Input and output data from infrastructure projects (estado remoto)"
+  ],
+  "calentamiento": [
+    {
+      "id": "tfp-est-c1",
+      "pregunta": "Dos equipos quieren escribir en el mismo libro de obra a la vez. ¿Qué lo impide?",
+      "opciones": {
+        "A": "El candado del archivo",
+        "B": "El orden de llegada de los planos",
+        "C": "La fotocopia del libro anterior"
+      },
+      "correctas": [
+        "A"
+      ],
+      "explicacion": "🏠 Imagínalo: quien escribe en el libro cierra el candado; el otro no puede anotar.\n⚙️ Paso a paso:\n1. Si una operación puede escribir el estado → Terraform pide el candado primero.\n✅ Por eso gana: el candado evita que dos ejecuciones escriban a la vez."
+    },
+    {
+      "id": "tfp-est-c2",
+      "pregunta": "El archivo central guarda el libro bajo llave. ¿Quién ve las claves anotadas dentro?",
+      "opciones": {
+        "A": "Nadie, porque el archivo está cifrado",
+        "B": "Quien tenga permiso de leer el libro",
+        "C": "Solo quien escribió el plano"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: la llave protege el archivo de extraños, pero quien lo abre lee todo lo anotado.\n⚙️ Paso a paso:\n1. Si alguien puede leer el estado → ve sus datos sensibles.\n✅ Por eso gana: cifrar no oculta nada a quien ya tiene permiso de lectura."
+    },
+    {
+      "id": "tfp-est-c3",
+      "pregunta": "Cambias de archivo y quieres llevarte lo ya anotado. ¿Qué pides?",
+      "opciones": {
+        "A": "Empezar un libro en blanco",
+        "B": "Borrar la carpeta de la bodega",
+        "C": "Mudar el libro al nuevo archivo"
+      },
+      "correctas": [
+        "C"
+      ],
+      "explicacion": "🏠 Imagínalo: mudarse con el libro conserva la lista de cuartos ya construidos.\n⚙️ Paso a paso:\n1. Si cambias de backend con init -migrate-state → Terraform intenta copiar el estado.\n✅ Por eso gana: así la obra nueva no vuelve a construir lo que ya existe."
+    },
+    {
+      "id": "tfp-est-c4",
+      "pregunta": "Otra obra necesita el número de tu puerta. ¿Qué parte de tu libro debe leer?",
+      "opciones": {
+        "A": "Cualquier cuarto anotado",
+        "B": "Solo lo que publicas en el acta de entrega",
+        "C": "Los planos completos"
+      },
+      "correctas": [
+        "B"
+      ],
+      "explicacion": "🏠 Imagínalo: el acta de entrega (las salidas) es lo que se muestra hacia fuera.\n⚙️ Paso a paso:\n1. Si la raíz declara un output → otra configuración puede leer ese valor.\n✅ Por eso gana: solo las salidas de la raíz quedan disponibles para usar."
+    }
+  ],
+  "tarjetas": [
+    {
+      "id": "tfp-est-t1",
+      "titulo": "Recuerdas del Associate",
+      "analogia": "🏠 Imagínalo: el libro de obra, el archivo donde vive y el candado de ese archivo.",
+      "concepto": "⚙️ Paso a paso:\n1. Si Terraform construye algo → lo anota en el estado.\n2. Si no declaras backend → usa local, un archivo en tu disco.\n3. Si el backend admite bloqueo → nadie más escribe mientras tanto.\n4. Si el bloqueo falla → Terraform no continúa.\n✅ En corto: estado = libro; backend = archivo; lock = candado.",
+      "clave_examen": "No todos los backends admiten bloqueo; lo dice la página de cada uno.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/state/locking"
+    },
+    {
+      "id": "tfp-est-t2",
+      "titulo": "El backend s3 y su candado",
+      "analogia": "🏠 Imagínalo: el libro vive en un depósito central y el candado es una ficha puesta a su lado.",
+      "concepto": "```\nterraform {\n  backend \"s3\" {\n    bucket       = \"obra-estado\"\n    key          = \"red/terraform.tfstate\"\n    region       = \"us-east-1\"\n    use_lockfile = true\n  }\n}\n```\n\n⚙️ Paso a paso:\n1. Si pones use_lockfile = true → el candado es el objeto <key>.tflock.\n2. Si no lo pones → vale false y s3 no bloquea por sí solo.\n3. Si alguien borra el estado → ayuda el versionado del bucket (depósito).\n✅ En corto: en s3 el candado se pide; no viene encendido.",
+      "clave_examen": "use_lockfile = false por defecto.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/backend/s3"
+    },
+    {
+      "id": "tfp-est-t3",
+      "titulo": "Los permisos del candado",
+      "analogia": "🏠 Imagínalo: para usar la ficha hay que poder verla, ponerla y quitarla.",
+      "concepto": "IAM es el control de permisos de AWS. Con el workspace (libro) por defecto, Terraform necesita listar el bucket y leer y escribir el estado. El candado pide además borrar.",
+      "tecnico": {
+        "base": [
+          "s3:ListBucket → sobre el bucket, al menos la ruta del estado.",
+          "s3:GetObject y s3:PutObject → sobre el objeto del estado.",
+          "s3:GetObject, s3:PutObject y s3:DeleteObject → sobre <key>.tflock."
+        ],
+        "detalle": [
+          "s3:DeleteObject en el estado → no hace falta con el workspace por defecto.",
+          "Con más workspaces → la ruta es env:/<nombre>/<key> y también se necesita crear y borrar."
+        ]
+      },
+      "clave_examen": "Si el candado se crea pero no se puede soltar → mira s3:DeleteObject en el .tflock.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/backend/s3"
+    },
+    {
+      "id": "tfp-est-t4",
+      "titulo": "dynamodb_table está obsoleto",
+      "analogia": "🏠 Imagínalo: el candado viejo se guardaba en otro mueble; el nuevo va junto al libro.",
+      "concepto": "```\nbackend \"s3\" {\n  bucket         = \"obra-estado\"\n  key            = \"red/terraform.tfstate\"\n  region         = \"us-east-1\"\n  use_lockfile   = true\n  dynamodb_table = \"candados\"\n}\n```\n\n⚙️ Paso a paso:\n1. Si solo tienes dynamodb_table → funciona, pero está obsoleto (deprecated).\n2. Si tu equipo está migrando → puedes configurar los dos a la vez.\n3. Cuando ya nadie use el viejo → quita dynamodb_table.\n✅ En corto: lo nuevo es use_lockfile; DynamoDB se retirará en una versión menor futura.",
+      "clave_examen": "Los dos juntos son válidos: sirven para migrar.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/backend/s3"
+    },
+    {
+      "id": "tfp-est-t5",
+      "titulo": "Dos apply a la vez",
+      "analogia": "🏠 Imagínalo: el segundo llega, ve el candado puesto y se va; no hace fila solo.",
+      "concepto": "```\n$ terraform apply\nError: Error acquiring the state lock\nError message: ... PreconditionFailed\n\nLock Info:\n  Operation: OperationTypeApply\n  Who:       ci@runner-7\n\n$ terraform apply -lock-timeout=5m\n```\n\n⚙️ Paso a paso:\n1. Si el candado está ocupado → falla de inmediato (espera 0s por defecto).\n2. Si das -lock-timeout=5m → reintenta hasta cinco minutos.\n3. Si quedó un candado huérfano → force-unlock con su ID, solo el tuyo.\n✅ En corto: esperar se pide; no es automático.",
+      "clave_examen": "force-unlock no es la respuesta cuando otra ejecución sigue viva.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/init"
+    },
+    {
+      "id": "tfp-est-t6",
+      "titulo": "El backend no admite variables",
+      "analogia": "🏠 Imagínalo: la dirección del archivo se escribe fija o se completa al llegar el camión.",
+      "concepto": "```\nterraform {\n  backend \"s3\" {}\n}\n\n# prod.s3.tfbackend\nbucket = \"obra-estado\"\nkey    = \"prod/terraform.tfstate\"\nregion = \"us-east-1\"\n\n$ terraform init -backend-config=prod.s3.tfbackend\n```\n\n⚙️ Paso a paso:\n1. Si usas var o local dentro de backend → init falla.\n2. Si dejas datos fuera → los das con -backend-config (archivo o clave=valor).\n3. Si repites una clave → la opción de la línea de comandos gana.\n✅ En corto: configuración parcial = plano incompleto a propósito.",
+      "clave_examen": "El bloque backend no puede leer variables, locals ni data.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/backend"
+    },
+    {
+      "id": "tfp-est-t7",
+      "titulo": "Dónde quedan los secretos del backend",
+      "analogia": "🏠 Imagínalo: lo que dictas al camión queda copiado en la bodega y dentro del presupuesto guardado.",
+      "concepto": "Aunque el secreto no esté en el plano, -backend-config no lo hace invisible. Terraform guarda la configuración final del backend en texto plano. Es mejor dar las credenciales con variables de entorno (ajustes de la terminal).",
+      "tecnico": {
+        "base": [
+          ".terraform/terraform.tfstate → guarda la configuración del backend de esta carpeta.",
+          "Archivo de plan → también la copia; al aplicarlo usa esa copia.",
+          "Variables de entorno → la vía recomendada para credenciales."
+        ],
+        "detalle": [
+          "Si el plan guardado lleva credenciales temporales → pueden vencer antes de terminar el apply.",
+          "En el Associate (1.12) esto era distinto: desde 1.15 el backend s3 también puede autenticarse con aws login."
+        ]
+      },
+      "clave_examen": "-backend-config no sirve para esconder secretos.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/backend"
+    },
+    {
+      "id": "tfp-est-t8",
+      "titulo": "-migrate-state o -reconfigure",
+      "analogia": "🏠 Imagínalo: una mudanza lleva el libro; la otra solo cambia la dirección que miras.",
+      "concepto": "```\n$ terraform init\nError: Backend configuration changed\n\n$ terraform init -migrate-state\n# copia el estado actual al backend nuevo\n\n$ terraform init -reconfigure\n# usa el nuevo sin copiar nada\n```\n\n⚙️ Paso a paso:\n1. Si cambias el bloque backend → debes volver a correr init.\n2. Si quieres conservar lo anotado → -migrate-state.\n3. Si el destino ya tiene el libro bueno → -reconfigure.\n✅ En corto: migrar = copiar; reconfigurar = ignorar la configuración anterior.",
+      "clave_examen": "Antes de migrar, haz una copia de respaldo del estado.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/init"
+    },
+    {
+      "id": "tfp-est-t9",
+      "titulo": "terraform_remote_state: solo la raíz",
+      "analogia": "🏠 Imagínalo: desde otra obra lees el acta de entrega, no los cuartos.",
+      "concepto": "```\n# configuración \"red\" (raíz)\noutput \"subnet_id\" {\n  value = module.red.subnet_id\n}\n\n# configuración \"app\"\ndata \"terraform_remote_state\" \"red\" {\n  backend = \"s3\"\n  config  = { bucket = \"obra-estado\",\n    key = \"red.tfstate\", region = \"us-east-1\" }\n}\n```\n\n⚙️ Paso a paso:\n1. Si lees data.terraform_remote_state.red.outputs.subnet_id → llega la salida raíz.\n2. Si la salida vive solo en un módulo hijo → no se ve.\n3. Si la quieres compartir → decláralo de nuevo como output en la raíz.\n✅ En corto: solo salidas de la raíz.",
+      "clave_examen": "Atributos de recursos y salidas de módulos hijos no son accesibles.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/state/remote-state-data"
+    },
+    {
+      "id": "tfp-est-t10",
+      "titulo": "Leer una salida exige el libro entero",
+      "analogia": "🏠 Imagínalo: para enseñarte el acta, el archivo te presta todo el libro.",
+      "concepto": "```\ndata \"tfe_outputs\" \"red\" {\n  organization = \"obra\"\n  workspace    = \"red-prod\"\n}\n\nlocals {\n  subred = data.tfe_outputs.red.values.subnet_id\n}\n```\n\n⚙️ Paso a paso:\n1. Si usas terraform_remote_state → quien lee necesita acceso a todo el estado.\n2. Si usas HCP Terraform (la sede) → tfe_outputs no exige acceso total.\n3. Si hay datos sensibles → publica solo lo necesario en otro almacén.\n✅ En corto: compartir salidas no debería abrir el estado.",
+      "clave_examen": "tfe_outputs es la opción recomendada en HCP Terraform y Terraform Enterprise.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/state/remote-state-data"
+    }
+  ],
+  "practica": [
+    {
+      "id": "tfp-est-p1",
+      "despues_de": "tfp-est-t3",
+      "pregunta_libre": "Activas use_lockfile = true. ¿Qué permisos pides sobre el archivo .tflock y por qué hace falta el tercero?",
+      "respuesta": "s3:GetObject, s3:PutObject y s3:DeleteObject. El borrado es necesario para soltar el candado al terminar.",
+      "nucleo": "Get, Put y Delete sobre <key>.tflock."
+    },
+    {
+      "id": "tfp-est-p2",
+      "despues_de": "tfp-est-t5",
+      "pregunta_libre": "Una tubería falla con «Error acquiring the state lock» porque otra ejecución sigue trabajando. ¿Qué haces?",
+      "respuesta": "Esperar a que termine, o relanzar con -lock-timeout para reintentar un rato. No usar force-unlock ni -lock=false.",
+      "nucleo": "Esperar o usar -lock-timeout; no forzar."
+    },
+    {
+      "id": "tfp-est-p3",
+      "despues_de": "tfp-est-t7",
+      "pregunta_libre": "Un compañero pasa la clave secreta con -backend-config para no escribirla en el plano. ¿Dónde queda igual?",
+      "respuesta": "En texto plano dentro de .terraform y en los archivos de plan. Mejor usar variables de entorno.",
+      "nucleo": ".terraform y el archivo de plan."
+    },
+    {
+      "id": "tfp-est-p4",
+      "despues_de": "tfp-est-t9",
+      "pregunta_libre": "La salida db_host existe en un módulo hijo de la obra «datos». ¿Cómo la lee otra configuración?",
+      "respuesta": "La raíz de «datos» declara un output con module.<nombre>.db_host, se aplica, y la otra configuración lo lee por el estado remoto.",
+      "nucleo": "Repetir la salida en la raíz."
+    }
+  ],
+  "pares": [
+    {
+      "a": "init -migrate-state",
+      "b": "init -reconfigure",
+      "a_es": "Mudar el libro al archivo nuevo",
+      "b_es": "Apuntar al archivo nuevo sin mudar",
+      "como_distinguir": "¿Hay que copiar el estado actual? Sí: -migrate-state. No: -reconfigure."
+    },
+    {
+      "a": "terraform_remote_state",
+      "b": "Data source del provider",
+      "a_es": "Lee el acta de entrega de otra obra, desde su libro",
+      "b_es": "Pregunta directo al mundo real por un objeto",
+      "como_distinguir": "¿Necesitas una salida de otra configuración, o consultar algo que ya existe en la nube?"
+    },
+    {
+      "a": "use_lockfile",
+      "b": "dynamodb_table",
+      "a_es": "Candado como ficha junto al libro, en s3",
+      "b_es": "Candado viejo en una tabla aparte (obsoleto)",
+      "como_distinguir": "Configuración nueva: use_lockfile. La tabla solo mientras migras."
+    }
+  ],
+  "mini_examen": [
+    {
+      "id": "tfp-est-m1",
+      "dominio": "TFP-2",
+      "seleccion": 1,
+      "enunciado": "This backend is in use. The IAM role may list the bucket, read and write the state object, and read and write the lock file. Locks are created but cannot be released. Which permission is missing?\n\n```\nbackend \"s3\" {\n  bucket       = \"obra-estado\"\n  key          = \"net/app.tfstate\"\n  region       = \"us-east-1\"\n  use_lockfile = true\n}\n```",
+      "opciones": {
+        "A": "s3:DeleteObject on net/app.tfstate.tflock",
+        "B": "s3:DeleteObject on net/app.tfstate",
+        "C": "dynamodb:DeleteItem on the lock table",
+        "D": "s3:DeleteBucket on the state bucket"
+      },
+      "correctas": [
+        "A"
+      ],
+      "enunciado_es": "Este backend está en uso. El rol de IAM puede listar el bucket, leer y escribir el objeto del estado, y leer y escribir el archivo de candado. Los candados se crean pero no se pueden soltar. ¿Qué permiso falta?\n\n```\nbackend \"s3\" {\n  bucket       = \"obra-estado\"\n  key          = \"net/app.tfstate\"\n  region       = \"us-east-1\"\n  use_lockfile = true\n}\n```",
+      "opciones_es": {
+        "A": "s3:DeleteObject sobre net/app.tfstate.tflock",
+        "B": "s3:DeleteObject sobre net/app.tfstate",
+        "C": "dynamodb:DeleteItem sobre la tabla de candados",
+        "D": "s3:DeleteBucket sobre el bucket del estado"
+      },
+      "palabra_decisiva": "released",
+      "explicacion": "🏠 Imagínalo: la ficha del candado se pudo poner junto al libro, pero nadie tiene permiso para quitarla.\n⚙️ Paso a paso:\n1. Si use_lockfile está activo → el candado es el objeto .tflock.\n2. Si soltar el candado significa borrar ese objeto → hace falta s3:DeleteObject sobre él.\n3. Resultado → con ese permiso el candado se puede soltar.\n✅ Por eso gana: es el único borrado que la documentación pide, y es sobre el archivo de candado.",
+      "distractores": {
+        "B": "⚠️ Trampa: Si eliges esto → permites borrar el libro → no cumple porque Terraform no borra ese objeto con el workspace por defecto.",
+        "C": "Si eliges esto → das permiso sobre una tabla → no cumple porque este backend no usa DynamoDB.",
+        "D": "Si eliges esto → podrías borrar el depósito entero → no cumple porque eso no suelta ningún candado."
+      },
+      "regla": "candado s3 → Get, Put y Delete sobre <key>.tflock.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/backend/s3"
+    },
+    {
+      "id": "tfp-est-m2",
+      "dominio": "TFP-2",
+      "seleccion": 1,
+      "enunciado": "Two pipeline jobs use the same state. The second job often fails with \"Error acquiring the state lock\". Jobs take about three minutes. The team wants the second job to wait its turn. What should they do?",
+      "opciones": {
+        "A": "Add -lock=false to the apply step of the second job",
+        "B": "Run terraform force-unlock at the start of each job",
+        "C": "Add -lock-timeout=5m to the commands that lock state",
+        "D": "Run terraform init -reconfigure before each apply"
+      },
+      "correctas": [
+        "C"
+      ],
+      "enunciado_es": "Dos trabajos de la tubería usan el mismo estado. El segundo falla a menudo con \"Error acquiring the state lock\". Cada trabajo tarda unos tres minutos. El equipo quiere que el segundo espere su turno. ¿Qué deben hacer?",
+      "opciones_es": {
+        "A": "Agregar -lock=false al apply del segundo trabajo",
+        "B": "Correr terraform force-unlock al empezar cada trabajo",
+        "C": "Agregar -lock-timeout=5m a los comandos que bloquean",
+        "D": "Correr terraform init -reconfigure antes de cada apply"
+      },
+      "palabra_decisiva": "wait its turn",
+      "explicacion": "🏠 Imagínalo: en vez de irse al ver el candado, el segundo turno espera un rato en la puerta del archivo.\n⚙️ Paso a paso:\n1. Si no dices nada → la espera es 0s y el comando falla.\n2. Si das -lock-timeout=5m → reintenta tomar el candado hasta cinco minutos.\n3. Resultado → el segundo trabajo entra cuando el primero termina.\n✅ Por eso gana: es la única opción que espera sin quitar la protección.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → el segundo escribe a la vez → no cumple porque sin candado dos ejecuciones pueden dañar el estado.",
+        "B": "Si eliges esto → romperías el candado del primero → no cumple porque force-unlock es solo para un candado propio que quedó trabado.",
+        "D": "Si eliges esto → se reconfigura el backend → no cumple porque eso no cambia cuánto se espera el candado."
+      },
+      "regla": "candado ocupado y quieres esperar → -lock-timeout.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/init"
+    },
+    {
+      "id": "tfp-est-m3",
+      "dominio": "TFP-3",
+      "seleccion": 1,
+      "enunciado": "The network configuration was applied with the code below. The app configuration reads data.terraform_remote_state.net.outputs.subnet_id and fails: the object has no attribute \"subnet_id\". What fixes it?\n\n```\n# raíz de \"red\"\nmodule \"vpc\" {\n  source = \"./modules/vpc\"\n}\n\n# modules/vpc\noutput \"subnet_id\" {\n  value = aws_subnet.app.id\n}\n```",
+      "opciones": {
+        "A": "Read outputs.module.vpc.subnet_id from the app configuration",
+        "B": "Add a defaults map with subnet_id to the remote state data block",
+        "C": "Add sensitive = false to the output inside the child module",
+        "D": "Declare a root output in network that returns it, then apply"
+      },
+      "correctas": [
+        "D"
+      ],
+      "enunciado_es": "La configuración de red se aplicó con el código de abajo. La configuración de la app lee data.terraform_remote_state.net.outputs.subnet_id y falla: el objeto no tiene el atributo \"subnet_id\". ¿Qué lo arregla?\n\n```\n# raíz de \"red\"\nmodule \"vpc\" {\n  source = \"./modules/vpc\"\n}\n\n# modules/vpc\noutput \"subnet_id\" {\n  value = aws_subnet.app.id\n}\n```",
+      "opciones_es": {
+        "A": "Leer outputs.module.vpc.subnet_id desde la configuración de la app",
+        "B": "Agregar un mapa defaults con subnet_id al bloque data de estado remoto",
+        "C": "Agregar sensitive = false al output dentro del módulo hijo",
+        "D": "Declarar en la raíz de red un output que la devuelva y aplicar"
+      },
+      "palabra_decisiva": "root",
+      "explicacion": "🏠 Imagínalo: la otra obra solo lee el acta de entrega de la obra principal, no las notas internas de la casa modelo.\n⚙️ Paso a paso:\n1. Si la salida vive solo en el módulo hijo → no está en las salidas raíz.\n2. Si la raíz declara output \"subnet_id\" → se guarda como salida raíz al aplicar.\n3. Resultado → la app puede leer outputs.subnet_id.\n✅ Por eso gana: terraform_remote_state solo entrega las salidas de la raíz.",
+      "distractores": {
+        "A": "Si eliges esto → buscarías dentro del módulo → no cumple porque las salidas de módulos hijos no son accesibles.",
+        "B": "⚠️ Trampa: Si eliges esto → usarías un valor inventado de respaldo → no cumple porque defaults no trae la subred real.",
+        "C": "Si eliges esto → cambias cómo se muestra → no cumple porque el valor sigue sin estar en la raíz."
+      },
+      "regla": "remote_state → solo salidas raíz; repite la del hijo en la raíz.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/state/remote-state-data"
+    },
+    {
+      "id": "tfp-est-m4",
+      "dominio": "TFP-2",
+      "seleccion": 2,
+      "enunciado": "A team is moving from DynamoDB locking to S3 native locking with the block below. Which TWO statements are correct? (Select TWO.)\n\n```\nbackend \"s3\" {\n  bucket         = \"obra-estado\"\n  key            = \"app.tfstate\"\n  region         = \"us-east-1\"\n  use_lockfile   = true\n  dynamodb_table = \"candados\"\n}\n```",
+      "opciones": {
+        "A": "init fails, because the two locking arguments are exclusive",
+        "B": "Both arguments may be set together while the team migrates",
+        "C": "use_lockfile is true by default, so that line adds nothing",
+        "D": "dynamodb_table is deprecated and due for removal later",
+        "E": "The DynamoDB table now stores the state, and S3 the lock"
+      },
+      "correctas": [
+        "B",
+        "D"
+      ],
+      "enunciado_es": "Un equipo pasa del bloqueo con DynamoDB al bloqueo nativo de S3 con el bloque de abajo. ¿Qué DOS afirmaciones son correctas? (Elige DOS.)\n\n```\nbackend \"s3\" {\n  bucket         = \"obra-estado\"\n  key            = \"app.tfstate\"\n  region         = \"us-east-1\"\n  use_lockfile   = true\n  dynamodb_table = \"candados\"\n}\n```",
+      "opciones_es": {
+        "A": "init falla, porque los dos argumentos de bloqueo se excluyen",
+        "B": "Los dos argumentos pueden ir juntos mientras el equipo migra",
+        "C": "use_lockfile es true por defecto, así que esa línea no aporta",
+        "D": "dynamodb_table está obsoleto y se quitará más adelante",
+        "E": "La tabla DynamoDB guarda ahora el estado y S3 el candado"
+      },
+      "palabra_decisiva": "moving",
+      "explicacion": "🏠 Imagínalo: durante la mudanza conviven el candado viejo del otro mueble y la ficha nueva junto al libro.\n⚙️ Paso a paso:\n1. Si configuras los dos → es válido y ayuda a migrar desde versiones que solo usan DynamoDB.\n2. Si miras dynamodb_table → está marcado como obsoleto (deprecated).\n3. Si omites use_lockfile → vale false.\n4. Resultado → ambos ahora, y después solo use_lockfile.\n✅ Por eso gana: B y D: son las dos cosas que la documentación del backend s3 dice sobre esta mezcla.",
+      "distractores": {
+        "A": "Si eliges esto → no podrías migrar por etapas → no cumple porque los dos se pueden configurar a la vez.",
+        "C": "⚠️ Trampa: Si eliges esto → quitarías la línea y perderías el candado en s3 → no cumple porque el valor por defecto es false.",
+        "E": "Si eliges esto → el estado estaría en la tabla → no cumple porque el estado sigue en el objeto de S3."
+      },
+      "regla": "migración → use_lockfile + dynamodb_table juntos; luego quitar la tabla.",
+      "fuente": "https://developer.hashicorp.com/terraform/language/v1.15.x/backend/s3"
+    },
+    {
+      "id": "tfp-est-m5",
+      "dominio": "TFP-2",
+      "seleccion": 1,
+      "enunciado": "A platform team already copied the current state object to a new bucket. You update the backend block to point there. The old bucket holds an outdated copy that must not be copied over. Which command do you run?",
+      "opciones": {
+        "A": "terraform init -migrate-state",
+        "B": "terraform init -reconfigure",
+        "C": "terraform init -force-copy",
+        "D": "terraform init -upgrade"
+      },
+      "correctas": [
+        "B"
+      ],
+      "enunciado_es": "El equipo de plataforma ya copió el objeto del estado actual a un bucket nuevo. Tú actualizas el bloque backend para apuntar allí. El bucket viejo tiene una copia atrasada que no debe copiarse encima. ¿Qué comando corres?",
+      "opciones_es": {
+        "A": "terraform init -migrate-state",
+        "B": "terraform init -reconfigure",
+        "C": "terraform init -force-copy",
+        "D": "terraform init -upgrade"
+      },
+      "palabra_decisiva": "must not be copied",
+      "explicacion": "🏠 Imagínalo: el libro bueno ya está en el archivo nuevo; solo hay que cambiar la dirección que miras.\n⚙️ Paso a paso:\n1. Si usas -migrate-state → Terraform intenta copiar el estado anterior al nuevo lugar.\n2. Si usas -reconfigure → ignora la configuración anterior y no migra nada.\n3. Resultado → trabajas con la copia buena sin tocarla.\n✅ Por eso gana: es la única que evita la mudanza.",
+      "distractores": {
+        "A": "⚠️ Trampa: Si eliges esto → intentarías llevar el libro atrasado → no cumple porque eso es justo lo prohibido.",
+        "C": "Si eliges esto → migra y responde «sí» a las preguntas → no cumple porque también activa -migrate-state.",
+        "D": "Si eliges esto → actualiza módulos y providers → no cumple porque no resuelve el cambio de backend."
+      },
+      "regla": "estado ya está en el destino → init -reconfigure.",
+      "fuente": "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/init"
+    }
+  ],
+  "avance_siguiente": {
+    "modulo": "tf-plan-apply",
+    "pregunta": "El presupuesto dice que un cuarto se tumba y se vuelve a levantar. ¿Qué renglón te avisa de cuál detalle lo provocó?"
+  },
+  "reglas": [
+    "backend s3 → candado con use_lockfile = true; por defecto es false.",
+    ".tflock → GetObject, PutObject y DeleteObject.",
+    "candado ocupado → falla al instante; para esperar, -lock-timeout.",
+    "backend → sin variables; se completa con -backend-config.",
+    "secretos → no por -backend-config: quedan en .terraform y en el plan.",
+    "copiar el estado → -migrate-state; no copiarlo → -reconfigure.",
+    "terraform_remote_state → solo salidas raíz, pero exige leer todo el estado."
+  ],
+  "elementos_nuevos": {
+    "dynamodb_table (obsoleto)": "El candado viejo, guardado en otro mueble aparte del libro",
+    "terraform_remote_state": "Pedir prestado el libro de otra obra para leer solo su acta de entrega",
+    "tfe_outputs": "Pedir a la sede central solo el acta de entrega, sin prestar el libro"
+  },
+  "fuentes": [
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/backend",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/backend/s3",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/state/remote-state-data",
+    "https://developer.hashicorp.com/terraform/language/v1.15.x/state/locking",
+    "https://developer.hashicorp.com/terraform/cli/v1.15.x/commands/init",
+    "https://github.com/hashicorp/terraform/blob/v1.15/CHANGELOG.md",
+    "https://github.com/hashicorp/terraform/blob/v1.15/internal/command/clistate/state.go"
+  ]
+}

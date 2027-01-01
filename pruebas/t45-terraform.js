@@ -62,5 +62,23 @@ const fs = require('fs'),
     EA.D.modulos.every(m => EA.Mapa.dib.EDIF[m.id]),
     '2f cada tema tiene su edificio en el mapa'
   );
+  // ---------- 3. Terraform Professional ----------
+  EA.setExamen('TFP');
+  H.eq(EA.D.modulos.filter(m => m.tiene_leccion).length, 19, '3a 19 temas con leccion');
+  H.ok(
+    EA.D.modulos.every(m => EA.Mapa.dib.EDIF[m.id]) && EA.D.examen.aprobacion === null,
+    '3b cada tema con su edificio y sin nota oficial'
+  );
+  const marcas = [];
+  EA.D.modulos.forEach(m => {
+    const l = EA.D.lecciones[m.id];
+    l.tarjetas.forEach(t => {
+      if (/```|\*\*/.test(EA.t(t.concepto || ''))) marcas.push(t.id);
+    });
+    l.mini_examen.forEach(q => {
+      if (/```|\*\*/.test(EA.t(q.enunciado))) marcas.push(q.id);
+    });
+  });
+  H.eq(marcas, [], '3c ninguna marca de codigo a la vista');
   H.fin();
 })();
