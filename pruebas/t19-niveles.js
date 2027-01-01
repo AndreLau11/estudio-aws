@@ -39,6 +39,8 @@ const L = require('./lib.js'),
   dom('AIP', 1);
   dom('DOP', 10);
   dom('DEA', 19);
+  EA.setExamen('CLF'); // su propio examen lleva barra; las estrellas son de la lista de los demas
+  EA.P.ultimoExamen = 'CLF';
   EA.ir('inicio');
   H.eq([est('AIP'), est('DOP'), est('DEA')], [1, 2, 3], 'estrellas: empezado 1, mitad 2, todo 3');
   for (const id of EA.ids) {

@@ -25,8 +25,8 @@ const H = require('./h.js'),
   });
 
   // ---- 2. elegir
-  EA.ir('inicio');
-  H.ok(/Elige tu carrera/.test($('#crIr').textContent), '2a sin carrera: invitación en el inicio');
+  EA.ir('perfil');
+  H.ok(/Elige tu carrera/.test($('#crIr').textContent), '2a sin carrera: invitación en Perfil');
   EA.P.mant.certs = ['CLF', 'SAA', 'DVA'];
   L.clic(A, '#crIr');
   L.clic(A, '[data-carrera="devops"]');
@@ -54,8 +54,8 @@ const H = require('./h.js'),
     '3e lo que falta no se puede abrir'
   );
 
-  // ---- 4. inicio y guardado
-  EA.ir('inicio');
+  // ---- 4. Perfil y guardado
+  EA.ir('perfil');
   H.ok(/Infraestructura y seguridad/.test($('#crIr').textContent) && /3 de 16 pasos/.test($('#crIr').textContent), '4a tarjeta con avance');
   EA.guardar();
   EA.entrar('carr');

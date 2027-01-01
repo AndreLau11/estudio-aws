@@ -164,23 +164,19 @@
   // ---------- tarjeta del inicio ----------
   M.inicio = () => {
     const c = M.certs();
-    if (!c.length) return '<button class="btn ghost cinco" id="mantCfg">🎓 ¿Ya ganaste una certificación? Mantenla fresca</button>';
+    if (!c.length) return ''; // se marcan en Perfil
     const h = M.hechas(),
       falta = M.TANDA - h;
     return (
-      '<div class="card mant"><h3>🎓 Mantenimiento de hoy</h3><div class="medallas">' +
-      c.map(id => '<span class="sello">🎓 ' + esc(corto(id)) + '</span>').join('') +
-      '</div><p>' +
+      '<div class="card mant"><div><h3>🎓 Mantenimiento de hoy</h3><p>' +
       (falta > 0
         ? h
           ? 'Llevas ' + h + ' de ' + M.TANDA + ' preguntas.'
           : M.TANDA + ' preguntas mezcladas de lo que ya ganaste.'
         : 'Listo por hoy: ' + est().dia.ok + ' de ' + h + ' bien.') +
-      '</p><div class="row"><button class="btn' +
-      (falta > 0 ? '' : ' ghost') +
-      '" id="mantIr">' +
+      '</p></div><button class="btn ghost" id="mantIr">' +
       (falta <= 0 ? 'Otras 10' : h ? 'Continuar' : 'Empezar') +
-      '</button><button class="btn ghost" id="mantCfg">Cambiar</button></div></div>'
+      '</button></div>'
     );
   };
   const empezar = () => {
@@ -190,11 +186,6 @@
   };
   M.wireInicio = () => {
     if (EA.$('#mantIr')) EA.$('#mantIr').onclick = empezar;
-    EA.$('#mantCfg').onclick = () => {
-      SND.tap();
-      EA.ir('perfil');
-      EA.enfocar(EA.$('#mant'));
-    };
   };
 
   // ---------- Perfil: cuales ya se ganaron ----------

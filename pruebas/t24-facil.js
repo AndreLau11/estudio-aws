@@ -33,7 +33,7 @@ const H = require('./h.js'),
   L.clic(A, '#ex-SCS');
   H.eq(EA.P.ultimoExamen, 'SCS', 'al elegir queda como su examen');
   await ini();
-  H.ok($('.miex') && $('.miex').dataset.ex === 'SCS' && $('#masex').open, 'ya con examen: tarjeta propia y lista abierta');
+  H.ok($('.miex') && $('.miex').dataset.ex === 'SCS' && !$('#masex').open, 'ya con examen: cabecera propia y lista cerrada');
   H.eq($$('#masex .exb').length, EA.ids.length - 1, 'los otros en "Ver mas examenes"');
   H.ok(/0 de \d+ temas conquistados/.test($('.miex').textContent), 'avance de temas');
   EA.Extra.Plan.guardar('SCS', '2027-02-01');

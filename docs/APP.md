@@ -246,6 +246,7 @@ La app explica su metodo y propone una rutina diaria. Todo sale del metodo de `d
 ## Mantenimiento de certificaciones ganadas (2026-12-29)
 
 - En Perfil se marcan las certificaciones ya ganadas; en el inicio salen 10 preguntas al dia que las mezclan (`js/mantener.js`, estado en `P.mant`).
+- **Inicio con examen elegido** (`js/inicio.js`): cabecera con el examen y el dibujo del tema que sigue, boton grande, lista del dia y una lista con lo demas. El paso que ya es el boton grande no se repite. Carrera, meta, insignias y cambio de perfil viven en Perfil.
 - Va aparte de los examenes: no toca temas, repaso, estadisticas ni cual es «su examen». Si suma a racha, XP y meta del dia.
 - Solo usa preguntas con explicacion facil (del banco de DVA ninguna la tiene todavia: de DVA salen las de los mini examenes). Las compartidas entre examenes salen una vez.
 - El examen y la tecnologia se muestran solo despues de responder. Las falladas vuelven al dia siguiente; las acertadas, a los 7, 21, 60 y 120 dias. Prueba t44.

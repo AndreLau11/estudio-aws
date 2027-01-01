@@ -13,9 +13,9 @@ const H = require('./h.js'),
   H.ok(!$('#dia') && $('#masex'), 'perfil nuevo: primero elige examen');
   P.ultimoExamen = 'SCS';
   ini();
-  H.eq(pasos(), ['repaso:ok', 'leccion:ahora', 'noche:-'], 'jueves: tres pasos, el actual es la leccion');
+  H.eq(pasos(), ['repaso:ok', 'leccion:ahora arriba', 'noche:-'], 'jueves: tres pasos; la leccion es el boton grande y no se repite');
   H.ok(!$('#dia li button') && $('#diaFecha'), 'los pasos no son botones; sin fecha ofrece ponerla');
-  H.ok($$('details.sec').length === 4 && $$('details.sec').every(d => !d.open), 'lo demas en secciones cerradas');
+  H.ok($$('details.sec').length === 3 && $$('details.sec').every(d => !d.open), 'lo demas en secciones cerradas');
   H.ok(!$('[data-idioma]') && !$('#frPrac') && !$('#bDomingo'), 'idioma e ingles no salen en el inicio; jueves sin tarjeta de domingo');
   L.clic(A, '#diaFecha');
   H.ok($('[data-sec="rutina"]').open && !$('#plForm').hidden, 'poner fecha abre el formulario');
